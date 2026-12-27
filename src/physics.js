@@ -271,7 +271,10 @@ export class PhysicsWorld {
       if (game.id === 'gems' && f.held) p.gemIndex = game.gems.indexOf(f.held)
       const aboard = game.bike && (f === game.hero || f.i === game.bike.passenger)
       const active =
-        !aboard && !f.out && !(game.hero === f && (game.active >= 0 || game.exitTime > 0 || game.door))
+        !(game.swim && f === game.hero) &&
+        !aboard &&
+        !f.out &&
+        !(game.hero === f && (game.active >= 0 || game.exitTime > 0 || game.door))
       if (active !== p.active) {
         p.active = active
         for (const b of p.list) b.rb.setEnabled(active)
@@ -282,7 +285,7 @@ export class PhysicsWorld {
       if (p.hat !== hat) {
         p.hat = hat
         p.hatSupport.setEnabled(Boolean(hat))
-        if (hat) p.hatSupport.setRadius([0, 0.391, 0.397, 0.449, 0.538][hat] * p.size)
+        if (hat) p.hatSupport.setRadius([0, 0.391, 0.397, 0.449, 0.538, 0.408][hat] * p.size)
       }
       if (active) p.prepare(f, game.t ?? game.time, h, classic)
       if (game.id === 'raft') this.grip(p)
@@ -299,6 +302,7 @@ export class PhysicsWorld {
     }
   }
   interpolate(a) {
+    if (this.game?.swim) this.game.swim.alpha = a
     for (const p of this.puppets) p.alpha = Math.max(0, Math.min(1, a))
   }
 }

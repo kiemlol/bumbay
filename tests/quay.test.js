@@ -27,7 +27,7 @@ test('The lookout is unchanged and the new waterfront landmarks have usable foun
   const lighthouse = sites.find((p) => p.model === 'Light')
   assert.deepEqual([lighthouse.x, lighthouse.z], [-41, -111])
   assert.equal(crossings.length, 2)
-  assert.equal(river.half * 2, 22)
+  assert.equal(river.half * 2, 28)
   for (let x = 45; x <= 72; x++) for (let z = -57; z <= -22; z++) assert(coast(x, z) > 0)
   for (const [p, w, h] of [
     [stage, 6.6, 3.5],
@@ -100,7 +100,7 @@ test('A live cast and stow keep the same rig, align the bent rod and bobber and 
   const wp = (n) => n.getWorldPosition(new Vector3())
   for (const [id, x, z] of [
     [0, -18, -0.39],
-    [1, -18, -25.6],
+    [1, -18, -31.6],
     [2, 16, -13],
     [3, fountain.x, fountain.z + 6],
   ]) {

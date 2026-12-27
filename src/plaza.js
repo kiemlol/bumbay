@@ -1,3 +1,4 @@
+import { launch, returnToLand, swimStep } from './swim.js'
 import { drive, dismount } from './scooter.js'
 import { cast, tickLine, fishingSpot, stow, tickStow } from './waterfront.js'
 import { beginPassage, passage, waitAtDoor } from './door.js'
@@ -52,7 +53,7 @@ export class Plaza {
     this.prevCamX = this.camX = this.hero.x
     this.prevCamZ = this.camZ = this.hero.z
     this.viewAngle = this.orbit = this.pitch = this.pitchGoal = 0
-    this.bike = this.bank = this.fishing = this.stowing = this.door = null
+    this.swim = this.bike = this.bank = this.fishing = this.stowing = this.door = null
     this.near = -1
     this.route = []
     this.progress = 0
@@ -94,6 +95,7 @@ export class Plaza {
     if (!this.bike) cast(this)
   }
   explore(i) {
+    if (this.swim) return returnToLand(this, () => this.explore(i))
     if (this.door) return
     const p = places[i]
     this.walkTo(p.at.x, p.at.z)
@@ -104,6 +106,7 @@ export class Plaza {
     return this.friends.find((f) => !f.tumble && length(f, this.hero) < 2.97)
   }
   use() {
+    if (this.swim) return returnToLand(this)
     if (this.door) return
     if (this.bike) return this.stop()
     if (this.fishing || (this.spot < 0 && this.bank)) {
@@ -142,6 +145,7 @@ export class Plaza {
     this.near = -1
   }
   walkTo(x, z, target = -1) {
+    if (this.swim) return returnToLand(this, () => this.walkTo(x, z, target))
     if (this.door) return
     this.stop()
     this.destination = target
@@ -159,6 +163,7 @@ export class Plaza {
     stepTumble(h, dt)
     const active =
       this.door ||
+      this.swim ||
       this.fishing ||
       this.active >= 0 ||
       this.tour >= 0 ||
@@ -366,6 +371,10 @@ export class Plaza {
       down = input.z || 0
     let dx = right * c + down * s,
       dz = down * c - right * s
+    if (this.swim) {
+      this.spar({}, dt)
+      return swimStep(this, dx, dz, input, dt)
+    }
     if (this.fishing) {
       if (dx || dz || input.jump) this.stop()
       else {
@@ -484,6 +493,15 @@ export class Plaza {
     h.wallZ = wallZ || (h.wallZ && (blocked(h.x, edgeZ) || edgeZ !== clampZ(edgeZ)) ? h.wallZ : 0)
     h.ground = deckHeight(h.x, h.z)
     if (h.on) h.y = h.ground
+    if (
+      input.jump &&
+      h.on &&
+      this.bank &&
+      d > 0.14 &&
+      dx * Math.sin(this.bank.angle) + dz * Math.cos(this.bank.angle) > 0.45 * d &&
+      launch(this)
+    )
+      return -1
     if (preload(h, input.jump && h.on, dt)) {
       h.vy = 8.4
       h.on = false

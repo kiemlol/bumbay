@@ -1,19 +1,20 @@
+import { paddle } from './paddling.js'
 import { frameBike } from './scooter.js'
 import { scooter, releaseRider } from './riders.js'
 import { buildTown, flight, gondola } from './scenery.js'
 import { footfalls } from './footfalls.js'
 import * as T from 'three'
 import { setHorizon, plazaFrame } from './framing.js'
-import { actor, plazaSize } from './actors.js'
+import { party, plazaSize } from './actors.js'
 import { group } from './art.js'
 import { pads, limit, places } from './plaza.js'
-import { stage, deckHeight, seaLevel, bridges } from './town.js'
+import { stage, deckHeight, seaLevel, bridges, coast } from './town.js'
 import { weather, hallDoors } from './season.js'
 import { buildBoardwalk } from './boardwalk.js'
 import { rod } from './angling.js'
 const { sin, cos } = Math
 
-export function createPort(renderer, crew, library, model) {
+export function createPort(renderer, crew, library, bikes) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(48, 1, 0.18, 450)
   scene.background = new T.Color('#58d9f3')
@@ -31,12 +32,12 @@ export function createPort(renderer, crew, library, model) {
   const air = weather(scene, renderer, light, soft, back)
   const town = buildTown(scene, renderer, library, air.u)
   const doors = hallDoors(scene)
-  const vehicle = scooter(scene, model)
+  const vehicles = bikes.map((m, i) => scooter(scene, m, i))
   const rodGroup = group(scene)
   const fish = rod(rodGroup, 0)
   const updateBoardwalk = buildBoardwalk(scene)
   const footprints = footfalls(scene)
-  const crewModels = [0, 1, 2, 3].map((i) => actor(crew, scene, i))
+  const pick = party(crew, scene)
   const vec = new T.Vector3(),
     ray = new T.Raycaster(),
     floor = new T.Plane(new T.Vector3(0, 1, 0), 0)
@@ -85,7 +86,7 @@ export function createPort(renderer, crew, library, model) {
   }
   function render(plaza, t, delta, order, players) {
     const { hero } = plaza
-    const [camX, camZ] = plaza.cameraAt(hero.physical?.alpha)
+    const [camX, camZ] = plaza.cameraAt(plaza.swim?.alpha ?? hero.physical?.alpha)
     const aspect = innerWidth / innerHeight
     const walking = plazaFrame(aspect)
     const { mobile } = walking
@@ -122,6 +123,33 @@ export function createPort(renderer, crew, library, model) {
       cz + cos(yaw) * radius + focus * cos(castAngle)
     )
     camera.rotation.set(-tilt + 0.062 + mobile * 0.037, yaw, 0, 'YXZ')
+    if (plaza.swim && !overview) {
+      const s = plaza.swim,
+        k = s.camera
+      const highBank =
+        coast(cx + sin(yaw) * 6, cz + cos(yaw) * 6) < 1 || coast(cx + sin(yaw) * 3.4, cz + cos(yaw) * 3.4) < 1
+      const close = bridges.find(
+        (d) => Math.abs(cx - d.x) < d.half + 4.5 && Math.abs(cz - d.z) < d.length * 0.5
+      )
+      const below = close && deckHeight(close.x, cz) > 1.03
+      // Start turning before the deck reaches the camera. Keep the entry
+      // side until we clear the far rail to avoid a mid-arch 180° flip.
+      const arc = below ? 1 - T.MathUtils.smoothstep(Math.abs(cx - close.x) - close.half, 0.86, 4.43) : 0
+      if (arc > 0) s.underSide ??= Math.sign(cx - close.x) || 1
+      else s.underSide = undefined
+      const archYaw = ((s.underSide || 1) * Math.PI) / 2 - yaw
+      const a = yaw + Math.atan2(sin(archYaw), cos(archYaw)) * arc
+      const aim = Math.min(1.08, Math.max(0.19, tilt + (highBank ? 0.431 : 0.044)))
+      s.tilt = T.MathUtils.lerp(s.tilt ?? aim, aim, 1 - Math.exp(-delta * 10))
+      const pitch = T.MathUtils.lerp(s.tilt, 0.083, arc)
+      const reach = T.MathUtils.lerp(10.6 + 1.5 * mobile, 6.8, arc)
+      const move = reach * cos(pitch)
+      camera.position.lerp(
+        vec.set(cx + move * sin(a), seaLevel + 0.59 + reach * sin(pitch), cz + move * cos(a)),
+        k
+      )
+      camera.rotation.set(T.MathUtils.lerp(camera.rotation.x, -pitch, k), a, 0, 'YXZ')
+    }
     if (activity) {
       let y = 5.6,
         z = 10.12,
@@ -186,7 +214,10 @@ export function createPort(renderer, crew, library, model) {
     light.position.set(cx - 10, 19, cz + 5)
     light.target.position.set(cx - 4 * sin(yaw), 0, cz - 4 * cos(yaw))
     air.update(t, plaza, overview)
-    vehicle.place(plaza, air.u.night.value)
+    const kind = plaza.bike?.kind ?? 0,
+      vehicle = vehicles[kind],
+      model = bikes[kind]
+    for (const v of vehicles) v.place(plaza, air.u.night.value)
     if (plaza.bike) frameBike(camera, plaza, model, walking, delta)
     camera.updateMatrixWorld()
     const subject = vec.set(cx, 1.5, cz).applyMatrix4(camera.matrixWorldInverse)
@@ -209,6 +240,7 @@ export function createPort(renderer, crew, library, model) {
         top.behind ||
         !!plaza.door ||
         !!plaza.bike ||
+        !!plaza.swim ||
         !!plaza.fishing ||
         (p.x - cx) * sin(yaw) + (p.z - cz) * cos(yaw) > 0.2 ||
         (Math.abs(top.x - innerWidth * 0.5) < 114 &&
@@ -234,6 +266,7 @@ export function createPort(renderer, crew, library, model) {
         !activity &&
         !plaza.door &&
         !plaza.bike &&
+        !plaza.swim &&
         !plaza.fishing &&
         dist < 32 &&
         !center.behind &&
@@ -247,8 +280,8 @@ export function createPort(renderer, crew, library, model) {
         label.style.transform = 'translate(-50%,-100%) translate(' + top.x + 'px,' + top.y + 'px)'
     })
     rodGroup.visible = !!line
-    order.forEach((animal, i) => {
-      const actor = crewModels[animal]
+    const crewModels = pick(order)
+    crewModels.forEach((actor, i) => {
       if (plaza.bike) {
         if (i === 0 || i === plaza.bike.passenger) {
           actor.pose(i === 0 ? hero : plaza.friends[i - 1], t, delta, true)
@@ -286,6 +319,7 @@ export function createPort(renderer, crew, library, model) {
         if (plaza.door) actor.root.rotation.y = hero.a
         updateBoardwalk.pose(actor, plaza, t)
         town.pose(actor, plaza, t)
+        if (plaza.swim) paddle(actor, plaza, t)
         if (line) fish(actor, line, t)
       }
       if (plaza.welcome && (i === 0 || plaza.welcome.friend === f)) {
@@ -296,7 +330,7 @@ export function createPort(renderer, crew, library, model) {
       }
       actor.skin()
     })
-    footprints(crewModels, t, !activity && !plaza.bike)
+    footprints(crewModels, t, !activity && !plaza.bike && !plaza.swim)
     renderer.render(scene, camera)
   }
   return { render, point, plan: town.plan }

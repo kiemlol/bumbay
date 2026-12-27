@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
-import { sites, wheel, places, stage, fountain as basin, seaLevel } from './town.js'
+import { moorings, sites, wheel, places, stage, fountain as basin, seaLevel } from './town.js'
 import { surfaceAtlas, terrain, bay, pool } from './landscape.js'
 import { group, box, batch, tube, oval, ring, cyl, white } from './art.js'
 import { sit } from './motion.js'
@@ -8,7 +8,7 @@ import { sit } from './motion.js'
 // Corner splits preserve hard edges, texture seams and baked Blender AO.
 // Decode once, then share these buffers across all copies in town.
 export async function loadTown() {
-  const response = await fetch('./bay.bin?v=10-quay')
+  const response = await fetch('./bay.bin?v=10-tides')
   if (!response.ok) throw new Error('Vịnh Bông ' + response.status)
   return decodeTown(new Uint8Array(await response.arrayBuffer()))
 }
@@ -264,7 +264,7 @@ function spray(scene) {
 export function flight(t) {
   // The boat starts alongside the pier, loops in open water and moors again.
   const a = (Math.PI * 2 * t) / 22
-  return [30 - 9 * Math.cos(a), -66 - 6.4 * Math.sin(a), Math.atan2(-9 * Math.sin(a), 6.4 * Math.cos(a))]
+  return [30 - 9 * Math.cos(a), -72 - 6.4 * Math.sin(a), Math.atan2(-9 * Math.sin(a), 6.4 * Math.cos(a))]
 }
 export function gondola(t) {
   const a = 0.32 * t
@@ -282,16 +282,7 @@ function moving(scene, library, paint) {
   orbit.rotation.y = wheel.yaw
   orbit.position.set(wheel.x, wheel.hub, wheel.z)
   const cabins = Array.from({ length: 12 }, (_, i) => model('Cabin' + (i % 4)))
-  const boats = [
-    [21, -66, 0],
-    [-14, -74, 1.1],
-    [-50, -74, -0.8],
-    [57, -64, -2.15],
-    [10.7, -67, 0],
-    [-5, -96, 1.2],
-    [29, -96, -0.97],
-    [49, -65, 1.58],
-  ].map(([x, z, yaw], i) => {
+  const boats = moorings.map(([x, z, yaw], i) => {
     const m = model(i === 0 || i % 3 === 0 ? 'Yacht' : 'Skiff')
     m.position.set(x, seaLevel - 0.01, z)
     m.rotation.y = yaw
@@ -451,7 +442,7 @@ export function buildTown(scene, renderer, library, u) {
     },
     update(t, camera, plaza, overview) {
       const seen = display(camera, plaza.hero, overview, plaza.winter)
-      water(t, camera)
+      water(t, camera, plaza)
       return seen
     },
     pose(m, plaza, t) {

@@ -14,8 +14,8 @@ export const pads = [
   [-64, '#ff80ba', '#ee4393'],
 ].map(([x, tone, ink], i) => ({
   x,
-  z: 31.35,
-  doorZ: 33.2,
+  z: 39.11,
+  doorZ: 40.96,
   tone,
   ink,
   front: -1,
@@ -24,14 +24,14 @@ export const pads = [
 }))
 export const bounds = { x: 83, minZ: -125, maxZ: 51 }
 export const island = { x: -35, z: -103, r: 22 }
-export const wharf = { x: 16, start: -52, end: -76, half: 3.34 }
-export const river = { z: -13, half: 11 }
+export const wharf = { x: 16, start: -58, end: -82, half: 3.34 }
+export const river = { z: -16, half: 14 }
 export const seaLevel = -1.56
 function span(model, x, z) {
   const spec = spans[model]
   return { model, x, z, ...spec, start: z + spec.length / 2, end: z - spec.length / 2 }
 }
-export const bridge = span('Crossing', island.x, -70)
+export const bridge = span('Crossing', island.x, -73)
 export const crossings = [span('Canal', island.x, river.z), span('Aurora', wharf.x, river.z)]
 export const bridges = [...crossings, bridge]
 export const decks = [...bridges, wharf]
@@ -74,15 +74,15 @@ for (const [i, p] of pads.entries()) {
   wall(p.x, p.doorZ - 4 * p.front, 5.5, 4, 6.5)
 }
 
-export const stage = { x: -8, z: -56 }
+export const stage = { x: -8, z: -62 }
 export const fountain = { x: -45, z: 17 }
 export const wheel = { x: -72, z: 16.5, r: 10, hub: 13.5, drop: 1.71, yaw: Math.PI / 2 }
-export const clock = { x: 32, z: -45 }
-export const ride = { x: 0, z: 36.5 }
-stop('well', 'Giếng ước', 'Thả đồng xu', 'heart', -24, -45, 3, 5)
+export const clock = { x: 32, z: -51 }
+export const ride = { x: 0, z: 42.4 }
+stop('well', 'Giếng ước', 'Thả đồng xu', 'heart', -24, -51, 3, 5)
 stop('ride', 'Đu quay hoa', 'Lên đu quay', 'ferris-wheel', ride.x, ride.z, -6.75, 8)
 stop('bell', 'Tháp đồng hồ', 'Rung chuông', 'bell', clock.x, clock.z, 4.95, 5)
-stop('drum', 'Trống lễ hội', 'Gõ trống', 'drum', 5, -44, 2.82, 4.25)
+stop('drum', 'Trống lễ hội', 'Gõ trống', 'drum', 5, -50, 2.82, 4.25)
 for (const b of banks) {
   const z = b.z + 0.28 * b.side
   let from = b.left
@@ -126,8 +126,8 @@ add('Clock', clock.x, clock.z, 0, 0.785)
 solid('Stage', stage.x, stage.z, 6.44, 3.47, 6)
 solid('Fountain', fountain.x, fountain.z, 4, 4, 1.04, true)
 solid('Light', -41, -111, 3, 3, 16, true)
-solid('Hotel', -55, -46, 8.5, 5, 13)
-solid('Picnic', -42, -98, 2.18, 1.71, 1.65)
+solid('Hotel', -55, -52, 8.5, 5, 13)
+solid('Picnic', -48, -98, 2.18, 1.71, 1.65)
 solid('Picnic', -24, -100, 2.18, 1.71, 1.65)
 add('Trestle', wheel.x, wheel.z, wheel.yaw)
 wall(wheel.x - 3.44, wheel.z, 2.62, 6.62, 5)
@@ -135,10 +135,10 @@ wall(wheel.x, wheel.z, 1.3, 6.61, 2.17)
 stop('wheel', 'Vòng quay Vịnh Bông', 'Ngắm toàn cảnh', 'ferris-wheel', wheel.x, wheel.z, 0, 7, 5)
 stop('show', 'Sân khấu Vỏ Sò', 'Biểu diễn', 'star', stage.x, stage.z, 4.86, 6)
 stop('spray', 'Đài Cá Voi', 'Bật vòi phun', 'droplets', fountain.x, fountain.z, 5.38, 5.35)
-stop('picnic', 'Đảo Dã Ngoại', 'Mở giỏ bánh', 'apple', -42, -98, 3.11)
+stop('picnic', 'Đảo Dã Ngoại', 'Mở giỏ bánh', 'apple', -48, -98, 3.11)
 stop('look', 'Hải đăng Sao Mai', 'Ngắm vịnh', 'binoculars', -41, -111, 4.61, 6)
-stop('resort', 'Khu nghỉ Vịnh Bông', 'Đi dạo bãi biển', 'palmtree', -55, -46, 6.69, 7)
-stop('sail', 'Bến Thuyền', 'Đi thuyền buồm', 'sailboat', 16, -65, 1.22, 3.2)
+stop('resort', 'Khu nghỉ Vịnh Bông', 'Đi dạo bãi biển', 'palmtree', -55, -52, 6.69, 7)
+stop('sail', 'Bến Thuyền', 'Đi thuyền buồm', 'sailboat', 16, -71, 1.22, 3.2)
 export const shops = [
   ['Cafe', 6.1, 'Cà phê Mây', 'Uống cà phê', 'coffee'],
   ['Bakery', 15.35, 'Lò bánh Bơ', 'Nếm bánh mì', 'croissant'],
@@ -147,12 +147,12 @@ export const shops = [
   ['Gelato', 43.1, 'Kem Bông', 'Thưởng thức kem', 'ice-cream-cone'],
 ]
 for (const [model, z, name, label, icon] of shops) {
-  solid(model, 65, z, 3.19, 3.96, 10, false, -Math.PI / 2, 0.9)
-  stop(model, name, label, icon, 65, z, 0, 6.38, -4.89)
+  solid(model, 69.05, z, 3.19, 3.96, 10, false, -Math.PI / 2, 0.9)
+  stop(model, name, label, icon, 69.05, z, 0, 6.38, -4.89)
 }
 for (const d of decks) {
   const mid = (d.start + d.end) / 2
-  if (d === wharf) for (const z of [-55, -61, -67, -73]) add('Wharf', d.x, z)
+  if (d === wharf) for (const z of [-61, -67, -73, -79]) add('Wharf', d.x, z)
   else add(d.model, d.x, mid)
   for (const s of [-1, 1]) {
     wall(d.x + s * d.half, mid, 0.33, (d.start - d.end) / 2, 1.5)
@@ -161,46 +161,46 @@ for (const d of decks) {
 }
 export const lamps = [
   ...banks.flatMap((b) =>
-    [-65, -53, -40.6, -29.4, -16, 0, 9.64, 22.36, 36, 51, 61]
+    [-65, -59, -40.6, -29.4, -16, 0, 9.64, 22.36, 36, 51, 61]
       .filter((x) => x < b.right)
       .map((x) => (x === 0 ? [2.6, b.z + b.side * 1.09] : [x, b.z + b.side * 4.3]))
   ),
-  [-39, -51],
-  [-31, -51],
-  [20, -51],
-  [12, -51],
+  [-39, -57],
+  [-31, -57],
+  [20, -57],
+  [12, -57],
   [-38, -92],
   [-31, -92],
   [-50, -104],
   [-21, -104],
-  [-16, -53],
-  [0, -53],
-  [-57.5, 29.9],
-  [-44.5, 29.9],
-  [-31.5, 29.9],
-  [-18.5, 29.9],
-  [-6, 29.9],
-  [6, 29.9],
-  [18.5, 29.9],
-  [31.5, 29.9],
-  [44.5, 29.9],
-  [57.5, 29.9],
-  [60.5, 10.73],
-  [60.5, 19.98],
-  [60.5, 29.23],
-  [60.5, 38.48],
+  [-16, -59],
+  [0, -59],
+  [-57.5, 37.66],
+  [-44.5, 37.66],
+  [-31.5, 37.66],
+  [-18.5, 37.66],
+  [-6, 37.66],
+  [6, 37.66],
+  [18.5, 37.66],
+  [31.5, 37.66],
+  [44.5, 37.66],
+  [57.5, 37.66],
+  [64.55, 10.73],
+  [64.55, 19.98],
+  [64.55, 29.23],
+  [64.55, 38.48],
   [-63, 10],
   [-63, 23],
-  [-56, -39.5],
-  [-42, -39.5],
+  [-56, -45.5],
+  [-42, -45.5],
 ]
 for (const [x, z] of lamps) solid('Lamp', x, z, 0.31, 0.31, 5, true)
 export const firs = [
-  [-12, -40, 1.03],
+  [-12, -46, 1.03],
   [-27, -105, 0.77],
   [27, 18, 0.93],
   [-29, 18, 0.89],
-  [23, -47, 0.84],
+  [23, -53, 0.84],
 ]
 for (const [x, z, k] of firs) solid('Solstice', x, z, 2.56 * k, 2.56 * k, 5, true, 0, k)
 export const spruces = [
@@ -209,23 +209,23 @@ export const spruces = [
   [40.5, 3.22, 0.89, -0.5],
   [-50, 3.22, 0.86, Math.PI],
   [-26.2, 3.22, 0.82, Math.PI],
-  [-4.6, -29.15, 0.9, 0],
-  [-50, -29.15, 0.96, 0],
-  [-26.2, -29.15, 0.87, 0],
-  [26, -29.15, 0.89, 0],
-  [-7.4, 24, 0.96, 0],
-  [7.4, 24, 0.96, 0],
-  [-17, -54, 0.89, 0],
-  [1, -54, 0.89, 0],
+  [-4.6, -35.15, 0.9, 0],
+  [-50, -35.15, 0.96, 0],
+  [-26.2, -35.15, 0.87, 0],
+  [26, -35.15, 0.89, 0],
+  [-7.4, 31, 0.96, 0],
+  [7.4, 31, 0.96, 0],
+  [-17, -60, 0.89, 0],
+  [1, -60, 0.89, 0],
 ]
 for (const [x, z, k, yaw] of spruces) solid('Noel', x, z, 1.74 * k, 1.83 * k, 4, true, yaw, k)
 for (const [x, z, k] of [
   [-51, -103, 0.9],
   [-31, -94, 0.78],
-  [-40, -46, 0.89],
-  [23, -38, 0.75],
-  [-18, -47, 0.73],
-  [8, -52, 0.88],
+  [-40, -52, 0.89],
+  [23, -44, 0.75],
+  [-18, -53, 0.73],
+  [8, -58, 0.88],
 ]) {
   add('Tub', x, z)
   add('Shade', x, z, x * 0.73, k, 0.47)
@@ -235,16 +235,14 @@ for (const [x, z] of [
   [-46, -111],
   [-38, -116],
   [-23, -110],
-  [-65, -42],
-  [37, -51],
-  [-58, 46],
-  [49, 46],
+  [-65, -48],
+  [37, -57],
 ]) {
   solid('Cypress', x, z, 0.62, 0.62, 4, true, 0, 0.91)
 }
 for (const [x, z] of [
-  [-63, -35],
-  [33, -36],
+  [-63, -41],
+  [33, -42],
 ])
   solid('Picnic', x, z, 2.18, 1.71, 1.65)
 export function riverDistance(x, z) {
@@ -259,8 +257,8 @@ function shoreRect(x, z, left, right, top, bottom, r) {
 }
 export function coast(x, z) {
   const south = shoreRect(x, z, -73, 73, river.z + river.half, 50, 3.6)
-  const north = shoreRect(x, z, -71, 43, -57.4, river.z - river.half, 3.6)
-  const theatre = shoreRect(x, z, -19, 3, -62, -46, 5)
+  const north = shoreRect(x, z, -71, 43, -63.4, river.z - river.half, 3.6)
+  const theatre = shoreRect(x, z, -19, 3, -68, -52, 5)
   const pier = shoreRect(x, z, -81, -60, 3, 30, 5)
   const ripple =
     1.45 * Math.sin(x * 0.19 + z * 0.068) +
@@ -301,10 +299,13 @@ export function onLand(x, z) {
   return coast(x, z) <= -1.18
 }
 export function blocked(x, z, margin = 0) {
-  if (!onLand(x, z)) return true
+  return !onLand(x, z) || obstruction(x, z, margin)
+}
+export function obstruction(x, z, margin = 0, minHeight = 0) {
   const bucket = buckets.get(cell(x, z))
   if (!bucket) return false
   for (const o of bucket) {
+    if (o.height < minHeight) continue
     const dx = Math.abs(x - o.x),
       dz = Math.abs(z - o.z)
     const w = o.w + margin,
@@ -325,3 +326,14 @@ export function district(x, z) {
   if (z > 11) return 'Phố Hội'
   return 'Quảng trường Cá Voi'
 }
+
+export const moorings = [
+  [21, -72, 0],
+  [-14, -74, 1.1],
+  [-50, -74, -0.8],
+  [57, -64, -2.15],
+  [10.7, -73, 0],
+  [-5, -96, 1.2],
+  [29, -96, -0.97],
+  [49, -65, 1.58],
+]

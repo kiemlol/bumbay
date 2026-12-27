@@ -16,7 +16,7 @@ window.advance=(seconds,render=false)=>{
   const gl=$('world').getContext('webgl2')
   if(gl.isContextLost()||gl.getError())throw Error('WebGL')
   return {
-    active:inPlaza,angle:plaza.viewAngle,tilt:plaza.pitch,x:plaza.hero.x,z:plaza.hero.z,
+    swim:plaza.swim?.state,order:order,active:inPlaza,angle:plaza.viewAngle,tilt:plaza.pitch,x:plaza.hero.x,z:plaza.hero.z,
     queue:plaza.route.length,door:plaza.door?.exit,progress:plaza.progress,game:index,
     line:plaza.fishing?.hook,wait:plaza.fishing?.wait,caught:plaza.catchCount,
     day:plaza.dayMode,winter:plaza.winter,bike:plaza.bike,yaw:plaza.hero.a
@@ -63,14 +63,31 @@ with sync_playwright() as pw:
     assert page.locator("[data-go]").count() == 18
     assert "koi" not in page.locator("#dialog").inner_text().lower()
     tap("#close")
+    tap("#roster")
+    assert page.locator("[data-pet]").count() == 10
+    tap('[data-pet="6"]')
+    tap("#ok")
+    assert step(0.06)["order"][0] == 6
+    tap("#wardrobe")
+    tap('[data-wear="5"]')
+    tap('[data-cat="0"]')
+    tap('[data-wear="5"]')
+    for _ in range(4):
+        tap("#turnR")
+    tap("#saveOutfit")
+    assert page.evaluate("JSON.parse(localStorage.getItem('BumpBay.Costumes'))[6].wear") == [5, 5, 0, 0]
+    print("Ten pets, Jet Jet hat and tee, rotation and saved outfit OK", flush=True)
     tap("#scooter")
+    tap('[data-opt="vehicle"][data-i="1"]')
     assert page.locator("[data-seat]").count() == 4
     photo = page.locator("#bikePreview").get_attribute("src")
     tap("#bikeRight")
     assert page.locator("#bikePreview").get_attribute("src") != photo
     tap('[data-seat="1"]')
     state = step(0.21, True)
-    assert state["bike"]["passenger"] == 1 and state["bike"]["view"] == 0, state
+    assert state["bike"]["kind"] == 1 and state["bike"]["passenger"] == 1 and state["bike"]["view"] == 0, (
+        state
+    )
     assert not page.locator("#foot").is_visible()
     assert page.locator("#up").inner_text() == "Ga"
     initial = state["yaw"]
@@ -106,8 +123,10 @@ with sync_playwright() as pw:
     assert page.locator("#up").inner_text() == "Nhảy"
     page.set_viewport_size({"width": 844, "height": 390})
     page.keyboard.press("v")
+    tap('[data-opt="vehicle"][data-i="0"]')
     tap('[data-seat="0"]')
-    assert step(0.08)["bike"]["passenger"] == 0
+    state = step(0.08)
+    assert state["bike"]["kind"] == 0 and state["bike"]["passenger"] == 0
     page.keyboard.press("v")
     assert step(0.8)["bike"]["view"] == 1
     page.keyboard.press("r")
@@ -117,7 +136,10 @@ with sync_playwright() as pw:
         assert step(0.8, True)["bike"]["view"] == mode
     page.keyboard.press("e")
     assert step(0.1, True)["bike"] is None
-    print("SH showroom, three views, two seats, throttle, brakes, steering, reverse and alighting OK", flush=True)
+    print(
+        "Dream II and SH showroom, three views, two seats, throttle, brakes, steering, reverse and alighting OK",
+        flush=True,
+    )
     page.set_viewport_size({"width": 390, "height": 844})
     page.evaluate("resetPlaza()")
     step(0.04)
@@ -138,7 +160,10 @@ with sync_playwright() as pw:
     print("Drag, no unintended walking, camera reset, day and season controls OK", flush=True)
     tap("#map")
     tap('[data-pick="0"]')
-    state = step(3.33)
+    for _ in range(54):
+        state = step(0.12)
+        if state["progress"] > 0.28:
+            break
     assert 0 < state["progress"] < 1, state
     state = step(1.63, True)
     assert state["door"] is False, state
@@ -163,6 +188,18 @@ with sync_playwright() as pw:
     tap("#action")
     assert step(0.05).get("line") is None
     print("Walk to river, cast, bite, reel in, stow OK", flush=True)
+    step(0.95)
+    tap("#wade")
+    assert step(0.3).get("swim") == "enter"
+    assert step(1.25, True).get("swim") == "float"
+    assert page.locator("#scooter").is_disabled()
+    page.keyboard.down("w")
+    assert step(0.96, True)["swim"] == "swim"
+    page.keyboard.up("w")
+    page.keyboard.press("b")
+    state = step(3.6, True)
+    assert not state.get("swim") and page.locator("#scooter").is_enabled(), state
+    print("Bank prompt, entry, float, paddle, interlocks, auto-return by B OK", flush=True)
     page.set_viewport_size({"width": 844, "height": 390})
     for i in range(9):
         tap("#map")

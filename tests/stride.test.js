@@ -66,7 +66,7 @@ test('One normal impact while pushing and sliding along a shop, then another aft
   start(g, runs.house)
   f.vx = 6.4
   f.vz = 4.8
-  Object.assign(f, { x: 61.214, z: 6.1 })
+  Object.assign(f, { x: 65.264, z: 6.1 })
   let hits = 0
   for (let i = 0; i < 172; i++) {
     g.step({ z: i < 31 ? 0.6 : 0, x: i < 80 ? 0.8 : i < 102 ? -1 : 1, sprint: true }, dt)

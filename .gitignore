@@ -9,3 +9,5 @@ tmp-benchmark/
 .env
 .env.*
 !.env.example
+
+models/FriendsRest.*

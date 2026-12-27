@@ -1,12 +1,14 @@
 # Bump Bay · Thị trấn Vịnh Bông
 
-[Chơi V10 riêng tư](https://bump-bay-v10-vinh-bong.j2mc-3675.chatgpt.site) · [Hướng dẫn, ảnh và kiểm thử](docs/v10/README.md)
+[Chơi V10 riêng tư](https://bump-bay-winter.j2mc-3675.chatgpt.site) · [Hướng dẫn, ảnh và kiểm thử](docs/v10/README.md)
 
 Bản thử nghiệm Giáng sinh bên Sông Ngân nằm trên nhánh `feature/v10-bay-town`. Nhánh `main` vẫn chạy V9 ở `b69bbbb`. Đường dẫn V10 yêu cầu đăng nhập tài khoản ChatGPT chủ sở hữu.
 
-![Quảng trường nhìn ra Sông Ngân](docs/v10/square.jpg)
+![Mướp bơi trên Sông Ngân](docs/v10/swim.jpg)
 
-- **[Xe SH hai chỗ](docs/v10/sh.jpg)** · Chọn **Xe SH** hoặc nhấn V để xem xe. Chọn đi một mình hoặc mời một bạn thú ngồi sau. Giữ **Ga** và dùng cần để lái. Chạm **Góc nhìn** hoặc nhấn V để đổi giữa phía sau, trên cao và góc nhìn thứ nhất. [Hướng dẫn lái và chỉnh model](docs/v10/README.md#xe-sh-hai-chỗ).
+- **[Bơi ở Vịnh Bông](docs/v10/water-entry.jpg)** · Đến sát bờ rồi bấm **Xuống nước** hoặc **B**. Thả cần để nổi, kéo để bơi, nhấn **Bứt tốc** để đạp mạnh. Bấm **Lên bờ** hoặc **B** để bơi về nơi có thể leo lên. Đường nét đứt trên [bản đồ](docs/v10/map-tall.jpg) là giới hạn bơi.
+- **[Chọn thú](docs/v10/friends.jpg)** · Có thêm mèo tam thể Mướp, hổ Vằn, gấu trúc đỏ Quế, koala Khói, hươu sao Hạt Dẻ và voi Đậu. Trong **Tủ đồ**, chọn **Jet Jet** ở mục **Mũ** hoặc **Áo**. Xoay để xem [mặt sau](docs/v10/jet-back.jpg) và bấm **Lưu bộ đồ**.
+- **[Xe máy hai chỗ](docs/v10/garage.jpg)** · Chọn **Xe máy** hoặc nhấn V để xem Dream II và SH 150i. Chọn đi một mình hoặc mời một bạn thú ngồi sau. Giữ **Ga** và dùng cần để lái. Chạm **Góc nhìn** hoặc nhấn V để đổi giữa phía sau, trên cao và góc nhìn thứ nhất. [Hướng dẫn lái và chỉnh model](docs/v10/README.md#xe-sh-hai-chỗ).
 - **Góc nhìn** · Kéo ngang để xoay, kéo dọc để thay đổi độ cao. Nhấn R trên bàn phím để đặt lại. Cây, nhà và đồ vật vẫn hiện khi che thú. Đổi góc để nhìn quanh vật chắn.
 - **[Bờ sông](docs/v10/arch.jpg)** · Hai cầu cong nối đôi bờ Sông Ngân. Đi dọc lối giữa lan can và hàng ghế để ngồi ngắm sông. [Xem toàn cảnh](docs/v10/overview.jpg).
 - **Bản đồ** · Chạm nút hoặc nhấn M, chọn một trong chín nhà trò chơi rồi đứng yên trước cửa hai giây. Nhấn **Về sảnh** để bước ra. Chạm bản đồ để đi bộ hoặc chọn **Toàn cảnh** để nhìn cả vịnh.

@@ -1,8 +1,28 @@
 # Thị trấn Vịnh Bông · Giáng sinh bên Sông Ngân
 
-[Chơi thử riêng tư](https://bump-bay-v10-vinh-bong.j2mc-3675.chatgpt.site) · [Bản đồ](map-tall.jpg) · [Dọc](square-tall.jpg) · [Ngang](wide.jpg) · [Ban đêm](night.jpg)
+[Chơi thử riêng tư](https://bump-bay-winter.j2mc-3675.chatgpt.site) · [Bản đồ](map-tall.jpg) · [Dọc](square-tall.jpg) · [Ngang](wide.jpg) · [Ban đêm](night.jpg)
 
 ![Toàn cảnh thị trấn trong game](overview.jpg)
+
+## Bơi trên sông và ngoài vịnh
+
+Đến mép nước rồi chọn **Xuống nước** hoặc nhấn **B**. Có thể chạy và nhảy về phía nước khi thấy nút này. Nếu đang câu cá, cất cần trước. Các vùng nước mở thông nhau qua giữa các vòm cầu. Bến tàu thấp, thuyền neo, đá nổi và đài phun nước có vật cản.
+
+| Sát bờ | Thả nổi | Đang bơi |
+| --- | --- | --- |
+| ![Lối xuống nước](water-entry.jpg) | ![Vằn đạp nước](float.jpg) | ![Mướp bơi ngang](swim.jpg) |
+
+Kéo cần để bơi, kéo ra vành ngoài để tăng tốc. **Bứt tốc** hoặc phím cách tạo một cú đạp mạnh theo hướng bơi. Thả cần để nổi tại chỗ. Đường nét đứt trên [bản đồ](map-tall.jpg) đánh dấu vùng bơi. Khi chạm giới hạn, thú vẫn có thể bơi dọc mép hoặc quay lại.
+
+Chọn **Lên bờ** hoặc nhấn **B** để tìm bờ trống. Nếu đang ở xa, thú tự bơi tới gần rồi bật lên. Kéo cần hoặc chọn **Dừng lại** để hủy. Chọn một điểm khám phá hay nhà trò chơi khi đang bơi sẽ đưa thú lên bờ trước khi đi tiếp.
+
+## Thú mới và Jet Jet
+
+| Chọn thú | Quế mặc bộ Jet Jet | Chữ sau lưng |
+| --- | --- | --- |
+| ![Mười thú](friends.jpg) | ![Mũ hai đầu hổ và áo cánh lông vũ](jet.jpg) | ![Jet Jet phía trên Đẹp Trai](jet-back.jpg) |
+
+Sáu bạn mới là mèo tam thể Mướp, hổ Vằn, gấu trúc đỏ Quế, koala Khói, hươu sao Hạt Dẻ và voi Đậu. Đội hình vẫn có bốn vị trí. Lựa chọn **Jet Jet** ở hai ngăn **Mũ** và **Áo** có màu cố định. Xoay bằng các mũi tên và bấm **Lưu bộ đồ** để nhớ trang phục riêng cho từng thú trên trình duyệt.
 
 ## Dạo phố
 
@@ -16,11 +36,13 @@ Cây và nhà vẫn ở nguyên chỗ kể cả khi đứng khuất. Hai ảnh b
 
 Chín nhà trò chơi nằm dọc mép nam, hai bên [Đu quay hoa](park.jpg). Năm cửa tiệm, gồm cả [Cà phê Mây](food.jpg), quay mặt vào quảng trường từ phía đông. [Vòng quay Vịnh Bông](wheel.jpg) ở mép tây. Qua sông để đến [sân khấu Vỏ Sò](show.jpg) bên bờ biển phía bắc. Phần đất nhô ra phía đông bắc đã trở thành mặt nước.
 
-## Xe SH hai chỗ
+## Xe máy hai chỗ
 
-Đứng ở khoảng đường trống, chọn **Xe SH** hoặc nhấn **V**. Hai mũi tên xoay mẫu xe qua tám góc. Chọn **Đi một mình** hoặc một trong ba bạn thú. Nếu đang chơi hai người trên cùng máy, bạn thú của người chơi thứ hai có dấu **P2**. Người lái điều khiển xe, bạn ngồi sau đi cùng và xuống tại điểm đến. Ghế sau dùng nhân vật trong phiên chơi hiện tại, chưa có kết nối giữa hai thiết bị.
+Đứng ở khoảng đường trống, chọn **Xe máy** hoặc nhấn **V** rồi chọn **Dream II** hoặc **SH 150i**. Hai mũi tên xoay mẫu xe qua tám góc. Chọn **Đi một mình** hoặc một trong ba bạn thú. Nếu đang chơi hai người trên cùng máy, bạn thú của người chơi thứ hai có dấu **P2**. Người lái điều khiển xe, bạn ngồi sau đi cùng và xuống tại điểm đến. Ghế sau dùng nhân vật trong phiên chơi hiện tại, chưa có kết nối giữa hai thiết bị.
 
-![Bơ lái, Mây ngồi sau nghiêng về trái](sh.jpg)
+![Chọn xe Dream II và người ngồi sau](garage.jpg)
+
+![Bơ lái SH, Mây ngồi sau nghiêng về trái](sh.jpg)
 
 Bơ đưa hai chân về trước. Mây ôm hai bên eo Bơ, nghiêng người sang trái và thả mỗi chân sang một bên yên. [Nhìn từ bên hông](sh-side.jpg) · [Nhìn chéo từ sau](sh-rear.jpg)
 
@@ -41,7 +63,7 @@ Kéo trên vùng trống để nhìn quanh. Nhấn **R** để trở về phía 
 
 ## Hai bờ Sông Ngân
 
-[Sông Ngân](arch.jpg) rộng 22 m. Mặt kè cao hơn mực nước 1,56 m. Đi [cầu bên trái](cross-tall.jpg) để tới lối qua [cầu Sao Bắc](bridge.jpg) lên [Đảo Dã Ngoại](island.jpg) và Hải đăng Sao Mai. [Cầu bên phải](arch.jpg) thẳng hướng [bến thuyền](sail.jpg). Cả hai cầu qua sông có mặt đường cong, cao nhất ở giữa cầu, cách mặt quảng trường 2,05 m.
+[Sông Ngân](arch.jpg) rộng 28 m. Đã dời bờ bắc thêm 6 m, giữ độ sâu đất liền 33,4 m phía bắc và 52 m phía nam. Chín nhà trò chơi nằm sát mép nam, năm cửa tiệm sát mép đông. Vị trí hải đăng không đổi. Mặt kè cao hơn mực nước 1,56 m. Đi [cầu bên trái](cross-tall.jpg) để tới lối qua [cầu Sao Bắc](bridge.jpg) lên [Đảo Dã Ngoại](island.jpg) và Hải đăng Sao Mai. [Cầu bên phải](arch.jpg) thẳng hướng [bến thuyền](sail.jpg). Cả hai cầu qua sông có mặt đường cong, cao nhất ở giữa cầu, cách mặt quảng trường 2,05 m.
 
 Dọc lan can có tám ghế ở bờ nam và sáu ghế ở bờ bắc. Đi vào lối giữa ghế và lan can rồi chọn **Ngồi nghỉ** để nhìn ra sông. Trong 18 điểm của **Khám phá** có hai ghế đại diện. Mười hai ghế còn lại dùng được khi đi bộ tới gần.
 
@@ -77,11 +99,14 @@ Nền lát gạch xám vuông, vẫn thấy các đường chỉ dưới tuyết
 
 ## Chạy và kiểm tra
 
+Ảnh ở phần hướng dẫn xe SH và một số địa điểm được chụp ở bản V10 trước khi dời nhà. Xem [toàn cảnh mới](overview.jpg) để đối chiếu vị trí.
+
 Dùng Node.js 22.12 trở lên và trình duyệt WebGL 2.
 
 ```sh
 npm ci
 npm test
+node tools/check-water.mjs
 npm run offline
 npm run dev -- --host 127.0.0.1 --port 3746 --strictPort
 ```
@@ -105,6 +130,13 @@ PORT=3746 python tools/venues.py
 - `season.js` điều khiển thời gian, màu trời, sương, hạt tuyết, ánh đèn và hai cánh cửa. `landscape.js` tạo lớp phủ mặt đất và phản chiếu. `scenery.js` giữ model chi tiết khi đi bộ, kể cả ở tiền cảnh. Sương bắt đầu sau nhân vật 9 m theo chiều sâu khung nhìn và đặc dần trên 35 m tiếp theo. Vật thể tĩnh chỉ được bỏ qua khi toàn bộ hộp bao đã ngoài khung hoặc sau mặt phẳng sương đặc.
 - `waterfront.js` thử hướng và tầm quăng theo đường bờ, mép cầu và cao độ từng mặt nước. `angling.js` neo cán cần vào bàn tay và hướng đầu cần theo phao. Nhân vật tiếp tục dùng cùng bộ xương vật lý khi vào và ra khỏi tư thế câu. Tay chuyển dần sang tư thế cầm cần trong 0,45 giây và thu cần trong 0,6 giây.
 
+### Bơi và dựng lại model
+
+- `src/swim.js` mô phỏng lực nổi, lực đẩy theo nhịp quạt tay và lực cản ở 90 Hz. Vùng bơi ước lượng theo ảnh đánh dấu, từ x = −86 đến 79 m và z = −154 đến 54 m. Đổi `swimArea` để căn lại giới hạn. `src/chart.js` đọc cùng giá trị để vẽ khung.
+- `src/paddling.js` điều khiển tay bằng IK, giữ chiều dài xương, nghiêng vai và đạp chân lệch pha. Các điểm tác động lên lưới sóng 112 × 112 di chuyển theo người bơi. Lưới giải phương trình sóng hai chiều có giảm chấn ở 60 Hz. `src/landscape.js` dùng độ cao, độ dốc và bọt để dựng mặt nước. Đây là mô phỏng mặt nước cục bộ cho web.
+- [Friends.blend](../../models/Friends.blend) có sáu armature. `npm run models:friends` dựng model riêng và xuất [Friends.glb](../../models/Friends.glb) cùng `public/friends.bin`. Bốn thú ban đầu vẫn dùng `crew.glb`. Áo, mũ, chữ và họa tiết được tạo trong `src/jet.js`, gắn theo đầu, tay và thân bằng `src/wardrobe.js`.
+- [Dream-II.blend](../../models/Dream-II.blend) gồm 110 mesh có thể sửa. Chạy `npm run models:dream` để dựng lại từ `models/dream.py` và `models/motor.py`. Bản game dùng `public/dream.bin` là glTF nhị phân nén gzip. Bánh, cổ lái, kim đồng hồ, đèn phanh và đèn pha nhận trạng thái khi lái. Sao lưu các sửa đổi thủ công trong Blender trước khi chạy lại lệnh dựng model.
+
 ### Model SH
 
 Mở [SH.blend](../../models/SH.blend) trong Blender 4.3 để chỉnh từng nhóm chi tiết. Mẫu SH 150i màu trắng ngọc trai dựa trên ảnh góc ba phần tư bên phải. Các mặt khuất, cụm đồng hồ và biển số trang trí 59-BB 010.10 được dựng bổ sung. Cụm `Steering` quay quanh cổ lái, hai bánh `FrontWheel` và `RearWheel` có tâm quay độc lập. Hệ số kích thước xe trong sảnh là 2,05. Xe nhỏ hơn khoảng 36% theo từng chiều so với bản SH đầu tiên. Hai thú giữ nguyên kích thước lúc đi bộ.
@@ -120,9 +152,11 @@ blender -b -t 4 --python-exit-code 1 -P models/sh.py -- studio /tmp/SH
 
 ## Kết quả kiểm thử
 
-- 91 bài kiểm thử tự động đã qua. Có kiểm tra ba góc lái xe, lối qua các vị trí vừa dọn trống, đường đi giữa 18 điểm, chín nhà, ra vào cửa hai chiều, xoay camera, va chạm và hiển thị khi nhân vật bị che.
+- 100 bài kiểm thử tự động đã qua. Bộ kiểm thử kiểm tra thêm chiều dài xương tay và tỷ lệ chi của cả mười thú khi bơi, va chạm mép nước, độ tắt dần của sóng, đổi đội hình, trang phục và chỗ ngồi Dream II.
+- `node tools/check-water.mjs` quét vùng bơi trên lưới 3 × 4 m. Cả 1.706 điểm nước đã về được mặt đất hợp lệ trong 30 giây mô phỏng mỗi điểm ở bước 1/90 giây.
+- Đã thử lưu bộ Jet Jet, gọi cả Dream II và SH 150i, bơi và tự lên bờ qua trình duyệt. Có kiểm tra ba góc lái xe, lối qua các vị trí vừa dọn trống, đường đi giữa 18 điểm, chín nhà, ra vào cửa hai chiều, xoay camera, va chạm và hiển thị khi nhân vật bị che.
 - Đã kiểm tra 12 cặp lái và ngồi sau với hai kiểu chân, đánh lái hết sang hai bên khi tiến và lùi, kích thước nhân vật, chiều dài tay, hướng bàn chân, vị trí bàn tay, độ nghiêng, ba cầu, lùi khỏi vật cản và trở lại trạng thái đi bộ. Chromium đã thử chọn bạn, đi một mình, tăng ga, phanh, lùi, rẽ và xuống xe.
-- Lưới cách 0,5 m có 9.266 điểm đi được trên cầu, bến hoặc dọc bờ trong vùng câu. Đã kiểm tra có đích thả phao hợp lệ ở các điểm này, đồng thời thử riêng đài phun.
+- Lưới cách 0,5 m có 7.892 điểm đi được trên cầu, bến hoặc dọc bờ trong vùng câu. Đã kiểm tra có đích thả phao hợp lệ ở các điểm này, đồng thời thử riêng đài phun.
 - Đã thử lối đi trước 14 ghế, hướng ngồi ở cả hai bờ, đứng lên và chạy qua ba mặt cầu cong bằng Rapier. Đã kiểm tra vị trí tay cầm, độ lệch ngang giữa phao và hướng cần trên cả bốn thú. Có thử ngắt động tác khi vừa quăng, lúc chờ và khi cá cắn.
 - Chromium với SwiftShader đã chạy chuỗi thao tác kéo, đặt lại hướng, đổi ánh sáng và mùa, câu cá và đi qua đủ chín cửa rồi trở về. Bài thử điều khiển chạy theo đồng hồ mô phỏng và bỏ qua khung vẽ giữa các mốc kiểm tra.
 - `tools/venues.py` đã kiểm tra cả chín trò trên Chromium ở 780 × 1688 và 1688 × 780. Cả 18 lượt dựng hình đều không có lỗi WebGL hoặc mất ngữ cảnh. Bản HTML đóng gói cũng đã mở được khi trình duyệt ngoại tuyến.

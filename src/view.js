@@ -11,7 +11,7 @@ import { fx } from './effects.js'
 import { createStage } from './stages.js'
 
 import { ocean } from './sea.js'
-import { actor, loadCrew } from './actors.js'
+import { actor, loadCrew, nick, party } from './actors.js'
 export async function createView(canvas) {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -44,10 +44,11 @@ export async function createView(canvas) {
   let stage, stageId
   const effects = fx(scene)
   const footprints = footfalls(scene)
-  const [crew, library, bike] = await Promise.all([loadCrew(), loadTown(), loadBike()]),
-    actors = [0, 1, 2, 3].map((id) => actor(crew, scene, id))
-  const displayBike = bike.clone()
-  const port = createPort(renderer, crew, library, bike)
+  const [crew, library, bike, dream] = await Promise.all([loadCrew(), loadTown(), loadBike(), loadBike(1)]),
+    pick = party(crew, scene)
+  const bikes = [bike, dream],
+    displays = bikes.map((b) => b.clone())
+  const port = createPort(renderer, crew, library, bikes)
   const p = new T.Vector3()
   function pin(el, x, y, z) {
     p.set(x, y, z).project(camera)
@@ -89,26 +90,29 @@ export async function createView(canvas) {
     cam = new T.PerspectiveCamera(28, 1, 0.1, 26)
   art.add(sun.clone(), rim.clone(), sky.clone())
   art.children[0].castShadow = false
-  const cache = [],
-    N = 576
-  const buffer = new T.WebGLRenderTarget(N, N, { colorSpace: T.SRGBColorSpace, samples: 2 })
+  const cache = []
+  const format = { colorSpace: T.SRGBColorSpace, samples: 2 }
+  const buffer = new T.WebGLRenderTarget(576, 576, format)
+  const thumbnail = new T.WebGLRenderTarget(320, 320, format)
   function preview(id, set, turn = 0.16, full = true) {
     const a = (cache[id] ??= actor(crew, art, id))
-    a.pose({ x: 0, y: 0, z: 0, a: turn, i: 0, vx: 0, vz: 0 }, 1.52, 0.01, true, set)
+    a.pose({ x: 0, y: 0, z: 0, a: turn, i: 0, vx: 0, vz: 0 }, id === 6 ? 0.92 : 1.52, 0.01, true, set)
     a.parts.Face.rotation.set(-0.09, 0, 0.026)
     a.pivot.rotation.z = 0
     a.skin()
     a.shade.visible = a.shoe.visible = false
     cam.position.set(0, full ? 3.04 : 3.13, full ? 8.78 : 6.12)
     cam.lookAt(0, full ? 1.95 : 2.49, 0)
-    const image = snapshot()
+    const image = snapshot(full ? buffer : thumbnail)
     a.hide()
     return image
   }
   const angles = []
-  function bikePreview(i) {
+  function bikePreview(i, kind = 0) {
+    const displayBike = displays[kind]
+    i += 8 * kind
     if (angles[i]) return angles[i]
-    const a = -0.902 + (i * Math.PI) / 4
+    const a = (kind === 1 ? -Math.PI / 2 : -0.902) + (i * Math.PI) / 4
     art.add(displayBike)
     cam.position.set(Math.sin(a) * 4.51, 1.725, Math.cos(a) * 4.51)
     cam.lookAt(0, 0.617, 0)
@@ -116,12 +120,13 @@ export async function createView(canvas) {
     art.remove(displayBike)
     return (angles[i] = image)
   }
-  function snapshot() {
-    renderer.setRenderTarget(buffer)
+  function snapshot(target = buffer) {
+    const N = target.width
+    renderer.setRenderTarget(target)
     renderer.setClearColor(0, 0)
     renderer.render(art, cam)
     const data = new Uint8Array(N * N * 4)
-    renderer.readRenderTargetPixels(buffer, 0, 0, N, N, data)
+    renderer.readRenderTargetPixels(target, 0, 0, N, N, data)
     renderer.setRenderTarget(null)
     const img = document.createElement('canvas')
     img.width = img.height = N
@@ -132,8 +137,11 @@ export async function createView(canvas) {
     c.drawImage(img, 0, -N)
     return img.toDataURL('image/png')
   }
-  function portraits() {
-    return actors.map((a, i) => preview(i, undefined, i % 2 ? -0.21 : 0.21, false))
+  // The garage only needs the three companion portraits. Reuse the
+  // same thumbnails when the player later opens the full roster.
+  function portraits(saved = [], ids = nick.keys()) {
+    for (const i of ids) saved[i] ??= preview(i, undefined, i % 2 ? -0.21 : 0.21, false)
+    return saved
   }
   // Use a sustained sample to avoid reallocating the drawing buffer
   // while compiling a shader, switching scenes or rotating the phone.
@@ -263,10 +271,11 @@ export async function createView(canvas) {
       sea.uniforms.deck.value.set(game.w * game.radius, race ? 50 : fish ? 2.52 : game.d * game.radius)
       sea.uniforms.dockOffset.value = dockOffset
       stage.update(game, t, dockOffset)
+      const actors = pick(order)
       fs.forEach((player, i) => {
         const f = fishingSpot(player, dockOffset)
         const idAnimal = order[i],
-          m = actors[idAnimal],
+          m = actors[i],
           tag = tags[i]
         if (f.out) {
           m.hide()

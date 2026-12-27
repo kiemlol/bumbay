@@ -72,7 +72,7 @@ test('Crossings and central walking lanes stay clear with side margins', () => {
     }
   for (const [z, right] of [
     [6, 60],
-    [-32, 41],
+    [-38, 41],
     [27, 60],
   ])
     for (let x = -64; x <= right; x += 0.25) assert(!blocked(x, z, 0.35), [x, z].join())
@@ -94,7 +94,8 @@ test('Both banks, all decks, coast and fountain give real wet targets at walkabl
       assert(!decks.some((d) => Math.abs(tx - d.x) <= d.half && tz >= d.end && tz <= d.start))
     }
   t.diagnostic(count + ' shoreline and deck points at 0.5 m resolution')
-  assert(count > 9000)
+  // Two rows of buildings now occupy the old fishing strip behind them.
+  assert(count >= 7892)
   assert.equal(fishingSpot(0, 5), undefined)
   assert.equal(fishingSpot(41, 23), undefined)
   assert.equal(fishingSpot(fountain.x + 5, fountain.z).water, 'Đài Cá Voi')

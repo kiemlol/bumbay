@@ -9,7 +9,8 @@ const ctx = new Proxy(
   {},
   {
     get(_, prop) {
-      if (prop === 'createRadialGradient') return () => ({ addColorStop() {} })
+      if (prop === 'createRadialGradient' || prop === 'createLinearGradient')
+        return () => ({ addColorStop() {} })
       return () => {}
     },
   }

@@ -70,9 +70,9 @@ test('Manual input cancels auto-walk and cannot leave the waterfront', () => {
   move(p, { x: 1, z: 1 }, 20)
   assert.equal(p.destination, -1)
   for (const [x, z, dx, dz] of [
-    [0, 45, 0, 1],
-    [69, 13, 1, 0],
-    [-42, -51, 0, -1],
+    [31.5, 45, 0, 1],
+    [69, 10.73, 1, 0],
+    [-44, -57, 0, -1],
     [-35, -120, 0, -1],
   ]) {
     p.reset()
@@ -82,18 +82,18 @@ test('Manual input cancels auto-walk and cannot leave the waterfront', () => {
     assert(d <= -1.18 && d > -1.37, 'shore ' + [x, z, d])
   }
 })
-test('Bridge and fishing pier are continuous paths with side rails. The water between stays out of bounds.', () => {
+test('Bridge and fishing pier are continuous paths with side rails. The water between requires swimming.', () => {
   for (const { x, start, end } of [bridge, wharf]) {
     for (let z = start; z > end + 1; z -= 0.15) assert(!blocked(x, z))
     const z = (start + end) / 2
     for (const s of [-1, 1]) {
       const p = new Plaza()
       Object.assign(p.hero, { x, z })
-      move(p, { x: s, jump: true }, 160)
+      move(p, { x: s, sprint: true }, 160)
       assert(Math.abs(p.hero.x - x) < 2.6)
     }
   }
-  assert(blocked(0, -68))
+  assert(blocked(0, -72))
   assert(blocked(wharf.x, wharf.end))
 })
 test('Returning from the island does not activate a game en route', () => {

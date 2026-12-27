@@ -70,14 +70,16 @@ function parkingSpace(h, heading, tandem) {
 
 // Zero means one rider. A second seat refers to a specific roster slot,
 // never a second copy of the driver.
-export function mount(g, passenger = 0) {
+export function mount(g, passenger = 0, kind = 0) {
   const h = g.hero
   if (
+    (kind !== 0 && kind !== 1) ||
     !Number.isInteger(passenger) ||
     passenger < 0 ||
     passenger > g.friends.length ||
     !h.on ||
     h.tumble ||
+    g.swim ||
     g.bike ||
     g.fishing ||
     g.stowing ||
@@ -109,6 +111,7 @@ export function mount(g, passenger = 0) {
   g.camX = g.prevCamX = h.x
   g.camZ = g.prevCamZ = h.z
   g.bike = {
+    kind,
     passenger,
     speed: 0,
     roll: 0,
@@ -240,10 +243,10 @@ export function drive(g, input, dt) {
   const brake = !!input.hit || (reverse && b.speed > 0) || (throttle > 0 && b.speed < 0)
   const target = brake ? 0 : reverse ? -5.4 * lever : throttle * (input.sprint || input.dash ? 21 : 16)
   const before = b.speed
-  const velocity = approach(before, target, dt * (brake ? 32 : target ? 11.5 : 8.7))
+  const velocity = approach(before, target, dt * (brake ? 32 : target ? (b.kind === 1 ? 10.5 : 11.5) : 8.7))
   const bar = -(input.x || 0)
   const damp = 1 - Math.exp(-dt * 11)
-  b.steer += (bar * 0.36 - b.steer) * damp
+  b.steer += (bar * (b.kind === 1 ? 0.385 : 0.36) - b.steer) * damp
   const turn = b.steer * (velocity < -0.01 ? -1 : 1) * (4.2 + Math.min(1, abs(velocity) / 10))
   const heading = angle(h.a + turn * dt)
   const step = velocity * dt

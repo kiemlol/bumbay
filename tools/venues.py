@@ -13,14 +13,14 @@ import {createView} from '/src/view.js'
 import {Match,dt} from '/src/rules.js'
 import {initPhysics, PhysicsWorld} from '/src/physics.js'
 import {clothes} from '/src/wardrobe.js'
-const ids=[3,0,1,2]
+const ids=[9,6,4,5]
 const canvas=document.querySelector('#world')
-const tags=ids.map(i=>document.querySelector('#player'+i))
+const tags=ids.map((_,i)=>document.querySelector('#player'+i))
 await initPhysics()
 let phys = new PhysicsWorld()
 const view=await createView(canvas)
 let game=null
-for(let i=0;i<4;i++) clothes[i]={wear:[i+1,i+1,i+1,i+1],colors:[1,0,2,6]}
+for(let i=0;i<4;i++) clothes[ids[i]]={wear:[i===1?5:i+1,i===1?5:i+1,i+1,i+1],colors:[1,0,2,6]}
 window.visit=(k)=>{
  if(!game || k!==game.indexRequested){
   view.reset()

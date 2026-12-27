@@ -1,10 +1,19 @@
+import { jetTee, jetCap, jetSleeve } from './jet.js'
 import { bindGarment } from './binding.js'
 import * as T from 'three'
 import { box, oval, ring, batch, cyl, tube, group, white, blue, navy, sun, red } from './art.js'
 import { bar, bead, disc, brass, crest, ink } from './craft.js'
 export const catalog = [
-  { name: 'Mũ', icon: 'crown', items: ['Để trống', 'Lưỡi trai', 'Mũ rơm', 'Vương miện', 'Mũ len'] },
-  { name: 'Áo', icon: 'shirt', items: ['Để trống', 'Đồng phục', 'Áo lễ hội', 'Thủy thủ', 'Áo len'] },
+  {
+    name: 'Mũ',
+    icon: 'crown',
+    items: ['Để trống', 'Lưỡi trai', 'Mũ rơm', 'Vương miện', 'Mũ len', 'Jet Jet'],
+  },
+  {
+    name: 'Áo',
+    icon: 'shirt',
+    items: ['Để trống', 'Đồng phục', 'Áo lễ hội', 'Thủy thủ', 'Áo len', 'Jet Jet'],
+  },
   { name: 'Khăn', icon: 'ribbon', items: ['Để trống', 'Hoa anh đào', 'Khăn sọc', 'Nơ bướm', 'Khăn chuông'] },
   { name: 'Kính', icon: 'glasses', items: ['Để trống', 'Gọng tròn', 'Kính mát', 'Mắt mèo', 'Phi công'] },
 ]
@@ -19,10 +28,10 @@ export const swatches = [
   '#ffedcf',
 ]
 export const emptySet = () => ({ wear: [0, 0, 0, 0], colors: [1, 0, 2, 6] })
-export const clothes = Array.from({ length: 4 }, emptySet)
+export const clothes = Array.from({ length: 10 }, emptySet)
 try {
   const saved = JSON.parse(localStorage.getItem('BumpBay.Costumes'))
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < clothes.length; i++) {
     const item = saved?.[i]
     if (catalog.every((g, j) => g.items[item?.wear?.[j]] && swatches[item?.colors?.[j]])) clothes[i] = item
   }
@@ -363,8 +372,15 @@ export function outfitter(parts, id) {
     group(parts.Face),
   ]
   const arms = [-1, 1].map((s) => {
-    const geo = parts['Arm' + s].children.find((m) => m.isMesh).geometry
-    return { geo, base: geo.attributes.color.clone(), rest: geo.attributes.position.clone() }
+    const armMesh = parts['Arm' + s].children.find((m) => m.isMesh)
+    const geo = armMesh.geometry
+    return {
+      geo,
+      armMesh,
+      cloth: armMesh.material,
+      base: geo.attributes.color.clone(),
+      rest: geo.attributes.position.clone(),
+    }
   })
   return (set = clothes[id]) => {
     if (set === last) return set.wear[0]
@@ -378,12 +394,16 @@ export function outfitter(parts, id) {
       slot.traverse((n) => n.geometry?.dispose())
       slot.clear()
       if (style) {
-        ;[hat, sweater, scarf, glasses][j](slot, style, color, id)
-        batch(slot)
+        if (style === 5 && j <= 1) (j === 0 ? jetCap : jetTee)(slot)
+        else {
+          ;[hat, sweater, scarf, glasses][j](slot, style, color, id)
+          batch(slot)
+        }
         if (j === 1 || j === 2) bindGarment(slot, parts)
       }
       if (j === 1)
-        for (let { geo, base, rest } of arms) {
+        for (const { geo, armMesh, cloth, base, rest } of arms) {
+          armMesh.material = style === 5 ? jetSleeve(cloth) : cloth
           const a = geo.attributes.color,
             b = rest,
             tint = new T.Color(color)
@@ -395,6 +415,10 @@ export function outfitter(parts, id) {
               const y = -b.getY(k)
               if (y < (style === 4 ? 0.793 : 0.445)) {
                 nap?.setW(k, 0.065)
+                if (style === 5) {
+                  a.setXYZ(k, 0.015, 0.016, 0.022)
+                  continue
+                }
                 const stripe = y > (style === 4 ? 0.69 : 0.34)
                 a.setXYZ(k, stripe ? 1 : tint.r, stripe ? 0.87 : tint.g, stripe ? 0.72 : tint.b)
               }

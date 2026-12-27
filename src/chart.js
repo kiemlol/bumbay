@@ -1,11 +1,20 @@
+import { swimArea } from './swim.js'
 import { coast, sites, decks, pads, ride, wheel, river } from './town.js'
 import { modes } from './rules.js'
 // Render the same surveyed plan that is laid over the terrain. Only the
 // icons, ferry and position pin need updating when the chart opens.
 let chart
+// The old land survey covers 192 m. Pad it to include the entire swim
+// area, and use this projection for touch navigation as well.
+const extent = 224,
+  left = -112,
+  top = -162
+export function chartPoint(u, v) {
+  return [u * extent + left, v * extent + top]
+}
 export function drawChart(canvas, plan, hero) {
   const n = 768
-  canvas.width = canvas.height = n
+  canvas.width = canvas.height = extent * 4
   const c = canvas.getContext('2d')
   if (!chart) {
     c.drawImage(plan, 0, 0, n, n)
@@ -76,7 +85,25 @@ export function drawChart(canvas, plan, hero) {
     }
     c.restore()
     chart = c.getImageData(0, 0, n, n)
-  } else c.putImageData(chart, 0, 0)
+  }
+  const x0 = (-96 - left) * 4,
+    y0 = (-133 - top) * 4
+  c.fillStyle = '#25a8c7'
+  c.fillRect(0, 0, canvas.width, canvas.height)
+  c.putImageData(chart, x0, y0)
+  c.save()
+  c.translate(x0, y0)
+  c.save()
+  c.strokeStyle = '#fff7de'
+  c.lineWidth = 4
+  c.setLineDash([13, 10])
+  c.strokeRect(
+    4 * (96 + swimArea.west),
+    4 * (133 + swimArea.north),
+    4 * (swimArea.east - swimArea.west),
+    4 * (swimArea.south - swimArea.north)
+  )
+  c.restore()
   c.save()
   c.textAlign = 'center'
   c.fillStyle = 'white'
@@ -84,6 +111,9 @@ export function drawChart(canvas, plan, hero) {
   c.shadowColor = '#13536d'
   c.shadowBlur = 4
   c.shadowOffsetY = 3
+  c.font = '1000 29px Nunito'
+  c.fillText('Giới hạn vùng bơi', 373, -39)
+  c.font = '1000 35px Nunito'
   c.fillText('Đảo Dã Ngoại', 529, 113)
   c.fillText('Bến tàu', 571, 229)
   c.fillText('Sông Ngân', 347, (133 + river.z) * 4 + 11)
@@ -111,6 +141,7 @@ export function drawChart(canvas, plan, hero) {
   c.strokeStyle = '#fff'
   c.lineWidth = 6
   c.stroke()
+  c.restore()
 }
 export function directory(icon) {
   return modes

@@ -1,3 +1,4 @@
+import { waterEntry, launch, returnToLand } from './swim.js'
 import { mount, setBikeView, bikeView, lookAroundBike, speedKmh } from './scooter.js'
 import '@fontsource/nunito/1000.css'
 import '@fontsource/nunito/800.css'
@@ -6,7 +7,7 @@ import '@fontsource/baloo-2/800.css'
 import './style.css'
 import './plaza.css'
 import { clothes, emptySet, applySet, catalog, swatches } from './wardrobe.js'
-import { drawChart, directory } from './chart.js'
+import { drawChart, directory, chartPoint } from './chart.js'
 import { district } from './town.js'
 import { Plaza, pads, places } from './plaza.js'
 import {
@@ -166,7 +167,12 @@ try {
     audio = st.audio
     level = st.level
     style.legs = st.legs === 1 ? 1 : 0
-    order = st.order
+    if (
+      st.order?.length === 4 &&
+      new Set(st.order).size === 4 &&
+      st.order.every((i) => Number.isInteger(i) && nick[i])
+    )
+      order = st.order
     players = touch ? 1 : st.players
   }
 } catch {}
@@ -244,7 +250,7 @@ function gallery() {
       'Thị trấn Vịnh Bông',
       '<div class="townMap"><div><canvas id="bayMap" aria-label="Chạm trên bản đồ để đi đến đó"></canvas></div>' +
         '<div><p>Chấm xanh · ' +
-        district(h.x, h.z) +
+        (plaza.swim ? 'Vùng bơi' : district(h.x, h.z)) +
         '</p><div class="choices games">' +
         directory(icon) +
         '</div>' +
@@ -260,10 +266,7 @@ function gallery() {
     $('bayMap').onclick = (e) => {
       const rect = e.currentTarget.getBoundingClientRect()
       close()
-      plaza.walkTo(
-        ((e.clientX - rect.left) * 192) / rect.width - 96,
-        ((e.clientY - rect.top) * 192) / rect.height - 133
-      )
+      plaza.walkTo(...chartPoint((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height))
     }
     $('overlook').onclick = () => overview(true)
     $('toFestival').onclick = festival
@@ -351,17 +354,19 @@ function travel(i) {
 }
 let lastSerial = 0,
   lastBeat = -1
+let vehicleChoice = 1
 function garage() {
-  if (plaza.door || plaza.bike) return
-  portraits ??= view.portraits()
+  if (plaza.swim || plaza.door || plaza.bike) return
+  portraits = view.portraits(portraits ?? [], order.slice(1))
   let angle = 0
   modal(
     'garage',
-    'SH 150i',
+    'Nhà xe',
     `
+    ${options('vehicle', ['SH 150i', 'Dream II'], vehicleChoice)}
     <div class="turntable">
       <button class="circle" id="bikeLeft" aria-label="Xoay xe sang trái">${icon('chevron-left')}</button>
-      <img id="bikePreview" alt="SH trắng ngọc trai" src="${view.bikePreview(0)}">
+      <img id="bikePreview" alt="Xem xe" src="${view.bikePreview(0, vehicleChoice)}">
       <button class="circle" id="bikeRight" aria-label="Xoay xe sang phải">${icon('chevron-right')}</button>
     </div>
     <h3>${nick[order[0]]} lái xe · Ai ngồi sau?</h3>
@@ -386,14 +391,23 @@ function garage() {
   )
   const turn = (d) => {
     angle = (angle + d + 8) % 8
-    $('bikePreview').src = view.bikePreview(angle)
+    $('bikePreview').src = view.bikePreview(angle, vehicleChoice)
   }
+  bindOptions('vehicle', (kind) => {
+    vehicleChoice = kind
+    document
+      .querySelectorAll('[data-opt="vehicle"]')
+      .forEach((b) => b.classList.toggle('selected', +b.dataset.i === kind))
+    $('bikePreview').alt = kind ? 'Dream II đỏ mận' : 'SH trắng ngọc trai'
+    angle = 0
+    turn(0)
+  })
   $('bikeLeft').onclick = () => turn(-1)
   $('bikeRight').onclick = () => turn(1)
   document.querySelectorAll('[data-seat]').forEach(
     (el) =>
       (el.onclick = () => {
-        if (!mount(plaza, +el.dataset.seat)) {
+        if (!mount(plaza, +el.dataset.seat, vehicleChoice)) {
           title($('tripGuide'), 'Hãy đứng trên đường trống và kết thúc hoạt động hiện tại trước khi gọi xe.')
           return
         }
@@ -425,6 +439,40 @@ $('scooter').onclick = garage
 $('bikeView').onclick = nextView
 $('getOff').onclick = getOff
 function festivities() {
+  const swim = plaza.swim
+  const canSwim =
+    plaza.bank?.depth < 0 &&
+    plaza.active < 0 &&
+    !plaza.door &&
+    !plaza.stowing &&
+    !plaza.fishing &&
+    !plaza.bike &&
+    !plaza.exitTime &&
+    plaza.hero.on &&
+    !plaza.route.length &&
+    !plaza.overview &&
+    !plaza.hero.tumble &&
+    !plaza.hero.punch &&
+    !!waterEntry(plaza.hero, plaza.bank)
+  $('wade').hidden =
+    (!canSwim && !swim) || (!!swim && (swim.state === 'enter' || swim.state === 'exit' || plaza.overview))
+  const wasSwimming = document.body.classList.contains('swimming')
+  if (wasSwimming !== !!swim) {
+    document.body.classList.toggle('swimming', !!swim)
+    const action = swim ? 'Bứt tốc' : 'Nhảy'
+    $('up').querySelector('span').textContent = action
+    $('up').setAttribute('aria-label', action)
+  }
+  $('scooter').disabled = !!swim
+  if (swim) {
+    $('action').hidden = $('strike').hidden = $('castLine').hidden = $('guideHint').hidden = true
+    title($('wade'), swim.home ? 'Dừng lại' : 'Lên bờ')
+    const msg = swim.edge ? 'Đã tới ranh giới vùng bơi' : swim.home ? 'Đang bơi về bờ…' : ''
+    $('moment').hidden = !msg || plaza.overview
+    if (msg) title($('moment'), msg)
+    return
+  }
+  if (canSwim) title($('wade'), 'Xuống nước')
   if (plaza.bike) {
     const b = plaza.bike
     $('guideHint').hidden = $('action').hidden = $('moment').hidden = $('castLine').hidden = true
@@ -514,7 +562,7 @@ function festivities() {
       return
     }
     if (p.id === 'resort') {
-      plaza.walkTo(-53, -52)
+      plaza.walkTo(-44, -59)
       return
     }
     lastSerial = plaza.serial
@@ -580,7 +628,7 @@ function wardrobe() {
         item.items
           .map((name, i) => '<button data-wear="' + i + '" class="pick">' + name + '</button>')
           .join('') +
-        '</div><div id="paints">' +
+        '</div><div id="paints"><span>Jet Jet · Màu nguyên bản</span>' +
         swatches
           .map(
             (color, i) =>
@@ -635,13 +683,14 @@ function wardrobe() {
     }
     $('saveOutfit').onclick = () => {
       applySet(id, draft)
-      portraits = null
+      if (portraits) portraits[id] = null
       plazaDirty = true
       close()
     }
     paint()
   }
   function paint() {
+    $('paints').classList.toggle('printed', draft.wear[category] === 5)
     document
       .querySelectorAll('[data-wear]')
       .forEach((b) => b.classList.toggle('selected', +b.dataset.wear === draft.wear[category]))
@@ -656,7 +705,7 @@ function wardrobe() {
 }
 
 function roster() {
-  portraits ??= view.portraits()
+  portraits = view.portraits(portraits ?? [])
   modal(
     'roster',
     'Chọn thú',
@@ -674,7 +723,9 @@ function roster() {
             portraits[i] +
             '" alt="">' +
             s +
-            (players === 2 && order.indexOf(i) < 2 ? ' · P' + (order.indexOf(i) + 1) : '') +
+            (players === 2 && order.includes(i) && order.indexOf(i) < 2
+              ? ' · P' + (order.indexOf(i) + 1)
+              : '') +
             '</button>'
         )
         .join('') +
@@ -687,7 +738,7 @@ function roster() {
       (b.onclick = () => {
         const id = +b.dataset.pet,
           idx = order.indexOf(id)
-        order[idx] = order[playerPick]
+        if (idx >= 0) order[idx] = order[playerPick]
         order[playerPick] = id
         save()
         roster()
@@ -810,11 +861,12 @@ function help() {
       `
    <strong>Đứng trước cửa 2 giây để vào sân chơi.</strong>
    <p>Chạm cửa hoặc chọn một trong chín trò trên Bản đồ để tự chạy tới. Kéo trên khoảng trống để xoay và nâng góc nhìn.</p>
-   <p>Đến sát mặt nước, bấm Câu cá rồi chờ cá cắn mới bấm Giật! Trên bàn phím, nhấn C để thả và giật cần. Trong Cài đặt, bạn có thể chọn mùa và ánh sáng.</p>
+   <p>Bấm Xuống nước ở bờ sông hoặc biển, dùng cần di chuyển để bơi, bấm Lên bờ để tìm lối lên gần nhất. Đường nét đứt trên bản đồ là giới hạn bơi.</p><p>Đến sát mặt nước, bấm Câu cá rồi chờ cá cắn mới bấm Giật! Trên bàn phím, nhấn C để thả và giật cần. Trong Cài đặt, bạn có thể chọn mùa và ánh sáng.</p>
    <div class="keys">
     <div><span>Di chuyển</span><kbd>WASD</kbd><kbd>↑ ← ↓ →</kbd></div>
     <div><span>Xoay góc nhìn</span><kbd>Kéo màn hình</kbd><kbd>R · Đặt lại</kbd></div>
-    <div><span>Gọi xe SH hoặc đổi góc nhìn khi lái</span><kbd>V</kbd></div>
+    <div><span>Xuống nước hoặc bơi về bờ</span><kbd>B</kbd></div>
+    <div><span>Gọi xe máy hoặc đổi góc nhìn khi lái</span><kbd>V</kbd></div>
     <div><span>Đấm liên tiếp</span><kbd>F / J</kbd></div>
     <div><span>Nhảy</span><kbd>Space</kbd></div>
     <div><span>Chạy nhanh</span><kbd>Kéo sát viền cần</kbd><kbd>Shift</kbd></div>
@@ -936,6 +988,8 @@ function portUI(visible) {
   inPlaza = visible
   document.body.classList.toggle('plaza', visible)
   $('arena').hidden = visible || playing
+  $('wade').hidden = true
+  document.body.classList.remove('swimming')
   $('scooter').hidden = !visible
   $('trip').hidden = true
   document.body.classList.remove('driving')
@@ -1108,6 +1162,14 @@ $('portalLabels').innerHTML = modes
 $('festival').onclick = festival
 $('wardrobe').onclick = wardrobe
 $('action').onclick = () => (plaza.fishing ? plaza.stop() : plaza.use())
+$('wade').onclick = () => {
+  if (plaza.swim?.home) {
+    plaza.swim.path = plaza.swim.home = plaza.swim.queued = null
+    return
+  }
+  if (plaza.swim) returnToLand(plaza)
+  else launch(plaza)
+}
 $('castLine').onclick = () => plaza.cast()
 $('portalLabels').insertAdjacentHTML(
   'beforeend',
@@ -1221,6 +1283,10 @@ initControls(
       if (key === 'KeyR') {
         if (plaza.fishing || plaza.stowing) (plaza.fishing || plaza.stowing).manual = true
         plaza.orbit = plaza.pitchGoal = plaza.seatView = 0
+        return true
+      }
+      if (key === 'KeyB') {
+        if (!$('wade').hidden) $('wade').click()
         return true
       }
       if (key === 'KeyC') {

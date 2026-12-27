@@ -4,18 +4,60 @@ import { contactSkin } from './support.js'
 import { bindRig, flexSurface } from './binding.js'
 import { fitCoat } from './coat.js'
 import * as T from 'three'
+import { gunzipSync } from 'three/addons/libs/fflate.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { animate, lift } from './motion.js'
 import { plush, bindFibres } from './plush.js'
-import { outfitter } from './wardrobe.js'
+import { outfitter, clothes } from './wardrobe.js'
 import { group, shadow } from './art.js'
-export const names = ['Corgi', 'Mochi', 'Panda', 'Chirp']
-export const nick = ['Bơ', 'Mây', 'Mè', 'Bắp']
+export const names = [
+  'Corgi',
+  'Mochi',
+  'Panda',
+  'Chirp',
+  'Calico',
+  'Tiger',
+  'Firefox',
+  'Koala',
+  'Fawn',
+  'Elephant',
+]
+export const nick = ['Bơ', 'Mây', 'Mè', 'Bắp', 'Mướp', 'Vằn', 'Quế', 'Khói', 'Hạt Dẻ', 'Đậu']
 export const style = { legs: 0 }
 export const plazaSize = (companion) => (companion ? 0.94 : 1.118)
 const bill = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.59 })
 const eyes = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.31 })
-export const loadCrew = async () => (await new GLTFLoader().loadAsync('./crew.glb?v=kinetic7')).scene
+export async function friends(bytes) {
+  const raw = bytes[0] === 31 ? gunzipSync(bytes) : bytes
+  return (
+    await new GLTFLoader().parseAsync(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), '')
+  ).scene
+}
+export async function loadCrew() {
+  const [crew, added] = await Promise.all([
+    new GLTFLoader().loadAsync('./crew.glb?v=kinetic7'),
+    fetch('./friends.bin?v=jet1')
+      .then((r) => r.arrayBuffer())
+      .then((b) => friends(new Uint8Array(b))),
+  ])
+  crew.scene.add(added)
+  return crew.scene
+}
+// Keep a four-slot party. Only allocate the skinned meshes for animals
+// actually selected in this scene. Never leave a former player on screen.
+export function party(crew, scene) {
+  const cache = new Map()
+  let active = []
+  return (order) => {
+    if (active.every((m, i) => m.id === order[i]) && active.length === order.length) return active
+    for (const a of active) if (!order.includes(a.id)) a.hide()
+    active = order.map((id) => {
+      if (!cache.has(id)) cache.set(id, actor(crew, scene, id))
+      return cache.get(id)
+    })
+    return active
+  }
+}
 // Pose a single, unbroken surface per arm. Blend the forearm rotation at the
 // elbow and preserve the circular cross-section when the joint bends.
 function flex(parts, s) {
@@ -63,7 +105,7 @@ export function actor(crew, scene, id) {
         name.startsWith('Eyes') || name.startsWith('Lids') ? eyes : name.startsWith('Bill') ? bill : plush
       if (m.material === plush) bindFibres(m.geometry)
       m.castShadow = true
-    } else parts[m.name.replace(/00[123]$/, '')] = m
+    } else parts[m.name.replace(/00[1-9]$/, '')] = m
   })
   look.add(model)
   const surface = bindRig(model, parts)
@@ -137,6 +179,12 @@ export function actor(crew, scene, id) {
       }
       animate(this, f, t, dt, yaw, lean, lobby)
       if (f.physical?.id === id) f.physical.pose(this)
+      // Let long tails hang lower with the back print, preserving the
+      // rig's normal lateral motion and sway.
+      if (id >= 4 && id <= 6 && (set || clothes[id]).wear[1] === 5) {
+        parts.Tail.rotation.x -= id === 6 ? 0.77 : 0.69
+        parts.Tail.rotation.y += 0.26
+      }
       for (let sh of [shoe, shade]) {
         sh.visible = y > -0.15 && (sh === shade || f.on !== false)
         sh.position.set(root.position.x, sh === shoe ? 0.015 : 0.013, root.position.z)

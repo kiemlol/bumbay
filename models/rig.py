@@ -14,8 +14,11 @@ from mathutils import Vector, Matrix
 folder = Path(__file__).resolve().parent
 pilot = os.environ.get("BAP_ONLY") == "1"
 species = ["Chirp"] if pilot else ["Chirp", "Mochi", "Panda", "Corgi"]
-original = folder / "rest.glb"
-bpy.ops.wm.open_mainfile(filepath=str(folder / "Crew.blend"))
+extra = os.environ.get("BAY_FRIENDS")=="1"
+if extra:
+    species = ["Calico","Tiger","Firefox","Koala","Fawn","Elephant"]
+original = folder / ("FriendsRest.glb" if extra else "rest.glb")
+bpy.ops.wm.open_mainfile(filepath=str(folder / ("FriendsRest.blend" if extra else "Crew.blend")))
 bpy.context.preferences.filepaths.save_version = 0
 scene = bpy.context.scene
 scene.render.fps = 30
@@ -449,7 +452,7 @@ def build(root):
 
 
 tables = {}
-for who in ["Corgi", "Mochi", "Panda", "Chirp"]:
+for who in (species if extra else ["Corgi", "Mochi", "Panda", "Chirp"]):
     o = bpy.data.objects[who]
     if who in species:
         tables[who] = build(o)
@@ -463,7 +466,7 @@ for o in scene.objects:
     ):
         o.hide_set(True)
         o.hide_render = True
-bpy.ops.wm.save_as_mainfile(filepath=str(folder / "BayRig.blend"), compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(folder / ("Friends.blend" if extra else "BayRig.blend")), compress=True)
 # The interchange GLB shows the standard leg and open eyes. The editable
 # .blend retains both skins and eyelids, as does the compact web GLB.
 for o in scene.objects:
@@ -471,7 +474,7 @@ for o in scene.objects:
         for track in o.animation_data.nla_tracks:
             track.mute = False
 bpy.ops.export_scene.gltf(
-    filepath=str(folder / "BayRig.glb"),
+    filepath=str(folder / ("Friends.glb" if extra else "BayRig.glb")),
     export_format="GLB",
     export_skins=True,
     export_animations=True,
@@ -562,5 +565,9 @@ packed = (
     + struct.pack("<I4s", len(data), b"BIN\0")
     + data
 )
-(folder.parent / "public" / "crew.glb").write_bytes(packed)
+if extra:
+    import gzip
+    (folder.parent / "public" / "friends.bin").write_bytes(gzip.compress(packed,mtime=0))
+else:
+    (folder.parent / "public" / "crew.glb").write_bytes(packed)
 print("RIG OK", list(tables), len(packed))

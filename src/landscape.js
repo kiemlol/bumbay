@@ -1,3 +1,4 @@
+import { wavePool } from './paddling.js'
 import * as T from 'three'
 import { coast, sites, seaLevel, river, banks } from './town.js'
 import { group, batch, oval } from './art.js'
@@ -111,7 +112,7 @@ export function streetPlan(n = 2048) {
       random() > 0.5 ? '#528c4114' : '#ffffdd16'
     )
   // The town has continuous square pavers. The island keeps its garden paths.
-  path(0, -4, 189, 125, 0, '#c8cbd1')
+  path(0, -7, 189, 131, 0, '#c8cbd1')
   path(-35, -96, 5.7, 21, 2.3, '#f7ddbb')
   path(-34, -103, 25, 5, 2.1, '#f7ddbb')
   for (const b of banks)
@@ -393,9 +394,11 @@ function atmosphere(scene, uniforms) {
   }
 }
 export function bay(scene, renderer, u) {
+  const wake = wavePool(scene)
   const uniforms = {
     ...u,
     t: { value: 0 },
+    ...wake.uniforms,
     swell: { value: noiseMap() },
     mirror: { value: new T.Matrix4() },
     reflection: { value: null },
@@ -423,18 +426,23 @@ export function bay(scene, renderer, u) {
       depthWrite: false,
       vertexShader: `
       attribute float shore;uniform float t;uniform mat4 mirror;
+      uniform vec4 patchInfo;uniform sampler2D wakes;
       varying vec4 projected,sea;
       void main(){
         vec3 v=position;
         float wave=sin(t*1.56+v.x*.65+v.z*.78)*.062+sin(v.z*1.31-v.x*.47-t*1.115)*.067;
         v.y=${seaLevel}+wave+.092*sin(shore*1.51+t*1.61)*exp(-abs(shore)*.114);
+        vec2 uvWave=(v.xz-patchInfo.xy)*patchInfo.w;
+        if(patchInfo.z>0. && max(abs(uvWave.x),abs(uvWave.y))<.46){
+          v.y+=patchInfo.z*(texture2D(wakes,uvWave+.5).r-.502)*.5;
+        }
         sea=vec4(v,shore);projected=mirror*vec4(v,1.);
         gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);
       }`,
       fragmentShader:
         lightGL +
         `
-      uniform sampler2D reflection;
+      uniform sampler2D reflection,wakes;uniform vec4 patchInfo;
       uniform float reflected;
       varying vec4 sea,projected;
       void main(){
@@ -442,6 +450,13 @@ export function bay(scene, renderer, u) {
         vec4 a=texture2D(swell,p*vec2(.025,.057)+t*vec2(.009,-.007));
         vec4 b=texture2D(swell,p*vec2(.039,.072)-t*vec2(.003,.012)+a.r*.035);
         vec2 bump=(a.gb+b.ra-1.)*.185;
+        vec2 waveUV=(p-patchInfo.xy)*patchInfo.w;
+        float froth=0.;
+        if(patchInfo.z>0. && max(abs(waveUV.x),abs(waveUV.y))<.47){
+          vec4 w=texture2D(wakes,waveUV+.5);
+          bump+=(w.gb-.502)*patchInfo.z*1.74;
+          froth=patchInfo.z*(smoothstep(.11,.98,w.a*(.26+1.12*b.g))+.5*smoothstep(.098,.32,w.r-.502));
+        }
         vec3 n=normalize(vec3(bump.x,1.,bump.y));
         vec3 view=normalize(cameraPosition-sea.xyz);
         float fresnel=.105+.84*pow(1.-max(0.,dot(n,view)),3.);
@@ -460,10 +475,13 @@ export function bay(scene, renderer, u) {
         float crest=sin(d*3.4+t*1.75+2.*a.b)*.5+.5;
         float foam=(1.-smoothstep(.04,.46,abs(d-.16-.38*sin(t*1.82+a.g*4.))))+
                     (1.-smoothstep(.48,3.8,d))*smoothstep(.68,.89,crest)*smoothstep(.32,.8,b.g+a.a*.45);
-        color=mix(color,vec3(.91,1.,.936),clamp(foam+smoothstep(1.62,1.83,b.b+a.b),0.,.93));
+        color=mix(color,vec3(.91,1.,.936),clamp(foam+.84*froth+smoothstep(1.62,1.83,b.b+a.b),0.,.93));
         color*=mix(vec3(.16,.218,.409),vec3(1.),daylight);
         color=mix(color,haze,smoothstep(31.,60.,length(cameraPosition.xz-sea.xz))*(1.-smoothstep(40.,85.,cameraPosition.y)));
-        gl_FragColor=vec4(color,mix(.42,.985,smoothstep(-.5,4.,d))+.31*foam);
+        // Peripheral translucency keeps the submerged kick readable, with
+        // opaque crests at the hands and stern.
+        float clearWater=patchInfo.z*(1.-smoothstep(.05,.19,length(waveUV)));
+        gl_FragColor=vec4(color,mix(.42,.985,smoothstep(-.5,4.,d))+.31*foam+.36*froth-.32*clearWater);
         #include <colorspace_fragment>
       }`,
     })
@@ -479,8 +497,9 @@ export function bay(scene, renderer, u) {
     prev = new T.Vector3(1000, 0, 0)
   let last = -2
   uniforms.reflection.value = target.texture
-  return (t, camera) => {
-    uniforms.t.value = t
+  return (t, camera, plaza) => {
+    wake.update(t, plaza)
+    uniforms.t.value = plaza.time
     birds(t, camera)
     const p = camera.position
     const skip = p.y > 75 || (coast(p.x, p.z) < -28 && p.y < 15)

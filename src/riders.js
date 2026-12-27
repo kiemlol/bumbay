@@ -14,9 +14,9 @@ const frontSeat = new V().copy(riderSeat)
 const backSeat = new V().copy(pillionSeat)
 const steeringAxis = new V(0, 1, -0.344).normalize()
 
-export async function loadBike() {
-  const response = await fetch('./sh.bin?v=10-ride')
-  if (!response.ok) throw Error('SH ' + response.status)
+export async function loadBike(kind = 0) {
+  const response = await fetch(kind === 1 ? './dream.bin?v=dream1' : './sh.bin?v=10-ride')
+  if (!response.ok) throw Error('Xe máy ' + response.status)
   const bytes = new Uint8Array(await response.arrayBuffer())
   return parseBike(bytes)
 }
@@ -169,7 +169,23 @@ function speedometer(steering) {
   }
 }
 
-export function scooter(scene, chassis) {
+function needleGauge(steering) {
+  // Needle and dial share the same inclined plane on the handlebar.
+  const base = new T.Group()
+  base.position.set(0, 1.104, 0.265).sub(steering.position)
+  base.rotation.set(-0.795, Math.PI, 0, 'YXZ')
+  const needle = new T.Mesh(
+    new T.BoxGeometry(0.0037, 0.05, 0.0031),
+    new T.MeshBasicMaterial({ color: 0xff482e })
+  )
+  needle.position.y = 0.023
+  base.add(needle)
+  steering.add(base)
+  return (bike) => {
+    base.rotation.z = 1.21 - 2.42 * Math.min(1, speedKmh(bike) / 100)
+  }
+}
+export function scooter(scene, chassis, kind = 0) {
   scene.add(chassis)
   chassis.visible = false
   chassis.scale.setScalar(bikeScale)
@@ -188,17 +204,17 @@ export function scooter(scene, chassis) {
     if (m.name === 'Chrome') m.roughness = 0.24
   })
   const beam = new T.SpotLight(0xffefcf, 0, 16, 0.54, 0.65, 1.52)
-  beam.position.set(0, 0.746, 0.812)
+  beam.position.set(0, kind ? 1.053 : 0.746, kind ? 0.61 : 0.812)
   beam.target.position.set(0, 0, 2.54)
   chassis.add(beam, beam.target)
   const shade = shadow(scene, 1.2 * bikeScale, 2.61 * bikeScale, 0.59)
-  const display = speedometer(steering)
+  const display = kind === 1 ? needleGauge(steering) : speedometer(steering)
   const waist = [new V(), new V()]
   return {
     place(plaza, night = 0) {
       const { bike, hero } = plaza
-      shade.visible = chassis.visible = !!bike
-      if (!bike) return
+      shade.visible = chassis.visible = !!bike && (bike.kind ?? 0) === kind
+      if (!chassis.visible) return
       const { x, z, a } = hero
       const { height, tilt } = wheelPlane(x, z, a)
       chassis.position.set(x, height + 0.014, z)

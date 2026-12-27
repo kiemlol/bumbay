@@ -1,65 +1,77 @@
-# Thị trấn Vịnh Bông · Bản thử nghiệm V10
+# Thị trấn Vịnh Bông · Giáng sinh bên Sông Ngân
+
+[Chơi thử riêng tư](https://bump-bay-winter.j2mc-3675.chatgpt.site) · [Bản đồ](map-tall.jpg) · [Dọc](square-tall.jpg) · [Ngang](wide.jpg) · [Ban đêm](night.jpg)
 
 ![Toàn cảnh thị trấn trong game](overview.jpg)
 
-## Một vòng thị trấn
+## Dạo phố
 
-| Khu vực | Thử trong game |
+Ở quảng trường, kéo ngang trên khoảng trống để xoay trọn vòng, kéo dọc để thay đổi độ cao. Trên bàn phím, nhấn **R** để về hướng mặc định. Hướng tiến của cần ảo và các phím di chuyển đi theo góc nhìn. Kéo sát viền cần để chạy nhanh.
+
+Cây và nhà vẫn ở nguyên chỗ kể cả khi đứng khuất. Hai ảnh bên dưới dùng cùng tọa độ nhân vật. Chỉ góc nhìn thay đổi.
+
+| Đứng sau cây thông | Xoay đi để nhìn thấy thú |
 | --- | --- |
-| [Quảng trường Cá Voi](square.jpg) | Đi thẳng vào Sinh tồn, ghé [đài phun nước](spray.jpg), rung chuông, [lên sân khấu](show.jpg), đánh trống hoặc ngồi ghế và kéo ngang để xoay góc nhìn. |
-| [Phố Cánh Buồm](food.jpg) | Rẽ trái để thử cà phê, bánh mì, cá nướng, thời trang và kem. Phố sau có giếng ước và khách sạn. |
-| [Công viên San Hô](park.jpg) | Rẽ phải đến [sân bóng](sports.jpg), [vòng quay](wheel.jpg), đu quay hoa và [hồ cá koi](pond.jpg). |
-| [Bờ biển Sao Mai](sail.jpg) | Theo lối đi bộ qua khu nghỉ đến bến. Chọn thuyền để đi một vòng vịnh hoặc đến cuối cầu tàu để mở Câu cá. |
-| [Đảo Dã Ngoại](island.jpg) | Qua [cầu treo](bridge.jpg), mở giỏ bánh và tới hải đăng. Chọn Khám phá → Quảng trường để đi về. |
+| ![Cây ở trước máy](behindTree.jpg) | ![Xoay quanh nhân vật](clearTree.jpg) |
 
-Chạm nút tương tác hoặc nhấn E khi đứng gần điểm đến. Chạm **Rời đi**, di chuyển hoặc nhảy để dừng hoạt động. **Bản đồ** và **Khám phá** tự dẫn đường, có thể dừng giữa chừng bằng thao tác điều khiển. Một số điểm như quán ăn chỉ phát hoạt ảnh ngắn. Áo quần dùng chung Tủ đồ của V9. Lời chào ở sảnh là tương tác với các thú trong máy. Chế độ hai người vẫn dùng chung thiết bị.
+Ba cầu nối hai bờ sông. Qua cầu giữa để tới nhà Sinh tồn, rẽ trái ghé [Cà phê Mây](food.jpg), tiếp tục qua phố bánh để đi [cầu Sao Bắc](bridge.jpg) đến [Đảo Dã Ngoại](island.jpg). Ở phía đông có [sân khấu Vỏ Sò](show.jpg), [vòng quay](wheel.jpg) và [bến thuyền](sail.jpg). Đu quay hoa có sân riêng tại [công viên San Hô](park.jpg), gần [hồ cá koi](pond.jpg). Mở **Khám phá** để đi đến 19 điểm, gồm cả [ghế ven sông](bench-wide.jpg) và [đài phun](spray.jpg).
 
-## Cách chạy
+## Chín nhà trò chơi
 
-Dùng Node.js 22.12 trở lên và trình duyệt WebGL 2. Từ thư mục gốc của repo, chạy những lệnh sau.
+**M** mở bản đồ. Chạm tên trò chơi để tự đi, chạm cửa khi nhìn từ phía trước hoặc tự điều khiển. Đứng yên hai giây trong phạm vi cửa để vào. Bước ra khỏi vùng chờ, đấm hoặc nhảy sẽ ngắt đếm. Hai cánh trượt sang bên, thú [bước qua ngưỡng cửa](entry-tall.jpg) rồi tới màn hình chọn trận. Khi chọn **Về sảnh**, thú [đi ra](exit-tall.jpg) và dừng bên ngoài vùng chờ.
+
+| Số trên bản đồ | Điểm đến | Dấu hiệu nhận biết |
+| --- | --- | --- |
+| 1 | [Sinh tồn](hall-night.jpg) | Trạm cứu hộ, tháp đôi và phao |
+| 2 | [Bóng đá](sports.jpg) | Bóng và dàn đèn sân cỏ |
+| 3 | [Săn kho báu](mine.jpg) | Hầm mỏ pha lê |
+| 4 | [Vượt sóng](surf.jpg) | Mái uốn thành sóng |
+| 5 | [Chuyền bom](forge.jpg) | Quả bom và ngòi lửa |
+| 6 | [Lây nhiễm](lab.jpg) | Phòng thí nghiệm |
+| 7 | [Đua xe](car.jpg) | Lốp xe và cờ ca rô |
+| 8 | [Câu cá](port-tall.jpg) | Cá lớn trên mái, cửa quay ra bến |
+| 9 | [Giữ tiệc](cake.jpg) | Bánh kem nhiều tầng |
+
+## Câu tự do và đổi mùa
+
+Đứng gần mép nước ở [bờ sông](cast-tall.jpg), bờ biển, [trên cầu](cast-bridge-tall.jpg), bến, hồ hoặc đài phun. Chạm **Câu cá** rồi chờ tín hiệu cá cắn. Bấm **Giật!** khi nút đổi sang vàng. Bàn phím dùng **C**. Giật sớm hay để quá lâu sẽ tuột cá. Bấm **Cất cần**, đi bộ hoặc nhảy để dừng. Số cá bắt được tính trong phiên chơi sảnh, độc lập với trận Câu cá.
+
+**Cài đặt** lưu hai lựa chọn trên trình duyệt. Ánh sáng tự động khởi đầu lúc 15 giờ và chạy đủ một ngày sau tám phút thời gian chơi. Có thể chọn ngày, [chiều](sunset.jpg) hoặc đêm cố định. [Thông Giáng sinh](festive-tall.jpg) có đèn sáng dần khi nắng tắt. **Trời ấm** bỏ tuyết và thay thông trang trí bằng cây thường, giữ đường đi và kiến trúc. [Xem cùng quảng trường khi trời ấm](summer.jpg).
+
+## Chạy và kiểm tra
+
+Dùng Node.js 22.12 trở lên và trình duyệt WebGL 2.
 
 ```sh
 npm ci
+npm test
+npm run offline
 npm run dev -- --host 127.0.0.1 --port 3746 --strictPort
 ```
 
-Để tạo bản web độc lập, chạy `npm run build` và phục vụ thư mục `dist/`. Khi phục vụ dưới một đường dẫn con, dùng `npm run build -- --base=/v10/` rồi đặt toàn bộ thư mục kết quả vào đường dẫn đó. `npm run offline` đóng gói lại từ gốc thành `dist/BumpBay.html`, bao gồm cả model thú và thị trấn. Không cần Blender để chạy hoặc build web.
+`npm run build` tạo bản web trong `dist/`. Với đường dẫn con, dùng `npm run build -- --base=/v10/`. `npm run offline` đóng gói thêm `dist/BumpBay.html`, có cả model và phông chữ. Không cần Blender để chạy game.
 
-## Dữ liệu và đồ họa
-
-- `src/town.js` dùng hệ tọa độ mét, trục Z âm hướng ra biển. Vị trí công trình, vật cản, cổng trò chơi, cầu và bến tàu được dùng chung cho scene, bản đồ và va chạm. Chỉ số cổng theo thứ tự trong `src/rules.js`.
-- `src/walk.js` lưu lưới đường đi và kiểm tra đường ngắm giữa các góc rẽ. Lộ trình ưu tiên khoảng hở để nhân vật có thể nghiêng khi chạy. Trong ngõ hẹp, lộ trình dùng khoảng hở của chế độ đi bộ. `src/plaza.js` điều khiển việc đi, hủy tuyến và tương tác. `src/physics.js` dựng vật cản tĩnh cho sảnh trong Rapier.
-- `src/chart.js` vẽ bản đồ từ lớp đường và đường bờ của scene. `src/main.js` xử lý thao tác chạm, điều hướng và mở các menu có sẵn.
-- `src/port.js` giữ góc máy đi bộ V9. Camera riêng theo khoang vòng quay, thuyền, sân khấu và toàn cảnh. `src/boardwalk.js` giữ các hoạt động từ sảnh cũ.
-- `src/scenery.js` đọc gói model, chia nhóm theo loại và mức chi tiết, loại vật ngoài tầm nhìn, ẩn công trình chắn thú trước camera, cập nhật chuyển động và hiệu ứng. `src/landscape.js` tạo atlas vật liệu, mặt đường, nền cát, mặt biển, phản chiếu độ phân giải thấp, khí quyển, mây và đảo xa. Cảnh biển dùng khoảng cách đến bờ để ước tính độ sâu. Nền đi bộ và mặt cầu cùng cao độ để tránh bậc hẫng. Vườn đá và các công trình có vùng chắn riêng.
-- `src/view.js` điều chỉnh số điểm ảnh của sảnh theo thời gian khung hình trung bình. Khi chuyển vào trò chơi, bộ dựng hình dùng lại thông số V9.
-
-## Chỉnh model
-
-Mở `models/Vinh-Bong.blend` bằng Blender 4.3.2 để xem 44 model gốc, UV Surface và lớp màu Pigment. Các mẫu nằm theo hàng để xem và chỉnh riêng. Vị trí trong game do mã sắp xếp. Thư viện được dựng từ `models/town/` với `shops.py`, `landmarks.py`, `flora.py` và `pier.py` dùng chung công cụ trong `kit.py`.
-
-Chạy `npm run models:town` từ thư mục gốc để dựng lại cả thư viện Blender và `public/bay.bin`. Lệnh dùng phông Noto Sans Bold tại `/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf` cho chữ tiếng Việt. Lưu riêng các thay đổi thủ công trước khi chạy vì lệnh này ghi lại cả hai tệp từ script. `pack.py` tạo thêm một bản LOD cho mỗi mẫu, tính che khuất xung quanh đỉnh, lượng tử hóa vị trí theo milimét và nén gzip. Game tải `bay.bin` trực tiếp bằng bộ đọc trong `scenery.js`.
-
-## Kiểm tra
+Khi máy chủ phát triển đang chạy, dùng Python, Playwright và Chromium tại `/usr/bin/chromium` để thử thêm.
 
 ```sh
-npm test
-npm run offline
-```
-
-Để kiểm tra hình ảnh, chạy máy chủ phát triển như trên rồi mở một terminal mới có Python, Playwright và Chromium tại `/usr/bin/chromium`.
-
-```sh
-python tools/check-town.py /tmp/bump-town http://127.0.0.1:3746/ square wide square-tall bench-wide overview map-tall
+python tools/check-winter-input.py http://127.0.0.1:3746/
+python tools/check-town.py ../winter-shots http://127.0.0.1:3746/ square square-tall wide night behindTree clearTree entry-tall exit-tall cast-tall cast-bridge-tall
 PORT=3746 python tools/venues.py
 ```
 
-Bỏ danh sách tên cảnh để chụp tất cả vị trí của công cụ. Công cụ chụp sảnh đặt nhân vật tại từng vị trí cố định trong bản phát triển. Các bài kiểm thử di chuyển chạy độc lập với bộ ảnh này.
+## Chỉnh model và cảnh
 
-- 71 bài kiểm thử tự động đã qua. Bộ thử kiểm tra lối đi từ các điểm xuất phát đến chín cổng, di chuyển giữa 19 điểm, rời đảo qua cầu, ngõ hẹp, vị trí trả nhân vật, góc quay, thuyền, dữ liệu model và các cơ chế V9.
-- Khi quét lưới 1 m, 11.182 vị trí đi được đều tìm thấy đường đến đích được chọn cho vị trí đó. Trong đợt rà đầu, 46 vị trí cần dùng khoảng hở nhỏ hơn để thoát khỏi ngõ.
-- Đã dựng thử sảnh [dọc](square-tall.jpg), [ngang](wide.jpg), [bản đồ](map-tall.jpg) và chín minigame ở cả hai chiều bằng Chromium với SwiftShader. Không ghi nhận lỗi WebGL trong các khung hình kiểm tra.
-- Đã kiểm tra luồng cảm ứng mở toàn cảnh, chọn thú, đấm, tự đi đến ghế, đứng dậy, xoay màn hình và mặc trang phục. Ở [góc ngang gần ghế](bench-wide.jpg), nhãn vị trí ẩn khi nút tương tác hiện để giữ khoảng trống phía trên đầu nhân vật.
-- Đã mở Sinh tồn từ bản đồ trên bản build web, bắt đầu trận, di chuyển, nhảy, đấm và tạm dừng. Trình duyệt Cloud chặn đường dẫn cục bộ `file://`. Bài kiểm tra ngoại tuyến nạp nội dung HTML từ gói đã giải nén qua Playwright khi ngắt mạng.
-- Phép đo trước và sau tối ưu ở cùng khung hình 960 × 540 cho thấy số tam giác gửi tới bộ dựng hình giảm từ 956.259 xuống 650.315 tại quảng trường và từ 727.255 xuống 400.986 ở bến tàu. Các lần đo gồm lượt dựng bóng và phản chiếu nếu được bật.
-- Chưa đo FPS, giới hạn nhiệt, bộ nhớ hay độ ổn định phiên dài trên điện thoại thật. Khi nghiệm thu, nên ưu tiên chạy từ quảng trường ra bến, qua cầu, đổi chiều màn hình khi đi thuyền và quay lại từ Câu cá.
+- `models/Vinh-Bong.blend` có 57 mẫu chỉnh được, lớp màu Pigment và UV Surface. Mở bằng Blender 4.3.2. `models/town/festival.py` dựng thông tám tầng, cầu vòm có đèn treo và chín nhà. `shops.py`, `landmarks.py`, `flora.py`, `pier.py` dùng chung công cụ trong `kit.py`.
+- Chạy `npm run models:town` khi cần dựng lại từ script. Lệnh ghi lại cả tệp Blender và `public/bay.bin`. Sao lưu chỉnh sửa thủ công trước khi chạy. Chữ tiếng Việt cần phông Noto Sans Bold tại `/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf`.
+- `pack.py` giữ 17 mẫu cũ trong thư viện Blender. Gói web chứa 40 mẫu đang dùng và phiên bản nhẹ cho chế độ toàn cảnh. Thuộc tính `fixture` đánh dấu bóng đèn, cửa kính và bảng hiệu trước khi tính bóng tiếp xúc.
+- `src/town.js` quản lý vị trí theo mét, bờ sông, cầu, đường bờ và vật cản. `chart.js`, `walk.js`, `physics.js` dùng chung dữ liệu này. `door.js` dùng hướng mặt tiền để xử lý cả cửa quay về phía biển. `plaza.js` điều khiển di chuyển và tương tác.
+- `season.js` điều khiển thời gian, màu trời, sương, hạt tuyết, ánh đèn và hai cánh cửa. `landscape.js` tạo lớp phủ mặt đất và phản chiếu. `scenery.js` giữ model chi tiết khi đi bộ, kể cả ở tiền cảnh. Sương bắt đầu sau nhân vật 9 m theo chiều sâu khung nhìn và đặc dần trên 35 m tiếp theo. Vật thể tĩnh chỉ được bỏ qua khi toàn bộ hộp bao đã ngoài khung hoặc sau mặt phẳng sương đặc.
+- `waterfront.js` thử hướng và tầm quăng theo đường bờ, mép cầu và cao độ từng mặt nước. `angling.js` tính vị trí cần theo lòng bàn tay và hướng người câu.
+
+## Kết quả kiểm thử
+
+- 78 bài kiểm thử tự động đã qua. Có kiểm tra đường đi giữa 19 điểm, chín nhà, ra vào cửa hai chiều, xoay camera, va chạm và hiển thị khi nhân vật bị che.
+- Lưới cách 0,5 m có 9.828 điểm đi được trên cầu, bến hoặc dọc bờ trong vùng câu. Đã kiểm tra có đích thả phao hợp lệ ở các điểm này, đồng thời thử riêng hồ và đài phun.
+- Chromium với SwiftShader đã chạy chuỗi thao tác kéo, đặt lại hướng, đổi ánh sáng và mùa, câu cá và đi qua đủ chín cửa rồi trở về. Bài thử điều khiển chạy theo đồng hồ mô phỏng và bỏ qua khung vẽ giữa các mốc kiểm tra.
+- `tools/venues.py` đã kiểm tra cả chín trò trên Chromium ở 780 × 1688 và 1688 × 780. Cả 18 lượt dựng hình đều không có lỗi WebGL hoặc mất ngữ cảnh. Bản HTML đóng gói cũng đã mở được khi trình duyệt ngoại tuyến.
+- Chưa đo tốc độ khung hình, nhiệt độ hoặc mức dùng bộ nhớ trên iPhone thật. Khi camera nhìn xuyên qua vị trí một công trình, vật đó có thể che kín nhân vật cho tới khi người chơi xoay góc nhìn.

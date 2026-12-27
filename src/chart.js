@@ -1,4 +1,4 @@
-import { coast, sites, bridge, wharf, pads } from './town.js'
+import { coast, sites, decks, pads } from './town.js'
 import { modes } from './rules.js'
 // Render the same surveyed plan that is laid over the terrain. Only the
 // icons, ferry and position pin need updating when the chart opens.
@@ -22,15 +22,15 @@ export function drawChart(canvas, plan, hero) {
     c.save()
     c.scale(4, 4)
     c.translate(96, 133)
-    for (const { x, start, end } of [bridge, wharf]) {
+    for (const { x, start, end, half } of decks) {
       c.fillStyle = '#914934'
-      c.fillRect(x - 3, end, 6, start - end)
+      c.fillRect(x - half, end, 2 * half, start - end)
       c.fillStyle = '#ffca88'
-      c.fillRect(x - 2, end, 4, start - end)
+      c.fillRect(x - half + 0.65, end, 2 * half - 1.3, start - end)
     }
     for (const { model, x, z } of sites) {
-      if (['Blossom', 'Palm', 'Cypress', 'Shade', 'Fountain', 'Trestle', 'Stadium'].includes(model)) {
-        c.fillStyle = model === 'Blossom' ? '#ff8883' : model === 'Fountain' ? '#27a9bc' : '#238264'
+      if (['Solstice', 'Palm', 'Cypress', 'Shade', 'Fountain', 'Trestle', 'Stadium'].includes(model)) {
+        c.fillStyle = model === 'Solstice' ? '#ff8883' : model === 'Fountain' ? '#27a9bc' : '#238264'
         c.beginPath()
         c.arc(x, z, model === 'Stadium' ? 8 : model === 'Fountain' ? 4 : 2, 0, Math.PI * 2)
         c.fill()
@@ -67,9 +67,24 @@ export function drawChart(canvas, plan, hero) {
   c.shadowBlur = 4
   c.shadowOffsetY = 3
   c.fillText('Đảo Dã Ngoại', 529, 113)
-  c.fillText('Bến tàu', 601, 236)
-  c.fillText('Phố Cánh Buồm', 181, 417)
-  c.fillText('San Hô', 564, 586)
+  c.fillText('Bến tàu', 571, 229)
+  c.fillText('Sông Ngân', 283, 493)
+  c.fillText('San Hô', 501, 694)
+  c.shadowBlur = c.shadowOffsetY = 0
+  c.font = '1000 26px Nunito'
+  pads.forEach((p, i) => {
+    const x = (96 + p.x) * 4,
+      y = (133 + p.doorZ - 4 * p.front) * 4
+    c.fillStyle = '#143653'
+    c.beginPath()
+    c.roundRect(x - 20, y - 18, 40, 36, 8)
+    c.fill()
+    c.strokeStyle = p.tone
+    c.lineWidth = 4
+    c.stroke()
+    c.fillStyle = 'white'
+    c.fillText(i + 1, x, y + 9)
+  })
   c.restore()
   c.beginPath()
   c.arc((hero.x + 96) * 4, (hero.z + 133) * 4, 12, 0, Math.PI * 2)
@@ -90,6 +105,8 @@ export function directory(icon) {
         '">' +
         icon(m.icon) +
         '<b>' +
+        (i + 1) +
+        ' · ' +
         m.name +
         '</b></button>'
     )

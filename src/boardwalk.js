@@ -267,15 +267,15 @@ function drum(root) {
   }
 }
 export function buildBoardwalk(scene) {
-  const faded = []
-  function add(g, x, z, w, d) {
+  const props = []
+  function add(g, x, z) {
     g.position.set(x, 0, z)
     scene.add(g)
-    faded.push({ g, w, d })
+    props.push(g)
     return g
   }
   const tower = places.find((p) => p.id === 'bell')
-  const bracket = add(group(), tower.x, tower.z + 3.38, 1.16, 1.4)
+  const bracket = add(group(), tower.x, tower.z + 3.38)
   bracket.scale.setScalar(0.785)
   const bell = group(bracket, 0, 5.91, 0)
   bar(bracket, tea, [0, 6.22, -1.8], [0, 6.22, 0.35], 0.16, 0.16)
@@ -293,7 +293,7 @@ export function buildBoardwalk(scene) {
   batch(bell)
   const interact = places.map((p, i) => {
     if (!['well', 'bench', 'drum', 'pond', 'bell', 'ride'].includes(p.id)) return
-    const g = add(group(), p.x, p.z, p.id === 'ride' ? 6.62 : 2.5, p.id === 'ride' ? 6 : 1.72)
+    const g = add(group(), p.x, p.z)
     if (p.id === 'ride') return ride(g)
     if (p.id === 'pond') return pond(g)
     if (p.id === 'bell')
@@ -330,20 +330,16 @@ export function buildBoardwalk(scene) {
 
   let seat
   return {
-    update(t, camera, plaza) {
+    update(t, plaza) {
       const { hero, active, elapsed } = plaza
       cord.visible = places[active]?.id === 'bell'
       sticks.forEach((p) => (p.visible = places[active]?.id === 'drum'))
 
-      for (const { g, w, d } of faded) {
-        const { x, z } = g.position
-        const ahead = z > hero.z + 0.73 && z < camera.position.z + d
+      for (const g of props) {
         g.visible =
           plaza.overview ||
           places[active]?.id === 'look' ||
-          (Math.hypot(hero.x - x, hero.z - z) < 60 &&
-            !(ahead && (Math.abs(x - hero.x) < w + 1.21 || Math.abs(x - camera.position.x) < w + 1.5)) &&
-            z < camera.position.z + d + 3)
+          Math.hypot(hero.x - g.position.x, hero.z - g.position.z) < 65
       }
       interact.forEach((fn, i) => {
         const age = active === i ? elapsed : -1

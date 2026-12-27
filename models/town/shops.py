@@ -65,9 +65,7 @@ def window(x, y, w, h, c, shutters=False, arch=False, flowers=False):
         extrude(SKY, fan(x, y + cut, u - 0.05, rise - 0.02), 0.2, 0.034)
         with detail():
             for s in (-1, 1):
-                post(
-                    IVORY, (x, y + cut, 0.231), (x + s * 0.64 * u, y + cut + 0.73 * rise, 0.231), 0.036, n=5
-                )
+                post(IVORY, (x, y + cut, 0.231), (x + s * 0.64 * u, y + cut + 0.73 * rise, 0.231), 0.036, n=5)
             box(LIMESTONE, (x, y + h + 0.024, 0.151), (0.26, 0.25, 0.23), 0.033)
     for s in (-1, 1):
         box(IVORY, (x + s * u, y + cut / 2, 0.099), (0.17, cut + 0.15, 0.19))
@@ -144,9 +142,7 @@ def canopy(x, w, c, top=4.79, reach=1.257):
             ends.extend((k, k + 2, k + 14, k + 12) for k in range(1, 11, 2))
         mesh(tone, shell, skin + lining + ends)
         section = [(xx - sw * 0.5, yt + 0.013)]
-        section += [
-            (xx - sw * 0.5 * cos(j * pi / 6), yt - 0.24 - 0.183 * sin(j * pi / 6)) for j in range(7)
-        ]
+        section += [(xx - sw * 0.5 * cos(j * pi / 6), yt - 0.24 - 0.183 * sin(j * pi / 6)) for j in range(7)]
         section.append((xx + sw * 0.5, yt + 0.013))
         extrude(tone, section, zt, 0.047)
     with detail():
@@ -362,7 +358,10 @@ def storefront(name, text, c, fabric):
         for s in (-1, 1):
             for i in (-1, 1):
                 ell(BRASS, (s * 3.118, 4.781 + 0.32 * i, 0.37), (0.069, 0.072, 0.042), 6, 3)
-        label(IVORY, text, (0.753, 4.761, 0.375), 0.60 if name == "Hotel" else 0.687)
+        for j in range(19):
+            xbulb = (j - 9) * 0.42
+            ell(WARM, (xbulb, 4.03, 1.29), (0.064, 0.09, 0.064), 6, 4)
+        label("fff8c1", text, (0.753, 4.761, 0.375), 0.60 if name == "Hotel" else 0.687)
     post(IVORY, (-2.415, 5.038, 0.309), (-2.415, 5.038, 0.482), 0.91, n=22)
     post(c, (-2.415, 5.038, 0.413), (-2.415, 5.038, 0.522), 0.818, n=22)
     ring(BRASS, (-2.415, 5.038, 0.488), 0.838, 0.048, "z", 24, 5)

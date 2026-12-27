@@ -21,10 +21,10 @@ test('The first scene is clear of all nine entrances and stationary until input'
 })
 test('Walking straight from spawn enters survival, returning does not retrigger it', () => {
   const p = new Plaza()
-  assert.equal(move(p, { z: -1 }, 240), 0)
-  p.reset(0)
+  assert.equal(move(p, { z: -1 }, 860), 0)
+  p.leaveHall(0)
   assert.equal(move(p, {}, 1000), -1)
-  assert.equal(move(p, { z: -1, dash: true }, 100), 0)
+  assert.equal(move(p, { z: -1, dash: true }, 430), 0)
 })
 test('Every map shortcut goes to its own physical pad from every spawn', () => {
   for (let from = -1; from < 9; from++)
@@ -32,8 +32,8 @@ test('Every map shortcut goes to its own physical pad from every spawn', () => {
       const p = new Plaza()
       p.reset(from)
       p.visit(i)
-      assert.equal(move(p, {}, 1400), i, 'from ' + from + ' to ' + i)
-      assert(Math.hypot(pads[i].x - p.hero.x, pads[i].z - p.hero.z) < 1.43)
+      assert.equal(move(p, {}, 2100), i, 'from ' + from + ' to ' + i)
+      assert(Math.hypot(pads[i].x - p.hero.x, pads[i].doorZ - 2.53 * pads[i].front - p.hero.z) < 0.02)
     }
 })
 test('The player can walk to all modes without using shortcuts', () => {
@@ -41,36 +41,50 @@ test('The player can walk to all modes without using shortcuts', () => {
   // walk.js so this also exercises the passage widths around the new blocks.
   const streets = [
     [],
-    [[50, 1]],
     [
-      [-43, 6],
-      [-43, 19],
+      [43, 5],
+      [43, -25],
+      [55, -25],
     ],
     [
-      [25, 1],
-      [25, -7],
-      [22, -10],
-      [19, -15],
-      [19, -31],
-      [19, -38],
-      [32, -38],
+      [-33, 5],
+      [-33, 24],
+      [-44, 24],
     ],
-    [],
     [
-      [44, 6],
-      [44, 16],
-      [51, 19],
+      [43, 5],
+      [43, -25],
+      [43, -37],
     ],
-    [[40, 5]],
     [
-      [-5.1, -11],
-      [-3, -17],
-      [0, -21],
-      [0, -37],
-      [16, -40],
-      [16, -52],
+      [-33, 5],
+      [-33, 24],
+      [-23, 24],
     ],
-    [[-5, -10]],
+    [
+      [51, 5],
+      [51, 25],
+      [59, 25],
+    ],
+    [
+      [33, 5],
+      [33, 25],
+      [43, 25],
+    ],
+    [
+      [0, -25],
+      [6.5, -25],
+      [6.47, -38],
+      [7.1, -40],
+      [11.65, -40],
+      [11.65, -48],
+      [10.45, -53],
+    ],
+    [
+      [-33, 5],
+      [-33, 26],
+      [-57.4, 26],
+    ],
   ]
   for (const [i, pad] of pads.entries()) {
     const p = new Plaza()
@@ -82,8 +96,11 @@ test('The player can walk to all modes without using shortcuts', () => {
         dz = z - p.hero.z
       const d = Math.hypot(dx, dz)
       if (d < 0.18 && corners.length > 1) corners.shift()
-      goal = p.step({ x: dx / Math.max(0.9, d), z: dz / Math.max(0.9, d) }, dt)
-      assert(!blocked(p.hero.x, p.hero.z))
+      goal = p.step(
+        d < 0.18 && corners.length === 1 ? {} : { x: dx / Math.max(0.9, d), z: dz / Math.max(0.9, d) },
+        dt
+      )
+      if (!p.door) assert(!blocked(p.hero.x, p.hero.z))
     }
     assert.equal(goal, i, 'walking to ' + i + ' near ' + [p.hero.x, p.hero.z])
   }
@@ -146,12 +163,16 @@ test('Every attraction can be reached from every other, used, left and followed 
       const p = new Plaza()
       for (const k of [i, j]) {
         p.explore(k)
-        for (let tick = 0; tick < 1600 && p.active < 0; tick++) assert.equal(p.step({}, dt), -1)
+        for (let tick = 0; tick < 2350 && p.active < 0; tick++) assert.equal(p.step({}, dt), -1)
         assert.equal(p.active, k, 'from ' + i + ' to ' + k + ' at ' + [p.hero.x, p.hero.z])
         p.use()
         assert.equal(p.active, -1)
       }
       p.visit((i + j) % 9)
-      assert.equal(move(p, {}, 1500), (i + j) % 9)
+      assert.equal(
+        move(p, {}, 2500),
+        (i + j) % 9,
+        'from ' + j + ' to hall ' + ((i + j) % 9) + ' at ' + [p.hero.x, p.hero.z]
+      )
     }
 })

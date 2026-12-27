@@ -136,6 +136,7 @@ export function rod(parent, i) {
         : reel
           ? lerp(previousLift, t0, ease(a / 0.5)) + 0.588 * pull
           : t0
+    if (f.raised) theta += 0.16
     theta -= tension * 0.317
     previousAngle = theta
     const gripPos = v(
@@ -166,9 +167,9 @@ export function rod(parent, i) {
     // Animate in the angler's local frame, including the saved float path.
     // Turning the phone mid-retrieve moves the entire rig together.
     root.position.set(f.x, 0, f.z ?? 1.11)
-    grip.matrix.copy(palm.matrixWorld)
-    grip.matrix.elements[12] -= root.position.x
-    grip.matrix.elements[14] -= root.position.z
+    root.rotation.y = f.angle ?? 0
+    root.updateWorldMatrix(true, false)
+    grip.matrix.copy(root.matrixWorld).invert().multiply(palm.matrixWorld)
     grip.matrixWorldNeedsUpdate = true
     let tip = v(0, 0, 0.363)
     const load = tensile + Math.abs(tension) * 0.638 + 0.092 + windup * 0.081 + 0.184 * flick + 0.206 * pull
@@ -183,9 +184,9 @@ export function rod(parent, i) {
     tip.applyMatrix4(grip.matrix)
     resting.copy(tip).add(v(0.066 * sin(t * 2.5), -1.262, 0.137 * cos(t * 2.7)))
     const water = v(
-      -1.035 + 0.089 * sin(5 * t),
-      -0.654 + 0.047 * sin(t * 4 + i) - (bite ? 0.117 + 0.085 * cos(a * 23) : 0),
-      5.56 + 0.145 * cos(t * 2 + i)
+      (f.side ?? -1.035) + 0.089 * sin(5 * t),
+      (f.depth ?? -0.654) + 0.047 * sin(t * 4 + i) - (bite ? 0.117 + 0.085 * cos(a * 23) : 0),
+      (f.span ?? 5.56) + 0.145 * cos(t * 2 + i)
     )
     const airborne = casting ? clamp((a - 0.41) / 0.642, 0, 1) : 0
     const position = float.position.copy(resting)
@@ -212,7 +213,7 @@ export function rod(parent, i) {
     }
     ripples.forEach((p, k) => {
       p.visible = (casting && airborne === 1) || bite
-      p.position.set(water.x, -0.679, water.z)
+      p.position.set(water.x, (f.depth ?? -0.654) - 0.025, water.z)
       p.scale.setScalar(0.147 + ((t * (bite ? 2.62 : 0.87) + k * 0.5) % 1) * (bite ? 1.55 : 1.02))
     })
     const splash = casting ? a - 1.038 : bite ? a % 0.49 : reel ? a : -1
@@ -221,7 +222,7 @@ export function rod(parent, i) {
       if (p.visible)
         p.position.set(
           water.x + sin(k * 2.4) * 2 * splash,
-          -0.706 + sin(7 * splash) * (0.35 + 0.26 * cos(k)),
+          (f.depth ?? -0.654) - 0.052 + sin(7 * splash) * (0.35 + 0.26 * cos(k)),
           water.z + cos(k * 2.4) * 2 * splash
         )
     })

@@ -1,3 +1,5 @@
+import { cast, tickLine, fishingSpot } from './waterfront.js'
+import { beginPassage, passage, waitAtDoor } from './door.js'
 import { aimPalm, gait, withinSwing } from './balance.js'
 import { contact, preload, extension, topple, stepTumble } from './impact.js'
 import { pads, places, bounds, blocked } from './town.js'
@@ -37,13 +39,18 @@ const blank = () => ({
 export class Plaza {
   constructor() {
     this.hero = blank()
+    this.catchCount = 0
+    this.dayMode = 0
+    this.winter = true
     this.reset()
   }
   reset(pad = -1) {
     const p = pads[pad]
-    Object.assign(this.hero, blank(), p ? { x: p.x, z: p.z + 7.17 } : null)
+    Object.assign(this.hero, blank(), p ? { x: p.x, z: p.z + 2.56 * p.front } : null)
     this.prevCamX = this.camX = this.hero.x
     this.prevCamZ = this.camZ = this.hero.z
+    this.viewAngle = this.orbit = this.pitch = this.pitchGoal = 0
+    this.bank = this.fishing = this.door = null
     this.near = -1
     this.route = []
     this.progress = 0
@@ -77,7 +84,15 @@ export class Plaza {
       cycle: (i + 1) * 1.57,
     }))
   }
+  leaveHall(i) {
+    this.reset()
+    beginPassage(this, i, true)
+  }
+  cast() {
+    cast(this)
+  }
   explore(i) {
+    if (this.door) return
     const p = places[i]
     this.walkTo(p.x, p.z + p.offset)
     this.tour = this.route.length ? i : -1
@@ -87,6 +102,11 @@ export class Plaza {
     return this.friends.find((f) => !f.tumble && length(f, this.hero) < 2.97)
   }
   use() {
+    if (this.door) return
+    if (this.fishing || (this.spot < 0 && this.bank)) {
+      this.cast()
+      return
+    }
     if (this.active >= 0) {
       this.stop()
       return
@@ -101,6 +121,8 @@ export class Plaza {
     }
   }
   stop() {
+    if (this.door) return
+    this.fishing = null
     if (places[this.active]?.id === 'bench') {
       this.exitSeat = this.active
       this.exitTime = 0.42 * Math.min(1, this.elapsed / 0.46)
@@ -116,6 +138,7 @@ export class Plaza {
     this.near = -1
   }
   walkTo(x, z, target = -1) {
+    if (this.door) return
     this.stop()
     this.destination = target
     this.route = route(this.hero, { x: clampX(x), z: clampZ(z) })
@@ -130,7 +153,13 @@ export class Plaza {
     this.time += dt
     for (const f of [h, ...this.friends]) f.contacts.length = 0
     stepTumble(h, dt)
-    const active = this.active >= 0 || this.tour >= 0 || this.destination >= 0 || this.exitTime > 0
+    const active =
+      this.door ||
+      this.fishing ||
+      this.active >= 0 ||
+      this.tour >= 0 ||
+      this.destination >= 0 ||
+      this.exitTime > 0
     if (active) {
       h.punch = this.queued = 0
       this.contact = null
@@ -303,8 +332,34 @@ export class Plaza {
     this.prevCamX = this.camX
     this.prevCamZ = this.camZ
     const h = this.hero
-    let dx = input.x || 0,
-      dz = input.z || 0
+    if (this.door) {
+      this.spar({}, dt)
+      return passage(this, dt)
+    }
+    const damping = 1 - Math.exp(-dt * 18)
+    if (this.near >= 0 && this.progress > 0.09) {
+      this.orbit = pads[this.near].yaw
+      this.pitchGoal = 0
+    }
+    this.viewAngle += angle(this.orbit - this.viewAngle) * damping
+    this.pitch += (this.pitchGoal - this.pitch) * damping
+    const c = Math.cos(this.viewAngle),
+      s = Math.sin(this.viewAngle)
+    const right = input.x || 0,
+      down = input.z || 0
+    let dx = right * c + down * s,
+      dz = down * c - right * s
+    if (this.fishing) {
+      if (dx || dz || input.jump) this.stop()
+      else {
+        this.spar({}, dt)
+        if (input.tap) this.cast()
+        tickLine(this, dt)
+        this.camX += (h.x - this.camX) * (1 - Math.exp(-dt * 8))
+        this.camZ += (h.z - this.camZ) * (1 - Math.exp(-dt * 7))
+        return -1
+      }
+    }
     if ((dx || dz || input.jump) && (this.route.length || this.active >= 0 || this.destination >= 0))
       this.stop()
     this.exitTime = Math.max(0, this.exitTime - dt)
@@ -390,6 +445,7 @@ export class Plaza {
       h.z = z
     } else if (!blocked(x, h.z)) h.x = x
     else if (!blocked(h.x, z)) h.z = z
+    this.bank = !this.route.length && this.active < 0 && h.on ? fishingSpot(h.x, h.z) : null
     this.spot = places.findIndex((p) => length(h, { x: p.x, z: p.z + p.offset }) < 2.38)
     gait(h, h.x - ox, h.z - oz, dt, 1.118)
     // Transfer only the blocked component, once per impact. Continuous
@@ -426,19 +482,22 @@ export class Plaza {
       (p, i) =>
         this.tour < 0 &&
         this.active < 0 &&
-        (!this.route.length || this.destination >= 0) &&
+        !this.route.length &&
         (this.destination < 0 || this.destination === i) &&
-        Math.hypot(h.x - p.x, h.z - p.z) < 1.42
+        Math.abs(h.x - p.x) < 1.38 &&
+        (h.z - p.doorZ) * p.front >= 0 &&
+        (h.z - p.z) * p.front < 1.25
     )
     if (near < 0 && !this.route.length) this.destination = -1
     if (near !== this.near) {
       this.near = near
       this.progress = 0
     }
-    if (near !== -1 && h.y < 0.4) {
-      this.progress += dt / 0.23
-      if (this.progress >= 1) return near
-    }
+    if (near !== -1 && h.on && !h.preload && !h.punch && Math.hypot(h.x - ox, h.z - oz) < dt * 0.42) {
+      this.progress = Math.min(1, this.progress + dt / waitAtDoor)
+      h.a += angle(Math.PI + pads[near].yaw - h.a) * (1 - Math.exp(-dt * 8))
+      if (this.progress >= 1 - 1e-8) beginPassage(this, near, false)
+    } else this.progress = 0
     return -1
   }
 }

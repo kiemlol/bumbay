@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { coast, sites } from './town.js'
+import { coast, sites, pads, ride, pond, fountain, crossings } from './town.js'
 import { group, batch, oval } from './art.js'
 
 const tau = Math.PI * 2
@@ -111,102 +111,67 @@ export function streetPlan(n = 2048) {
       random() * 1.4,
       random() > 0.5 ? '#528c4114' : '#ffffdd16'
     )
-  path(0, -1, 126, 74, 10, '#b7d979')
-  // Dense blocks with transverse alleys and waterside arcades.
-  for (const [x, z, w, h] of [
-    [-39, -10, 49, 21],
-    [-54, -29, 20, 17],
-    [0, -16, 32, 34],
-    [42, -21, 48, 31],
-    [-54, 21, 22, 30],
-    [3, 24, 57, 14],
-    [47, 10, 22, 21],
-    [-28, -30, 23, 17],
-  ]) {
-    path(x, z, w, h, 3, '#c69479')
-    path(x, z, w - 0.52, h - 0.52, 2.8, '#ffdab4')
+  // Continuous promenades, with inlaid borders outside the walking lane.
+  function avenue(x, z, w, h, r = 2.2) {
+    path(x, z, w + 0.84, h + 0.84, r + 0.42, '#f4a27d')
+    path(x, z, w + 0.47, h + 0.47, r + 0.235, '#ffefd3')
+    path(x, z, w, h, r, tile)
   }
-  function road(x, z, w, h) {
-    path(x, z, w, h, 3, '#f3c49c')
-    path(x, z, w - 0.52, h - 0.52, 2.72, '#ffefcc')
-    path(x, z, w - 1.66, h - 1.66, 2.36, '#cc9571')
-    path(x, z, w - 2, h - 2, 2.14, '#eeb58d')
+  avenue(0, 5, 132, 10)
+  avenue(0, -24.47, 133, 7.79)
+  avenue(0, 27, 129, 6.1)
+  avenue(-22.2, -40, 69.6, 4)
+  avenue(43, -40, 30, 4)
+  avenue(11.9, -41.5, 3, 6.3)
+  avenue(22, -43.97, 21, 3.2)
+  avenue(30.5, -40.6, 4.2, 7.2)
+  for (const { x, half } of crossings) {
+    avenue(x, -5, half * 2, 30)
+    if (x > 0) avenue(x, -30, half * 2, 22)
   }
-  for (const args of [
-    [0, 4.8, 131, 10.3],
-    [0, -38, 126, 7.3],
-    [0, 31, 121, 6],
-    [-34, -11, 7, 87],
-    [0, -14, 9, 75],
-    [16, -18, 7.5, 75],
-    [41, -3, 8, 64],
-    [-38, -21, 53, 5],
-    [49, -9.9, 32, 6],
-    [53, 22, 23, 7],
-    [-16, 11, 49, 5.5],
-    [-35, -97, 5.4, 28],
-    [-34, -100, 27, 5.7],
+  for (const x of [-34, 0, 33, 51]) avenue(x, 16, 5.6, 24)
+  avenue(10, -52, 16, 4.2)
+  avenue(-4, -42, 4, 12)
+  avenue(-35.3, -33, 4.28, 15)
+  avenue(-35, -48, 6, 17)
+  avenue(16, -50, 6, 13)
+  avenue(-35, -96, 5.7, 21)
+  avenue(-34, -103, 25, 5)
+  for (const p of pads)
+    avenue(p.x, p.doorZ + p.front * 1.04, 12, Math.abs(p.doorZ + p.front * 1.04) > 40 ? 10 : 14)
+  for (const { x, z } of [ride, fountain, pond]) {
+    circle(x, z, 8.5, '#d78066')
+    circle(x, z, 8.27, '#fff6d4')
+    circle(x, z, 8, '#f6bf98')
+    circle(x, z, 7.1, tile)
+  }
+  // Nautical compass mosaic with eight gilt points.
+  for (const [radius, color] of [
+    [8, '#d79170'],
+    [7.77, '#ffefbe'],
+    [7.51, '#eda486'],
+    [6.91, '#fff4d8'],
+    [6.71, tile],
   ])
-    road(...args)
-  for (const [x, z, r] of [
-    [-35, -103, 6.4],
-    [27.65, -21, 11],
-    [50, 12, 9],
-    [-42, -30, 5],
-    [0, -12.1, 9.1],
-    [0, 4.95, 11.4],
-  ]) {
-    for (const [d, t] of [
-      [0, '#c98062'],
-      [0.25, '#fff1c9'],
-      [0.59, '#e58764'],
-      [0.88, tile],
-    ])
-      circle(x, z, r - d, t)
-  }
-  for (const [x, z, r] of [
-    [0, 5, 6.4],
-    [0, -12.1, 6.8],
-    [50, 12, 7.8],
-    [-35, -103, 5.28],
-  ]) {
-    c.save()
-    c.translate(x, z)
-    circle(0, 0, r, '#d78e51')
-    circle(0, 0, r - 0.12, '#fff2ca')
-    circle(0, 0, r - 0.34, '#268d9a')
-    circle(0, 0, r - 0.96, '#ffefcf')
-    circle(0, 0, r - 1.08, '#ffcf89')
-    for (let i = 0; i < 24; i++) {
-      c.rotate(tau / 24)
-      circle(0, r - 0.65, 0.133, '#ffefb2')
-      if (!(i % 3)) {
-        c.beginPath()
-        c.moveTo(0, r - 1.16)
-        c.lineTo(-0.6, 1.5)
-        c.lineTo(0.6, 1.5)
-        c.fillStyle = '#fff4d3'
-        c.fill()
-      }
+    circle(0, 5, radius, color)
+  c.save()
+  c.translate(0, 5)
+  for (let i = 0; i < 32; i++) {
+    c.rotate(tau / 32)
+    path(0, 7.24, 0.31, 0.31, 0.1, '#fff1c3')
+    if (i % 4) continue
+    for (const s of [-1, 1]) {
+      c.beginPath()
+      c.moveTo(0, 0)
+      c.lineTo(s * 0.98, 1.76)
+      c.lineTo(0, i % 8 ? 6.3 : 4.23)
+      c.fillStyle = s > 0 ? '#edb188' : '#fff4cc'
+      c.fill()
     }
-    circle(0, 0, 2.08, '#ed956d')
-    circle(0, 0, 1.93, '#ffedc5')
-    circle(0, 0.36, 0.745, '#f8b566')
-    for (let j = -1; j <= 1; j++) circle(0.81 * j, -0.64 + 0.315 * Math.abs(j), 0.327, '#f8b566')
-    c.restore()
   }
-  // Worn trail along the north beach, island paths and surf path.
-  for (const [x, z] of [
-    [-35, -86],
-    [-35, -52],
-    [16, -52],
-    [32, -42],
-    [-55, -39],
-    [0, -39],
-  ]) {
-    for (let k = -3; k < 4; k++)
-      path(x + 0.11 * Math.sin(k * 3), z + k * 0.87, 3.76, 0.73, 0.07, k % 2 ? '#bc7946' : '#d39859')
-  }
+  c.restore()
+  circle(0, 5, 1.79, '#e69a70')
+  circle(0, 5, 1.55, '#fff4cc')
   for (const p of sites) {
     if (
       ![
@@ -272,12 +237,12 @@ vec3 cloth(vec2 p,vec2 tile){
  return textureGrad(fabric,tile*.5+.0015+fract(p)*.497,dx*.497,dy*.497).rgb;
 }
 `
-export function terrain(scene, atlas) {
+export function terrain(scene, atlas, u) {
   const plan = new T.CanvasTexture(streetPlan())
   plan.flipY = false
   plan.colorSpace = T.SRGBColorSpace
   plan.anisotropy = 4
-  const ground = new T.PlaneGeometry(164, 184, 114, 130).rotateX(-Math.PI / 2).translate(0, 0, -39)
+  const ground = new T.PlaneGeometry(164, 184, 164, 184).rotateX(-Math.PI / 2).translate(0, 0, -39)
   const pos = ground.attributes.position,
     depth = []
   for (let i = 0; i < pos.count; i++) {
@@ -291,6 +256,7 @@ export function terrain(scene, atlas) {
   ground.computeVertexNormals()
   const mat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.93 })
   mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u)
     s.uniforms.plan = { value: plan }
     s.uniforms.fabric = { value: atlas }
     s.vertexShader =
@@ -300,7 +266,7 @@ export function terrain(scene, atlas) {
         '#include <begin_vertex>\n survey=vec3(position.xz,shore);'
       )
     s.fragmentShader =
-      'varying vec3 survey; uniform sampler2D plan,fabric;\n' +
+      'varying vec3 survey; uniform sampler2D plan,fabric,lampPools; uniform float midwinter,night;\n' +
       sampleAtlas +
       s.fragmentShader.replace(
         '#include <map_fragment>',
@@ -315,9 +281,20 @@ export function terrain(scene, atlas) {
       float beach=smoothstep(-9.1,-5.2,d+sin(p.x*1.7)*.27+sin(p.y*.8)*.57);
       float wet=smoothstep(-2.3,1.25,d+sin(p.x*2.5+p.y*.72)*.15);
       vec3 sand=mix(vec3(1.,.784,.463),vec3(.69,.415,.235),wet)*cloth(p/5.5,vec2(0,1));
-      diffuseColor.rgb=mix(base,sand,beach);
+      beach*=mix(.15,1.,smoothstep(9.,17.,abs(p.y+13.)));
+      vec3 ground=mix(base,sand,beach);
+      float drift=clamp(.91+.11*cos(p.x*.93+p.y)+.06*sin(p.y*2.34)+.08*(lawn.g-.4),.74,1.);
+      vec3 snow=vec3(.83,.926,1.)*drift;
+      float cover=max(grass, smoothstep(-2.65,-1.,d)*.89);
+      diffuseColor.rgb=mix(ground,snow,midwinter*mix(.18,1.,cover));
     `
       )
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      outgoingLight+=vec3(.87,.45,.138)*night*texture2D(lampPools,(survey.xy+vec2(96.,133.))/192.).a;
+      #include <opaque_fragment>`
+    )
   }
   const land = new T.Mesh(ground, mat)
   land.receiveShadow = true
@@ -356,7 +333,9 @@ function noiseMap() {
 const lightGL = `
 uniform sampler2D swell;
 uniform float t;
-vec3 sun=normalize(vec3(-.55,.46,-.91));
+uniform float daylight,dusk,night;
+uniform vec3 haze,sunVector;
+#define sun sunVector
 float density(vec2 p){
   vec4 v=texture2D(swell,p);
   return dot(v,vec4(.51,.24,.16,.09));
@@ -364,12 +343,16 @@ float density(vec2 p){
 vec3 sky(vec3 d){
  float height=smoothstep(-.04,.59,d.y);
  float g=max(0.,dot(d,sun));
- vec3 s=mix(vec3(.96,.897,.735),vec3(.18,.663,.98),smoothstep(-.051,.18,d.y));
- s=mix(s,vec3(.038,.351,.835),height);
- return s+vec3(.81,.546,.272)*pow(g,13.)+vec3(1.,.94,.74)*smoothstep(.9975,.9993,g);
+ vec3 zenith=mix(vec3(.013,.021,.116),vec3(.052,.43,.895),daylight);
+ zenith=mix(zenith,vec3(.275,.171,.49),dusk*.6);
+ vec3 s=mix(haze,zenith,smoothstep(.0,.41,d.y));
+ vec2 cell=d.xz*183./(.74+d.y);
+ float star=step(.986,fract(sin(dot(floor(cell),vec2(33.1,73.6)))*2887.62));
+ s+=night*star*(1.-smoothstep(.015,.17,length(fract(cell)-.5)))*height;
+ return s+mix(vec3(.145,.23,.41),vec3(.81,.546,.272),daylight)*pow(g,13.)+vec3(1.,.94,.74)*smoothstep(.9975,.9993,g);
 }
 `
-function atmosphere(scene, uniforms, library) {
+function atmosphere(scene, uniforms) {
   const dome = new T.Mesh(
     new T.SphereGeometry(338, 44, 26),
     new T.ShaderMaterial({
@@ -389,14 +372,14 @@ function atmosphere(scene, uniforms, library) {
       if(d.y>.014){
         vec2 p=d.xz/(.078+d.y)*.087;
         float high=smoothstep(.39,.79,density(p*vec2(.6,1.7)+t*.00048));
-        color=mix(color,vec3(1.,.973,.936),.39*high);
+        color=mix(color,vec3(1.,.973,.936),.39*high*daylight);
         vec2 q=p+vec2(.702+t*.0013,.234);
         float f=density(q)+.087*density(q*3.56);
         float shadow=density(q+vec2(.016,.032));
         float depth=smoothstep(.524,.678,f);
         vec3 cloud=mix(vec3(1.,.99,.954),vec3(.59,.784,.896),smoothstep(.46,.77,shadow));
         cloud+=.35*smoothstep(.04,.19,f-shadow);
-        color=mix(color,cloud,depth*smoothstep(.022,.103,d.y));
+        color=mix(color,cloud*mix(vec3(.058,.087,.22),vec3(1.),daylight),depth*smoothstep(.022,.103,d.y));
       }
       gl_FragColor=vec4(color,1.);
       #include <colorspace_fragment>
@@ -407,80 +390,6 @@ function atmosphere(scene, uniforms, library) {
   dome.renderOrder = 100
   dome.layers.enable(2)
   scene.add(dome)
-  // Sculpt stepped rock shelves and wooded ridges around a navigable bay.
-  // The outer islands share their height function with the settlements
-  // growing out of the rock. A different haze ramp from the playable set
-  // keeps their silhouettes readable past the end of the street fog.
-  const ridges = group(scene)
-  const farPaint = new T.MeshLambertMaterial({ vertexColors: true, fog: false })
-  farPaint.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `
-      float mist=smoothstep(28.,270.,length(vViewPosition))*.56+.086;
-      outgoingLight=mix(outgoingLight,vec3(.56,.799,.958),mist);
-      #include <opaque_fragment>
-    `
-    )
-  }
-  const village = new T.InstancedMesh(library.Villa_LOD, farPaint, 64)
-  const cypress = new T.InstancedMesh(library.Cypress_LOD, farPaint, 125)
-  scene.add(village, cypress)
-  const horizonItems = []
-  const frustum = new T.Frustum(),
-    vp = new T.Matrix4()
-  village.frustumCulled = cypress.frustumCulled = false
-  const o = new T.Object3D()
-  for (let k = 0; k < 23; k++) {
-    const a = (tau * k) / 23,
-      r = 184 + random() * 84,
-      x = r * Math.cos(a),
-      z = -32 + r * Math.sin(a)
-    const w = 19 + random() * 39,
-      h = 14 + random() * 20
-    const geo = new T.SphereGeometry(1, 40, 18),
-      attr = geo.attributes.position
-    const colors = []
-    const peak = (u, q) =>
-      h *
-      (0.64 + 0.14 * Math.sin(6 * u + a * 17) + 0.13 * Math.sin(q * 8 + a) + 0.073 * Math.cos(u * 16 + q * 4))
-    for (let i = 0; i < attr.count; i++) {
-      const u = attr.getX(i),
-        v = attr.getY(i),
-        q = attr.getZ(i)
-      const y = v * peak(u, q)
-      const scale = 1 + 0.07 * Math.cos(u * 11 + q * 8)
-      attr.setXYZ(i, x + u * w * scale, y - 1, z + q * w * 0.68 * scale)
-      const tone = new T.Color(y < 2.6 ? 0xfcd597 : y < 4.6 ? 0xa7927c : y < 6 ? 0x619889 : 0x508473).lerp(
-        new T.Color(0x85c984),
-        random() * 0.37
-      )
-      colors.push(tone.r, tone.g, tone.b)
-    }
-    geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-    geo.computeVertexNormals()
-    ridges.add(new T.Mesh(geo))
-    if (k % 3 === 1) continue
-    for (let j = 0; j < 10; j++) {
-      const u = j < 4 ? (j - 1.5) * 0.22 : random() * 1.49 - 0.745,
-        q = j < 4 ? 0.42 : random() * 0.79 - 0.48
-      const scale = 1 + 0.07 * Math.cos(u * 11 + q * 8)
-      o.position.set(
-        x + u * w * scale,
-        Math.sqrt(Math.max(0, 1 - u * u - q * q)) * peak(u, q) - 2.1,
-        z + q * w * 0.68 * scale
-      )
-      o.scale.setScalar(j < 4 ? 0.39 + random() * 0.18 : 0.68 + random() * 0.43)
-      o.rotation.y = random() * 0.4 - 0.2
-      o.updateMatrix()
-      const set = j < 4 ? village : cypress
-      horizonItems.push({ set, matrix: o.matrix.clone(), sphere: new T.Sphere(o.position.clone(), 7) })
-    }
-  }
-  batch(ridges)
-  ridges.children[0].material = farPaint
-  ridges.children[0].castShadow = ridges.children[0].receiveShadow = false
-  ridges.children[0].layers.enable(2)
   const birds = []
   for (let i = 0; i < 17; i++) {
     const b = group(scene)
@@ -502,15 +411,6 @@ function atmosphere(scene, uniforms, library) {
     b.traverse((m) => (m.castShadow = false))
   }
   return (t, camera) => {
-    ridges.visible = village.visible = cypress.visible = camera.position.y < 75
-    if (ridges.visible) {
-      frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
-      village.count = cypress.count = 0
-      for (const { set, matrix, sphere } of horizonItems) {
-        if (frustum.intersectsSphere(sphere)) set.setMatrixAt(set.count++, matrix)
-      }
-      village.instanceMatrix.needsUpdate = cypress.instanceMatrix.needsUpdate = true
-    }
     birds.forEach(({ b, wings }, i) => {
       const k = t * 0.156 + i * 0.273,
         rx = i < 9 ? -27 : 37
@@ -521,21 +421,22 @@ function atmosphere(scene, uniforms, library) {
       )
       b.rotation.y = k
       const d = b.position.distanceTo(camera.position)
-      b.visible = d < 85
+      b.visible = d < 63 && uniforms.daylight.value > 0.1
       wings[0].rotation.x = 0.24 + Math.sin(t * 4 + i) * 0.52
       wings[1].rotation.x = -wings[0].rotation.x
     })
   }
 }
-export function bay(scene, renderer, library) {
+export function bay(scene, renderer, u) {
   const uniforms = {
+    ...u,
     t: { value: 0 },
     swell: { value: noiseMap() },
     mirror: { value: new T.Matrix4() },
     reflection: { value: null },
     reflected: { value: 0 },
   }
-  const birds = atmosphere(scene, uniforms, library)
+  const birds = atmosphere(scene, uniforms)
   // Keep a fine mesh on the tidal flats. Stretch the outermost rings
   // beyond the headlands instead of tessellating open ocean uniformly.
   const g = new T.PlaneGeometry(144, 158, 144, 158).rotateX(-Math.PI / 2)
@@ -595,7 +496,8 @@ export function bay(scene, renderer, library) {
         float foam=(1.-smoothstep(.04,.46,abs(d-.16-.38*sin(t*1.82+a.g*4.))))+
                     (1.-smoothstep(.48,3.8,d))*smoothstep(.68,.89,crest)*smoothstep(.32,.8,b.g+a.a*.45);
         color=mix(color,vec3(.91,1.,.936),clamp(foam+smoothstep(1.62,1.83,b.b+a.b),0.,.93));
-        color=mix(color,vec3(.61,.85,.92),smoothstep(80.,236.,length(cameraPosition.xz-sea.xz)*mix(1.,.36,smoothstep(32.,110.,cameraPosition.y))));
+        color*=mix(vec3(.16,.218,.409),vec3(1.),daylight);
+        color=mix(color,haze,smoothstep(31.,60.,length(cameraPosition.xz-sea.xz))*(1.-smoothstep(40.,85.,cameraPosition.y)));
         gl_FragColor=vec4(color,mix(.42,.985,smoothstep(-.5,4.,d))+.31*foam);
         #include <colorspace_fragment>
       }`,

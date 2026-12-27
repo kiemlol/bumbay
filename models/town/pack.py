@@ -26,6 +26,14 @@ def finish(obj, far):
     idx = floats(g.loop_triangles, "loops", 3, np.int32).ravel()
     norm = floats(g.corner_normals, "vector", 3)
     tint = floats(g.color_attributes["Pigment"].data, "color_srgb", 4)[:, :3].copy()
+    # Preserve fixture IDs independently of occlusion and the vertex colours.
+    # White paint and similar blues must not turn entire facades into lights.
+    rgb = np.rint(tint * 255).astype(np.uint32)
+    pigment = rgb[:, 0] * 65536 + rgb[:, 1] * 256 + rgb[:, 2]
+    fixture = np.zeros(len(rgb), dtype=np.uint8)
+    fixture[np.isin(pigment, (0xFFF090, 0xFFED88, 0xFFE998, 0xFFF197))] = 1
+    fixture[np.isin(pigment, (0x58B6CE, 0x3A7893, 0x345879, 0x70C2D3))] = 2
+    fixture[pigment == 0xFFF8C1] = 3
     # Box projection in local space, matching texel density on adjacent facets.
     axis = np.abs(norm).argmax(1)
     coords = pts[loops]
@@ -61,7 +69,10 @@ def finish(obj, far):
     v = np.round(coords[:, [0, 2, 1]] * [1000, 1000, -1000])
     assert np.abs(v).max() < 32767, obj.name
     n = np.rint(norm[:, [0, 2, 1]] * [127, 127, -127])
-    data = np.empty(len(v), dtype=[("p", "<i2", 3), ("n", "i1", 3), ("c", "u1", 3), ("uv", "<i2", 2)])
+    data = np.empty(
+        len(v), dtype=[("p", "<i2", 3), ("n", "i1", 3), ("c", "u1", 3), ("uv", "<i2", 2), ("fixture", "u1")]
+    )
+    data["fixture"] = fixture
     data["p"] = v
     data["n"] = n
     data["c"] = np.round(tint * 255)
@@ -89,15 +100,38 @@ def save(models, construct):
     mat.node_tree.nodes.active = color
     manifest = {}
     binary = bytearray()
+    # Retain retired props in the editable library, not in the phone download.
+    archive = {
+        "Villa",
+        "VillaSea",
+        "VillaRose",
+        "Stadium",
+        "Palm",
+        "Blossom",
+        "Hedge",
+        "Grass",
+        "Daisy",
+        "Bollard",
+        "Curb",
+        "TerraceGarden",
+        "Span",
+        "Rigging",
+        "Rail",
+        "Parasol",
+        "Terrace",
+    }
     for i, (name, parts) in enumerate(models.items()):
         for far in (False, True):
+            if far and name in archive:
+                continue
             key = name + ("_LOD" if far else "")
             obj = construct(key, parts, far)
             if not obj:
                 continue
             n, m, block = finish(obj, far)
-            manifest[key] = [n, m, len(binary)]
-            binary.extend(block)
+            if name not in archive:
+                manifest[key] = [n, m, len(binary)]
+                binary.extend(block)
             print(key, n, m // 3, flush=True)
             if far:
                 data = obj.data

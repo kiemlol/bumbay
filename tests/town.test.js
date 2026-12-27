@@ -52,10 +52,10 @@ test('All entrances and return points have space for a character', () => {
     for (let j = 0; j < 36; j++) assert.equal(g.step({}, dt), -1)
   }
 })
-test('Navigation can leave tight passages by the western villas and the shop terraces', () => {
+test('Navigation can leave tight passages by the western halls and the shop terraces', () => {
   for (const [x, z] of [
-    [-54, 13],
-    [-53, 17],
+    [-54, 10],
+    [-50.7, 17],
     [-52, -5],
   ]) {
     const p = new Plaza()

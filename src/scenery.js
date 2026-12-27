@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
-import { sites, wheel, places } from './town.js'
+import { sites, wheel, places, stage, fountain as basin } from './town.js'
 import { surfaceAtlas, terrain, bay, pool } from './landscape.js'
 import { group, box, batch, tube, oval, ring, cyl, white } from './art.js'
 import { sit } from './motion.js'
@@ -8,7 +8,7 @@ import { sit } from './motion.js'
 // Corner splits preserve hard edges, texture seams and baked Blender AO.
 // Decode once, then share these buffers across all copies in town.
 export async function loadTown() {
-  const response = await fetch('./bay.bin?v=10')
+  const response = await fetch('./bay.bin?v=10-winter')
   if (!response.ok) throw new Error('Vịnh Bông ' + response.status)
   return decodeTown(new Uint8Array(await response.arrayBuffer()))
 }
@@ -42,6 +42,7 @@ export function decodeTown(raw) {
         2
       )
     )
+    geo.setAttribute('fixture', new T.BufferAttribute(read(Uint8Array, n), 1))
     geo.setIndex(new T.BufferAttribute(read(n <= 65535 ? Uint16Array : Uint32Array, m), 1))
     geo.computeBoundingSphere()
     geo.computeBoundingBox()
@@ -49,7 +50,7 @@ export function decodeTown(raw) {
   }
   return library
 }
-function finish(atlas, breeze, clock) {
+function finish(atlas, breeze, clock, u) {
   const m = new T.MeshStandardMaterial({
     side: T.DoubleSide,
     roughness: 0.84,
@@ -58,6 +59,19 @@ function finish(atlas, breeze, clock) {
   })
   m.customProgramCacheKey = () => 'town' + breeze
   m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u)
+    s.vertexShader =
+      'attribute float fixture; varying vec3 coating;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+      #include <begin_vertex>
+      float bulb=float(fixture==1.);
+      float pane=float(fixture==2.);
+      float signLight=float(fixture==3.);
+      coating=vec3(smoothstep(.19,.84,normal.y)*smoothstep(.16,.75,position.y),bulb+signLight*.76,pane);
+    `
+      )
     if (breeze) {
       s.uniforms.season = clock
       s.vertexShader =
@@ -74,40 +88,63 @@ function finish(atlas, breeze, clock) {
       `
         )
     }
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <map_fragment>',
-      `
+    s.fragmentShader =
+      'uniform float midwinter,night,seconds; varying vec3 coating;\n' +
+      s.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
+      #include <color_fragment>
+      float frost=midwinter*coating.x*(1.-coating.y);
+      // Keep a green fringe on steep branches below the caps of snow.
+      if(diffuseColor.g>diffuseColor.r*1.65 && diffuseColor.g>diffuseColor.b)
+        frost*=smoothstep(.44,.96,frost);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.94,1.)*(grain.g*.18+.82),frost*.974);
+    `
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
+      float shimmer=.94+.06*sin(seconds*2.54+vViewPosition.y*3.);
+      outgoingLight+=vec3(1.,.668,.179)*coating.y*(.18+night*1.84*shimmer);
+      outgoingLight=mix(outgoingLight,vec3(1.,.628,.19),coating.z*night*.92);
+      #include <opaque_fragment>
+    `
+        )
+        .replace(
+          '#include <map_fragment>',
+          `
       vec2 p=vMapUv;
       vec3 grain=textureGrad(map,.502+fract(p)*.496,dFdx(p)*.496,dFdy(p)*.496).rgb;
       diffuseColor.rgb*=grain;
     `
-    )
+        )
   }
   return m
 }
-const foliage = /^(Shade|Blossom|Cypress|Palm|Hedge|Grass|Daisy)$/
-const minor = /^(Grass|Daisy|Pebbles|Shell)$/
-const low = /^(Curb|Bollard|Hedge|Tub|Rail|Rigging|Reef|Picnic|Span|Wharf)$/
-const reflective =
-  /^(Span|Rigging|Wharf|Palm|Light|Clock|Stadium|Hotel|Villa|VillaSea|VillaRose|Reef|Shade|Blossom)$/
-const architecture = /^(Clock|Cafe|Hotel|Boutique|Villa|Gelato|Bistro|Bakery|Light|Stage|Stadium|Trestle)$/
-function instances(scene, library, paint, leaves) {
+const foliage = /^(Shade|Cypress|Solstice)$/
+const minor = /^(Pebbles|Shell)$/
+const reflective = /^(Aurora|Canal|Crossing|Wharf|Light|Clock|Hotel|Reef|Shade|Solstice|Lamp)$/
+export function instances(scene, library, paint, leaves) {
   const byName = {}
   const o = new T.Object3D()
-  for (const site of sites) {
+  for (const site of [
+    ...sites,
+    ...sites
+      .filter((p) => p.model === 'Solstice')
+      .map((p) => ({ ...p, model: 'Cypress', warm: true, scale: p.scale * 1.37 })),
+  ]) {
     const { model, x, y, z, yaw, scale } = site
     o.position.set(x, y, z)
     o.rotation.y = yaw
     o.scale.setScalar(scale)
     o.updateMatrix()
     const bounds = library[model].boundingBox.clone().applyMatrix4(o.matrix)
-    const sphere = bounds.getBoundingSphere(new T.Sphere())
-    ;(byName[model] ??= []).push({ x, z, bounds, sphere, matrix: o.matrix.clone() })
+    ;(byName[model] ??= []).push({ x, z, hall: site.hall, warm: site.warm, bounds, matrix: o.matrix.clone() })
   }
   const buckets = Object.entries(byName).map(([name, items]) => {
     const bush = foliage.test(name),
-      tiny = minor.test(name),
-      building = architecture.test(name)
+      tiny = minor.test(name)
     const layer = (key, shadow) => {
       const mesh = new T.InstancedMesh(library[key] || library[name], bush ? leaves : paint, items.length)
       mesh.frustumCulled = false
@@ -121,56 +158,42 @@ function instances(scene, library, paint, leaves) {
     return {
       name,
       items,
-      near: layer(name, true),
-      far: layer(name + '_LOD', false),
+      local: layer(name, true),
+      street: layer(name, false),
+      map: layer(name + '_LOD', false),
       tiny,
-      building,
-      hide: !(tiny || low.test(name)),
-      threshold: tiny ? 10 : name === 'Stadium' ? 50 : name === 'Clock' ? 44 : building ? 30 : 22,
-      limit: tiny ? 25 : building ? 126 : name === 'Lamp' || name === 'Hedge' ? 48 : 76,
     }
   })
   const frustum = new T.Frustum(),
-    vp = new T.Matrix4(),
-    target = new T.Vector3()
-  const ray = new T.Ray(),
-    hit = new T.Vector3()
-  return (camera, hero, overview) => {
+    vp = new T.Matrix4()
+  const seen = new Set()
+  return (camera, hero, overview, winter) => {
+    seen.clear()
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
-    ray.origin.copy(camera.position)
-    target.set(hero.x, 1.6, hero.z)
-    const reach = target.distanceTo(ray.origin)
-    ray.direction.subVectors(target, ray.origin).normalize()
+    // Shift only the far clipping plane up to the opaque fog plane.
+    // A box touching the view remains fully detailed, including foreground occluders.
+    if (!overview) frustum.planes[4].constant -= camera.far - scene.fog.far
     for (const set of buckets) {
-      const { near, far, threshold, tiny, limit } = set
-      near.count = far.count = 0
-      near.castShadow = false
+      const { local, street, map, tiny } = set
+      local.count = street.count = map.count = 0
       for (const entry of set.items) {
-        const dx = camera.position.x - entry.x,
-          dz = camera.position.z - entry.z
-        const d = dx * dx + dz * dz
-        if ((overview ? tiny : d > limit * limit) || !frustum.intersectsSphere(entry.sphere)) continue
-        if (set.hide && !overview && d < 500 && entry.z > hero.z + 0.5) {
-          if (
-            entry.bounds.containsPoint(ray.origin) ||
-            (ray.intersectBox(entry.bounds, hit) && hit.distanceTo(ray.origin) < reach - 0.6)
-          )
-            continue
-        }
-        const mesh = !overview && d < threshold * threshold ? near : far
-        if (mesh === near && !tiny && Math.abs(entry.x - hero.x) < 22 && Math.abs(entry.z - hero.z + 4) < 22)
-          near.castShadow = true
+        if ((entry.warm && winter) || (set.name === 'Solstice' && !winter) || (overview && tiny)) continue
+        if (!frustum.intersectsBox(entry.bounds)) continue
+        if (entry.hall !== undefined) seen.add(entry.hall)
+        const shadow = !tiny && Math.abs(entry.x - hero.x) < 21 && Math.abs(entry.z - hero.z) < 21
+        const mesh = overview ? map : shadow ? local : street
         mesh.setMatrixAt(mesh.count++, entry.matrix)
       }
-      for (const mesh of [near, far]) {
+      for (const mesh of [local, street, map]) {
         mesh.visible = mesh.count > 0
         if (mesh.visible) mesh.instanceMatrix.needsUpdate = true
       }
     }
+    return seen
   }
 }
 function spray(scene) {
-  const g = group(scene, 0, 0, -12.1)
+  const g = group(scene, basin.x, 0, basin.z)
   const surface = pool(g, 3.53, 3.53, 0.794)
   const arcs = group(g)
   const at = (i, u, a) => {
@@ -210,10 +233,10 @@ function spray(scene) {
   const o = new T.Object3D()
   return (t, plaza, active) => {
     const h = plaza.hero
-    g.visible = Math.hypot(h.x, h.z + 12.1) < 54 && !(Math.abs(h.x) < 3.75 && h.z < -15)
+    g.visible = Math.hypot(h.x - basin.x, h.z - basin.z) < 62
     if (!g.visible) return
     surface(t)
-    foam.count = Math.hypot(h.x, h.z + 12.1) < 24 ? 384 : 96
+    foam.count = Math.hypot(h.x - basin.x, h.z - basin.z) < 24 ? 384 : 96
     const power = active === 'spray' ? Math.sin((Math.PI * plaza.elapsed) / 5.7) : 0
     for (let j = 0; j < foam.count; j++) {
       const u = (j * 0.616 + t * (0.82 + (j % 7) * 0.013)) % 1
@@ -265,17 +288,16 @@ function moving(scene, library, paint) {
   })
   const yacht = boats[0]
   return {
-    update(t, plaza, id, overview) {
+    update(t, plaza, id, overview, camera) {
       const a = plaza.elapsed,
         h = plaza.hero
       const riding = id === 'wheel',
         sailing = id === 'sail'
-      const visible =
-        overview || riding || !(h.z < wheel.z - 2.7 && h.z > wheel.z - 16 && Math.abs(h.x - wheel.x) < 10.5)
+      const visible = overview || riding || Math.hypot(h.x - wheel.x, h.z - wheel.z) < 75
       const close = Math.hypot(h.x - wheel.x, h.z - wheel.z) < 27
       orbit.visible = visible
       orbit.castShadow = close
-      orbit.geometry = overview || (!close && !riding) ? library.Orbit_LOD : library.Orbit
+      orbit.geometry = overview ? library.Orbit_LOD : library.Orbit
       orbit.rotation.z = riding ? a * 0.32 : t * 0.114
       cabins.forEach((m, i) => {
         m.visible = visible
@@ -289,6 +311,7 @@ function moving(scene, library, paint) {
         m.rotation.z = 0.054 * Math.sin(1.7 * t + i)
       })
       boats.forEach((m, i) => {
+        m.visible = overview || sailing || m.position.distanceToSquared(camera.position) < 78 * 78
         m.castShadow = false
         m.position.y = -0.44 + 0.118 * Math.sin(1.79 * t + i * 4.74)
         m.rotation.x = 0.045 * Math.sin(1.61 * t + i)
@@ -367,29 +390,7 @@ function refreshments(scene) {
   }
 }
 function festivities(scene) {
-  const streamers = group(scene)
   const colors = [0xff4746, 0x14aaa3, 0xffbe33, 0xfffbdb, 0xfa6e95]
-  for (const [x, y, z, w] of [
-    [-33, 5.59, -6, 18],
-    [-52, 5.59, -6, 20],
-    [0, 5.62, -18, 8],
-    [0, 5.62, -27, 8],
-    [50, 5.59, -6, 18],
-  ]) {
-    const points = []
-    for (let k = 0; k <= 24; k++) {
-      const a = k / 24
-      const p = [x + w * (a - 0.5), y - Math.sin(a * Math.PI) * 0.95, z]
-      points.push(p)
-      if (k % 2) {
-        const flag = cyl(streamers, colors[k % 5], p[0], p[1] - 0.28, z, 0.356, 0.638, 0.012, 3)
-        flag.scale.z = 0.12
-        flag.rotation.z = 0.061 * Math.cos(k)
-      }
-    }
-    tube(streamers, 0x373b52, points, 0.026, 24, 4)
-  }
-  batch(streamers)
   const sparks = new T.InstancedMesh(new T.BoxGeometry(0.133, 0.224, 0.066), new T.MeshBasicMaterial(), 128)
   sparks.frustumCulled = false
   scene.add(sparks)
@@ -400,7 +401,11 @@ function festivities(scene) {
     if (!sparks.visible) return
     for (let i = 0; i < 128; i++) {
       const u = (a * 0.34 + i * 0.1287) % 1
-      o.position.set(11 + Math.sin(i * 1.78) * 5.8, 1.18 + 28 * u * (1 - u), -13.46 + Math.cos(i) * 2.86)
+      o.position.set(
+        stage.x + Math.sin(i * 1.78) * 5.8,
+        1.18 + 28 * u * (1 - u),
+        stage.z + 2.04 + Math.cos(i) * 2.86
+      )
       o.rotation.set(4 * u, i + 6 * u, i + 11 * u)
       o.updateMatrix()
       sparks.setMatrixAt(i, o.matrix)
@@ -408,30 +413,31 @@ function festivities(scene) {
     sparks.instanceMatrix.needsUpdate = true
   }
 }
-export function buildTown(scene, renderer, library) {
+export function buildTown(scene, renderer, library, u) {
   const atlas = surfaceAtlas(),
     clock = { value: 0 }
-  const walls = finish(atlas, false, clock),
-    leaves = finish(atlas, true, clock)
-  const plan = terrain(scene, atlas)
+  const walls = finish(atlas, false, clock, u),
+    leaves = finish(atlas, true, clock, u)
+  const plan = terrain(scene, atlas, u)
   const display = instances(scene, library, walls, leaves)
   const rides = moving(scene, library, walls),
     fountain = spray(scene),
     party = festivities(scene)
   const snack = refreshments(scene),
-    water = bay(scene, renderer, library)
+    water = bay(scene, renderer, u)
   return {
     plan,
-    animate(t, plaza, overview) {
+    animate(t, plaza, overview, camera) {
       const id = places[plaza.active]?.id
       clock.value = t
-      rides.update(t, plaza, id, overview)
+      rides.update(t, plaza, id, overview, camera)
       fountain(t, plaza, id)
       party(plaza.elapsed, id)
     },
     update(t, camera, plaza, overview) {
-      display(camera, plaza.hero, overview)
+      const seen = display(camera, plaza.hero, overview, plaza.winter)
       water(t, camera)
+      return seen
     },
     pose(m, plaza, t) {
       const id = places[plaza.active]?.id,
@@ -439,7 +445,11 @@ export function buildTown(scene, renderer, library) {
       rides.pose(m, id)
       snack(m, id, a)
       if (id === 'show') {
-        m.root.position.set(11 + 1.28 * Math.sin(a * 2), 1.21 + 0.54 * Math.abs(Math.sin(a * 4)), -13.52)
+        m.root.position.set(
+          stage.x + 1.28 * Math.sin(a * 2),
+          1.21 + 0.54 * Math.abs(Math.sin(a * 4)),
+          stage.z + 1.98
+        )
         m.root.rotation.y = Math.sin(a * 2) * 0.53
         m.root.rotation.z = 0.16 * Math.cos(a * 4)
         for (const s of [-1, 1]) m.parts['Arm' + s].rotation.z = s * (1.4 + s * 0.9 * Math.sin(a * 4))

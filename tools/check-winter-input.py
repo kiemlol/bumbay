@@ -1,0 +1,117 @@
+"""Test inputs and the real 90 Hz game loop in a touch viewport.
+Skip drawing between checkpoints so the assertions do not depend on GPU speed.
+"""
+
+import sys
+from playwright.sync_api import sync_playwright
+
+harness = """
+const normalDraw = view.drawPlaza
+const matchDraw = view.draw
+window.advance=(seconds,render=false)=>{
+  view.drawPlaza=view.draw=()=>{}
+  while(seconds>0.12){frame(prev+120);seconds-=.12}
+  if(render){view.drawPlaza=normalDraw;view.draw=matchDraw}
+  frame(prev+seconds*1000)
+  const gl=$('world').getContext('webgl2')
+  if(gl.isContextLost()||gl.getError())throw Error('WebGL')
+  return {
+    active:inPlaza,angle:plaza.viewAngle,tilt:plaza.pitch,x:plaza.hero.x,z:plaza.hero.z,
+    queue:plaza.route.length,door:plaza.door?.exit,progress:plaza.progress,game:index,
+    line:plaza.fishing?.hook,wait:plaza.fishing?.wait,caught:plaza.catchCount,
+    day:plaza.dayMode,winter:plaza.winter
+  }
+}
+window.bankTest=()=>{plaza.walkTo(-18,-4.6)}
+"""
+
+
+def instrument(route):
+    app = route.fetch().text().replace("requestAnimationFrame(frame)", "window.tick=frame")
+    route.fulfill(body=app + harness, content_type="text/javascript")
+
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(
+        executable_path="/usr/bin/chromium",
+        args=["--no-sandbox", "--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
+    )
+    page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+    page.set_default_timeout(150000)
+    page.route("**/src/main.js*", instrument)
+    page.route_web_socket("**/*", lambda ws: None)
+    page.goto(sys.argv[1], wait_until="domcontentloaded")
+    page.wait_for_function(
+        "window.advance || document.querySelector('#loading').innerText.includes('Không thể')"
+    )
+    assert not errors, errors
+
+    def step(seconds, render=False):
+        state = page.evaluate("([seconds,render])=>advance(seconds,render)", [seconds, render])
+        assert not errors, errors
+        return state
+
+    def tap(selector):
+        page.locator(selector).tap()
+
+    step(0.04)
+    page.mouse.move(278, 420)
+    page.mouse.down()
+    page.mouse.move(141, 517, steps=5)
+    page.mouse.up()
+    state = step(0.45)
+    assert state["angle"] > 1 and state["tilt"] > 0.08 and not state["queue"] and state["z"] == 5, state
+    page.keyboard.press("r")
+    assert abs(step(0.6)["angle"]) < 0.01
+    tap("#gear")
+    tap('[data-opt="sun"][data-i="3"]')
+    tap('[data-opt="season"][data-i="1"]')
+    tap("#close")
+    state = step(0.04)
+    assert state["day"] == 3 and not state["winter"], state
+    print("Drag, no unintended walking, camera reset, day and season controls OK", flush=True)
+    tap("#map")
+    tap('[data-pick="0"]')
+    state = step(3.9)
+    assert 0 < state["progress"] < 1, state
+    state = step(1.63, True)
+    assert state["door"] is False, state
+    state = step(1.55)
+    assert not state["active"] and state["game"] == 0, state
+    tap("#toPlaza")
+    state = step(0.87)
+    assert state["door"] and state["active"], state
+    state = step(3.5)
+    assert state.get("door") is None and state["progress"] == 0 and state["active"], state
+    print("Map, automatic navigation, wait, entry, return, no retrigger OK", flush=True)
+    page.evaluate("bankTest()")
+    state = step(7.5)
+    assert not state["queue"] and abs(state["x"] + 18) < 0.05, state
+    tap("#castLine")
+    state = step(0.11)
+    assert state["line"] == "wait", state
+    assert step(state["wait"])["line"] == "bite"
+    tap("#castLine")
+    state = step(0.19, True)
+    assert state["line"] == "caught" and state["caught"] == 1, state
+    tap("#action")
+    assert step(0.05).get("line") is None
+    print("Walk to river, cast, bite, reel in, stow OK", flush=True)
+    page.set_viewport_size({"width": 844, "height": 390})
+    for i in range(9):
+        tap("#map")
+        tap(f'[data-pick="{i}"]')
+        for j in range(225):
+            state = step(0.12)
+            if not state["active"]:
+                break
+        assert not state["active"] and state["game"] == i, state
+        tap("#toPlaza")
+        state = step(2.25)
+        assert state.get("door") is None and state["active"] and state["progress"] == 0, state
+        print("Entered and returned from", i, flush=True)
+    assert not errors, errors
+    browser.close()

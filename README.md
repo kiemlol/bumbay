@@ -1,12 +1,16 @@
 # Bump Bay · Thị trấn Vịnh Bông
 
-Bản V10 trên nhánh `feature/v10-bay-town` thay sảnh bằng thị trấn ven biển. Mốc gốc là V9 `b69bbbb`. Bản chính thức vẫn là V9 cho đến khi chủ dự án duyệt.
+[Chơi V10 riêng tư](https://bump-bay-winter.j2mc-3675.chatgpt.site) · [Hướng dẫn, ảnh và kiểm thử](docs/v10/README.md)
 
-![Quảng trường Cá Voi](docs/v10/square.jpg)
+Bản thử nghiệm Giáng sinh bên Sông Ngân nằm trên nhánh `feature/v10-bay-town`. Nhánh `main` vẫn chạy V9 ở `b69bbbb`. Đường dẫn V10 yêu cầu đăng nhập tài khoản ChatGPT chủ sở hữu.
 
-- **Bản đồ** mở bằng nút ở sảnh hoặc phím M. Chạm đất trên bản đồ để đi bộ, chọn một trong chín trò chơi để tìm đường đến cổng, hoặc chọn **Toàn cảnh** để nhìn cả vịnh.
-- **Khám phá** đưa thú đến 19 điểm. Thử ngồi vòng quay, biểu diễn, ăn bánh, đi thuyền hoặc sang đảo. Đến gần thú khác rồi chạm **Chào** hoặc nhấn E để nghe gợi ý.
-- [Ảnh trong game, kiến trúc, cách dựng lại model và kiểm thử V10](docs/v10/README.md)
+![Quảng trường nhìn ra Sông Ngân](docs/v10/square.jpg)
+
+- **Góc nhìn** · Kéo ngang để xoay, kéo dọc để thay đổi độ cao. Nhấn R trên bàn phím để đặt lại. Cây, nhà và đồ vật vẫn hiện khi che thú. Đổi góc để nhìn quanh vật chắn.
+- **Bản đồ** · Chạm nút hoặc nhấn M, chọn một trong chín nhà trò chơi rồi đứng yên trước cửa hai giây. Nhấn **Về sảnh** để bước ra. Chạm bản đồ để đi bộ hoặc chọn **Toàn cảnh** để nhìn cả vịnh.
+- **Câu cá** · Đến bờ sông, bờ biển, hồ cá, đài phun hoặc lên cầu. Bấm **Câu cá**, đợi báo cá cắn rồi bấm **Giật!**. Phím C thực hiện cả hai thao tác.
+- **Cài đặt** · Chọn mùa đông hoặc trời ấm. Ánh sáng tự động chạy hết một ngày trong tám phút chơi. Có thể giữ cố định ban ngày, chiều hoặc đêm.
+- **Khám phá** · Có 19 điểm để tương tác. Lên vòng quay, biểu diễn, ăn bánh, đi thuyền hoặc qua cầu sang đảo. Đến gần thú khác rồi chạm **Chào** hoặc nhấn E để nghe gợi ý.
 
 ## Tài liệu gốc của V9
 

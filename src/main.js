@@ -154,6 +154,8 @@ let playing = false,
 try {
   const st = JSON.parse(localStorage.getItem('bumpbay'))
   if (st) {
+    plaza.winter = st.winter !== false
+    if ([0, 1, 2, 3].includes(st.dayMode)) plaza.dayMode = st.dayMode
     audio = st.audio
     level = st.level
     style.legs = st.legs === 1 ? 1 : 0
@@ -163,7 +165,18 @@ try {
 } catch {}
 function save() {
   try {
-    localStorage.setItem('bumpbay', JSON.stringify({ audio, level, order, players, legs: style.legs }))
+    localStorage.setItem(
+      'bumpbay',
+      JSON.stringify({
+        audio,
+        level,
+        order,
+        players,
+        legs: style.legs,
+        winter: plaza.winter,
+        dayMode: plaza.dayMode,
+      })
+    )
   } catch {}
 }
 function volume() {
@@ -234,7 +247,7 @@ function gallery() {
         '<button id="toFestival" class="sub small">' +
         icon('footprints') +
         'Khám phá</button></div></div></div>' +
-        '<p>Chạm bản đồ để đi bộ hoặc chọn trò chơi để chạy đến cổng.</p>'
+        '<p>Chạm bản đồ để đi bộ hoặc chọn trò chơi để chạy tới cửa. Đứng yên 2 giây để vào.</p>'
     )
     drawChart($('bayMap'), view.plan, h)
     $('bayMap').onclick = (e) => {
@@ -334,7 +347,16 @@ function festivities() {
   const p = places[plaza.active],
     near = places[plaza.spot],
     dest = places[plaza.tour]
-  $('strike').hidden = !!p || !!dest || plaza.destination >= 0 || plaza.exitTime > 0
+  const line = plaza.fishing,
+    cast = $('castLine')
+  const canCast = !!plaza.bank && !p && !dest && !plaza.door && plaza.hero.on && plaza.near < 0
+  cast.hidden = !canCast || ['caught', 'miss'].includes(line?.hook)
+  if (!cast.hidden) {
+    title(cast, line ? 'Giật!' : 'Câu cá')
+    cast.classList.toggle('bite', line?.hook === 'bite')
+  }
+  document.body.classList.toggle('passage', !!plaza.door)
+  $('strike').hidden = canCast || !!p || !!dest || plaza.destination >= 0 || plaza.exitTime > 0
   const button = $('action')
   const friend = plaza.neighbour()
   button.hidden = !p && ((!near && !friend) || !!dest || !!plaza.welcome)
@@ -353,7 +375,30 @@ function festivities() {
   const a = plaza.elapsed
   const el = $('moment')
   el.hidden = !p && !dest
-  if (dest) title(el, 'Đang đến ' + dest.name + '…')
+  if (plaza.door || plaza.near >= 0) {
+    button.hidden = true
+    el.hidden = false
+    const name = modes[plaza.door?.i ?? plaza.near].name
+    title(
+      el,
+      plaza.door
+        ? (plaza.door.exit ? 'Rời ' : 'Vào ') + name
+        : name + ' · Đứng yên ' + (2 * (1 - plaza.progress)).toFixed(1).replace('.', ',') + ' s'
+    )
+  } else if (line) {
+    button.hidden = false
+    title(button, 'Cất cần')
+    el.hidden = false
+    title(
+      el,
+      {
+        wait: line.water + ' · Chờ cá đớp…',
+        bite: 'Cá cắn câu! Giật ngay!',
+        miss: 'Cá tuột mất rồi!',
+        caught: (line.rare ? 'Cá vàng!' : 'Câu được cá!') + ' · Tổng ' + plaza.catchCount,
+      }[line.hook]
+    )
+  } else if (dest) title(el, 'Đang đến ' + dest.name + '…')
   else if (plaza.welcome) {
     const i = plaza.welcome.friend.i
     el.hidden = false
@@ -600,6 +645,12 @@ function settings() {
       options('level', ['Dễ', 'Vừa', 'Khó'], level) +
       '<h3>Dáng chân</h3>' +
       options('legs', ['Bản cũ', 'Bông tròn'], style.legs) +
+      (inPlaza
+        ? '<h3>Ánh sáng thị trấn</h3>' +
+          options('sun', ['Tự động', 'Ngày', 'Chiều', 'Đêm'], plaza.dayMode) +
+          '<h3>Thời tiết</h3>' +
+          options('season', ['Mùa đông', 'Trời ấm'], Number(!plaza.winter))
+        : '') +
       (document.fullscreenEnabled
         ? '<button class="sub small" id="full">' +
           icon(document.fullscreenElement ? 'minimize' : 'maximize') +
@@ -607,6 +658,16 @@ function settings() {
           '</button>'
         : '')
   )
+  bindOptions('sun', (n) => {
+    plaza.dayMode = n
+    save()
+    settings()
+  })
+  bindOptions('season', (n) => {
+    plaza.winter = !n
+    save()
+    settings()
+  })
   bindOptions('people', (n) => {
     players = n + 1
     playerPick = 0
@@ -658,11 +719,12 @@ function help() {
       'help',
       'Khám phá sảnh',
       `
-   <strong>Bước vào vòng sáng để đến sân chơi.</strong>
-   <p>Chín cổng trò chơi nằm rải khắp thị trấn. Chạm vào tên trò, vật thể nổi hoặc chọn trên Bản đồ để thú tự chạy tới.</p>
+   <strong>Đứng trước cửa 2 giây để vào sân chơi.</strong>
+   <p>Chạm cửa hoặc chọn một trong chín trò trên Bản đồ để tự chạy tới. Kéo trên khoảng trống để xoay và nâng góc nhìn.</p>
+   <p>Đến sát mặt nước, bấm Câu cá rồi chờ cá cắn mới bấm Giật! Trên bàn phím, nhấn C để thả và giật cần. Trong Cài đặt, bạn có thể chọn mùa và ánh sáng.</p>
    <div class="keys">
     <div><span>Di chuyển</span><kbd>WASD</kbd><kbd>↑ ← ↓ →</kbd></div>
-    <div><span>Xoay góc khi ngồi</span><kbd>Kéo ngang</kbd></div>
+    <div><span>Xoay góc nhìn</span><kbd>Kéo màn hình</kbd><kbd>R · Đặt lại</kbd></div>
     <div><span>Đấm liên tiếp</span><kbd>F / J</kbd></div>
     <div><span>Nhảy</span><kbd>Space</kbd></div>
     <div><span>Chạy nhanh</span><kbd>Kéo sát viền cần</kbd><kbd>Shift</kbd></div>
@@ -785,7 +847,8 @@ function portUI(visible) {
   document.body.classList.toggle('plaza', visible)
   $('arena').hidden = visible || playing
   $('portalLabels').hidden = $('map').hidden = $('wardrobe').hidden = $('festival').hidden = !visible
-  $('moment').hidden = $('action').hidden = true
+  document.body.classList.remove('passage')
+  $('castLine').hidden = $('moment').hidden = $('action').hidden = true
   $('toPlaza').hidden = visible || playing
   $('guideHint').hidden = true
 }
@@ -795,7 +858,8 @@ function enterPlaza(at = returnPad) {
   clearInput()
   view?.reset()
   physics.clear()
-  plaza.reset(at)
+  if (at >= 0) plaza.leaveHall(at)
+  else plaza.reset()
   plazaDirty = true
   portUI(true)
   acc = 0
@@ -950,7 +1014,8 @@ $('portalLabels').innerHTML = modes
   .join('')
 $('festival').onclick = festival
 $('wardrobe').onclick = wardrobe
-$('action').onclick = () => plaza.use()
+$('action').onclick = () => (plaza.fishing ? plaza.stop() : plaza.use())
+$('castLine').onclick = () => plaza.cast()
 $('portalLabels').insertAdjacentHTML(
   'beforeend',
   places
@@ -959,26 +1024,50 @@ $('portalLabels').insertAdjacentHTML(
 )
 document.querySelectorAll('.marker').forEach((el, i) => (el.onclick = () => travel(i)))
 document.querySelectorAll('.portal').forEach((el, i) => (el.onclick = () => chooseMode(i)))
-// Drag around the bench while seated. A drag must not also walk to the ground
-// behind the seat when the browser synthesizes a click on release.
+// Capture a free finger independently of the thumb controlling the stick.
+// Swiping must never also issue a walk command on pointer release.
 let swipe
 $('hud').addEventListener('pointerdown', (e) => {
-  if (!e.isPrimary) return
-  swipe = null
-  if (!inPlaza || panel || places[plaza.active]?.id !== 'bench' || e.target.closest('button,#stick,.logo'))
+  if (!inPlaza || panel || plaza.overview || plaza.door || e.target.closest('button,#stick,.logo,#guideHint'))
     return
-  swipe = { x: e.clientX, angle: plaza.seatView, pointer: e.pointerId, moved: false }
+  const bench = places[plaza.active]?.id === 'bench'
+  if (plaza.active >= 0 && !bench) return
+  if (swipe && $('hud').hasPointerCapture(swipe.pointer)) return
+  swipe = {
+    x: e.clientX,
+    y: e.clientY,
+    angle: bench ? plaza.seatView : plaza.orbit,
+    pitch: plaza.pitchGoal,
+    pointer: e.pointerId,
+    moved: false,
+    bench,
+  }
   $('hud').setPointerCapture(e.pointerId)
 })
 $('hud').addEventListener('pointermove', (e) => {
   if (e.pointerId !== swipe?.pointer || !$('hud').hasPointerCapture(e.pointerId)) return
-  const dx = e.clientX - swipe.x
-  if (Math.abs(dx) > 6) swipe.moved = true
-  if (swipe.moved) plaza.seatView = Math.max(-0.97, Math.min(0.97, swipe.angle - (dx * 2.08) / innerWidth))
+  const dx = e.clientX - swipe.x,
+    dy = e.clientY - swipe.y
+  if (Math.hypot(dx, dy) > 6) swipe.moved = true
+  if (!swipe.moved) return
+  if (swipe.bench) plaza.seatView = Math.max(-0.97, Math.min(0.97, swipe.angle - (dx * 2.08) / innerWidth))
+  else {
+    plaza.orbit = swipe.angle - (dx * 4.36) / innerWidth
+    plaza.pitchGoal = Math.min(0.47, Math.max(-0.155, swipe.pitch + (dy * 1.04) / innerHeight))
+    plaza.moved = true
+  }
 })
 $('hud').addEventListener('click', (e) => {
-  if (!inPlaza || plaza.overview || panel || e.target.closest('button,#stick,.logo,#guideHint')) return
-  if (places[plaza.active]?.id === 'bench' && swipe?.moved) return
+  if (
+    !inPlaza ||
+    plaza.overview ||
+    plaza.door ||
+    panel ||
+    swipe?.moved ||
+    plaza.fishing ||
+    e.target.closest('button,#stick,.logo,#guideHint')
+  )
+    return
   const p = view.point(e.clientX, e.clientY)
   if (p?.id !== undefined) chooseMode(p.id)
   else if (p) plaza.walkTo(p.x, p.z)
@@ -1015,6 +1104,14 @@ initControls(
     }
     if (panel) return false
     if (inPlaza) {
+      if (key === 'KeyR') {
+        plaza.orbit = plaza.pitchGoal = plaza.seatView = 0
+        return true
+      }
+      if (key === 'KeyC') {
+        if (!$('castLine').hidden) plaza.cast()
+        return true
+      }
       if (key === 'KeyE') {
         plaza.use()
         return true
@@ -1073,7 +1170,7 @@ function frame(time) {
         }
       }
       if (inPlaza) {
-        $('guideHint').hidden = plaza.moved
+        $('guideHint').hidden = plaza.moved || !!plaza.door
         festivities()
       }
     }

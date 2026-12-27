@@ -681,7 +681,7 @@ button.portal.aim {
     bottom: 5.28rem;
   }
 }
-.plaza #strike {
+.plaza :is(#strike, #castLine) {
   pointer-events: auto;
   right: 7.44rem;
   bottom: 0.95rem;
@@ -714,13 +714,13 @@ button.portal.aim {
   background: #dc4153;
 }
 @media (max-aspect-ratio: 1/1) {
-  .plaza #strike {
+  .plaza :is(#strike, #castLine) {
     right: 5.9rem;
     bottom: 12.9rem;
   }
 }
 @media (max-height: 480px) and (orientation: landscape) {
-  .plaza #strike {
+  .plaza :is(#strike, #castLine) {
     right: 7.76rem;
     bottom: 1.18rem;
   }
@@ -760,4 +760,30 @@ button.portal.aim {
 }
 #stick.sprinting > div::after {
   top: 46%;
+}
+
+.plaza #castLine {
+  background: linear-gradient(#55e8ff, #1378da);
+  box-shadow:
+    inset 0 -0.28rem #144ebc,
+    0 0.22rem var(--ink);
+  text-shadow: 0 0.09rem 0.06rem #064481;
+  white-space: nowrap;
+  padding: 0.11rem;
+}
+#castLine.bite {
+  background: linear-gradient(#fff481, #ffb726);
+  color: var(--ink);
+  box-shadow:
+    0 0 0 0.34rem #fff8,
+    inset 0 -0.28rem #ef9221,
+    0 0.22rem var(--ink);
+  text-shadow: none;
+}
+.plaza.passage #mobile,
+.plaza.passage #foot {
+  visibility: hidden;
+}
+.plaza #moment {
+  white-space: nowrap;
 }

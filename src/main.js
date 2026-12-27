@@ -5,6 +5,8 @@ import '@fontsource/baloo-2/800.css'
 import './style.css'
 import './plaza.css'
 import { clothes, emptySet, applySet, catalog, swatches } from './wardrobe.js'
+import { drawChart, directory } from './chart.js'
+import { district } from './town.js'
 import { Plaza, pads, places } from './plaza.js'
 import {
   createIcons,
@@ -49,6 +51,15 @@ import {
   Check,
   Users,
   Timer,
+  Star,
+  Droplets,
+  Apple,
+  Binoculars,
+  Palmtree,
+  Sailboat,
+  Coffee,
+  Croissant,
+  IceCreamCone,
   Heart,
 } from 'lucide'
 import { initPhysics, PhysicsWorld } from './physics.js'
@@ -100,6 +111,15 @@ const icons = {
   Check,
   Users,
   Timer,
+  Star,
+  Droplets,
+  Apple,
+  Binoculars,
+  Palmtree,
+  Sailboat,
+  Coffee,
+  Croissant,
+  IceCreamCone,
   Heart,
 }
 const icon = (s) => '<i data-lucide="' + s + '"></i>'
@@ -198,45 +218,34 @@ $('screen').onclick = (e) => {
 }
 function gallery() {
   if (inPlaza) {
-    // The three columns match the clusters a player sees on the promenade.
-    const groups = [
-      [7, 2, 8],
-      [1, 0, 6],
-      [3, 4, 5],
-    ]
-    const here = plaza.hero.x < -9 ? 0 : plaza.hero.x > 9 ? 2 : 1
-    const keys = groups
-      .map(
-        (ids, k) =>
-          '<div class="harbourGroup ' +
-          (here === k ? 'current' : '') +
-          '"><b>' +
-          ['Phố mì', 'Cổng đền', 'Phố trà'][k] +
-          '</b>' +
-          ids
-            .map(
-              (i) =>
-                '<button class="pick" data-pick="' +
-                i +
-                '" style="--tone:' +
-                pads[i].tone +
-                '">' +
-                icon(modes[i].icon) +
-                '<b>' +
-                modes[i].name +
-                '</b></button>'
-            )
-            .join('') +
-          '</div>'
-      )
-      .join('')
+    const h = plaza.hero
     modal(
       'gallery',
-      'Bản đồ trò chơi',
-      '<p>Chọn một trò để tự chạy đến bục.</p><div class="choices quay">' +
-        keys +
-        '</div><button id="toFestival" class="sub small">Khám phá lễ hội</button>'
+      'Thị trấn Vịnh Bông',
+      '<div class="townMap"><div><canvas id="bayMap" aria-label="Chạm trên bản đồ để đi đến đó"></canvas></div>' +
+        '<div><p>Chấm xanh · ' +
+        district(h.x, h.z) +
+        '</p><div class="choices games">' +
+        directory(icon) +
+        '</div>' +
+        '<div class="row"><button id="overlook" class="sub small">' +
+        icon('binoculars') +
+        'Toàn cảnh</button>' +
+        '<button id="toFestival" class="sub small">' +
+        icon('footprints') +
+        'Khám phá</button></div></div></div>' +
+        '<p>Chạm bản đồ để đi bộ hoặc chọn trò chơi để chạy đến cổng.</p>'
     )
+    drawChart($('bayMap'), view.plan, h)
+    $('bayMap').onclick = (e) => {
+      const rect = e.currentTarget.getBoundingClientRect()
+      close()
+      plaza.walkTo(
+        ((e.clientX - rect.left) * 192) / rect.width - 96,
+        ((e.clientY - rect.top) * 192) / rect.height - 133
+      )
+    }
+    $('overlook').onclick = () => overview(true)
     $('toFestival').onclick = festival
     document.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => chooseMode(+b.dataset.pick)))
     return
@@ -275,10 +284,18 @@ function gallery() {
   )
   document.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => chooseMode(+b.dataset.pick)))
 }
+function overview(on) {
+  close()
+  plaza.stop()
+  plaza.overview = on
+  document.body.classList.toggle('birdseye', on)
+  $('streetView').hidden = !on
+}
+$('streetView').onclick = () => overview(false)
 function festival() {
   modal(
     'gallery',
-    'Hội hoa anh đào',
+    'Khám phá Vịnh Bông',
     '<p>Chọn một điểm để tự chạy đến và tương tác.</p><div class="choices fest">' +
       places
         .map(
@@ -319,28 +336,71 @@ function festivities() {
     dest = places[plaza.tour]
   $('strike').hidden = !!p || !!dest || plaza.destination >= 0 || plaza.exitTime > 0
   const button = $('action')
-  button.hidden = !p && (!near || !!dest)
+  const friend = plaza.neighbour()
+  button.hidden = !p && ((!near && !friend) || !!dest || !!plaza.welcome)
   if (!button.hidden)
     title(
       button,
       (touch ? '' : 'E · ') +
-        (p ? (p.id === 'ride' ? 'Xuống đu quay' : p.id === 'bench' ? 'Đứng lên' : 'Rời đi') : near.label)
+        (p
+          ? p.id === 'ride'
+            ? 'Xuống đu quay'
+            : p.id === 'bench'
+              ? 'Đứng lên'
+              : 'Rời đi'
+          : near?.label || 'Chào ' + nick[order[friend.i]])
     )
   const a = plaza.elapsed
   const el = $('moment')
   el.hidden = !p && !dest
   if (dest) title(el, 'Đang đến ' + dest.name + '…')
+  else if (plaza.welcome) {
+    const i = plaza.welcome.friend.i
+    el.hidden = false
+    title(
+      el,
+      nick[order[i]] +
+        [
+          '',
+          ' rủ bạn qua cầu đến đảo dã ngoại.',
+          ' mời bạn ăn kem ở cuối phố.',
+          ' hẹn bạn đi thuyền ở bến tàu.',
+        ][i]
+    )
+  }
   if (!p) {
     lastSerial = lastBeat = -1
     return
   }
   if (lastSerial !== plaza.serial) {
+    if (p.id === 'Boutique') {
+      plaza.stop()
+      wardrobe()
+      return
+    }
+    if (p.id === 'resort') {
+      plaza.walkTo(-53, -52)
+      return
+    }
     lastSerial = plaza.serial
     lastBeat = -1
   }
   const beat = p.id === 'drum' ? Math.floor(a * 1.241) : p.id === 'pond' ? Math.floor(a) : 0
   if (beat !== lastBeat) {
-    sound({ well: 'goal', pond: 'splash', bell: 'bell', drum: 'drum', bench: 'click', ride: 'go' }[p.id])
+    sound(
+      {
+        well: 'goal',
+        pond: 'splash',
+        bell: 'bell',
+        drum: 'drum',
+        bench: 'click',
+        ride: 'go',
+        wheel: 'go',
+        sail: 'splash',
+        spray: 'splash',
+        show: 'goal',
+      }[p.id] || 'click'
+    )
     lastBeat = beat
   }
   const wishes = [
@@ -599,7 +659,7 @@ function help() {
       'Khám phá sảnh',
       `
    <strong>Bước vào vòng sáng để đến sân chơi.</strong>
-   <p>Ba bục ở giữa và sáu bục ở hai bên. Bấm vào tên trò, vật thể nổi hoặc mở Bản đồ để thú tự chạy tới.</p>
+   <p>Chín cổng trò chơi nằm rải khắp thị trấn. Chạm vào tên trò, vật thể nổi hoặc chọn trên Bản đồ để thú tự chạy tới.</p>
    <div class="keys">
     <div><span>Di chuyển</span><kbd>WASD</kbd><kbd>↑ ← ↓ →</kbd></div>
     <div><span>Xoay góc khi ngồi</span><kbd>Kéo ngang</kbd></div>
@@ -609,7 +669,7 @@ function help() {
     <div><span>Tương tác</span><kbd>E</kbd></div>
     <div><span>Bản đồ</span><kbd>M</kbd></div>
    </div>
-   <p>Chạm Lễ hội để tìm giếng, ghế, đu quay, hồ cá, chuông và trống. Chạm mặt đất để đi. Khi chơi hai người, người thứ nhất chọn trò cho cả hai.</p>
+   <p>Đứng gần bạn bè ở quảng trường để chào. Chạm Khám phá để dạo phố, lên thuyền, sang đảo hoặc biểu diễn trên sân khấu. Chạm mặt đất để đi. Khi chơi hai người, người thứ nhất chọn trò cho cả hai.</p>
    <button id="browse" class="sub small">Mở bản đồ</button>`
     )
     $('browse').onclick = gallery
@@ -730,7 +790,7 @@ function portUI(visible) {
   $('guideHint').hidden = true
 }
 function enterPlaza(at = returnPad) {
-  close()
+  overview(false)
   playing = false
   clearInput()
   view?.reset()
@@ -757,7 +817,7 @@ function enterPlaza(at = returnPad) {
   document.querySelector('.logo').hidden = false
   tags.forEach((el) => (el.hidden = true))
   $('up').innerHTML = icon('arrow-big-up') + '<span>Nhảy</span>'
-  $('guideHint').innerHTML = icon('flower-2') + 'Hội hoa anh đào'
+  $('guideHint').innerHTML = icon('flower-2') + 'Thị trấn Vịnh Bông'
   $('guideHint').hidden = false
   $('up').setAttribute('aria-label', 'Nhảy')
   $('strike').hidden = false
@@ -917,7 +977,7 @@ $('hud').addEventListener('pointermove', (e) => {
   if (swipe.moved) plaza.seatView = Math.max(-0.97, Math.min(0.97, swipe.angle - (dx * 2.08) / innerWidth))
 })
 $('hud').addEventListener('click', (e) => {
-  if (!inPlaza || panel || e.target.closest('button,#stick,.logo,#guideHint')) return
+  if (!inPlaza || plaza.overview || panel || e.target.closest('button,#stick,.logo,#guideHint')) return
   if (places[plaza.active]?.id === 'bench' && swipe?.moved) return
   const p = view.point(e.clientX, e.clientY)
   if (p?.id !== undefined) chooseMode(p.id)
@@ -936,9 +996,13 @@ $('mode').onclick = gallery
 $('help').onclick = help
 $('play').onclick = start
 initControls(
-  () => (panel ? 0 : inPlaza ? 1 : playing ? players : 0),
+  () => (panel || plaza.overview ? 0 : inPlaza ? 1 : playing ? players : 0),
   (key) => {
     if (!view) return false
+    if (plaza.overview) {
+      if (key === 'Escape' || key === 'KeyM') overview(false)
+      return true
+    }
     if (key === 'Escape' || (key === 'KeyP' && playing && !panel)) {
       if (panel) leave()
       else if (playing) pause()

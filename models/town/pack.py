@@ -1,0 +1,119 @@
+"""Bake corner colour, normals, UV and contact shading, then pack indexed meshes.
+Player format: zipped header + planar attributes, little-endian, see scenery.js.
+The Blender file retains the full mesh of each prototype at an editable scale.
+"""
+
+import os, bpy, json, gzip, math, struct
+import numpy as np
+from mathutils.bvhtree import BVHTree
+
+
+def floats(seq, attr, width, dtype=np.float32):
+    buf = np.empty(len(seq) * width, dtype)
+    seq.foreach_get(attr, buf)
+    return buf.reshape((-1, width))
+
+
+def finish(obj, far):
+    if far and len(obj.data.loop_triangles) > 100:
+        mod = obj.modifiers.new("Distant silhouette", "DECIMATE")
+        mod.ratio = min(0.56, max(0.145, 1200 / len(obj.data.loop_triangles)))
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    g = obj.data
+    pts = floats(g.vertices, "co", 3)
+    loops = floats(g.loops, "vertex_index", 1, np.int32).ravel()
+    idx = floats(g.loop_triangles, "loops", 3, np.int32).ravel()
+    norm = floats(g.corner_normals, "vector", 3)
+    tint = floats(g.color_attributes["Pigment"].data, "color_srgb", 4)[:, :3].copy()
+    # Box projection in local space, matching texel density on adjacent facets.
+    axis = np.abs(norm).argmax(1)
+    coords = pts[loops]
+    uv = np.column_stack(
+        [np.where(axis == 0, coords[:, 1], coords[:, 0]), np.where(axis == 2, coords[:, 1], coords[:, 2])]
+    )
+    uv = uv / 3.4
+    g.uv_layers.new(name="Surface")
+    g.uv_layers.active.data.foreach_set("uv", np.ascontiguousarray(uv, dtype=np.float32).ravel())
+    if not far:
+        bvh = BVHTree.FromPolygons(pts.tolist(), [p.vertices[:] for p in g.polygons])
+        # Cache visibility on the source vertices so seams share the same AO.
+        shade = []
+        for v in g.vertices:
+            n = v.normal
+            if n.length < 0.5:
+                shade.append(1)
+                continue
+            u = n.orthogonal().normalized()
+            w = n.cross(u)
+            origin = v.co + n * 0.025
+            total = 0
+            for j in range(6):
+                a = j * 2.39996
+                ray = n * (0.45 + 0.48 * (j % 3)) + u * math.cos(a) + w * math.sin(a)
+                d = bvh.ray_cast(origin, ray, 1.35)[3]
+                if d is not None:
+                    total += 1 - d / 1.35
+            shade.append(1 - 0.045 * total)
+        tint *= np.array(shade)[loops, None]
+    tint *= 1 - 0.095 * np.clip(1 - coords[:, 2:3] * 2, 0, 1)
+    # Three axes transformed from Blender Z-up to Three Y-up.
+    v = np.round(coords[:, [0, 2, 1]] * [1000, 1000, -1000])
+    assert np.abs(v).max() < 32767, obj.name
+    n = np.rint(norm[:, [0, 2, 1]] * [127, 127, -127])
+    data = np.empty(len(v), dtype=[("p", "<i2", 3), ("n", "i1", 3), ("c", "u1", 3), ("uv", "<i2", 2)])
+    data["p"] = v
+    data["n"] = n
+    data["c"] = np.round(tint * 255)
+    data["uv"] = np.round(uv * 2048)
+    _, keep, remap = np.unique(data, return_index=True, return_inverse=True)
+    keep.sort()
+    order = np.empty(len(keep), np.uint32)
+    order[remap[keep]] = np.arange(len(keep))
+    face = order[remap[idx]].astype("<u2" if len(keep) <= 65535 else "<u4")
+    return (
+        len(keep),
+        len(face),
+        b"".join(data[k][keep].tobytes() for k in data.dtype.names) + face.tobytes(),
+    )
+
+
+def save(models, construct):
+    mat = bpy.data.materials.new("Vịnh Bông • Finish")
+    mat.use_nodes = True
+    shader = mat.node_tree.nodes.get("Principled BSDF")
+    color = mat.node_tree.nodes.new("ShaderNodeVertexColor")
+    color.layer_name = "Pigment"
+    mat.node_tree.links.new(color.outputs[0], shader.inputs[0])
+    shader.inputs["Roughness"].default_value = 0.84
+    mat.node_tree.nodes.active = color
+    manifest = {}
+    binary = bytearray()
+    for i, (name, parts) in enumerate(models.items()):
+        for far in (False, True):
+            key = name + ("_LOD" if far else "")
+            obj = construct(key, parts, far)
+            if not obj:
+                continue
+            n, m, block = finish(obj, far)
+            manifest[key] = [n, m, len(binary)]
+            binary.extend(block)
+            print(key, n, m // 3, flush=True)
+            if far:
+                data = obj.data
+                bpy.data.objects.remove(obj, do_unlink=True)
+                bpy.data.meshes.remove(data)
+            else:
+                obj.data.materials.append(mat)
+                obj.location = (30 * (i % 6), -28 * (i // 6), 0)
+    header = json.dumps(manifest).encode()
+    with open("public/bay.bin", "wb") as f:
+        f.write(gzip.compress(struct.pack("<I", len(header)) + header + binary, compresslevel=7, mtime=0))
+    for area in bpy.context.screen.areas:
+        if area.type == "VIEW_3D":
+            space = area.spaces.active
+            space.shading.color_type = "VERTEX"
+            space.region_3d.view_location = (75, -70, 0)
+            space.region_3d.view_distance = 235
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("models/Vinh-Bong.blend"), compress=True)

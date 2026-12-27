@@ -1,12 +1,13 @@
 {
   "name": "bump-bay",
-  "version": "9.0.0",
+  "version": "10.0.0",
   "type": "module",
   "private": true,
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "models:town": "blender -b -t 3 --python-exit-code 1 -P models/town/kit.py -- export",
     "models": "npm run rig",
     "test": "node --test tests/*.test.js",
     "offline": "npm run build && node portable.mjs",

@@ -1,3 +1,4 @@
+import { buildTown, flight, gondola } from './scenery.js'
 import { footfalls } from './footfalls.js'
 import * as T from 'three'
 import { setHorizon } from './framing.js'
@@ -179,21 +180,22 @@ function platform(scene, i) {
     },
   }
 }
-export function createPort(renderer, crew) {
+export function createPort(renderer, crew, library) {
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(48, 1, 0.18, 160)
+    camera = new T.PerspectiveCamera(48, 1, 0.18, 450)
   scene.background = new T.Color('#58d9f3')
-  scene.fog = new T.Fog(0xffe9e6)
-  const light = new T.DirectionalLight(0xffedca, 1.98)
+  scene.fog = new T.Fog(0xc2e5f6)
+  const light = new T.DirectionalLight(0xffefd9, 2.03)
   light.castShadow = true
-  light.shadow.mapSize.set(1536, 1536)
+  light.shadow.mapSize.setScalar(navigator.maxTouchPoints > 0 ? 1024 : 1536)
   Object.assign(light.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, far: 61 })
   light.shadow.bias = -0.00025
   light.shadow.normalBias = 0.025
-  const soft = new T.HemisphereLight(0xfffcfc, 0xffd4d6, 1.61)
+  const soft = new T.HemisphereLight(0xfffcff, 0xffdcc7, 1.47)
   const back = new T.DirectionalLight(0xdfeeff, 1.24)
   back.position.set(1, 6, -8)
   scene.add(soft, back, light, light.target)
+  const town = buildTown(scene, renderer, library)
   const updateBoardwalk = buildBoardwalk(scene)
   const platforms = pads.map((_, i) => platform(scene, i))
   const footprints = footfalls(scene)
@@ -223,7 +225,8 @@ export function createPort(renderer, crew) {
     const cx = camX,
       cz = camZ,
       activity = places[plaza.active] || (plaza.exitTime > 0 ? places[plaza.exitSeat] : null),
-      ride = activity?.id === 'ride'
+      ride = activity?.id === 'ride',
+      overview = plaza.overview || activity?.id === 'look'
     const blend = T.MathUtils.smoothstep(
       plaza.active >= 0 ? plaza.elapsed / 0.55 : plaza.exitTime / 0.42,
       0,
@@ -231,6 +234,8 @@ export function createPort(renderer, crew) {
     )
     camera.rotation.order = 'YXZ'
     camera.aspect = aspect
+    camera.far = overview ? 800 : 450
+    camera.near = overview ? 5 : 0.18
     camera.fov = 53 + mobile * 11
     const lift = limit((5 - cz) * 0.157, 0, 1.46)
     camera.position.set(cx, 6.47 + lift + mobile * 1.48, cz + 10.19 + mobile * 1.38)
@@ -273,22 +278,48 @@ export function createPort(renderer, crew) {
       camera.position.z += (activity.z + z - camera.position.z) * blend
       camera.rotation.x += (pitch - camera.rotation.x) * blend
     } else camera.rotation.y = 0
+    // Ordinary walking retains the interpolated V9 camera. Attractions
+    // use their moving reference frames only while the visitor is aboard.
+    if (overview) {
+      const high = Math.max(144, 150 / aspect)
+      camera.position.set(-3, high, 76 + Math.max(0, high - 144) * 0.15)
+      camera.fov = 58
+      camera.lookAt(-3, 0, -20)
+    } else if (activity?.id === 'wheel') {
+      const [x, y, z] = gondola(plaza.elapsed)
+      camera.position.set(x + 1.16, y + 1.09, z + 7.1 + mobile * 3.24)
+      camera.lookAt(x, y + 0.05, z)
+    } else if (activity?.id === 'sail') {
+      const [x, z, yaw] = flight(plaza.elapsed)
+      const distance = 11.32 + mobile * 3.65
+      camera.position.set(x + distance * sin(yaw - 1.12), 5.14, z + distance * cos(yaw - 1.12))
+      camera.lookAt(x, 2.74, z)
+    } else if (activity?.id === 'show') {
+      camera.position.set(11, 4.53, -5.42)
+      camera.lookAt(11, 3.25, -14)
+    } else if (activity && ['Gelato', 'Cafe', 'Bistro', 'Bakery', 'picnic', 'spray'].includes(activity.id)) {
+      camera.position.set(hero.x, 4.96, hero.z + 8.3 + mobile * 1.5)
+      camera.lookAt(hero.x, 2.34, hero.z)
+    }
     camera.updateMatrixWorld()
     const subject = vec.set(cx, 1.5, cz).applyMatrix4(camera.matrixWorldInverse)
-    setHorizon(scene.fog, -subject.z, 6, 59)
+    if (overview) setHorizon(scene.fog, -subject.z, 125, 136)
+    else setHorizon(scene.fog, -subject.z, 11, 99)
     camera.updateProjectionMatrix()
     light.position.set(cx - 10, 19, cz + 5)
     light.target.position.set(cx, 0, cz - 4)
     updateBoardwalk.update(t, camera, plaza)
+    town.animate(t, plaza, overview)
     markers.forEach((label, i) => {
       const p = places[i],
         top = project(p.x, p.h, p.z)
       label.hidden =
+        overview ||
         !!activity ||
         p.z > cz + 0.3 ||
         top.y < 86 ||
         top.y > innerHeight * 0.74 ||
-        Math.hypot(hero.x - p.x, hero.z - p.z) > 12.34 ||
+        Math.hypot(hero.x - p.x, hero.z - p.z) > (p.id === 'spray' ? 8.6 : 12.34) ||
         top.x < 56 ||
         top.x > innerWidth - 56
       if (!label.hidden)
@@ -304,8 +335,9 @@ export function createPort(renderer, crew) {
         edge = project(pad.x + 1.65, 1.64, pad.z)
       const chosen = plaza.destination === i || plaza.near === i
       const visible =
-        !ride &&
-        activity?.id !== 'bench' &&
+        dist < 43 &&
+        !overview &&
+        !activity &&
         pad.z < camZ + 4.8 &&
         center.x > -200 &&
         center.x < innerWidth + 200
@@ -318,9 +350,11 @@ export function createPort(renderer, crew) {
       const w = edge.x - center.x
       const edgeInset = Math.max(40, innerWidth * 0.049)
       label.hidden =
+        overview ||
         !!activity ||
         !visible ||
         !wanted ||
+        dist > 19 ||
         pad.z > hero.z + 1.8 ||
         top.y > innerHeight * 0.69 ||
         top.y < 48 ||
@@ -343,7 +377,7 @@ export function createPort(renderer, crew) {
       let f = hero
       if (i > 0) {
         f = plaza.friends[i - 1]
-        if (Math.abs(f.x - cx) > 12 || Math.abs(f.z - cz) > 12 || activity) {
+        if (overview || Math.abs(f.x - cx) > 12 || Math.abs(f.z - cz) > 12 || activity) {
           actor.hide()
           return
         }
@@ -363,11 +397,19 @@ export function createPort(renderer, crew) {
         actor.shade.position.y += lift
         actor.shoe.position.y += lift
         updateBoardwalk.pose(actor, plaza, t)
+        town.pose(actor, plaza, t)
+      }
+      if (plaza.welcome && (i === 0 || plaza.welcome.friend === f)) {
+        const u = 3.2 - plaza.welcome.until + plaza.time
+        const weight = limit(u * 5, 0, 1) * limit((1.87 - u) * 3, 0, 1)
+        const paw = actor.parts[i === 0 ? 'Arm1' : 'Arm-1']
+        paw.rotation.z += (i === 0 ? 1 : -1) * weight * (1.98 + 0.25 * sin(u * 12))
       }
       actor.skin()
     })
     footprints(crewModels, t, !activity)
+    town.update(t, camera, plaza, overview)
     renderer.render(scene, camera)
   }
-  return { render, point }
+  return { render, point, plan: town.plan }
 }

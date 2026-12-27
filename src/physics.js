@@ -48,11 +48,27 @@ export class PhysicsWorld {
           .setCollisionGroups(surface)
       )
     if (game.hero) {
-      slab(0, -0.32, 0, bounds.x + 2, 0.32, 31)
+      slab(0, -0.32, (bounds.minZ + bounds.maxZ) / 2, bounds.x + 2, 0.32, (bounds.maxZ - bounds.minZ) / 2 + 2)
       for (const o of obstacles) {
         // Plush slides against an upright wall. Preserve the traction on
         // the ground, particularly when both arms graze a narrow passage.
-        slab(o.x, 1.44, o.z, o.halfWidth, 1.44, o.halfDepth).setFriction(0.119)
+        const half = o.height / 2
+        if (!o.round) slab(o.x, half, o.z, o.halfWidth, half, o.halfDepth).setFriction(0.119)
+        else {
+          // The pond, arena and fountain have an elliptical or circular rim.
+          const points = []
+          for (let i = 0; i < 24; i++) {
+            const a = (i * Math.PI) / 12
+            for (const side of [-1, 1])
+              points.push(Math.sin(a) * o.halfWidth, side * half, Math.cos(a) * o.halfDepth)
+          }
+          world.createCollider(
+            R.ColliderDesc.convexHull(new Float32Array(points))
+              .setTranslation(o.x, half, o.z)
+              .setFriction(0.119)
+              .setCollisionGroups(surface)
+          )
+        }
       }
     } else {
       if (game.id === 'run') {

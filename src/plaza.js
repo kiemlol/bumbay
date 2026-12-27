@@ -1,150 +1,12 @@
 import { aimPalm, gait, withinSwing } from './balance.js'
 import { contact, preload, extension, topple, stepTumble } from './impact.js'
-// Positions of the nine entrances on the promenade. Gameplay indices refer to modes in rules.js.
-export const pads = [
-  { x: 0, z: -4.68, tone: '#ffae16', ink: '#f17912' },
-  { x: -5.72, z: -2.05, tone: '#38de88', ink: '#05a96d' },
-  { x: -17.5, z: -3.65, tone: '#ffcc22', ink: '#ed8211' },
-  { x: 12.25, z: -2.05, tone: '#29dfeb', ink: '#0a9ac2' },
-  { x: 17.5, z: -3.65, tone: '#ff6d57', ink: '#f23530' },
-  { x: 22.75, z: -2.05, tone: '#b6ed32', ink: '#4ead42' },
-  { x: 5.72, z: -2.05, tone: '#8f7aff', ink: '#6751f0' },
-  { x: -22.75, z: -2.05, tone: '#38d7ff', ink: '#1588de' },
-  { x: -12.25, z: -2.05, tone: '#ff80ba', ink: '#ee4393' },
-]
-export const bounds = { x: 42, minZ: -27, maxZ: 16 }
+import { pads, places, bounds, blocked } from './town.js'
+import { route } from './walk.js'
+export { pads, places, bounds, obstacles } from './town.js'
 export const limit = (v, a, b) => Math.min(b, Math.max(a, v))
-export const places = [
-  {
-    id: 'well',
-    name: 'Giếng cầu duyên',
-    label: 'Thả đồng xu',
-    icon: 'heart',
-    x: -15,
-    z: -21.5,
-    offset: 3,
-    h: 5,
-  },
-  {
-    id: 'ride',
-    name: 'Đu quay hoa',
-    label: 'Lên đu quay',
-    icon: 'ferris-wheel',
-    x: 31,
-    z: -16,
-    offset: 6.5,
-    h: 8.1,
-  },
-  {
-    id: 'bench',
-    name: 'Ghế anh đào',
-    label: 'Ngồi nghỉ',
-    icon: 'armchair',
-    x: -10.8,
-    z: -6.84,
-    offset: 1.74,
-    h: 2.28,
-  },
-  { id: 'pond', name: 'Hồ cá koi', label: 'Cho cá ăn', icon: 'fish', x: -31, z: -15, offset: 5.42, h: 2.47 },
-  {
-    id: 'bell',
-    name: 'Đền chuông gió',
-    label: 'Rung chuông',
-    icon: 'bell',
-    x: 0,
-    z: -29,
-    offset: 4.3,
-    h: 6.4,
-  },
-  { id: 'drum', name: 'Trống lễ hội', label: 'Gõ trống', icon: 'drum', x: 15, z: -21, offset: 2.82, h: 4.25 },
-  {
-    id: 'bench',
-    name: 'Ghế phố trà',
-    label: 'Ngồi nghỉ',
-    icon: 'armchair',
-    x: 10.8,
-    z: -6.84,
-    offset: 1.74,
-    h: 2.28,
-  },
-]
-export const obstacles = []
-const wall = (x, z, w, d, halfWidth = w) =>
-  obstacles.push({ x, z, w: w + 0.59, d: d + 0.54, halfWidth, halfDepth: d })
-for (const s of [-1, 1]) {
-  // The route planner leaves a margin for the overhang. The solid
-  // timber wall itself is 6.43 m across (craft.stall).
-  for (const x of [10.8, 19.1]) wall(s * x, -12.6, 3.3, 2.96, 6.43 / 2)
-  for (const x of [7, 15, 23.2, 37]) wall(s * x, -8, 1, 1)
-  wall(3.91 * s, -11, 0.89, 0.89)
-  for (const x of [6.6, 24, 38]) wall(s * x, -23, 1.1, 1.18)
-  for (const x of [9.8, 23.5, 34]) wall(s * x, 10.5, 1.29, 1.32)
-  wall(10.8 * s, -6.84, 2.06, 0.73)
-  for (const x of [5.26, 25.3]) wall(s * x, -7.07, 0.52, 0.52)
-}
-wall(-15, -21.5, 1.86, 1.87)
-wall(31, -16, 5.27, 5.23)
-wall(-31, -15, 5.72, 4.4)
-wall(15, -21, 1.89, 1.64)
-wall(0, -29, 5, 3.4)
-const blocked = (x, z) => obstacles.some((b) => Math.abs(x - b.x) < b.w && Math.abs(z - b.z) < b.d)
 const clampX = (x) => limit(x, -bounds.x, bounds.x)
 const clampZ = (z) => limit(z, bounds.minZ, bounds.maxZ)
 const length = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
-const pass = (a, b) => {
-  const n = Math.ceil(length(a, b) * 8)
-  for (let i = 1; i <= n; i++)
-    if (blocked(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n)) return false
-  return true
-}
-// Walk the shortest clear sight lines of a grid path. The same collision
-// volumes are used for manual movement, path planning and arrival.
-function route(a, b) {
-  if (!blocked(b.x, b.z) && pass(a, b)) return [b]
-  const options = new Map(),
-    open = []
-  function add(x, z, from) {
-    if (x !== clampX(x) || z !== clampZ(z) || blocked(x, z)) return
-    const key = z * 100 + x
-    if (options.has(key)) return
-    const p = { x, z, from }
-    options.set(key, p)
-    open.push(p)
-  }
-  for (let i = -1; i <= 1; i++)
-    for (let j = -1; j <= 1; j++) {
-      const x = Math.round(a.x) + i,
-        z = Math.round(a.z) + j
-      if (pass(a, { x, z })) add(x, z, null)
-    }
-  let best = null
-  for (let i = 0; i < open.length; i++) {
-    const p = open[i]
-    if (!best || length(p, b) < length(best, b)) best = p
-    if (length(p, b) < 1.5 && pass(p, b)) {
-      best = { ...b, from: p }
-      break
-    }
-    for (const [x, z] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ])
-      add(p.x + x, p.z + z, p)
-  }
-  const path = []
-  for (let p = best; p; p = p.from) path.unshift(p)
-  const result = []
-  while (path.length) {
-    let i = path.length - 1
-    while (i > 0 && !pass(a, path[i])) i--
-    a = path[i]
-    result.push({ x: a.x, z: a.z })
-    path.splice(0, i + 1)
-  }
-  return result
-}
 const angle = (n) => Math.atan2(Math.sin(n), Math.cos(n))
 const blank = () => ({
   hand: -1,
@@ -186,10 +48,11 @@ export class Plaza {
     this.route = []
     this.progress = 0
     this.destination = -1
-    this.moved = false
+    this.moved = this.overview = false
     this.active = this.tour = this.spot = -1
     this.elapsed = 0
     this.serial = 0
+    this.welcome = null
     this.seatView = 0
     this.exitSeat = -1
     this.exitTime = 0
@@ -217,7 +80,11 @@ export class Plaza {
   explore(i) {
     const p = places[i]
     this.walkTo(p.x, p.z + p.offset)
-    this.tour = i
+    this.tour = this.route.length ? i : -1
+  }
+  neighbour() {
+    if (this.route.length || this.active >= 0 || this.spot >= 0 || this.overview) return
+    return this.friends.find((f) => !f.tumble && length(f, this.hero) < 2.97)
   }
   use() {
     if (this.active >= 0) {
@@ -225,12 +92,20 @@ export class Plaza {
       return
     }
     if (this.spot >= 0) this.explore(this.spot)
+    else {
+      const friend = this.neighbour()
+      if (!friend) return
+      this.welcome = { friend, until: this.time + 3.2 }
+      this.hero.a = Math.atan2(friend.x - this.hero.x, friend.z - this.hero.z)
+      this.sound = 'click'
+    }
   }
   stop() {
     if (places[this.active]?.id === 'bench') {
       this.exitSeat = this.active
       this.exitTime = 0.42 * Math.min(1, this.elapsed / 0.46)
     }
+    this.welcome = null
     this.active = this.tour = -1
     this.elapsed = 0
     this.route = []
@@ -434,6 +309,11 @@ export class Plaza {
       this.stop()
     this.exitTime = Math.max(0, this.exitTime - dt)
     this.spar(input, dt)
+    if (
+      this.welcome &&
+      (this.time >= this.welcome.until || dx || dz || input.jump || h.punch || this.route.length)
+    )
+      this.welcome = null
     if (this.active >= 0) {
       this.elapsed += dt
       this.camX += (h.x - this.camX) * (1 - Math.exp(-dt * 9))
@@ -441,7 +321,7 @@ export class Plaza {
       const p = places[this.active]
       h.a = p.id === 'bench' || p.id === 'ride' ? 0 : Math.PI
       h.run = 0
-      if (this.elapsed > 5.7 && !['ride', 'bench'].includes(p.id)) this.stop()
+      if (this.elapsed > 5.7 && !['ride', 'bench', 'wheel', 'look', 'sail'].includes(p.id)) this.stop()
       return -1
     }
     while (this.route.length) {
@@ -449,7 +329,12 @@ export class Plaza {
       dx = dest.x - h.x
       dz = dest.z - h.z
       if (Math.hypot(dx, dz) > 0.012) break
+      if (this.route.length === 1 && !h.on) {
+        dx = dz = 0
+        break
+      }
       this.route.shift()
+      if (!this.route.length) h.vx = h.vz = 0
       dx = dz = 0
       if (!this.route.length && this.tour !== -1 && h.on) {
         this.seatView = 0
@@ -462,7 +347,9 @@ export class Plaza {
     }
     const d = Math.hypot(dx, dz)
     h.sprinting = !this.route.length && d > 0.04 && !!(input.sprint || input.dash) && (h.on || h.sprinting)
-    const speed = this.route.length ? Math.min(13.5, d / dt) : (h.sprinting ? 9 : 6.4) * Math.min(1, d)
+    const speed = this.route.length
+      ? Math.min(13.5, 7.8 + d * 2.1, d / dt)
+      : (h.sprinting ? 9 : 6.4) * Math.min(1, d)
     if (d) {
       this.moved = true
       if (!this.contact && h.punch < 0.56) h.a += angle(Math.atan2(dx, dz) - h.a) * (1 - Math.exp(-dt * 17))
@@ -538,6 +425,8 @@ export class Plaza {
     const near = pads.findIndex(
       (p, i) =>
         this.tour < 0 &&
+        this.active < 0 &&
+        (!this.route.length || this.destination >= 0) &&
         (this.destination < 0 || this.destination === i) &&
         Math.hypot(h.x - p.x, h.z - p.z) < 1.42
     )

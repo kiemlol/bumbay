@@ -1,4 +1,14 @@
-# Bump Bay – Đại tiệc trên biển · V9
+# Bump Bay · Thị trấn Vịnh Bông
+
+Bản V10 trên nhánh `feature/v10-bay-town` thay sảnh bằng thị trấn ven biển. Mốc gốc là V9 `b69bbbb`. Bản chính thức vẫn là V9 cho đến khi chủ dự án duyệt.
+
+![Quảng trường Cá Voi](docs/v10/square.jpg)
+
+- **Bản đồ** mở bằng nút ở sảnh hoặc phím M. Chạm đất trên bản đồ để đi bộ, chọn một trong chín trò chơi để tìm đường đến cổng, hoặc chọn **Toàn cảnh** để nhìn cả vịnh.
+- **Khám phá** đưa thú đến 19 điểm. Thử ngồi vòng quay, biểu diễn, ăn bánh, đi thuyền hoặc sang đảo. Đến gần thú khác rồi chạm **Chào** hoặc nhấn E để nghe gợi ý.
+- [Ảnh trong game, kiến trúc, cách dựng lại model và kiểm thử V10](docs/v10/README.md)
+
+## Tài liệu gốc của V9
 
 V9 là bản chính thức trên nhánh `main` của [kiemlol/bumbay](https://github.com/kiemlol/bumbay). Game web dùng Three.js, Rapier và các model được chỉnh sửa bằng Blender.
 

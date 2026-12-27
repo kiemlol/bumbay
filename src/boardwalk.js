@@ -1,31 +1,20 @@
 import * as T from 'three'
-import { group, oval, cyl, box, tube, batch, rnd, white, decal, ring, shadow } from './art.js'
+import { pool } from './landscape.js'
+import { group, oval, box, tube, batch, rnd, white, ring } from './art.js'
 import {
   block,
   bar,
   bead,
   disc,
-  band,
   roof,
-  lamp,
-  gate,
   lantern,
-  shrine,
-  stall,
-  blossomTree,
-  petals,
-  skyDome,
-  panel,
-  textureFloor,
   crest,
   ink,
   crimson,
   tea,
   timber,
   brass,
-  tile,
   lacquer,
-  aqua,
 } from './craft.js'
 import { places, limit } from './plaza.js'
 import { sit } from './motion.js'
@@ -53,68 +42,6 @@ export function star(g, c, x, y, z, size, thickness = 0.12) {
   m.castShadow = true
   g.add(m)
   return m
-}
-function stone(c, n) {
-  c.fillStyle = '#aa8981'
-  c.fillRect(0, 0, n, n)
-  for (let i = 0; i < 5; i++)
-    for (let j = 0; j < 6; j++) {
-      const x = (n * i) / 5,
-        y = (n * j) / 6
-      c.fillStyle = ['#f5ddbe', '#f8dfc7', '#f5d6bb', '#f7debd', '#ffead1'][Math.floor(rnd() * 5)]
-      c.beginPath()
-      c.roundRect(x + 1, y + 1, n / 5 - 2, n / 6 - 2, 6)
-      c.fill()
-      c.strokeStyle = '#fffae280'
-      c.lineWidth = 3
-      c.stroke()
-      for (let k = 0; k < 115; k++) {
-        c.fillStyle = rnd() < 0.5 ? '#79524910' : '#ffffff41'
-        c.fillRect(x + (rnd() * n) / 5, y + (rnd() * n) / 6, rnd() * 5, 1 + rnd() * 2)
-      }
-    }
-  for (let i = 0; i < 72; i++) {
-    c.save()
-    c.translate(rnd() * n, rnd() * n)
-    c.rotate(rnd() * tau)
-    c.fillStyle = i % 2 ? '#f7859e' : '#fff4e2'
-    c.beginPath()
-    c.ellipse(0, 0, 3.6, 7.2, 0, 0, tau)
-    c.fill()
-    c.restore()
-  }
-}
-function medallion(c, n) {
-  c.translate(n / 2, n / 2)
-  const circle = (r, w, color) => {
-    c.strokeStyle = color
-    c.lineWidth = w
-    c.beginPath()
-    c.arc(0, 0, r, 0, tau)
-    c.stroke()
-  }
-  circle(442, 101, '#f38a77')
-  circle(485, 8, '#b34b43')
-  circle(395, 7, '#ffecb2')
-  circle(372, 4, '#d69472')
-  for (let i = 0; i < 30; i++) {
-    c.rotate(tau / 30)
-    c.strokeStyle = '#ffebb8'
-    c.lineWidth = 6
-    c.strokeRect(-31, 410, 62, 62)
-    c.strokeRect(-13, 429, 26, 26)
-  }
-  for (let j = 0; j < 5; j++) {
-    c.rotate(tau / 5)
-    c.fillStyle = '#fff3ce'
-    c.beginPath()
-    c.moveTo(0, -25)
-    c.bezierCurveTo(-52, -43, -203, -228, -48, -329)
-    c.lineTo(0, -280)
-    c.lineTo(48, -329)
-    c.bezierCurveTo(203, -228, 52, -43, 0, -25)
-    c.fill()
-  }
 }
 function bench(g) {
   for (let i = -2; i <= 2; i++) box(g, timber, 0, 1.07, i * 0.284, 4.04, 0.153, 0.253, 0.041)
@@ -255,8 +182,7 @@ export function koi(root, index) {
 }
 function pond(root) {
   const g = group(root)
-  const rim = disc(g, 0x36b8b6, 0, 0.03, 0, 5.52, 0.08, 5.52, 60)
-  rim.scale.z = 0.788
+  const surface = pool(root, 5.52, 4.35, 0.07)
   for (let i = 0; i < 45; i++) {
     const a = (i * tau) / 45
     bead(
@@ -286,6 +212,7 @@ function pond(root) {
     return r
   })
   return (t, a) => {
+    surface(t)
     const mix = a > 0 ? limit(Math.min(a * 0.73, 5.6 - a), 0, 1) : 0
     fish.forEach((f, i) => {
       const angle = t * 0.57 + i * 2.4,
@@ -340,176 +267,38 @@ function drum(root) {
   }
 }
 export function buildBoardwalk(scene) {
-  const sky = skyDome(scene)
-  const land = group(scene)
-  textureFloor(land, 0, -0.015, -6, 89, 48, stone, 9, 5, 1024)
-  decal(land, 0, 0.004, 5, 7.51, 7.51, medallion, 1024)
-  const road = group(land)
-  for (const i of [-1, 1]) {
-    for (const x of [4.38, 26.8]) {
-      block(road, 0xc38973, i * x, 0.001, 9.59, 0.092, 0.005, 15.3)
-      block(road, 0xfaf1d4, i * (x + 0.176), 0.002, 9.59, 0.181, 0.005, 15.3)
-    }
-  }
-  for (const z of [-5.7, 0.44, 9.34, -16.9]) {
-    for (const s of [-1, 1]) {
-      block(road, 0xd29477, s * 24, 0.001, z, 39, 0.006, 0.103)
-      block(road, 0xfff9da, s * 24, 0.002, z + 0.178, 39, 0.005, 0.134)
-    }
-  }
-  batch(road)
-  const nature = group(scene)
-  block(nature, 0x649e80, 0, -0.261, -40, 102, 0.36, 23)
-  block(nature, 0x43b5c8, 0, -1.19, 0, 235, 0.51, 192)
-  for (let j = 0; j < 25; j++) {
-    const x = (j - 12) * 7.1
-    bead(nature, 0x6dbcb2, x, -1, -48 - rnd() * 15, 12, 6 + rnd() * 14, 14)
-    bead(nature, 0x689989, x, -1, -40, 9, 4 + rnd() * 7, 8)
-    bead(nature, white, x, 15 + rnd() * 5, -63, 7 + rnd() * 5, 1.38, 3)
-  }
-  const fuji = group(nature, 19, -3, -73)
-  disc(fuji, 0x6383bc, 0, 10, 0, 7, 22, 31, 33)
-  disc(fuji, 0xfff5e6, 0, 23, 0, 3.9, 4.2, 7.32, 33)
-  for (let j = 0; j < 33; j++) {
-    const a = (tau * j) / 33,
-      r = 8.83 + rnd() * 4
-    bar(
-      fuji,
-      white,
-      [sin(a) * 6.81, 21, cos(a) * 6.81],
-      [sin(a) * r, 21 - (r - 7) * 0.918, cos(a) * r],
-      1,
-      0.012
-    )
-  }
-  batch(nature).children[0].castShadow = false
-  const trees = blossomTree(),
-    maple = blossomTree(true),
-    shrub = group()
-  disc(shrub, 0xb27a63, 0, 0.21, 0, 1.353, 0.46, 1.26, 14)
-  disc(shrub, 0xffd7aa, 0, 0.476, 0, 1.382, 0.146, 1.38, 14)
-  for (let j = 0; j < 24; j++) {
-    const a = j * 2.4
-    bead(shrub, j % 2 ? 0x4baf5f : 0x81c648, cos(a), 0.645, sin(a), 0.426, 0.419, 0.412)
-    bead(shrub, j % 3 ? 0xff5782 : 0xffd254, cos(a) * 1.24, 0.96 + 0.17 * sin(j), sin(a) * 1.24, 0.161)
-  }
-  batch(shrub)
   const faded = []
-  function add(g, x, z, w = 1.65, d = 1.5) {
+  function add(g, x, z, w, d) {
     g.position.set(x, 0, z)
     scene.add(g)
     faded.push({ g, w, d })
     return g
   }
-  function tree(x, z, s, m = false, planter = true) {
-    const a = add((m ? maple : trees).clone(), x, z, 4.94 * s, 2.82 * s)
-    a.scale.setScalar(s)
-    a.rotation.y = -0.18 * sin(x * 0.13)
-    if (planter) add(shrub.clone(), x, z, 1.54, 1)
-  }
-  const fixtures = group()
-  for (let j = 0; j < 4; j++) {
-    const sign = j % 2 ? 1 : -1
-    const z = j < 2 ? -8.89 : -19.47
-    const start = j < 2 ? 3.9 : 0
-    const string = group(fixtures)
-    const h = j < 2 ? 7.46 : 8
-    tube(
-      string,
-      ink,
-      [
-        [sign * start, h, 0],
-        [sign * 14, h - 1.91, 0],
-        [sign * 24, h, 0],
-      ],
-      0.039,
-      26,
-      6
-    )
-    for (let i = 0; i < 10; i++) {
-      let u = (i + 0.5) / 10
-      lantern(
-        string,
-        sign * (start + (24 - start) * u),
-        h - 0.592 - 1.91 * sin(u * PI),
-        0,
-        0.887,
-        i % 2 ? 0xffdb87 : 0xff3322
-      )
-    }
-    disc(string, tea, sign * 24, h / 2, 0, 0.11, h)
-    batch(string)
-    add(string, 0, z, 45, 1.12)
-  }
-  for (const s of [-1, 1]) {
-    for (const [x, z, size] of [
-      [7, -8, 0.68],
-      [15, -8, 0.73],
-      [23.2, -8, 1.03],
-      [37, -8, 1.37],
-      [6.6, -23, 1.09],
-      [24, -23, 1.37],
-      [38, -23, 1.3],
-      [9.8, 10.5, 1.2],
-      [23.5, 10.5, 1],
-      [34, 10.5, 1.18],
-    ])
-      tree(s * x, z, size, x === 23.2 || x === 6.6 || x === 34)
-    for (let j = 0; j < 7; j++) {
-      tree(s * (5 + 6.6 * j), -33.4 - (j % 2), 1.22 + (j % 3) * 0.147, j % 3 === 0, false)
-      tree(s * 46, 13 - j * 6.71, 1.41, j % 3 === 0, false)
-    }
-    for (const [x, v] of [
-      [10.8, s < 0 ? 0 : 1],
-      [19.1, s < 0 ? 2 : 3],
-    ]) {
-      add(stall(null, 0, 0, v), x * s, -12.6, 4.37, 3.51)
-    }
-    for (const x of [5.26, 25.3]) {
-      const g = group()
-      lamp(g, 0, 0)
-      add(batch(g), x * s, -7.07, 1.79, 1)
-    }
-    const rail = group(scene)
-    for (let i = -7; i < 5; i++) {
-      const z = i * 3.87
-      block(rail, lacquer, s * 43.55, 0.94, z, 0.26, 1.83, 0.26)
-      bead(rail, brass, s * 43.55, 1.93, z, 0.186)
-      for (let j = 0; j < 2; j++)
-        block(rail, crimson, s * 43.55, 0.63 + 0.85 * j, z - 1.932, 0.19, 0.18, 3.87)
-    }
-    batch(rail)
-    const pagoda = shrine(scene, s * 15.3, -36, 3)
-    pagoda.scale.setScalar(0.823)
-  }
-  add(gate(null, 0, 0), 0, -11, 6.78, 1.37)
-  const tall = shrine(scene, 0, -33, 1)
-  tall.scale.setScalar(1.07)
-  const gateRail = group(scene)
-  for (let i = -11; i <= 11; i++) {
-    const x = i * 3.85
-    if (Math.abs(x) > 5) {
-      block(gateRail, lacquer, x, 0.77, -28, 0.259, 1.54, 0.259)
-      bead(gateRail, brass, x, 1.61, -28, 0.172)
-    }
-    for (const y of [0.49, 1.14]) if (Math.abs(x) > 6.6) block(gateRail, crimson, x, y, -28, 3.89, 0.15, 0.19)
-  }
-  batch(gateRail)
-  const bell = group(scene, 0, 4.05, -27.84)
+  const tower = places.find((p) => p.id === 'bell')
+  const bracket = add(group(), tower.x, tower.z + 3.38, 1.16, 1.4)
+  bracket.scale.setScalar(0.785)
+  const bell = group(bracket, 0, 5.91, 0)
+  bar(bracket, tea, [0, 6.22, -1.8], [0, 6.22, 0.35], 0.16, 0.16)
+  bar(bracket, tea, [0, 7.02, -1.77], [0, 6.22, 0.14], 0.083, 0.083)
+  bar(bracket, brass, [0, 6.23, 0], [0, 5.52, 0], 0.085, 0.085)
+  disc(bracket, brass, 0, 5.6, 0, 0.29, 0.22)
   disc(bell, 0x396f6b, 0, -1.11, 0, 0.681, 1.209, 1.014, 22)
   bead(bell, 0x29565b, 0, -0.562, 0, 0.69, 0.493, 0.69)
   for (const k of [-0.7, -1.31, -1.7])
     disc(bell, brass, 0, k, 0, 0.599 - k * 0.272, 0.087, 0.621 - k * 0.272, 18)
   disc(bell, 0x6a3021, 0, -2.19, 0, 0.1, 1.23)
   bead(bell, brass, 0, -2.711, 0, 0.214)
+  disc(bell, crimson, 0, -3.38, 0, 0.043, 1.57)
+  bead(bell, brass, 0, -4.19, 0, 0.149)
   batch(bell)
   const interact = places.map((p, i) => {
+    if (!['well', 'bench', 'drum', 'pond', 'bell', 'ride'].includes(p.id)) return
     const g = add(group(), p.x, p.z, p.id === 'ride' ? 6.62 : 2.5, p.id === 'ride' ? 6 : 1.72)
     if (p.id === 'ride') return ride(g)
     if (p.id === 'pond') return pond(g)
     if (p.id === 'bell')
       return (a) => {
-        bell.rotation.z = a > 0 ? 0.566 * sin(a * 6) * Math.exp(-a * 0.47) : 0
+        bell.rotation.z = a > 0 ? 0.19 * sin(a * 6) * Math.exp(-a * 0.47) : 0
       }
     if (p.id === 'well') return wishing(g)
     if (p.id === 'drum') return drum(g)
@@ -531,28 +320,30 @@ export function buildBoardwalk(scene) {
       6
     )
   batch(cord)
-  cord.position.set(0, 0, -27.81)
+  cord.position.set(tower.x, 0, tower.z + 3.45)
   const sticks = [-1, 1].map(() => {
     const p = group(scene)
     bar(p, 0xf5c778, [0, 0, -0.146], [0, 0, 0.914], 0.047, 0.074)
     bead(p, tea, 0, 0, 0.94, 0.121)
     return batch(p)
   })
-  const fall = petals(scene)
+
   let seat
   return {
     update(t, camera, plaza) {
       const { hero, active, elapsed } = plaza
       cord.visible = places[active]?.id === 'bell'
       sticks.forEach((p) => (p.visible = places[active]?.id === 'drum'))
-      sky.position.copy(camera.position)
-      fall(t, hero.x, hero.z)
+
       for (const { g, w, d } of faded) {
         const { x, z } = g.position
         const ahead = z > hero.z + 0.73 && z < camera.position.z + d
         g.visible =
-          !(ahead && (Math.abs(x - hero.x) < w + 1.21 || Math.abs(x - camera.position.x) < w + 1.5)) &&
-          z < camera.position.z + d + 3
+          plaza.overview ||
+          places[active]?.id === 'look' ||
+          (Math.hypot(hero.x - x, hero.z - z) < 60 &&
+            !(ahead && (Math.abs(x - hero.x) < w + 1.21 || Math.abs(x - camera.position.x) < w + 1.5)) &&
+            z < camera.position.z + d + 3)
       }
       interact.forEach((fn, i) => {
         const age = active === i ? elapsed : -1
@@ -580,6 +371,7 @@ export function buildBoardwalk(scene) {
         m.shade.material.opacity = 0.54 * k
         return
       }
+      if (!['well', 'drum', 'pond', 'bell', 'ride'].includes(p.id)) return
       m.root.rotation.y = PI
       m.parts.Face.rotation.x = 0.05
       if (p.id === 'ride') {

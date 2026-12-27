@@ -1,3 +1,4 @@
+import { loadTown } from './scenery.js'
 import { steerKart } from './motion.js'
 import { footfalls } from './footfalls.js'
 import * as T from 'three'
@@ -42,9 +43,9 @@ export async function createView(canvas) {
   let stage, stageId
   const effects = fx(scene)
   const footprints = footfalls(scene)
-  const crew = await loadCrew(),
+  const [crew, library] = await Promise.all([loadCrew(), loadTown()]),
     actors = [0, 1, 2, 3].map((id) => actor(crew, scene, id))
-  const port = createPort(renderer, crew)
+  const port = createPort(renderer, crew, library)
   const p = new T.Vector3()
   function pin(el, x, y, z) {
     p.set(x, y, z).project(camera)
@@ -68,10 +69,10 @@ export async function createView(canvas) {
     previewing = false
   const radar = document.getElementById('radar')
   let width, height, scale
-  function resize() {
+  function resize(budget = Infinity) {
     const w = Math.max(innerWidth, 1),
       h = Math.max(innerHeight, 1)
-    const dpr = renderScale(w, h, window.devicePixelRatio || 1)
+    const dpr = Math.min(renderScale(w, h, window.devicePixelRatio || 1), Math.sqrt(budget / (w * h)))
     if (w === width && h === height && scale === dpr) return
     width = w
     height = h
@@ -117,13 +118,28 @@ export async function createView(canvas) {
   function portraits() {
     return actors.map((a, i) => preview(i, undefined, i % 2 ? -0.21 : 0.21, false))
   }
+  // Use a sustained sample to avoid reallocating the drawing buffer
+  // while compiling a shader, switching scenes or rotating the phone.
+  const budgets = [1900000, 1280000, 860000, 620000]
+  let cost = 0,
+    samples = 0,
+    tier = 0
   return {
     drawPlaza(plaza, t, delta, order, players) {
-      resize()
+      if (delta > 0 && !document.hidden) {
+        cost += Math.min(delta, 0.08)
+        if (++samples >= 90) {
+          if (cost / samples > 0.032) tier = Math.min(budgets.length - 1, tier + 1)
+          else if (cost / samples < 0.018) tier = Math.max(0, tier - 1)
+          cost = samples = 0
+        }
+      }
+      resize(budgets[tier])
       radar.hidden = true
       port.render(plaza, t, delta, order, players)
     },
     point: port.point,
+    plan: port.plan,
     portraits,
     preview,
     burst(e) {

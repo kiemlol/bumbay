@@ -3,7 +3,17 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Scene, Vector3 } from 'three'
 import { harness } from '../tools/headless.mjs'
-import { mount, setBikeView, wheelPlane, axle, bikeFits, roadPitch } from '../src/scooter.js'
+import {
+  mount,
+  setBikeView,
+  wheelPlane,
+  axle,
+  bikeFits,
+  roadPitch,
+  bikeScale,
+  riderSeat,
+  pillionSeat,
+} from '../src/scooter.js'
 import { blocked, bridges, deckHeight, pads } from '../src/town.js'
 
 const { actors, physics, Plaza, dt, style } = await harness()
@@ -49,7 +59,7 @@ test('Summon, steering, braking and reverse stay separate from jumping, combat, 
   close(g.viewAngle, g.orbit, 0.06)
   const h = g.hero
   const p = g.friends[1]
-  close(Math.hypot(p.x - h.x, p.z - h.z), Math.hypot(1.67, 0.29))
+  close(Math.hypot(p.x - h.x, p.z - h.z), bikeScale * Math.hypot(pillionSeat.z, pillionSeat.x))
   g.use()
   assert(!g.bike && !blocked(h.x, h.z) && !blocked(p.x, p.z))
   assert(Math.hypot(p.x - h.x, p.z - h.z) > 2.1)
@@ -123,54 +133,86 @@ test('Railing and venue walls stop a full-speed scooter. Backing out works witho
   assert(roadPitch({ x: -35, z: -13 }, Math.PI / 2, 12, 4.2, 0.1) > 0.46)
 })
 
-test('All 12 pairs on both sets of feet keep both grips, hug opposite sides, lean left and release their rigs', async () => {
+test('All 12 pairs keep their plaza size, arm span and short seated legs in both styles', async () => {
   const model = await parseBike(readFileSync('public/sh.bin'))
   const steering = model.getObjectByName('Steering')
   const vehicle = scooter(new Scene(), model)
-  const v = new Vector3()
-  const point = (m, key) => model.worldToLocal(m.parts[key].getWorldPosition(v)).clone()
+  close(model.scale.x, 2.05)
+  const point = (m, key, v = new Vector3()) => model.worldToLocal(m.parts[key].localToWorld(v))
+  const one = new Vector3(1, 1, 1)
   const g = new Plaza()
   assert(mount(g, 1))
+  const cases = [
+    { steer: 0, speed: 0, compression: 0, t: 0.1 },
+    { steer: -0.36, speed: -5.4, compression: -0.025, t: 1.68 },
+    { steer: 0.36, speed: 21, compression: 0.07, t: 0.56 },
+    { steer: -0.36, speed: 21, compression: 0.07, t: 0.56 },
+    { steer: 0.36, speed: -5.4, compression: -0.025, t: 1.68 },
+  ]
   for (const variant of [0, 1]) {
     style.legs = variant
     for (const m of actors)
       for (const passenger of actors) {
         if (passenger === m) continue
-        for (const turn of [-0.34, 0, 0.34]) {
-          Object.assign(g.bike, { steer: turn, lean: -turn * 0.55, speed: 12, roll: 3.1 })
+        for (const { steer, speed, compression, t } of cases) {
+          Object.assign(g.bike, { steer, lean: -steer * 0.48, speed, compression, roll: 3.1 })
           vehicle.place(g)
           for (const [a, back] of [
             [m, false],
             [passenger, true],
           ]) {
-            a.pose(back ? g.friends[0] : g.hero, 2, dt, true)
-            vehicle.rider(a, g.bike, back, 2)
+            a.pose(back ? g.friends[0] : g.hero, t, dt, true)
+            vehicle.rider(a, g.bike, back, t)
             a.root.updateMatrixWorld(true)
+            assert(a.root.scale.equals(one.clone().multiplyScalar(back ? 0.94 : 1.118)))
+            assert(a.pivot.scale.equals(one))
+            const pelvis = point(a, 'Pelvis')
+            close(pelvis.distanceTo(back ? pillionSeat : riderSeat), 0)
+            for (const s of [-1, 1]) {
+              const arm = a.parts['Arm' + s]
+              close(arm.position.distanceTo(arm.userData.rest), 0)
+              for (const part of ['Arm', 'Elbow', 'Paw', 'Leg']) assert(a.parts[part + s].scale.equals(one))
+              close(a.parts['Elbow' + s].position.length(), 0.52)
+              close(a.parts['Paw' + s].position.length(), 0.486)
+              const { nap, position } = arm.children.find((n) => n.isMesh).geometry.attributes
+              for (let i = 0; i < position.count; i += 13) {
+                close(position.getX(i), nap.getX(i))
+                close(position.getY(i), nap.getY(i))
+                close(position.getZ(i), nap.getZ(i))
+              }
+              // Foot centres in chassis space. Both feet stay close to
+              // the hips, clear of the board and pegs, even in a turn.
+              const foot = point(
+                a,
+                'Leg' + s,
+                variant ? new Vector3(0, -0.216, 0) : new Vector3(s * 0.017, -0.477, 0.107)
+              )
+              assert(foot.y > (back ? 0.4 : 0.27) + 0.18 && foot.y < pelvis.y)
+              const offset = foot.sub(pelvis).multiplyScalar(bikeScale / a.root.scale.x)
+              assert(offset.length() < 0.86)
+              if (back) {
+                assert(s * offset.x > 0.5 && Math.abs(offset.z) < 0.23)
+              } else {
+                assert(s * offset.x > 0.32 && offset.z > 0.3)
+              }
+            }
           }
           const pelvis = point(passenger, 'Pelvis')
-          close(pelvis.z, -0.526)
           assert(point(passenger, 'Chest').x > pelvis.x + 0.135)
           assert(point(passenger, 'Eyes').x > point(m, 'Eyes').x + 0.38)
           for (const s of [-1, 1]) {
-            const target = grip(steering, s)
-            assert(point(m, 'Paw' + s).distanceTo(target) < 0.0001)
+            close(point(m, 'Paw' + s).distanceTo(grip(steering, s)), 0)
             const paw = point(passenger, 'Paw' + s)
             const at = m.model.worldToLocal(model.localToWorld(paw))
-            close(at.x * s, m.id === 2 ? 0.796 : 0.752)
-            close(at.y, 0.876)
-            close(at.z, 0.143)
-            close(point(m, 'Leg' + s).y, 0.266 + (variant ? 0.475 : 0.687) * 0.364)
-            close(point(passenger, 'Leg' + s).y, 0.399 + (variant ? 0.475 : 0.687) * 0.364)
+            close(at.x * s, (s > 0 ? 0.766 : 0.655) + (m.id === 2 ? 0.04 : 0))
+            close(at.y, 0.639 + (s > 0 ? 0.286 : 0.52))
+            close(at.z, s > 0 ? -0.185 : -0.417)
           }
         }
         for (const a of [m, passenger]) {
           releaseRider(a)
-          for (const s of [-1, 1]) {
-            const arm = a.parts['Arm' + s]
-            close(arm.scale.x, 1)
-            const { nap, position } = arm.children.find((n) => n.isMesh).geometry.attributes
-            for (let i = 0; i < position.count; i += 13) close(position.getY(i), nap.getY(i))
-          }
+          assert(!a.onBike)
+          close(a.root.quaternion.w, 1)
         }
       }
   }

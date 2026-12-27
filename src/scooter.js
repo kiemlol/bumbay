@@ -2,23 +2,37 @@ import { blocked, deckHeight, clearance, obstacles } from './town.js'
 
 // The asset is in metres. Distances and speeds in the simulation are in
 // plaza units, including the spacing between contacts on arched bridges.
-export const bikeScale = 3.18
+export const bikeScale = 2.05
+// Pelvis anchors relative to the centre of the model, in asset metres.
+export const riderSeat = { x: 0, y: 0.967, z: -0.092 }
+export const pillionSeat = { x: -0.008, y: 1.029, z: -0.61 }
 export const axle = 0.674 * bikeScale
 const radius = 0.3 * bikeScale
 const { cos, sin, abs, PI } = Math
 const angle = (a) => Math.atan2(sin(a), cos(a))
 const approach = (a, b, step) => a + Math.sign(b - a) * Math.min(abs(a - b), step)
 
-// Probe both wheels, the tail, the shield, the mirrors and the passenger's
-// left shoulder. blocked() already sweeps a pedestrian-sized footprint.
+// Match the compact chassis while reserving room for the unscaled
+// characters. blocked() already includes the pedestrian radius.
+const wheelProbes = [-0.876, -0.674, -0.34, 0, 0.34, 0.674, 0.847].map((d) => d * bikeScale)
+const bars = 0.327 * bikeScale
+const hands = 0.305 * bikeScale
+const pillionZ = pillionSeat.z * bikeScale
+const pillionX = pillionSeat.x * bikeScale
 export function bikeFits(x, z, a, tandem) {
   const s = sin(a),
     c = cos(a)
-  for (const d of [-2.75, -2.07, -1.4, -0.7, 0, 0.68, 1.35, 2, 2.69]) {
-    if (blocked(x + d * s, z + d * c, abs(d) > 2.6 ? 0 : clearance)) return false
+  for (const d of wheelProbes) {
+    if (blocked(x + d * s, z + d * c, abs(d) > axle ? 0 : clearance)) return false
   }
-  if (blocked(x + s + c * 0.76, z + c - s * 0.76) || blocked(x + s - c * 0.76, z + c + s * 0.76)) return false
-  return !tandem || !blocked(x - 1.54 * s + 1.74 * c, z - 1.54 * c - 1.74 * s, 0.32)
+  const handleX = x + bars * s,
+    handleZ = z + bars * c
+  if (blocked(handleX + hands * c, handleZ - hands * s) || blocked(handleX - hands * c, handleZ + hands * s))
+    return false
+  // The passenger leans over the left side of the seat.
+  const shoulder = pillionX + 1.06,
+    along = pillionZ + 0.23
+  return !tandem || !blocked(x + along * s + shoulder * c, z + along * c - shoulder * s, 0.29)
 }
 
 // Stay on the same side of fences and shorelines when making space.
@@ -141,8 +155,8 @@ function carry(g) {
   const f = g.friends[g.bike.passenger - 1]
   if (!f) return
   const { x, z, a } = g.hero
-  f.x = x - 1.67 * sin(a) + 0.29 * cos(a)
-  f.z = z - 1.67 * cos(a) - 0.29 * sin(a)
+  f.x = x + pillionZ * sin(a) + pillionX * cos(a)
+  f.z = z + pillionZ * cos(a) - pillionX * sin(a)
   f.a = a
   f.ground = f.y = deckHeight(f.x, f.z)
 }
@@ -187,7 +201,7 @@ export function dismount(g) {
 export function setBikeView(g, index) {
   const b = g.bike
   b.view = index
-  g.orbit = g.hero.a + [PI, 0.72, -1.04, PI * 0.5][index]
+  g.orbit = g.hero.a + [PI, 0.84, -1.04, PI * 0.5][index]
   g.pitchGoal = index === 0 ? 0.272 : 0.105
 }
 export function wheelPlane(x, z, a) {

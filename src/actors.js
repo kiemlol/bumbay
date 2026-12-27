@@ -12,6 +12,7 @@ import { group, shadow } from './art.js'
 export const names = ['Corgi', 'Mochi', 'Panda', 'Chirp']
 export const nick = ['Bơ', 'Mây', 'Mè', 'Bắp']
 export const style = { legs: 0 }
+export const plazaSize = (companion) => (companion ? 0.94 : 1.118)
 const bill = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.59 })
 const eyes = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.31 })
 export const loadCrew = async () => (await new GLTFLoader().loadAsync('./crew.glb?v=kinetic7')).scene

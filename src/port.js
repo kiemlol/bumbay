@@ -4,7 +4,7 @@ import { buildTown, flight, gondola } from './scenery.js'
 import { footfalls } from './footfalls.js'
 import * as T from 'three'
 import { setHorizon } from './framing.js'
-import { actor } from './actors.js'
+import { actor, plazaSize } from './actors.js'
 import { group } from './art.js'
 import { pads, limit, places } from './plaza.js'
 import { stage, deckHeight, seaLevel, bridges } from './town.js'
@@ -190,9 +190,9 @@ export function createPort(renderer, crew, library, model) {
       const cruise = plaza.bike.view === 0
       const b = plaza.bike
       const span = cruise
-        ? 14.2 + mobile * 2
-        : Math.max(10.67 + 1.05 * limit((560 - innerHeight) / 180, 0, 1), 7.91 / aspect)
-      const y = hero.ground + (cruise ? 3.3 : 2.56)
+        ? 13.25 + mobile * 2
+        : Math.max(9.96 + 1.05 * limit((560 - innerHeight) / 180, 0, 1), 6.38 / aspect)
+      const y = hero.ground + (cruise ? 2.78 : 2.14)
       const goal = roadPitch(hero, yaw, span, y, plaza.pitch)
       b.clearPitch ??= goal
       b.clearPitch += (goal - b.clearPitch) * (1 - Math.exp(-delta * (goal > b.clearPitch ? 12 : 5)))
@@ -288,7 +288,7 @@ export function createPort(renderer, crew, library, model) {
       }
       const idle = i === 0 && !plaza.door && !hero.run && !hero.walk && !plaza.nextPunch
       actor.pose(f, t, delta, idle)
-      const size = i === 0 ? 1.118 : 0.94
+      const size = plazaSize(i !== 0)
       actor.root.scale.setScalar(size)
       actor.shade.scale.setScalar(size)
       actor.shoe.scale.setScalar(size)

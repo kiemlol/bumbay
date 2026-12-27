@@ -22,6 +22,8 @@ Chín nhà trò chơi nằm dọc mép nam, hai bên [Đu quay hoa](park.jpg). N
 
 ![Bơ lái, Mây ngồi sau nghiêng về trái](sh.jpg)
 
+Bơ đưa hai chân về trước. Mây ôm hai bên eo Bơ, nghiêng người sang trái và thả mỗi chân sang một bên yên. [Nhìn từ bên hông](sh-side.jpg) · [Nhìn chéo từ sau](sh-rear.jpg)
+
 | Thao tác | Trên màn hình | Bàn phím |
 | --- | --- | --- |
 | Tăng ga | Giữ **Ga** hoặc đẩy cần lên | W hoặc phím cách |
@@ -103,7 +105,7 @@ PORT=3746 python tools/venues.py
 
 ### Model SH
 
-Mở [SH.blend](../../models/SH.blend) trong Blender 4.3 để chỉnh từng nhóm chi tiết. Mẫu SH 150i màu trắng ngọc trai dựa trên ảnh góc ba phần tư bên phải. Các mặt khuất, cụm đồng hồ và biển số trang trí 59-BB 010.10 được dựng bổ sung. Cụm `Steering` quay quanh cổ lái, hai bánh `FrontWheel` và `RearWheel` có tâm quay độc lập. Trong game, xe được phóng theo tỉ lệ của thú.
+Mở [SH.blend](../../models/SH.blend) trong Blender 4.3 để chỉnh từng nhóm chi tiết. Mẫu SH 150i màu trắng ngọc trai dựa trên ảnh góc ba phần tư bên phải. Các mặt khuất, cụm đồng hồ và biển số trang trí 59-BB 010.10 được dựng bổ sung. Cụm `Steering` quay quanh cổ lái, hai bánh `FrontWheel` và `RearWheel` có tâm quay độc lập. Hệ số kích thước xe trong sảnh là 2,05. Xe nhỏ hơn khoảng 36% theo từng chiều so với bản SH đầu tiên. Hai thú giữ nguyên kích thước lúc đi bộ.
 
 [models/sh.py](../../models/sh.py) dựng lại mẫu từ thông số. Hai lệnh dưới đây lần lượt xuất bản web vào `public/sh.bin` và bản có UV, tệp GLB cùng ba ảnh vào thư mục tạm. Thay đường dẫn nếu cần. Lệnh xuất web không đọc các chỉnh sửa thủ công trong tệp Blender.
 
@@ -112,12 +114,12 @@ npm run models:sh
 blender -b -t 4 --python-exit-code 1 -P models/sh.py -- studio /tmp/SH
 ```
 
-`src/scooter.js` dò vật cản quanh thân xe, hai bánh, gương và vai người ngồi sau. Độ dốc lấy từ cao độ tại từng trục bánh. `src/riders.js` giải vị trí hai tay theo góc cổ lái và hai bên eo người lái. Hông bám yên sau, thân nghiêng trái, bàn chân tựa vào gác chân. Khi xuống xe, nhân vật trở lại hoạt ảnh và hệ vật lý đi bộ.
+`src/scooter.js` dò vật cản quanh thân xe, hai bánh, gương và vai người ngồi sau. Độ dốc lấy từ cao độ tại từng trục bánh. `src/riders.js` giải vị trí hai tay theo góc cổ lái và hai bên eo người lái. Vai giữ nguyên vị trí trên thân. Người lái đưa chân về trước, người ngồi sau thả chân sang hai bên yên. Cả hai dùng chân gốc, không cần chạm gác chân. Khi xuống xe, nhân vật trở lại hoạt ảnh và hệ vật lý đi bộ.
 
 ## Kết quả kiểm thử
 
 - 88 bài kiểm thử tự động đã qua. Có kiểm tra đường đi giữa 19 điểm, chín nhà, ra vào cửa hai chiều, xoay camera, va chạm và hiển thị khi nhân vật bị che.
-- Đã kiểm tra 12 cặp lái và ngồi sau với hai kiểu chân, ba góc đánh lái, vị trí bàn tay, độ nghiêng, ba cầu, lùi khỏi vật cản và trở lại trạng thái đi bộ. Chromium đã thử chọn bạn, đi một mình, tăng ga, phanh, lùi, rẽ và xuống xe.
+- Đã kiểm tra 12 cặp lái và ngồi sau với hai kiểu chân, đánh lái hết sang hai bên khi tiến và lùi, kích thước nhân vật, chiều dài tay, hướng bàn chân, vị trí bàn tay, độ nghiêng, ba cầu, lùi khỏi vật cản và trở lại trạng thái đi bộ. Chromium đã thử chọn bạn, đi một mình, tăng ga, phanh, lùi, rẽ và xuống xe.
 - Lưới cách 0,5 m có 9.266 điểm đi được trên cầu, bến hoặc dọc bờ trong vùng câu. Đã kiểm tra có đích thả phao hợp lệ ở các điểm này, đồng thời thử riêng hồ và đài phun.
 - Đã thử lối đi trước 14 ghế, hướng ngồi ở cả hai bờ, đứng lên và chạy qua ba mặt cầu cong bằng Rapier. Đã kiểm tra vị trí tay cầm, độ lệch ngang giữa phao và hướng cần trên cả bốn thú. Có thử ngắt động tác khi vừa quăng, lúc chờ và khi cá cắn.
 - Chromium với SwiftShader đã chạy chuỗi thao tác kéo, đặt lại hướng, đổi ánh sáng và mùa, câu cá và đi qua đủ chín cửa rồi trở về. Bài thử điều khiển chạy theo đồng hồ mô phỏng và bỏ qua khung vẽ giữa các mốc kiểm tra.

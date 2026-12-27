@@ -1,19 +1,18 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
-import { bikeScale, wheelPlane } from './scooter.js'
+import { bikeScale, riderSeat, pillionSeat, wheelPlane } from './scooter.js'
 import { shadow } from './art.js'
-import { bindFibres, plush } from './plush.js'
+import { plazaSize } from './actors.js'
+import { lift } from './motion.js'
 import { reach } from './limbs.js'
 
 const V = T.Vector3
-const Q = T.Quaternion
 const sides = [-1, 1]
 const hip = new V(0, 0.639, 0)
-const frontSeat = new V(0, 0.927, -0.128)
-const backSeat = new V(0.092, 1.005, -0.526)
+const frontSeat = new V().copy(riderSeat)
+const backSeat = new V().copy(pillionSeat)
 const steeringAxis = new V(0, 1, -0.344).normalize()
-const riderSize = 0.364
 
 export async function loadBike() {
   const response = await fetch('./sh.bin?v=10-ride')
@@ -39,169 +38,82 @@ export function grip(steering, s) {
     .add(steering.position)
 }
 
-function local(point, seat, inverse) {
-  return point.clone().sub(seat).divideScalar(riderSize).applyQuaternion(inverse).add(hip)
-}
-
-// Both arms keep the original two-link rig and the original fur. A small
-// longitudinal stretch lets the outer sleeve reach around the driver's
-// back. Compensate the section rather than enlarging the paws.
-function hold(actor, s, goal, pole, back) {
-  const arm = actor.parts['Arm' + s]
-  arm.userData.rest ??= arm.position.clone()
-  const start = arm.userData.rest
-  const length = goal.distanceTo(start)
-  const scale = Math.max(1, length / (back ? 0.905 : 0.964))
-  const target = goal.clone().sub(start).divideScalar(scale).add(start)
-  reach(actor, s, target, undefined, pole)
-  arm.scale.setScalar(scale)
-  const sleeve = arm.children.find((c) => c.isMesh).geometry
-  const { nap, position } = sleeve.attributes
-  const breadth = 1 / scale
-  for (let i = 0; i < position.count; i++) {
-    const y = nap.getY(i)
-    const wrist = -1.011
-    const palm = T.MathUtils.smoothstep(-y, 0.57, 0.86)
-    position.setY(i, y + (1 - breadth) * ((wrist - y) * palm - y * T.MathUtils.smoothstep(y, -0.33, 0)))
-    position.setX(i, nap.getX(i) * breadth)
-    position.setZ(i, nap.getZ(i) * breadth)
-  }
-  position.needsUpdate = true
-  actor.onBike = true
-}
-
 export function releaseRider(actor) {
   if (!actor.onBike) return
-  for (const s of sides) {
-    const arm = actor.parts['Arm' + s]
-    const { nap, position } = arm.children.find((c) => c.isMesh).geometry.attributes
-    for (let i = 0; i < position.count; i++) position.setXYZ(i, nap.getX(i), nap.getY(i), nap.getZ(i))
-    position.needsUpdate = true
-    arm.scale.setScalar(1)
-  }
   actor.root.rotation.set(0, 0, 0)
   actor.inertia = null
   actor.onBike = false
 }
 
-// This crew has short, one-piece feet. Continue their fur up a bent knee
-// while the soles stay on the deck (front) or the folding pegs (back).
-function knee(s, back) {
-  const points = (
-    back
-      ? [
-          [0.057, 1.015, -0.485],
-          [0.173, 0.929, -0.42],
-          [0.24, 0.855, -0.319],
-          [0.26, 0.79, -0.255],
-          [0.263, 0.717, -0.246],
-          [0.252, 0.599, -0.304],
-          [0.248, 0.484, -0.318],
-        ]
-      : [
-          [0.097, 0.95, -0.122],
-          [0.167, 0.879, 0.031],
-          [0.192, 0.766, 0.154],
-          [0.192, 0.694, 0.173],
-          [0.16, 0.576, 0.134],
-          [0.144, 0.462, 0.095],
-          [0.136, 0.371, 0.081],
-        ]
-  ).map(([x, y, z]) => new V(x * s, y, z))
-  const g = new T.TubeGeometry(new T.CatmullRomCurve3(points), 24, 1, 16, false)
-  const coords = g.attributes.position
-  for (let i = 0; i <= 24; i++) {
-    const u = i / 24
-    const r = 0.077 + 0.019 * Math.sin(Math.PI * u) ** 2 + 0.014 * (1 - u)
-    const center = g.parameters.path.getPointAt(u)
-    for (let j = 0; j <= 16; j++) {
-      const index = i * 17 + j
-      const v = new V()
-        .fromBufferAttribute(coords, index)
-        .multiplyScalar(r)
-        .addScaledVector(center, 1 - r)
-      coords.setXYZ(index, v.x, v.y, v.z)
-    }
+// Pose the original one-piece feet about their hip sockets. The rider
+// points both feet forward. The passenger straddles the saddle, with the
+// feet falling outwards on either side, independently of the torso lean.
+function sit(actor, s, back, inverse) {
+  const leg = actor.parts['Leg' + s]
+  const classic = actor.classic
+  if (back) {
+    leg.position.set(s * (classic ? 0.426 : 0.481), classic ? -0.146 : -0.227, 0.02)
+    leg.rotation.set(-0.104, s * 0.82, s * (classic ? 0.31 : 0.41), 'XYZ')
+  } else {
+    leg.position.set(s * 0.375, classic ? -0.129 : -0.22, classic ? 0.096 : 0.217)
+    leg.rotation.set(classic ? -0.375 : -0.69, s * 0.058, s * 0.097, 'XYZ')
   }
-  g.computeVertexNormals()
-  const colors = new T.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3)
-  g.setAttribute('color', colors)
-  bindFibres(g)
-  const joint = new T.Mesh(g, plush)
-  joint.castShadow = true
-  return joint
+  leg.position.applyQuaternion(inverse).add(hip)
+  leg.quaternion.premultiply(inverse)
 }
 
-function tint(joint, leg) {
-  const src = leg.children.find((n) => n.isMesh && n.name.startsWith('Classic')).geometry.attributes
-  if (joint.source === src) return
-  joint.source = src
-  const tint = new T.Color(0, 0, 0)
-  let count = 0
-  for (let j = 0; j < src.position.count; j++) {
-    if (src.position.getY(j) > -0.04) {
-      tint.r += src.color.getX(j)
-      tint.g += src.color.getY(j)
-      tint.b += src.color.getZ(j)
-      count++
-    }
-  }
-  tint.multiplyScalar(1 / count)
-  const color = joint.geometry.attributes.color
-  for (let i = 0; i < color.count; i++) color.setXYZ(i, tint.r, tint.g, tint.b)
-  color.needsUpdate = true
-}
-
-function poseRider(actor, bike, chassis, steering, joints, waist, back, t) {
+function poseRider(actor, bike, chassis, steering, waist, back, t) {
   const { parts, pivot, root } = actor
   const seat = back ? backSeat : frontSeat
-  const sway = 0.012 * Math.sin(2.8 * t)
-  const forward = 0.18 + 0.004 * bike.speed + bike.compression + sway
-  // +X is anatomical left. Anchor at the pelvis so the torso can lean
-  // out past the driver's shoulder without sliding the hips off the seat.
+  // Use exactly the same world scale as walking. Only contact points
+  // need conversion from scooter space to each character's local frame.
+  const size = plazaSize(back)
+  const ratio = size / bikeScale
+  const sway = 0.009 * Math.sin(2.8 * t)
+  const forward = 0.323 + 0.002 * bike.speed + 0.7 * bike.compression + sway
   pivot.rotation.set(
-    back ? 0.268 : forward,
-    back ? 0.012 : bike.steer * 0.08,
-    back ? -0.821 + sway : 0.19 * bike.lean,
+    back ? 0.524 : forward,
+    back ? 0.055 : bike.steer * 0.05,
+    back ? -0.59 + sway : 0.14 * bike.lean,
     'YXZ'
   )
   pivot.scale.setScalar(1)
   pivot.position
-    .set(0, 0.886 - hip.y, 0)
+    .set(0, 1 - lift - hip.y, 0)
     .applyQuaternion(pivot.quaternion)
-    .addScaledVector(seat, 1 / riderSize)
+    .addScaledVector(seat, 1 / ratio)
   const inverse = pivot.quaternion.clone().invert()
-  parts.Pelvis.rotation.set(-0.1, back ? -0.18 : 0, back ? 0.46 : 0)
-  parts.Waist.rotation.set(-0.03, 0, back ? 0.17 : 0)
+  parts.Pelvis.quaternion.copy(inverse)
+  parts.Waist.rotation.set(-0.037, 0, back ? 0.115 : 0)
   parts.Chest.rotation.set(0, 0, 0)
-  parts.Face.rotation.set(
-    back ? -0.19 : -forward - 0.063,
-    back ? 0.153 : bike.steer * 0.57,
-    back ? 0.376 : 0.08 * bike.lean
-  )
+  if (back) {
+    parts.Face.rotation.set(-0.143, 0.42, -0.505, 'YXZ')
+    parts.Face.quaternion.premultiply(inverse)
+  } else {
+    parts.Face.rotation.set(-forward - 0.052, bike.steer * 0.57, 0.08 * bike.lean)
+  }
   parts.Tail.rotation.set(back ? 0.31 : 0.75, back ? -0.24 : -1.03, 0)
   root.position.copy(chassis.position)
-  root.scale.setScalar(bikeScale * riderSize)
+  root.scale.setScalar(size)
   root.quaternion.copy(chassis.quaternion)
+  actor.onBike = true
   actor.shade.visible = actor.shoe.visible = false
   for (const [j, s] of sides.entries()) {
     if (!back) {
+      // The far paw wraps around the back of the waist, the near paw
+      // rests further forward. Both stay within the original arm span.
+      const width = (s > 0 ? 0.766 : 0.655) + (actor.id === 2 ? 0.04 : 0)
       waist[j]
-        .set(s * (actor.id === 2 ? 0.796 : 0.752), 0.876, 0.143)
-        .sub(hip)
+        .set(s * width, s > 0 ? 0.286 : 0.52, s > 0 ? -0.185 : -0.417)
         .applyQuaternion(pivot.quaternion)
-        .multiplyScalar(riderSize)
+        .multiplyScalar(ratio)
         .add(seat)
     }
-    const target = back ? waist[j] : grip(steering, s)
-    const pole = back ? new V(s * 1.4, -0.42, -1.03).applyQuaternion(inverse) : new V(s * 0.7, -0.29, -0.09)
-    hold(actor, s, local(target, seat, inverse), pole, back)
-    const leg = parts['Leg' + s]
-    const foot = back ? new V(s * 0.242, 0.399, -0.321) : new V(s * 0.124, 0.266, 0.061)
-    foot.y += riderSize * (actor.classic ? 0.687 : 0.475)
-    leg.position.copy(local(foot, seat, inverse))
-    leg.quaternion.copy(inverse).multiply(new Q().setFromAxisAngle(new V(0, 1, 0), s * 0.09))
-    tint(joints[j], leg)
+    const target = back ? waist[j].clone() : grip(steering, s)
+    target.sub(seat).divideScalar(ratio).applyQuaternion(inverse).add(hip)
+    const pole = back ? new V(s * 1.4, -0.5, -1.5).applyQuaternion(inverse) : new V(s * 0.7, -0.29, -0.09)
+    reach(actor, s, target, undefined, { elbowPole: pole, fixedShoulder: true })
+    sit(actor, s, back, inverse)
   }
   actor.skin()
 }
@@ -228,10 +140,8 @@ export function scooter(scene, chassis) {
   beam.position.set(0, 0.746, 0.812)
   beam.target.position.set(0, 0, 2.54)
   chassis.add(beam, beam.target)
-  const shade = shadow(scene, 3.18, 8.3, 0.59)
+  const shade = shadow(scene, 1.2 * bikeScale, 2.61 * bikeScale, 0.59)
   const waist = [new V(), new V()]
-  const knees = [false, true].map((back) => sides.map((s) => knee(s, back)))
-  chassis.add(...knees.flat())
   return {
     place(plaza, night = 0) {
       const { bike, hero } = plaza
@@ -249,10 +159,9 @@ export function scooter(scene, chassis) {
       headlight.emissiveIntensity = 0.46 + night * 2.2
       beam.intensity = night * 44
       beam.visible = night > 0.03
-      for (const joint of knees[1]) joint.visible = !!bike.passenger
     },
     rider(actor, bike, back, t) {
-      poseRider(actor, bike, chassis, steering, knees[Number(back)], waist, back, t)
+      poseRider(actor, bike, chassis, steering, waist, back, t)
     },
   }
 }

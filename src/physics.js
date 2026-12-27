@@ -88,7 +88,7 @@ export class PhysicsWorld {
         const half = o.height / 2
         if (!o.round) slab(o.x, half, o.z, o.halfWidth, half, o.halfDepth).setFriction(0.119)
         else {
-          // The pond, arena and fountain have an elliptical or circular rim.
+          // The fountain and planters have round rims.
           const points = []
           for (let i = 0; i < 24; i++) {
             const a = (i * Math.PI) / 12

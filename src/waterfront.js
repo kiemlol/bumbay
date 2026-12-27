@@ -1,27 +1,22 @@
-import { coast, decks, pond, fountain, river, onLand, seaLevel, obstacles } from './town.js'
+import { coast, decks, fountain, river, onLand, seaLevel, obstacles } from './town.js'
 
 import { ramp, gait } from './balance.js'
 
 const turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k
 // Choose open water from the actual shoreline, including a cast from a deck.
-// Pools have a different surface height and a short cast to clear the masonry.
+// The fountain has a raised surface and a short cast to clear the rim.
 export function fishingSpot(x, z) {
-  for (const [p, rx, rz, y] of [
-    [pond, 5.52, 4.35, 0.09],
-    [fountain, 3.53, 3.53, 0.81],
-  ]) {
-    const dx = p.x - x,
-      dz = p.z - z
-    const distance = Math.hypot(dx, dz)
-    if (distance > 0 && distance - distance / Math.hypot(dx / rx, dz / rz) < 3.22)
-      return {
-        angle: Math.atan2(dx, dz),
-        depth: y,
-        span: distance - (p === pond ? 1.26 : 1.16),
-        water: p === pond ? 'Hồ cá koi' : 'Đài Cá Voi',
-        side: 0,
-      }
-  }
+  const dx = fountain.x - x,
+    dz = fountain.z - z
+  const distance = Math.hypot(dx, dz)
+  if (distance > 0 && distance < 3.53 + 3.22)
+    return {
+      angle: Math.atan2(dx, dz),
+      depth: 0.81,
+      span: distance - 1.16,
+      water: 'Đài Cá Voi',
+      side: 0,
+    }
   const above = decks.find((d) => z <= d.start && z >= d.end && Math.abs(x - d.x) <= d.half)
   if (!above && coast(x, z) < -3.85) return
   const normal = above ? Math.sign(x - above.x) || 1 : coast(x + 0.25, z) - coast(x - 0.25, z)

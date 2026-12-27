@@ -1,9 +1,9 @@
-import { roadPitch } from './scooter.js'
+import { frameBike } from './scooter.js'
 import { scooter, releaseRider } from './riders.js'
 import { buildTown, flight, gondola } from './scenery.js'
 import { footfalls } from './footfalls.js'
 import * as T from 'three'
-import { setHorizon } from './framing.js'
+import { setHorizon, plazaFrame } from './framing.js'
 import { actor, plazaSize } from './actors.js'
 import { group } from './art.js'
 import { pads, limit, places } from './plaza.js'
@@ -87,7 +87,8 @@ export function createPort(renderer, crew, library, model) {
     const { hero } = plaza
     const [camX, camZ] = plaza.cameraAt(hero.physical?.alpha)
     const aspect = innerWidth / innerHeight
-    const mobile = limit((1.39 - aspect) * 1.19, 0, 1)
+    const walking = plazaFrame(aspect)
+    const { mobile } = walking
     const cx = camX,
       cz = camZ,
       activity = places[plaza.active] || (plaza.exitTime > 0 ? places[plaza.exitSeat] : null),
@@ -102,13 +103,13 @@ export function createPort(renderer, crew, library, model) {
     camera.aspect = aspect
     camera.far = overview ? 800 : 88
     camera.near = overview ? 5 : 0.18
-    camera.fov = 53 + mobile * 11
+    camera.fov = walking.fov
     const line = plaza.fishing || plaza.stowing
     const frame = line?.frame || 0
     const face = activity?.id === 'bench' ? activity.yaw + plaza.seatView : ride ? Math.PI : 0
     const yaw = plaza.viewAngle + Math.atan2(sin(face - plaza.viewAngle), cos(face - plaza.viewAngle)) * blend
     const tilt = 0.374 + mobile * 0.041 + plaza.pitch
-    const distance = 14.47 + mobile * 2.48 + (line?.raised ? mobile * 2.84 * frame : 0)
+    const distance = walking.distance + (line?.raised ? mobile * 2.84 * frame : 0)
     const radius = distance * cos(tilt)
     const castAngle = line?.angle ?? 0,
       focus = line ? line.span * 0.42 * frame : 0
@@ -129,10 +130,6 @@ export function createPort(renderer, crew, library, model) {
         y = 6.36
         z = 16.18 + mobile * 6.2
         pitch = -0.182
-      } else if (activity.id === 'pond') {
-        y = 11.77
-        z = 11.62
-        pitch = -0.82
       } else if (activity.id === 'drum') {
         y = 5.83
         z = 11.3
@@ -186,33 +183,16 @@ export function createPort(renderer, crew, library, model) {
       )
       camera.lookAt(hero.x, 2.34, hero.z)
     }
-    if (plaza.bike) {
-      const cruise = plaza.bike.view === 0
-      const b = plaza.bike
-      const span = cruise
-        ? 13.25 + mobile * 2
-        : Math.max(9.96 + 1.05 * limit((560 - innerHeight) / 180, 0, 1), 6.38 / aspect)
-      const y = hero.ground + (cruise ? 2.78 : 2.14)
-      const goal = roadPitch(hero, yaw, span, y, plaza.pitch)
-      b.clearPitch ??= goal
-      b.clearPitch += (goal - b.clearPitch) * (1 - Math.exp(-delta * (goal > b.clearPitch ? 12 : 5)))
-      const pitch = b.clearPitch
-      camera.fov = cruise ? 54 : 49
-      camera.position.set(
-        cx + sin(yaw) * cos(pitch) * span,
-        y + sin(pitch) * span,
-        cz + cos(yaw) * cos(pitch) * span
-      )
-      camera.lookAt(cx, y, cz)
-    }
+    light.position.set(cx - 10, 19, cz + 5)
+    light.target.position.set(cx - 4 * sin(yaw), 0, cz - 4 * cos(yaw))
+    air.update(t, plaza, overview)
+    vehicle.place(plaza, air.u.night.value)
+    if (plaza.bike) frameBike(camera, plaza, model, walking, delta)
     camera.updateMatrixWorld()
     const subject = vec.set(cx, 1.5, cz).applyMatrix4(camera.matrixWorldInverse)
     if (overview) setHorizon(scene.fog, -subject.z, 125, 136)
     else setHorizon(scene.fog, -subject.z, 9, 35)
     camera.updateProjectionMatrix()
-    light.position.set(cx - 10, 19, cz + 5)
-    light.target.position.set(cx - 4 * sin(yaw), 0, cz - 4 * cos(yaw))
-    air.update(t, plaza, overview)
     updateBoardwalk.update(t, plaza)
     town.animate(t, plaza, overview, camera)
     const seen = town.update(t, camera, plaza, overview)
@@ -267,7 +247,6 @@ export function createPort(renderer, crew, library, model) {
         label.style.transform = 'translate(-50%,-100%) translate(' + top.x + 'px,' + top.y + 'px)'
     })
     rodGroup.visible = !!line
-    vehicle.place(plaza, air.u.night.value)
     order.forEach((animal, i) => {
       const actor = crewModels[animal]
       if (plaza.bike) {

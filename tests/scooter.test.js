@@ -1,11 +1,15 @@
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Scene, Vector3 } from 'three'
+import { Object3D, PerspectiveCamera, Scene, Vector3 } from 'three'
+import { plazaFrame } from '../src/framing.js'
 import { harness } from '../tools/headless.mjs'
 import {
   mount,
+  bikeView,
   setBikeView,
+  lookAroundBike,
+  frameBike,
   wheelPlane,
   axle,
   bikeFits,
@@ -14,7 +18,7 @@ import {
   riderSeat,
   pillionSeat,
 } from '../src/scooter.js'
-import { blocked, bridges, deckHeight, pads } from '../src/town.js'
+import { blocked, bridges, deckHeight, pads, places, sites, fountain } from '../src/town.js'
 
 const { actors, physics, Plaza, dt, style } = await harness()
 const { parseBike, scooter, releaseRider, grip } = await import('../src/riders.js')
@@ -75,6 +79,114 @@ test('Summon, steering, braking and reverse stay separate from jumping, combat, 
   g.reset()
   g.leaveHall(1)
   assert(!mount(g))
+})
+
+test('Three SH views share the walking lens outside and never change on throttle, reverse or swipe', () => {
+  const camera = new PerspectiveCamera()
+  const g = new Plaza()
+  for (const passenger of [0, 1]) {
+    g.reset()
+    Object.assign(g.hero, { x: 9, z: 17 })
+    g.viewAngle = g.orbit = -Math.PI / 2
+    g.pitch = g.pitchGoal = 0.139
+    assert(mount(g, passenger))
+    for (const mode of [bikeView.rear, bikeView.overhead, bikeView.first, bikeView.rear]) {
+      assert.equal(g.bike.view, mode)
+      const { x, z, a } = g.hero
+      const focus = new Vector3(x, 2.78, z)
+      for (const aspect of [390 / 844, 390 / 706, 1, 1280 / 800, 844 / 390]) {
+        const walking = plazaFrame(aspect)
+        const chassis = new Object3D()
+        chassis.position.set(x, 0, z)
+        chassis.rotation.y = a
+        camera.aspect = aspect
+        frameBike(camera, g, chassis, walking, dt)
+        camera.updateProjectionMatrix()
+        camera.updateMatrixWorld()
+        const forward = camera.getWorldDirection(new Vector3())
+        close(Math.atan2(forward.x, forward.z), a)
+        if (mode === bikeView.first) {
+          assert(camera.position.y > 3.5 && camera.position.y < 4)
+          assert(camera.position.distanceTo(focus) < 1.5)
+          const cluster = new Vector3(0, 1.107, 0.293).multiplyScalar(bikeScale)
+          chassis.localToWorld(cluster).project(camera)
+          close(cluster.x, 0)
+          assert(cluster.y < -0.25 && cluster.y > -0.64, cluster.y)
+        } else {
+          const high = mode === bikeView.overhead
+          close(camera.fov, walking.fov)
+          close(camera.position.distanceTo(focus), walking.distance * (high ? 1.1 : 1))
+          assert(high ? forward.y < -0.94 : forward.y > -0.4)
+        }
+      }
+      lookAroundBike(g, 0.78, 0.48)
+      advance(g, { z: -1 }, 0.17)
+      advance(g, { z: 1 }, 0.19)
+      assert.equal(g.bike.view, mode)
+      setBikeView(g)
+      advance(g, {}, 2)
+      close(g.bike.look, 0)
+    }
+    g.stop()
+    close(g.pitch, 0.139)
+    close(g.orbit, -Math.PI / 2)
+  }
+})
+
+test('First person keeps the driver paws and restores both dressed riders on view change or dismount', async () => {
+  const model = await parseBike(readFileSync('public/sh.bin'))
+  const vehicle = scooter(new Scene(), model)
+  const g = new Plaza()
+  assert(mount(g, 1))
+  const pair = actors.slice(0, 2)
+  const dress = { wear: [2, 1, 2, 1], colors: [3, 2, 0, 6] }
+  const original = new Map()
+  const pose = () => {
+    vehicle.place(g)
+    pair.forEach((actor, i) => {
+      actor.pose(i ? g.friends[0] : g.hero, 0, dt, true, dress)
+      vehicle.rider(actor, g.bike, !!i, 0)
+    })
+  }
+  pose()
+  for (const actor of pair)
+    actor.model.traverseVisible((mesh) => {
+      if (mesh.isMesh) original.set(mesh, mesh.material)
+    })
+  for (const dismount of [false, true]) {
+    setBikeView(g, bikeView.first)
+    pose()
+    const visible = [...original.keys()].filter((mesh) => mesh.material.colorWrite)
+    assert.equal(visible.length, 2)
+    for (const s of [-1, 1]) assert(visible.some((mesh) => mesh.parent === pair[0].parts['Arm' + s]))
+    if (dismount) {
+      g.stop()
+      pair.forEach(releaseRider)
+    } else {
+      setBikeView(g)
+      pose()
+    }
+    for (const [mesh, material] of original) assert.equal(mesh.material, material)
+  }
+})
+
+test('The cleared plots are walkable and rideable while the whale fountain stays solid', () => {
+  for (const [x, z] of [
+    [-26.17, 11.28],
+    [-58, 18],
+    [-54, 20],
+    [55, 18],
+    [50, 18],
+    [41, 17],
+  ]) {
+    assert(!sites.some((p) => p.x === x && p.z === z))
+    assert(!blocked(x, z))
+    for (const a of [0, Math.PI / 2]) assert(bikeFits(x, z, a, true))
+  }
+  assert(!places.some((p) => p.id === 'pond'))
+  assert(blocked(fountain.x, fountain.z))
+  assert(places.some((p) => p.id === 'spray'))
+  for (let x = 34; x <= 57; x += 0.25) assert(bikeFits(x, 18, Math.PI / 2, true))
 })
 
 test('Both wheels stay on all three raised spans. Rider and companion can alight at the crown', () => {

@@ -13,6 +13,13 @@ export function setHorizon(fog, distance, clearDepth, fade) {
   fog.far = fog.near + fade
 }
 
+// Keep the lens and orbit radius in sync on foot and behind the SH,
+// including when the phone rotates during a ride.
+export function plazaFrame(aspect) {
+  const mobile = Math.min(1, Math.max(0, (1.39 - aspect) * 1.19))
+  return { mobile, distance: 14.47 + mobile * 2.48, fov: 53 + mobile * 11 }
+}
+
 // With a tall viewport, distribute the four fixed fishing spots across
 // two piers. Parallel projection keeps both pairs at the same scale.
 export function fishingFrame(ratio, lobby) {

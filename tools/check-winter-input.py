@@ -59,6 +59,10 @@ with sync_playwright() as pw:
         page.locator(selector).tap()
 
     step(0.04)
+    tap("#festival")
+    assert page.locator("[data-go]").count() == 18
+    assert "koi" not in page.locator("#dialog").inner_text().lower()
+    tap("#close")
     tap("#scooter")
     assert page.locator("[data-seat]").count() == 4
     photo = page.locator("#bikePreview").get_attribute("src")
@@ -66,7 +70,7 @@ with sync_playwright() as pw:
     assert page.locator("#bikePreview").get_attribute("src") != photo
     tap('[data-seat="1"]')
     state = step(0.21, True)
-    assert state["bike"]["passenger"] == 1 and state["bike"]["view"] == 1, state
+    assert state["bike"]["passenger"] == 1 and state["bike"]["view"] == 0, state
     assert not page.locator("#foot").is_visible()
     assert page.locator("#up").inner_text() == "Ga"
     initial = state["yaw"]
@@ -90,7 +94,13 @@ with sync_playwright() as pw:
     assert step(0.26)["bike"]["speed"] < 0
     page.keyboard.up("s")
     tap("#bikeView")
-    assert step(0.41)["bike"]["view"] == 1
+    state = step(0.85, True)
+    assert state["bike"]["view"] == 1 and state["tilt"] > 1.25
+    page.keyboard.press("v")
+    assert step(0.04, True)["bike"]["view"] == 2
+    assert hold("#up", 0.35)["bike"]["view"] == 2
+    tap("#bikeView")
+    assert step(0.04, True)["bike"]["view"] == 0
     tap("#getOff")
     assert step(0.31, True)["bike"] is None
     assert page.locator("#up").inner_text() == "Nhảy"
@@ -98,9 +108,16 @@ with sync_playwright() as pw:
     page.keyboard.press("v")
     tap('[data-seat="0"]')
     assert step(0.08)["bike"]["passenger"] == 0
+    page.keyboard.press("v")
+    assert step(0.8)["bike"]["view"] == 1
+    page.keyboard.press("r")
+    assert step(0.8)["bike"]["view"] == 0
+    for mode in [1, 2]:
+        tap("#bikeView")
+        assert step(0.8, True)["bike"]["view"] == mode
     page.keyboard.press("e")
-    assert step(0.1)["bike"] is None
-    print("SH showroom, two seats, throttle, brakes, steering, reverse and alighting OK", flush=True)
+    assert step(0.1, True)["bike"] is None
+    print("SH showroom, three views, two seats, throttle, brakes, steering, reverse and alighting OK", flush=True)
     page.set_viewport_size({"width": 390, "height": 844})
     page.evaluate("resetPlaza()")
     step(0.04)

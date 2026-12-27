@@ -1,4 +1,4 @@
-import { mount, setBikeView } from './scooter.js'
+import { mount, setBikeView, bikeView, lookAroundBike, speedKmh } from './scooter.js'
 import '@fontsource/nunito/1000.css'
 import '@fontsource/nunito/800.css'
 import '@fontsource/lilita-one/latin-400.css'
@@ -382,7 +382,7 @@ function garage() {
             '</button>'
       )
       .join('')}
-    </div><p id="tripGuide">${touch ? 'Giữ Ga để chạy, kéo cần sang hai bên để rẽ hoặc kéo xuống để lùi.' : 'W để tăng ga, A/D để rẽ, S để lùi, J để phanh. Nhấn R để nhìn theo xe, E để xuống xe.'}</p>`
+    </div><p id="tripGuide">${touch ? 'Giữ Ga để chạy, kéo cần sang hai bên để rẽ hoặc kéo xuống để lùi.' : 'W để tăng ga, A/D để rẽ, S để lùi, J để phanh. Nhấn V để đổi góc nhìn, R để nhìn từ sau xe, E để xuống xe.'}</p>`
   )
   const turn = (d) => {
     angle = (angle + d + 8) % 8
@@ -413,10 +413,7 @@ function drivingUI(on) {
   refresh()
 }
 function nextView() {
-  const b = plaza.bike
-  if (!b) return
-  b.departing = false
-  setBikeView(plaza, (b.view + 1) % 4)
+  if (plaza.bike) setBikeView(plaza)
 }
 function getOff() {
   if (!plaza.bike) return
@@ -432,12 +429,7 @@ function festivities() {
     const b = plaza.bike
     $('guideHint').hidden = $('action').hidden = $('moment').hidden = $('castLine').hidden = true
     $('strike').hidden = false
-    title(
-      $('speed'),
-      b.obstructed
-        ? 'Vướng lối'
-        : (b.speed < 0 ? 'Lùi · ' : '') + Math.round(Math.abs(b.speed) * 3.6) + ' km/h'
-    )
+    title($('speed'), b.obstructed ? 'Vướng lối' : (b.speed < 0 ? 'Lùi · ' : '') + speedKmh(b) + ' km/h')
     return
   }
   if (!$('trip').hidden) drivingUI(false)
@@ -528,12 +520,11 @@ function festivities() {
     lastSerial = plaza.serial
     lastBeat = -1
   }
-  const beat = p.id === 'drum' ? Math.floor(a * 1.241) : p.id === 'pond' ? Math.floor(a) : 0
+  const beat = p.id === 'drum' ? Math.floor(a * 1.241) : 0
   if (beat !== lastBeat) {
     sound(
       {
         well: 'goal',
-        pond: 'splash',
         bell: 'bell',
         drum: 'drum',
         bench: 'click',
@@ -549,7 +540,7 @@ function festivities() {
   const wishes = [
     'Duyên lành sẽ tới trong một chuyến đi.',
     'Có người đang nhớ nụ cười của bạn.',
-    'Một tình bạn mới đang chờ bên hồ.',
+    'Một tình bạn mới đang chờ bên sông.',
     'Điều bạn mong sẽ sớm nở hoa.',
     'Một lời chào sẽ mang lại bất ngờ.',
   ]
@@ -823,6 +814,7 @@ function help() {
    <div class="keys">
     <div><span>Di chuyển</span><kbd>WASD</kbd><kbd>↑ ← ↓ →</kbd></div>
     <div><span>Xoay góc nhìn</span><kbd>Kéo màn hình</kbd><kbd>R · Đặt lại</kbd></div>
+    <div><span>Gọi xe SH hoặc đổi góc nhìn khi lái</span><kbd>V</kbd></div>
     <div><span>Đấm liên tiếp</span><kbd>F / J</kbd></div>
     <div><span>Nhảy</span><kbd>Space</kbd></div>
     <div><span>Chạy nhanh</span><kbd>Kéo sát viền cần</kbd><kbd>Shift</kbd></div>
@@ -1137,7 +1129,7 @@ $('hud').addEventListener('pointerdown', (e) => {
   swipe = {
     x: e.clientX,
     y: e.clientY,
-    angle: bench ? plaza.seatView : plaza.orbit,
+    angle: bench ? plaza.seatView : (plaza.bike?.look ?? plaza.orbit),
     pitch: plaza.pitchGoal,
     pointer: e.pointerId,
     moved: false,
@@ -1154,12 +1146,11 @@ $('hud').addEventListener('pointermove', (e) => {
   if (swipe.bench) plaza.seatView = Math.max(-0.97, Math.min(0.97, swipe.angle - (dx * 2.08) / innerWidth))
   else {
     if (plaza.fishing || plaza.stowing) (plaza.fishing || plaza.stowing).manual = true
-    if (plaza.bike) {
-      plaza.bike.view = -1
-      plaza.bike.departing = false
-    }
-    plaza.orbit = swipe.angle - (dx * 4.36) / innerWidth
-    plaza.pitchGoal = Math.min(0.47, Math.max(-0.155, swipe.pitch + (dy * 1.04) / innerHeight))
+    const yaw = swipe.angle - (dx * 4.36) / innerWidth
+    const pitch = swipe.pitch + (dy * 1.04) / innerHeight
+    if (plaza.bike) return lookAroundBike(plaza, yaw, pitch)
+    plaza.orbit = yaw
+    plaza.pitchGoal = Math.min(0.47, Math.max(-0.155, pitch))
     plaza.moved = true
   }
 })
@@ -1218,8 +1209,7 @@ initControls(
       }
       if (plaza.bike) {
         if (key === 'KeyR') {
-          plaza.bike.departing = false
-          setBikeView(plaza, 0)
+          setBikeView(plaza, bikeView.rear)
           return true
         }
         if (key === 'KeyE') {

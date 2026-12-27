@@ -3,6 +3,8 @@ import { blocked, deckHeight, clearance, obstacles } from './town.js'
 // The asset is in metres. Distances and speeds in the simulation are in
 // plaza units, including the spacing between contacts on arched bridges.
 export const bikeScale = 2.05
+export const bikeView = { rear: 0, overhead: 1, first: 2 }
+export const speedKmh = (bike) => Math.round(Math.abs(bike.speed) * 3.6)
 // Pelvis anchors relative to the centre of the model, in asset metres.
 export const riderSeat = { x: 0, y: 0.967, z: -0.092 }
 export const pillionSeat = { x: -0.008, y: 1.029, z: -0.61 }
@@ -115,8 +117,6 @@ export function mount(g, passenger = 0) {
     compression: 0,
     brake: false,
     obstructed: false,
-    view: 1,
-    departing: true,
     oldOrbit: g.orbit,
     oldPitch: g.pitchGoal,
   }
@@ -145,9 +145,7 @@ export function mount(g, passenger = 0) {
     f.contacts.length = 0
     carry(g)
   }
-  setBikeView(g, 1)
-  g.viewAngle = angle(g.orbit)
-  g.pitch = g.pitchGoal
+  setBikeView(g, bikeView.rear)
   return true
 }
 
@@ -191,18 +189,37 @@ function alight(g, f) {
 export function dismount(g) {
   if (g.bike.passenger) alight(g, g.friends[g.bike.passenger - 1])
   g.orbit = g.bike.oldOrbit
-  g.pitchGoal = g.bike.oldPitch
+  g.pitch = g.pitchGoal = g.bike.oldPitch
   g.bike = null
   const h = g.hero
   h.vx = h.vz = 0
   h.ground = h.y = deckHeight(h.x, h.z)
 }
 
-export function setBikeView(g, index) {
+export function setBikeView(g, index = (g.bike.view + 1) % 3) {
   const b = g.bike
+  // Cut to and from the cockpit. A continuous orbit would pass through
+  // the passenger and the driver's head. Ease between the exterior views.
+  const cut = b.view === undefined || b.view === bikeView.first || index === bikeView.first
   b.view = index
-  g.orbit = g.hero.a + [PI, 0.84, -1.04, PI * 0.5][index]
-  g.pitchGoal = index === 0 ? 0.272 : 0.105
+  b.look = 0
+  g.orbit = angle(g.hero.a + PI)
+  g.pitchGoal = [0.272, 1.29, 0.41][index]
+  if (cut) {
+    g.viewAngle = g.orbit
+    g.pitch = g.pitchGoal
+    b.elevation = Number(index === bikeView.overhead)
+    b.clearPitch = undefined
+  }
+}
+
+// Swiping adjusts the current view relative to the handlebars. Steering
+// still works, and the next camera press continues the three-view cycle.
+export function lookAroundBike(g, yaw, pitch) {
+  const b = g.bike
+  const first = b.view === bikeView.first
+  b.look = first ? Math.max(-1.24, Math.min(1.24, yaw)) : yaw
+  g.pitchGoal = Math.min(first ? 0.94 : 1.45, Math.max(first ? -0.16 : 0.045, pitch))
 }
 export function wheelPlane(x, z, a) {
   const dx = sin(a) * axle,
@@ -251,18 +268,20 @@ export function drive(g, input, dt) {
   carry(g)
   g.camX = h.x
   g.camZ = h.z
-  if (b.departing && (reverse || throttle)) {
-    setBikeView(g, 0)
-    b.departing = false
-  }
-  if (b.view >= 0) setBikeView(g, b.view)
-  g.viewAngle = angle(g.viewAngle + angle(g.orbit - g.viewAngle) * (1 - Math.exp(-dt * 6)))
-  g.pitch += (g.pitchGoal - g.pitch) * (1 - Math.exp(-dt * 7))
+  g.orbit = angle(h.a + PI + b.look)
+  g.viewAngle =
+    b.view === bikeView.first
+      ? g.orbit
+      : angle(g.viewAngle + angle(g.orbit - g.viewAngle) * (1 - Math.exp(-dt * 6)))
+  const ease = 1 - Math.exp(-dt * 7)
+  g.pitch += (g.pitchGoal - g.pitch) * ease
+  b.elevation += (Number(b.view === bikeView.overhead) - b.elevation) * ease
 }
 
 // Raise the riding camera when its sightline crosses a tree, arch or
 // facade. Keep the whole vehicle in frame and the pedestrian view intact.
 export function roadPitch(hero, yaw, span, targetY, desired) {
+  if (desired >= 1.19) return desired
   const sx = sin(yaw),
     sz = cos(yaw)
   let pitch = desired
@@ -295,4 +314,28 @@ export function roadPitch(hero, yaw, span, targetY, desired) {
     pitch = Math.max(pitch, Math.min(Math.atan2(height + 0.55 - targetY, near), Math.acos(near / span)))
   }
   return Math.min(1.19, pitch)
+}
+
+export function frameBike(camera, plaza, chassis, walking, delta) {
+  const { hero, bike: b, viewAngle: yaw } = plaza
+  if (b.view === bikeView.first) {
+    // Eye level over the saddle. Leave space below the horizon for the
+    // mirrors and instrument cluster on the compact, short-reach SH.
+    const setback = 0.13 + 0.51 * walking.mobile
+    const pitch = plaza.pitch + 0.16 * (1 - walking.mobile) + chassis.rotation.x
+    camera.position.set(0, 3.7, -setback).applyQuaternion(chassis.quaternion).add(chassis.position)
+    camera.rotation.set(-pitch, yaw, -b.lean * 0.28, 'YXZ')
+    camera.fov = 90
+    return
+  }
+  const span = walking.distance * (1 + 0.1 * b.elevation)
+  const y = hero.ground + 2.78
+  const goal = roadPitch(hero, yaw, span, y, plaza.pitch)
+  b.clearPitch ??= goal
+  b.clearPitch += (goal - b.clearPitch) * (1 - Math.exp(-delta * (goal > b.clearPitch ? 12 : 5)))
+  const pitch = Math.max(plaza.pitch, b.clearPitch)
+  const reach = cos(pitch) * span
+  camera.fov = walking.fov
+  camera.position.set(hero.x + sin(yaw) * reach, y + sin(pitch) * span, hero.z + cos(yaw) * reach)
+  camera.lookAt(hero.x, y, hero.z)
 }

@@ -38,7 +38,7 @@ locations = {
     "cast-bridge-tall": (16, -13),
     "cast-wharf": (16, -67),
     "cast-island": (-35, -70),
-    "cast-pond": (41, 22.96),
+    "cast-fountain": (-45, 22.96),
     "cast-north-tall": (-18, -25.57),
     "hotel": (-55, -34),
     "river": (-20, 0.12),
@@ -67,7 +67,7 @@ locations = {
     "bench-wide": (-11.25, 0.44),
     "bench-north-tall": (-9, -26.44),
     "well": (-24, -42),
-    "pond": (41, 22.98),
+    "east-square": (41, 22.98),
     "spray": (-45, 22.38),
     "sail": (16, -63.78),
     "show": (-8, -51.14),
@@ -113,7 +113,7 @@ with sync_playwright() as play:
           plaza.camZ=plaza.prevCamZ=z
           plaza.moved=!name.startsWith('square')&&name!=='wide'
           if(name.startsWith('overview'))overview(true)
-          const id=({style:'Boutique',bench:'bench',well:'well',pond:'pond',spray:'spray',drum:'drum',treat:'picnic',peak:'wheel',bell:'bell',sail:'sail',show:'show',food:'Cafe',wheel:'wheel',ride:'ride'})[name.replace('-tall','').replace('-wide','')]
+          const id=({style:'Boutique',bench:'bench',well:'well',spray:'spray',drum:'drum',treat:'picnic',peak:'wheel',bell:'bell',sail:'sail',show:'show',food:'Cafe',wheel:'wheel',ride:'ride'})[name.replace('-tall','').replace('-wide','')]
           if(id||name==='bench-north-tall'){plaza.active=places.findIndex(p=>p.id===(id||'bench')&&Math.abs(p.at.x-x)<.1&&Math.abs(p.at.z-z)<.1);plaza.elapsed=name==='peak'?9.7:2.5}
           if(['square','square-tall'].includes(name))plaza.moved=true
           if(['west'].includes(name))plaza.viewAngle=plaza.orbit=Math.PI/2

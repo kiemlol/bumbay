@@ -1,4 +1,4 @@
-import { coast, sites, decks, pads, ride, pond, wheel, river } from './town.js'
+import { coast, sites, decks, pads, ride, wheel, river } from './town.js'
 import { modes } from './rules.js'
 // Render the same surveyed plan that is laid over the terrain. Only the
 // icons, ferry and position pin need updating when the chart opens.
@@ -64,7 +64,6 @@ export function drawChart(canvas, plan, hero) {
     }
     for (const [p, r, color] of [
       [ride, 6, '#e25f58'],
-      [pond, 5, '#35b9cc'],
       [wheel, 5, '#e8a13e'],
     ]) {
       c.beginPath()

@@ -12,6 +12,7 @@ import {
   places,
   sites,
   river,
+  fountain,
   stage,
   ride,
   wheel,
@@ -101,7 +102,7 @@ test('A live cast and stow keep the same rig, align the bent rod and bobber and 
     [0, -18, -0.39],
     [1, -18, -25.6],
     [2, 16, -13],
-    [3, 41, 23],
+    [3, fountain.x, fountain.z + 6],
   ]) {
     const g = new Plaza(),
       h = g.hero,

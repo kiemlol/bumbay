@@ -79,10 +79,8 @@ export const fountain = { x: -45, z: 17 }
 export const wheel = { x: -72, z: 16.5, r: 10, hub: 13.5, drop: 1.71, yaw: Math.PI / 2 }
 export const clock = { x: 32, z: -45 }
 export const ride = { x: 0, z: 36.5 }
-export const pond = { x: 41, z: 17 }
 stop('well', 'Giếng ước', 'Thả đồng xu', 'heart', -24, -45, 3, 5)
 stop('ride', 'Đu quay hoa', 'Lên đu quay', 'ferris-wheel', ride.x, ride.z, -6.75, 8)
-stop('pond', 'Hồ cá koi', 'Cho cá ăn', 'fish', pond.x, pond.z, 5.98, 4.75)
 stop('bell', 'Tháp đồng hồ', 'Rung chuông', 'bell', clock.x, clock.z, 4.95, 5)
 stop('drum', 'Trống lễ hội', 'Gõ trống', 'drum', 5, -44, 2.82, 4.25)
 for (const b of banks) {
@@ -118,7 +116,6 @@ for (const p of places) {
   const [w, d, h, round] = {
     well: [1.89, 1.87, 5, true],
     ride: [5.45, 5.45, 6, true],
-    pond: [5.87, 4.68, 1, true],
     drum: [1.68, 1.25, 3.25],
     bench: [2.06, 0.73, 2.12],
     bell: [2.75, 3.25, 16],
@@ -223,11 +220,8 @@ export const spruces = [
 ]
 for (const [x, z, k, yaw] of spruces) solid('Noel', x, z, 1.74 * k, 1.83 * k, 4, true, yaw, k)
 for (const [x, z, k] of [
-  [-26.17, 11.28, 0.79],
   [-51, -103, 0.9],
   [-31, -94, 0.78],
-  [-58, 18, 0.79],
-  [55, 18, 0.92],
   [-40, -46, 0.89],
   [23, -38, 0.75],
   [-18, -47, 0.73],
@@ -251,8 +245,6 @@ for (const [x, z] of [
 for (const [x, z] of [
   [-63, -35],
   [33, -36],
-  [-54, 20],
-  [50, 18],
 ])
   solid('Picnic', x, z, 2.18, 1.71, 1.65)
 export function riverDistance(x, z) {

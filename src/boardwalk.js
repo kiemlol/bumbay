@@ -1,6 +1,5 @@
 import * as T from 'three'
-import { pool } from './landscape.js'
-import { group, oval, box, tube, batch, rnd, white, ring } from './art.js'
+import { group, box, tube, batch, white } from './art.js'
 import {
   block,
   bar,
@@ -167,68 +166,6 @@ function wishing(root) {
     })
   }
 }
-export function koi(root, index) {
-  const h = group(root),
-    c = [0xed4522, 0xfba729, 0x1a283e][index % 3]
-  oval(h, white, 0, 0, 0, 0.215, 0.193, 0.661, 12)
-  bead(h, c, 0, 0.096, 0.31, 0.181, 0.125, 0.216)
-  bead(h, c, 0, 0.125, -0.134, 0.186, 0.085, 0.187)
-  for (const s of [-1, 1]) {
-    bead(h, ink, s * 0.132, 0.08, 0.458, 0.036)
-    bead(h, c, s * 0.213, 0, 0, 0.098, 0.037, 0.235).rotation.y = -0.81 * s
-    bead(h, c, s * 0.107, 0, -0.66, 0.094, 0.045, 0.217).rotation.y = -0.417 * s
-  }
-  return batch(h)
-}
-function pond(root) {
-  const g = group(root)
-  const surface = pool(root, 5.52, 4.35, 0.07)
-  for (let i = 0; i < 45; i++) {
-    const a = (i * tau) / 45
-    bead(
-      g,
-      i % 3 ? 0x818193 : 0xb0a195,
-      sin(a) * 5.47,
-      0.134,
-      cos(a) * 4.2,
-      0.568,
-      rnd() * 0.44 + 0.236,
-      0.505
-    )
-    if (i % 4 === 0) {
-      const p = group(g, 4.73 * sin(a), 0.103, 3.48 * cos(a))
-      disc(p, 0x5bbb66, 0, 0, 0, 0.502, 0.049)
-      for (let j = 0; j < 8; j++)
-        bead(p, 0xff82a2, 0.186 * sin(j * 0.785), 0.13, 0.186 * cos(j * 0.785), 0.105, 0.173, 0.12)
-      bead(p, brass, 0, 0.15, 0, 0.137)
-    }
-  }
-  batch(g)
-  const fish = Array.from({ length: 10 }, (_, i) => koi(root, i))
-  const crumbs = fish.map((_, i) => bead(root, brass, 0, 0, 0, 0.08))
-  const ripples = fish.map(() => {
-    const r = ring(root, 0x8afff8, 0, 0.126, 0, 0.7, 0.014)
-    r.rotation.x = PI / 2
-    return r
-  })
-  return (t, a) => {
-    surface(t)
-    const mix = a > 0 ? limit(Math.min(a * 0.73, 5.6 - a), 0, 1) : 0
-    fish.forEach((f, i) => {
-      const angle = t * 0.57 + i * 2.4,
-        r = (2.48 + i * 0.221) * (1 - 0.719 * mix)
-      f.position.set(r * sin(angle), 0.121, 2.07 * mix + r * 0.686 * cos(angle))
-      f.rotation.y = angle + PI * 0.5 + 0.24 * sin(7 * t + i)
-      const c = crumbs[i],
-        ripple = ripples[i],
-        k = a - i * 0.193
-      c.visible = k > 0 && k < 1.95
-      c.position.set(sin(i), 0.227 + Math.max(0, 1.29 + k * 2.44 - k * k * 5), 4.59 - Math.min(k, 1) * 2.57)
-      ripple.position.set(f.position.x, 0.136, f.position.z)
-      ripple.scale.setScalar(0.16 + ((t * 0.737 + i * 0.419) % 1))
-    })
-  }
-}
 function drum(root) {
   const g = group(root)
   for (let s of [-1, 1]) {
@@ -292,13 +229,12 @@ export function buildBoardwalk(scene) {
   bead(bell, brass, 0, -4.19, 0, 0.149)
   batch(bell)
   const interact = places.map((p, i) => {
-    if (!['well', 'bench', 'drum', 'pond', 'bell', 'ride'].includes(p.id)) return
+    if (!['well', 'bench', 'drum', 'bell', 'ride'].includes(p.id)) return
     const g = add(group(), p.x, p.z)
     if (p.id === 'ride') {
       g.rotation.y = PI
       return ride(g)
     }
-    if (p.id === 'pond') return pond(g)
     if (p.id === 'bell')
       return (a) => {
         bell.rotation.z = a > 0 ? 0.19 * sin(a * 6) * Math.exp(-a * 0.47) : 0
@@ -348,7 +284,6 @@ export function buildBoardwalk(scene) {
       interact.forEach((fn, i) => {
         const age = active === i ? elapsed : -1
         if (places[i].id === 'ride') seat = fn(t, age)
-        else if (places[i].id === 'pond') fn(t, age)
         else fn?.(age)
       })
     },
@@ -371,7 +306,7 @@ export function buildBoardwalk(scene) {
         m.shade.material.opacity = 0.54 * k
         return
       }
-      if (!['well', 'drum', 'pond', 'bell', 'ride'].includes(p.id)) return
+      if (!['well', 'drum', 'bell', 'ride'].includes(p.id)) return
       m.root.rotation.y = PI
       m.parts.Face.rotation.x = 0.05
       if (p.id === 'ride') {
@@ -379,8 +314,8 @@ export function buildBoardwalk(scene) {
         seat.localToWorld(m.root.position.set(0, 1.797, 0.311))
         m.root.scale.setScalar(0.988)
         m.root.rotation.y = PI + a * 0.598
-      } else if (p.id === 'well' || p.id === 'pond') {
-        const u = p.id === 'well' ? Math.min(a * 3.1, 1) : a % 1
+      } else if (p.id === 'well') {
+        const u = Math.min(a * 3.1, 1)
         m.parts.Arm1.rotation.x = -0.16 - 1.851 * Math.sin(PI * u)
         m.pivot.rotation.x = 0.137 + 0.117 * sin(u * PI)
       } else if (p.id === 'bell') {

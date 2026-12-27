@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { dt } from '../src/rules.js'
 import { Plaza, pads } from '../src/plaza.js'
-import { decks, crossings, coast, blocked, fountain, pond, sites, bounds } from '../src/town.js'
+import { decks, crossings, coast, blocked, fountain, sites, bounds } from '../src/town.js'
 import { fishingSpot } from '../src/waterfront.js'
 import { skyTime, dayLength } from '../src/season.js'
 import { decodeTown, instances } from '../src/scenery.js'
@@ -79,7 +79,7 @@ test('Crossings and central walking lanes stay clear with side margins', () => {
   for (const x of [-36, -22, 0, 12, 58])
     for (let z = 5; z <= 27; z += 0.25) assert(!blocked(x, z, 0.35), [x, z].join())
 })
-test('Both banks, all decks, coast and pools give real wet targets at walkable edges', (t) => {
+test('Both banks, all decks, coast and fountain give real wet targets at walkable edges', (t) => {
   let count = 0
   for (let x = -bounds.x; x <= bounds.x; x += 0.5)
     for (let z = bounds.minZ; z <= bounds.maxZ; z += 0.5) {
@@ -96,7 +96,7 @@ test('Both banks, all decks, coast and pools give real wet targets at walkable e
   t.diagnostic(count + ' shoreline and deck points at 0.5 m resolution')
   assert(count > 9000)
   assert.equal(fishingSpot(0, 5), undefined)
-  assert.equal(fishingSpot(pond.x, pond.z + 6).water, 'Hồ cá koi')
+  assert.equal(fishingSpot(41, 23), undefined)
   assert.equal(fishingSpot(fountain.x + 5, fountain.z).water, 'Đài Cá Voi')
   assert.equal(fishingSpot(-19, -0.32).water, 'Sông Ngân')
   for (const d of decks) assert(fishingSpot(d.x, (d.start + d.end) / 2).raised)

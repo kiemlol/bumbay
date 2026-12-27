@@ -30,18 +30,20 @@ Bơ đưa hai chân về trước. Mây ôm hai bên eo Bơ, nghiêng người s
 | Rẽ | Kéo cần sang hai bên | A và D |
 | Phanh | Giữ **Phanh** | J |
 | Lùi | Kéo cần xuống | S |
-| Xem từ bốn góc | **Góc nhìn** | V |
+| Đổi giữa ba góc nhìn | **Góc nhìn** | V |
 | Xuống xe | **Xuống xe** | E |
 
-Khi khởi hành, góc máy chuyển từ phía trước sang phía sau xe. Có thể kéo trên vùng trống để xoay quanh hai bạn, hoặc nhấn **R** để bám đuôi xe. Đèn pha tự sáng lúc trời tối. Khi gặp vật cản, nhả ga, lùi lại rồi rẽ. Xuống xe trước khi vào nhà trò chơi, câu cá hoặc mở bản đồ.
+Khi lên xe, camera nằm **phía sau** với cùng khoảng cách và độ mở như khi đi bộ. Chạm **Góc nhìn** hoặc nhấn **V** để chuyển sang **trên cao** (nhìn xuống 74°, xa hơn 10%), rồi **góc nhìn thứ nhất** qua tay lái và trở lại phía sau. Ở góc thứ nhất, đồng hồ trên xe hiển thị tốc độ theo km/h.
 
-[Chọn bạn](sh-menu.jpg) · [Màn hình dọc](sh-tall.jpg) · [Màn hình ngang](sh-wide.jpg) · [Trên đường](sh-road.jpg)
+Kéo trên vùng trống để nhìn quanh. Nhấn **R** để trở về phía sau xe. Tăng ga, phanh và lùi đều giữ góc đã chọn. Đèn pha tự sáng lúc trời tối. Khi gặp vật cản, nhả ga, lùi lại rồi rẽ. Xuống xe trước khi vào nhà trò chơi, câu cá hoặc mở bản đồ.
+
+[Chọn bạn](sh-menu.jpg) · [Phía sau](sh-tall.jpg) · [Từ trên cao](sh-road.jpg) · [Góc nhìn thứ nhất](sh-wide.jpg)
 
 ## Hai bờ Sông Ngân
 
 [Sông Ngân](arch.jpg) rộng 22 m. Mặt kè cao hơn mực nước 1,56 m. Đi [cầu bên trái](cross-tall.jpg) để tới lối qua [cầu Sao Bắc](bridge.jpg) lên [Đảo Dã Ngoại](island.jpg) và Hải đăng Sao Mai. [Cầu bên phải](arch.jpg) thẳng hướng [bến thuyền](sail.jpg). Cả hai cầu qua sông có mặt đường cong, cao nhất ở giữa cầu, cách mặt quảng trường 2,05 m.
 
-Dọc lan can có tám ghế ở bờ nam và sáu ghế ở bờ bắc. Đi vào lối giữa ghế và lan can rồi chọn **Ngồi nghỉ** để nhìn ra sông. Trong 19 điểm của **Khám phá** có hai ghế đại diện. Mười hai ghế còn lại dùng được khi đi bộ tới gần.
+Dọc lan can có tám ghế ở bờ nam và sáu ghế ở bờ bắc. Đi vào lối giữa ghế và lan can rồi chọn **Ngồi nghỉ** để nhìn ra sông. Trong 18 điểm của **Khám phá** có hai ghế đại diện. Mười hai ghế còn lại dùng được khi đi bộ tới gần.
 
 [Ghế bờ bắc](bench-north-tall.jpg) · [Ghế bờ nam](bench-wide.jpg)
 
@@ -65,7 +67,7 @@ Dọc lan can có tám ghế ở bờ nam và sáu ghế ở bờ bắc. Đi và
 
 ## Câu tự do và đổi mùa
 
-Đứng gần mép nước ở [bờ sông](cast-tall.jpg), bờ biển, [trên cầu](cast-bridge-tall.jpg), bến, hồ hoặc đài phun. Chạm **Câu cá** rồi chờ tín hiệu cá cắn. Bấm **Giật!** khi nút đổi sang vàng. Bàn phím dùng **C**. Giật sớm hay để quá lâu sẽ tuột cá. Bấm **Cất cần**, đi bộ hoặc nhảy để dừng. Số cá bắt được tính trong phiên chơi sảnh, độc lập với trận Câu cá.
+Đứng gần mép nước ở [bờ sông](cast-tall.jpg), bờ biển, [trên cầu](cast-bridge-tall.jpg), bến hoặc đài phun. Chạm **Câu cá** rồi chờ tín hiệu cá cắn. Bấm **Giật!** khi nút đổi sang vàng. Bàn phím dùng **C**. Giật sớm hay để quá lâu sẽ tuột cá. Bấm **Cất cần**, đi bộ hoặc nhảy để dừng. Số cá bắt được tính trong phiên chơi sảnh, độc lập với trận Câu cá.
 
 Nhân vật xoay về phía nước, nhấc cần rồi vung tay. Có thể di chuyển ngay khi đang thu dây. Góc máy trở về hướng cũ khi cất cần, trừ khi người chơi đã kéo để xoay góc nhìn trong lúc câu.
 
@@ -118,9 +120,9 @@ blender -b -t 4 --python-exit-code 1 -P models/sh.py -- studio /tmp/SH
 
 ## Kết quả kiểm thử
 
-- 88 bài kiểm thử tự động đã qua. Có kiểm tra đường đi giữa 19 điểm, chín nhà, ra vào cửa hai chiều, xoay camera, va chạm và hiển thị khi nhân vật bị che.
+- 91 bài kiểm thử tự động đã qua. Có kiểm tra ba góc lái xe, lối qua các vị trí vừa dọn trống, đường đi giữa 18 điểm, chín nhà, ra vào cửa hai chiều, xoay camera, va chạm và hiển thị khi nhân vật bị che.
 - Đã kiểm tra 12 cặp lái và ngồi sau với hai kiểu chân, đánh lái hết sang hai bên khi tiến và lùi, kích thước nhân vật, chiều dài tay, hướng bàn chân, vị trí bàn tay, độ nghiêng, ba cầu, lùi khỏi vật cản và trở lại trạng thái đi bộ. Chromium đã thử chọn bạn, đi một mình, tăng ga, phanh, lùi, rẽ và xuống xe.
-- Lưới cách 0,5 m có 9.266 điểm đi được trên cầu, bến hoặc dọc bờ trong vùng câu. Đã kiểm tra có đích thả phao hợp lệ ở các điểm này, đồng thời thử riêng hồ và đài phun.
+- Lưới cách 0,5 m có 9.266 điểm đi được trên cầu, bến hoặc dọc bờ trong vùng câu. Đã kiểm tra có đích thả phao hợp lệ ở các điểm này, đồng thời thử riêng đài phun.
 - Đã thử lối đi trước 14 ghế, hướng ngồi ở cả hai bờ, đứng lên và chạy qua ba mặt cầu cong bằng Rapier. Đã kiểm tra vị trí tay cầm, độ lệch ngang giữa phao và hướng cần trên cả bốn thú. Có thử ngắt động tác khi vừa quăng, lúc chờ và khi cá cắn.
 - Chromium với SwiftShader đã chạy chuỗi thao tác kéo, đặt lại hướng, đổi ánh sáng và mùa, câu cá và đi qua đủ chín cửa rồi trở về. Bài thử điều khiển chạy theo đồng hồ mô phỏng và bỏ qua khung vẽ giữa các mốc kiểm tra.
 - `tools/venues.py` đã kiểm tra cả chín trò trên Chromium ở 780 × 1688 và 1688 × 780. Cả 18 lượt dựng hình đều không có lỗi WebGL hoặc mất ngữ cảnh. Bản HTML đóng gói cũng đã mở được khi trình duyệt ngoại tuyến.

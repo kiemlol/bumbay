@@ -1,7 +1,8 @@
 // Repeatable inputs including holding the stick after striking a solid.
 export const runs = {
-  maple: [-20, 11.28, -1, 0],
-  diagonal: [-22.07, 3.98, -0.63, 1],
+  // Approach the planter at (23, -38) straight on and at a glancing angle.
+  maple: [29.17, -38, -1, 0],
+  diagonal: [27.1, -45.3, -0.63, 1],
   bark: [20, 2.1, 1, 0.23],
   house: [56, 6.1, 1, 0],
   corner: [55.6, 11.37, 0.89, -1],

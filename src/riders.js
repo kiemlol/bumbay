@@ -1,8 +1,8 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
-import { bikeScale, riderSeat, pillionSeat, wheelPlane } from './scooter.js'
-import { shadow } from './art.js'
+import { bikeScale, bikeView, riderSeat, pillionSeat, speedKmh, wheelPlane } from './scooter.js'
+import { decal, shadow } from './art.js'
 import { plazaSize } from './actors.js'
 import { lift } from './motion.js'
 import { reach } from './limbs.js'
@@ -38,8 +38,30 @@ export function grip(steering, s) {
     .add(steering.position)
 }
 
+// The plush head and coat wrap around the eye point. Keep their shadows
+// on the road, but let the driver see only the paws on the handlebars.
+const shadowOnly = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
+function cockpit(actor, bike, back) {
+  const first = bike?.view === bikeView.first ? bike : undefined
+  if (first === actor.masked?.bike) return
+  if (actor.masked) {
+    for (const [mesh, material] of actor.masked.materials) mesh.material = material
+    actor.masked = null
+  }
+  if (!first) return
+  const materials = new Map()
+  actor.masked = { bike, materials }
+  actor.model.traverse((mesh) => {
+    if (!mesh.isMesh) return
+    if (!back && sides.some((s) => mesh.parent === actor.parts['Arm' + s])) return
+    materials.set(mesh, mesh.material)
+    mesh.material = shadowOnly
+  })
+}
+
 export function releaseRider(actor) {
   if (!actor.onBike) return
+  cockpit(actor)
   actor.root.rotation.set(0, 0, 0)
   actor.inertia = null
   actor.onBike = false
@@ -64,6 +86,7 @@ function sit(actor, s, back, inverse) {
 
 function poseRider(actor, bike, chassis, steering, waist, back, t) {
   const { parts, pivot, root } = actor
+  cockpit(actor, bike, back)
   const seat = back ? backSeat : frontSeat
   // Use exactly the same world scale as walking. Only contact points
   // need conversion from scooter space to each character's local frame.
@@ -118,6 +141,34 @@ function poseRider(actor, bike, chassis, steering, waist, back, t) {
   actor.skin()
 }
 
+// Cover the studio model's fixed zero with the HUD speed. The display
+// follows the steering column and uploads only when the number changes.
+function speedometer(steering) {
+  let speed = 0
+  function paint(c) {
+    c.fillStyle = '#203147'
+    c.fillRect(0, 0, 128, 64)
+    c.fillStyle = '#ecfcff'
+    c.font = 'bold 54px monospace'
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillText(speed, 64, 34)
+  }
+  const lcd = decal(steering, 0, 0, 0, 0.078, 0.039, paint, 128, 64)
+  lcd.position.set(0, 1.107, 0.293).sub(steering.position)
+  lcd.rotation.set(-0.795, Math.PI, 0, 'YXZ')
+  const map = lcd.material.map
+  return (bike) => {
+    lcd.visible = bike.view === bikeView.first
+    if (!lcd.visible) return
+    const current = speedKmh(bike)
+    if (speed === current) return
+    speed = current
+    paint(map.image.getContext('2d'))
+    map.needsUpdate = true
+  }
+}
+
 export function scooter(scene, chassis) {
   scene.add(chassis)
   chassis.visible = false
@@ -141,6 +192,7 @@ export function scooter(scene, chassis) {
   beam.target.position.set(0, 0, 2.54)
   chassis.add(beam, beam.target)
   const shade = shadow(scene, 1.2 * bikeScale, 2.61 * bikeScale, 0.59)
+  const display = speedometer(steering)
   const waist = [new V(), new V()]
   return {
     place(plaza, night = 0) {
@@ -154,6 +206,7 @@ export function scooter(scene, chassis) {
       shade.rotation.set(tilt - Math.PI / 2, a, 0, 'YXZ')
       shade.position.set(x, hero.ground + 0.028, z)
       steering.quaternion.setFromAxisAngle(steeringAxis, bike.steer)
+      display(bike)
       front.rotation.x = rear.rotation.x = bike.roll
       stopLight.emissiveIntensity = bike.brake ? 4 : 0.41
       headlight.emissiveIntensity = 0.46 + night * 2.2

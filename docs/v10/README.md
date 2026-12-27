@@ -50,7 +50,7 @@ npm run offline
 Để kiểm tra hình ảnh, chạy máy chủ phát triển như trên rồi mở một terminal mới có Python, Playwright và Chromium tại `/usr/bin/chromium`.
 
 ```sh
-python tools/check-town.py /tmp/bump-town http://127.0.0.1:3746/ square wide square-tall overview map-tall
+python tools/check-town.py /tmp/bump-town http://127.0.0.1:3746/ square wide square-tall bench-wide overview map-tall
 PORT=3746 python tools/venues.py
 ```
 
@@ -59,5 +59,7 @@ Bỏ danh sách tên cảnh để chụp tất cả vị trí của công cụ. 
 - 71 bài kiểm thử tự động đã qua. Bộ thử kiểm tra lối đi từ các điểm xuất phát đến chín cổng, di chuyển giữa 19 điểm, rời đảo qua cầu, ngõ hẹp, vị trí trả nhân vật, góc quay, thuyền, dữ liệu model và các cơ chế V9.
 - Khi quét lưới 1 m, 11.182 vị trí đi được đều tìm thấy đường đến đích được chọn cho vị trí đó. Trong đợt rà đầu, 46 vị trí cần dùng khoảng hở nhỏ hơn để thoát khỏi ngõ.
 - Đã dựng thử sảnh [dọc](square-tall.jpg), [ngang](wide.jpg), [bản đồ](map-tall.jpg) và chín minigame ở cả hai chiều bằng Chromium với SwiftShader. Không ghi nhận lỗi WebGL trong các khung hình kiểm tra.
+- Đã kiểm tra luồng cảm ứng mở toàn cảnh, chọn thú, đấm, tự đi đến ghế, đứng dậy, xoay màn hình và mặc trang phục. Ở [góc ngang gần ghế](bench-wide.jpg), nhãn vị trí ẩn khi nút tương tác hiện để giữ khoảng trống phía trên đầu nhân vật.
+- Đã mở Sinh tồn từ bản đồ trên bản build web, bắt đầu trận, di chuyển, nhảy, đấm và tạm dừng. Trình duyệt Cloud chặn đường dẫn cục bộ `file://`. Bài kiểm tra ngoại tuyến nạp nội dung HTML từ gói đã giải nén qua Playwright khi ngắt mạng.
 - Phép đo trước và sau tối ưu ở cùng khung hình 960 × 540 cho thấy số tam giác gửi tới bộ dựng hình giảm từ 956.259 xuống 650.315 tại quảng trường và từ 727.255 xuống 400.986 ở bến tàu. Các lần đo gồm lượt dựng bóng và phản chiếu nếu được bật.
 - Chưa đo FPS, giới hạn nhiệt, bộ nhớ hay độ ổn định phiên dài trên điện thoại thật. Khi nghiệm thu, nên ưu tiên chạy từ quảng trường ra bến, qua cầu, đổi chiều màn hình khi đi thuyền và quay lại từ Câu cá.

@@ -40,6 +40,7 @@ locations = {
     "shops-tall": (-47, 0),
     "ride": (50, 18.5),
     "bench": (10.8, -5.10),
+    "bench-wide": (10.8, -5.10),
     "well": (-42, -27),
     "pond": (28, 23.42),
     "spray": (0, -6.72),
@@ -118,10 +119,13 @@ with sync_playwright() as play:
     )
     assert not errors, errors
     for name in sys.argv[3:] or locations:
-        w, h = (390, 844) if name.endswith("-tall") else (844, 390) if name == "wide" else (960, 540)
+        w, h = (390, 844) if name.endswith("-tall") else (844, 390) if name.endswith("wide") else (960, 540)
         p.set_viewport_size(dict(width=w, height=h))
         info = p.evaluate("args=>visitTown(...args)", [name, *locations[name]])
         assert not info[2] and not info[3] and not errors
+        if name == "bench-wide":
+            assert p.locator("#action").inner_text() == "Ngồi nghỉ"
+            assert not p.locator('[data-place="6"]').is_visible()
         p.screenshot(path=out / (name + ".jpg"), quality=95)
         print(name, info, flush=True)
     browser.close()

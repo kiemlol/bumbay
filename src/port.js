@@ -310,12 +310,15 @@ export function createPort(renderer, crew, library) {
     light.target.position.set(cx, 0, cz - 4)
     updateBoardwalk.update(t, camera, plaza)
     town.animate(t, plaza, overview)
+    // Once the action button is in reach, the floating label would repeat
+    // the prompt and can sit over a hat on short landscape screens.
     markers.forEach((label, i) => {
       const p = places[i],
         top = project(p.x, p.h, p.z)
       label.hidden =
         overview ||
         !!activity ||
+        i === plaza.spot ||
         p.z > cz + 0.3 ||
         top.y < 86 ||
         top.y > innerHeight * 0.74 ||

@@ -1,3 +1,4 @@
+import { deckHeight } from './town.js'
 import * as T from 'three'
 import { placeLeg } from './leg.js'
 import { PoseClock } from './display.js'
@@ -758,6 +759,7 @@ export class Puppet {
       .set(v * dx + u * dz, sole + flight, u * -dx + v * dz)
       .multiplyScalar(this.size)
       .add(this.base)
+    if (this.plaza && grounded) next.y += deckHeight(next.x, next.z) - (f.ground || 0)
     const stance = m.classic ? -0.711 - 0.039 * (g?.sprint || 0) : -0.722 - 0.132 * (g?.sprint || 0)
     const lock = support > 0.96 && run > 0.16 && c < stance && speed < 10.5 && steer < 0.67
     const touchdown = lock && !state.fixed

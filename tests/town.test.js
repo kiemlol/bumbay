@@ -37,13 +37,13 @@ test('The yacht stays offshore and the gondola clears its landing for a full rot
   for (let i = 0; i <= 720; i++) {
     const [x, z] = flight((22 * i) / 720)
     assert(coast(x, z) > 1.5, [x, z].join())
-    const [cx, cy] = gondola((((Math.PI * 2) / 0.32) * i) / 720)
+    const [cx, cy, cz] = gondola((((Math.PI * 2) / 0.32) * i) / 720)
     assert(cy > 1.71)
-    assert(Math.abs(Math.hypot(cx - wheel.x, cy - wheel.hub + wheel.drop) - wheel.r) < 0.001)
+    assert(Math.abs(Math.hypot(cx - wheel.x, cy - wheel.hub + wheel.drop, cz - wheel.z) - wheel.r) < 0.001)
   }
 })
 test('All entrances and return points have space for a character', () => {
-  for (const p of places) assert(!blocked(p.x, p.z + p.offset), p.name)
+  for (const p of places) assert(!blocked(p.at.x, p.at.z), p.name)
   for (const [i, p] of pads.entries()) {
     assert(!blocked(p.x, p.z))
     const g = new Plaza()
@@ -56,7 +56,9 @@ test('Navigation can leave tight passages by the western halls and the shop terr
   for (const [x, z] of [
     [-54, 10],
     [-50.7, 17],
-    [-52, -5],
+    [-52, 0.2],
+    [59, 16.4],
+    [-61, 27],
   ]) {
     const p = new Plaza()
     Object.assign(p.hero, { x, z })

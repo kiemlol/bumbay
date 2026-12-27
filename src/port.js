@@ -5,7 +5,7 @@ import { setHorizon } from './framing.js'
 import { actor } from './actors.js'
 import { group } from './art.js'
 import { pads, limit, places } from './plaza.js'
-import { stage } from './town.js'
+import { stage, deckHeight, seaLevel, bridges } from './town.js'
 import { weather, hallDoors } from './season.js'
 import { buildBoardwalk } from './boardwalk.js'
 import { rod } from './angling.js'
@@ -53,6 +53,31 @@ export function createPort(renderer, crew, library) {
       if (p && Math.hypot(p.x - x, p.y - y) < p.w) return { id: p.id }
     }
     ray.setFromCamera({ x: (2 * x) / innerWidth - 1, y: 1 - (2 * y) / innerHeight }, camera)
+    // Intersect the raised walking surface before the plane below it.
+    const { origin, direction } = ray.ray
+    let nearest = Infinity
+    for (const b of bridges) {
+      let y = 0
+      for (let z = b.end; z < b.start; z += 0.5) {
+        const y1 = deckHeight(b.x, z + 0.5)
+        const slope = (y1 - y) * 2
+        const t = (y - origin.y + slope * (origin.z - z)) / (direction.y - slope * direction.z)
+        const hitZ = origin.z + t * direction.z
+        if (
+          t > 0 &&
+          t < nearest &&
+          hitZ >= z &&
+          hitZ <= z + 0.5 &&
+          Math.abs(origin.x + t * direction.x - b.x) < b.half
+        )
+          nearest = t
+        y = y1
+      }
+    }
+    if (nearest < Infinity) {
+      ray.ray.at(nearest, vec)
+      return { x: vec.x, z: vec.z }
+    }
     if (ray.ray.intersectPlane(floor, vec)) return { x: vec.x, z: vec.z }
   }
   function render(plaza, t, delta, order, players) {
@@ -75,15 +100,21 @@ export function createPort(renderer, crew, library) {
     camera.far = overview ? 800 : 88
     camera.near = overview ? 5 : 0.18
     camera.fov = 53 + mobile * 11
-    const yaw = Math.atan2(sin(plaza.viewAngle), cos(plaza.viewAngle)) * (1 - blend)
+    const line = plaza.fishing || plaza.stowing
+    const frame = line?.frame || 0
+    const face = activity?.id === 'bench' ? activity.yaw + plaza.seatView : ride ? Math.PI : 0
+    const yaw = plaza.viewAngle + Math.atan2(sin(face - plaza.viewAngle), cos(face - plaza.viewAngle)) * blend
     const tilt = 0.374 + mobile * 0.041 + plaza.pitch
-    const distance = 14.47 + mobile * 2.48 + (plaza.fishing?.raised ? mobile * 2.84 : 0)
+    const distance = 14.47 + mobile * 2.48 + (line?.raised ? mobile * 2.84 * frame : 0)
     const radius = distance * cos(tilt)
-    const castAngle = plaza.fishing?.angle ?? 0,
-      focus = plaza.fishing ? plaza.fishing.span * 0.44 : 0
+    const castAngle = line?.angle ?? 0,
+      focus = line ? line.span * 0.42 * frame : 0
     camera.position.set(
       cx + sin(yaw) * radius + focus * sin(castAngle),
-      1.56 + distance * sin(tilt),
+      1.56 +
+        deckHeight(cx, cz) +
+        distance * sin(tilt) -
+        (line ? Math.max(0, deckHeight(cx, cz) - line.depth) * frame * 0.34 : 0),
       cz + cos(yaw) * radius + focus * cos(castAngle)
     )
     camera.rotation.set(-tilt + 0.062 + mobile * 0.037, yaw, 0, 'YXZ')
@@ -115,14 +146,13 @@ export function createPort(renderer, crew, library) {
       if (activity.id === 'well' || activity.id === 'bell' || activity.id === 'drum') {
         camera.position.x += 5.6 * blend
         camera.rotation.y = yaw + 0.597 * blend
-      } else if (activity.id === 'bench') {
-        const viewAngle = plaza.seatView * blend
-        camera.rotation.y = yaw + viewAngle
-        camera.position.x += z * sin(viewAngle)
-        z *= cos(viewAngle)
       }
       camera.position.y += (y - camera.position.y) * blend
-      camera.position.z += (activity.z + z - camera.position.z) * blend
+      if (ride || activity.id === 'bench') {
+        const reach = T.MathUtils.lerp(radius, z, blend)
+        camera.position.x = T.MathUtils.lerp(cx, activity.x, blend) + reach * sin(yaw)
+        camera.position.z = T.MathUtils.lerp(cz, activity.z, blend) + reach * cos(yaw)
+      } else camera.position.z += (activity.z + z - camera.position.z) * blend
       camera.rotation.x += (pitch - camera.rotation.x) * blend
     }
     // Ordinary walking retains the interpolated V9 camera. Attractions
@@ -134,18 +164,23 @@ export function createPort(renderer, crew, library) {
       camera.lookAt(-3, 0, -20)
     } else if (activity?.id === 'wheel') {
       const [x, y, z] = gondola(plaza.elapsed)
-      camera.position.set(x + 1.16, y + 1.09, z + 7.1 + mobile * 3.24)
+      camera.position.set(x + 7.1 + mobile * 3.24, y + 1.09, z - 1.16)
       camera.lookAt(x, y + 0.05, z)
     } else if (activity?.id === 'sail') {
       const [x, z, yaw] = flight(plaza.elapsed)
       const distance = 11.32 + mobile * 3.65
-      camera.position.set(x + distance * sin(yaw - 1.12), 5.14, z + distance * cos(yaw - 1.12))
-      camera.lookAt(x, 2.74, z)
+      camera.position.set(x + distance * sin(yaw - 1.12), 5.58 + seaLevel, z + distance * cos(yaw - 1.12))
+      camera.lookAt(x, 3.18 + seaLevel, z)
     } else if (activity?.id === 'show') {
       camera.position.set(stage.x, 4.53, stage.z + 10.08)
       camera.lookAt(stage.x, 3.25, stage.z + 1.5)
     } else if (activity && ['Gelato', 'Cafe', 'Bistro', 'Bakery', 'picnic', 'spray'].includes(activity.id)) {
-      camera.position.set(hero.x, 4.96, hero.z + 8.3 + mobile * 1.5)
+      const shop = !!activity.offsetX
+      camera.position.set(
+        hero.x - (shop ? 8.3 + mobile * 1.5 : 0),
+        4.96,
+        hero.z + (shop ? 0 : 8.3 + mobile * 1.5)
+      )
       camera.lookAt(hero.x, 2.34, hero.z)
     }
     camera.updateMatrixWorld()
@@ -207,7 +242,7 @@ export function createPort(renderer, crew, library) {
       if (!label.hidden)
         label.style.transform = 'translate(-50%,-100%) translate(' + top.x + 'px,' + top.y + 'px)'
     })
-    rodGroup.visible = !!plaza.fishing
+    rodGroup.visible = !!line
     order.forEach((animal, i) => {
       const actor = crewModels[animal]
       let f = hero
@@ -218,20 +253,28 @@ export function createPort(renderer, crew, library) {
           return
         }
       }
-      const idle = i === 0 && !plaza.fishing && !plaza.door && !hero.run && !hero.walk && !plaza.nextPunch
+      const idle = i === 0 && !plaza.door && !hero.run && !hero.walk && !plaza.nextPunch
       actor.pose(f, t, delta, idle)
       const size = i === 0 ? 1.118 : 0.94
       actor.root.scale.setScalar(size)
       actor.shade.scale.setScalar(size)
       actor.shoe.scale.setScalar(size)
+      const { x, z } = actor.root.position
+      const ground = deckHeight(x, z)
+      const slope = Math.atan2(deckHeight(x, z + 0.12) - deckHeight(x, z - 0.12), 0.24)
+      for (const sh of [actor.shade, actor.shoe]) {
+        sh.rotation.x = -Math.PI / 2 - slope
+        sh.position.y = ground + 0.024
+        sh.material.opacity = Math.max(
+          0,
+          1 - (actor.root.position.y - ground) * (sh === actor.shoe ? 2 : 0.38)
+        )
+      }
       if (i === 0) {
         if (plaza.door) actor.root.rotation.y = hero.a
         updateBoardwalk.pose(actor, plaza, t)
         town.pose(actor, plaza, t)
-        if (plaza.fishing) {
-          actor.root.rotation.y = plaza.fishing.angle
-          fish(actor, { ...plaza.fishing, x: hero.x, z: hero.z }, t)
-        }
+        if (line) fish(actor, line, t)
       }
       if (plaza.welcome && (i === 0 || plaza.welcome.friend === f)) {
         const u = 3.2 - plaza.welcome.until + plaza.time

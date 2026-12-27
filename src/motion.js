@@ -125,7 +125,7 @@ export function animate(m, f, t, dt, yaw, lean, lobby) {
     hit = f.hit || 0,
     grab = f.hold || 0,
     kick = f.kick || 0
-  const air = f.on === false && f.y > 0 ? smooth(f.y, 0, 0.28) : 0
+  const air = f.on === false ? smooth(f.y - (f.ground || 0), 0, 0.28) : 0
   const run = (f.run || 0) * (1 - air) * (1 - down)
   // Travelling distance, rather than wall clock time, drives foot contacts.
   const phase = f.steps?.phase ?? (f.walk || 0) * 2.98

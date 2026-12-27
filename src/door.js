@@ -29,6 +29,11 @@ export function passage(g, dt) {
   const t = (d.time += dt)
   const x = h.x,
     z = h.z
+  // During the walk through the doorway there is no steering input.
+  // Finish aligning here if the player held the stick against the door.
+  g.orbit = p.yaw
+  g.viewAngle +=
+    Math.atan2(Math.sin(p.yaw - g.viewAngle), Math.cos(p.yaw - g.viewAngle)) * (1 - Math.exp(-dt * 7))
   if (d.exit) {
     const k = ramp(t, 0.08, 1.49)
     h.z = p.doorZ - 2.53 * p.front + 6.94 * p.front * k

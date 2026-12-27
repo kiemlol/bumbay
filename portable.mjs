@@ -17,7 +17,7 @@ page = page
   .replace(/<script type="module" crossorigin src="([^"]+)"><\/script>/g, (_, link) => {
     const js = read('dist' + link, 'utf8')
       .replaceAll('./crew.glb?v=kinetic7', model)
-      .replaceAll('./bay.bin?v=10-winter', town)
+      .replaceAll('./bay.bin?v=10-quay', town)
       .replaceAll('</script', '<\\/script')
     return '<script type="module">' + js + '</script>'
   })

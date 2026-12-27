@@ -3,7 +3,7 @@ import R from '@dimforge/rapier3d-compat'
 import { Vector3, Quaternion } from 'three'
 import { Puppet } from './puppet.js'
 import { dt, piers, hurdles } from './rules.js'
-import { bounds, obstacles } from './plaza.js'
+import { bounds, obstacles, bridges, deckHeight } from './town.js'
 
 let ready
 export function initPhysics() {
@@ -49,7 +49,40 @@ export class PhysicsWorld {
       )
     if (game.hero) {
       slab(0, -0.32, (bounds.minZ + bounds.maxZ) / 2, bounds.x + 2, 0.32, (bounds.maxZ - bounds.minZ) / 2 + 2)
+      // A single strip per span avoids a row of box edges under a moving foot.
+      for (const d of bridges) {
+        const points = [],
+          triangles = []
+        for (let i = 0; i <= d.length * 2; i++) {
+          const z = d.end + i / 2
+          for (const side of [-1, 1]) points.push(d.x + d.half * side, deckHeight(d.x, z), z)
+          if (i) {
+            const k = 2 * i
+            triangles.push(k - 2, k, k - 1, k - 1, k, k + 1)
+          }
+        }
+        world.createCollider(
+          R.ColliderDesc.trimesh(
+            new Float32Array(points),
+            new Uint32Array(triangles),
+            R.TriMeshFlags.FIX_INTERNAL_EDGES
+          )
+            .setFriction(0.435)
+            .setRestitution(0.175)
+            .setCollisionGroups(surface)
+        )
+      }
       for (const o of obstacles) {
+        if (o.deck?.crown) {
+          const d = o.deck
+          const n = Math.ceil(d.length / 1.64)
+          for (let i = 0; i < n; i++) {
+            const z = d.end + ((i + 0.5) * d.length) / n
+            const half = (o.height + deckHeight(d.x, z)) / 2
+            slab(o.x, half, z, o.halfWidth, half, d.length / (2 * n)).setFriction(0.119)
+          }
+          continue
+        }
         // Plush slides against an upright wall. Preserve the traction on
         // the ground, particularly when both arms graze a narrow passage.
         const half = o.height / 2
@@ -236,8 +269,7 @@ export class PhysicsWorld {
       const f = p.f
       p.plaza = !!game.hero
       if (game.id === 'gems' && f.held) p.gemIndex = game.gems.indexOf(f.held)
-      const active =
-        !f.out && !(game.hero === f && (game.active >= 0 || game.exitTime > 0 || game.door || game.fishing))
+      const active = !f.out && !(game.hero === f && (game.active >= 0 || game.exitTime > 0 || game.door))
       if (active !== p.active) {
         p.active = active
         for (const b of p.list) b.rb.setEnabled(active)

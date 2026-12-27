@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { lamps, pads, firs, decks, wharf } from './town.js'
+import { lamps, pads, firs, decks, wharf, spruces } from './town.js'
 import { group, box, oval, batch } from './art.js'
 
 const { sin, cos, PI } = Math
@@ -65,6 +65,21 @@ function lighting(scene, u) {
   for (const p of pads)
     for (const side of [-1, 1]) points.push(p.x + side * 2.71, 3.21, p.doorZ + 0.54 * p.front, 1.85)
   for (const [x, z, k] of firs) points.push(x, 10.98 * k, z, 3.24)
+  // Sample the climbing strand in quayside.py, using the sign of the
+  // radius to mark winter-only lights without an extra point batch.
+  for (const [x, z, k, yaw] of spruces) {
+    points.push(x, 6.146 * k, z, -2.31)
+    for (let i = 0; i < 240; i += 4) {
+      const a = (2 * PI * i) / 48,
+        r = (2.067 - (1.63 * i) / 240) * k
+      points.push(
+        x + r * sin(a + yaw),
+        k * (1.49 + (3.91 * i) / 240 + 0.105 * cos(5 * a)),
+        z + r * cos(a + yaw),
+        -0.68
+      )
+    }
+  }
   const geo = new T.BufferGeometry()
   const pos = [],
     size = []
@@ -88,9 +103,10 @@ function lighting(scene, u) {
      float d=-p.z;
      energy=night*(1.-smoothstep(31.,53.,d))*smoothstep(1.,4.,d);
      if(width>3.)energy*=midwinter;
-     p.z+=width*.24;
+     if(width<0.)energy=midwinter*(.63+night*.61)*(1.-smoothstep(24.,46.,d))*smoothstep(1.,3.,d);
+     p.z+=abs(width)*.24;
      gl_Position=projectionMatrix*p;
-     gl_PointSize=min(230.,width*pixelHeight*projectionMatrix[1][1]*.5/max(1.,d));
+     gl_PointSize=min(230.,abs(width)*pixelHeight*projectionMatrix[1][1]*.5/max(1.,d));
     }`,
       fragmentShader: `varying float energy;void main(){
     float k=max(0.,1.-2.*length(gl_PointCoord-.5));
@@ -155,7 +171,7 @@ export function weather(scene, renderer, light, sky, fill) {
       u.night.value = glow
       u.dusk.value = sunset
       snow.visible = g.winter && !overview
-      sparkle.visible = glow > 0.01 && !overview
+      sparkle.visible = (glow > 0.01 || g.winter) && !overview
       const az = ((hour - 12) * PI) / 12
       u.sunVector.value.set(-Math.sin(az), Math.max(0.14, cos(az) * 0.87), -0.56).normalize()
       scene.fog.color

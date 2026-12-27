@@ -294,7 +294,10 @@ export function buildBoardwalk(scene) {
   const interact = places.map((p, i) => {
     if (!['well', 'bench', 'drum', 'pond', 'bell', 'ride'].includes(p.id)) return
     const g = add(group(), p.x, p.z)
-    if (p.id === 'ride') return ride(g)
+    if (p.id === 'ride') {
+      g.rotation.y = PI
+      return ride(g)
+    }
     if (p.id === 'pond') return pond(g)
     if (p.id === 'bell')
       return (a) => {
@@ -302,6 +305,7 @@ export function buildBoardwalk(scene) {
       }
     if (p.id === 'well') return wishing(g)
     if (p.id === 'drum') return drum(g)
+    g.rotation.y = p.yaw
     bench(g)
     batch(g)
   })
@@ -358,11 +362,11 @@ export function buildBoardwalk(scene) {
         const start = m.root.position
         start.x += (p.x - start.x) * k
         start.y += (0.915 - start.y) * k + 0.335 * sin(PI * k)
-        start.z += (p.z + 0.312 - start.z) * k
-        m.root.rotation.y *= 1 - k
+        start.z += (p.z + cos(p.yaw) * 0.312 - start.z) * k
+        m.root.rotation.y += Math.atan2(sin(p.yaw - m.root.rotation.y), cos(p.yaw - m.root.rotation.y)) * k
         sit(m, t, k)
         m.shade.visible = k > 0.64
-        m.shade.position.set(p.x, 1.268, p.z + 0.135)
+        m.shade.position.set(p.x, 1.268, p.z + cos(p.yaw) * 0.135)
         m.shade.scale.set(0.85, 0.73, 1)
         m.shade.material.opacity = 0.54 * k
         return
@@ -374,7 +378,7 @@ export function buildBoardwalk(scene) {
         sit(m, t, 1, true)
         seat.localToWorld(m.root.position.set(0, 1.797, 0.311))
         m.root.scale.setScalar(0.988)
-        m.root.rotation.y = a * 0.598
+        m.root.rotation.y = PI + a * 0.598
       } else if (p.id === 'well' || p.id === 'pond') {
         const u = p.id === 'well' ? Math.min(a * 3.1, 1) : a % 1
         m.parts.Arm1.rotation.x = -0.16 - 1.851 * Math.sin(PI * u)

@@ -64,18 +64,18 @@ test('One normal impact while pushing and sliding along a shop, then another aft
   const g = new Plaza(),
     f = g.hero
   start(g, runs.house)
-  f.vx = 4.8
-  f.vz = -6.4
-  Object.assign(f, { x: -17.85, z: -28.954 })
+  f.vx = 6.4
+  f.vz = 4.8
+  Object.assign(f, { x: 61.214, z: 6.1 })
   let hits = 0
   for (let i = 0; i < 172; i++) {
-    g.step({ x: i < 31 ? 0.6 : 0, z: i < 80 ? -0.8 : i < 102 ? 1 : -1, sprint: true }, dt)
+    g.step({ z: i < 31 ? 0.6 : 0, x: i < 80 ? 0.8 : i < 102 ? -1 : 1, sprint: true }, dt)
     for (const event of f.contacts) {
       if (event.type !== 'wall') continue
       hits++
       if (hits === 1) {
         assert(event.strength > 6.3 && event.strength < 6.7)
-        assert(Math.abs(event.nx) < 0.001)
+        assert(Math.abs(event.nz) < 0.001)
       }
     }
   }

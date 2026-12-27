@@ -1,4 +1,4 @@
-import { coast, sites, decks, pads } from './town.js'
+import { coast, sites, decks, pads, ride, pond, wheel, river } from './town.js'
 import { modes } from './rules.js'
 // Render the same surveyed plan that is laid over the terrain. Only the
 // icons, ferry and position pin need updating when the chart opens.
@@ -13,7 +13,7 @@ export function drawChart(canvas, plan, hero) {
     for (let y = 0; y < n; y++)
       for (let x = 0; x < n; x++) {
         const d = coast(x / 4 - 96, y / 4 - 133)
-        if (d < -6) continue
+        if (d < (y / 4 - 133 < -77 ? -6 : 0)) continue
         const color =
           d < 0 ? [255, 224, 159] : d < 1.12 ? [223, 252, 237] : d < 6 ? [66, 209, 205] : [37, 168, 199]
         im.data.set(color, 4 * (y * n + x))
@@ -29,8 +29,14 @@ export function drawChart(canvas, plan, hero) {
       c.fillRect(x - half + 0.65, end, 2 * half - 1.3, start - end)
     }
     for (const { model, x, z } of sites) {
-      if (['Solstice', 'Palm', 'Cypress', 'Shade', 'Fountain', 'Trestle', 'Stadium'].includes(model)) {
-        c.fillStyle = model === 'Solstice' ? '#ff8883' : model === 'Fountain' ? '#27a9bc' : '#238264'
+      if (
+        ['Solstice', 'Noel', 'Palm', 'Cypress', 'Shade', 'Fountain', 'Trestle', 'Stadium'].includes(model)
+      ) {
+        c.fillStyle = ['Solstice', 'Noel'].includes(model)
+          ? '#ff8883'
+          : model === 'Fountain'
+            ? '#27a9bc'
+            : '#238264'
         c.beginPath()
         c.arc(x, z, model === 'Stadium' ? 8 : model === 'Fountain' ? 4 : 2, 0, Math.PI * 2)
         c.fill()
@@ -56,6 +62,19 @@ export function drawChart(canvas, plan, hero) {
         c.fillRect(x - 4, z - 4, 8, 6)
       }
     }
+    for (const [p, r, color] of [
+      [ride, 6, '#e25f58'],
+      [pond, 5, '#35b9cc'],
+      [wheel, 5, '#e8a13e'],
+    ]) {
+      c.beginPath()
+      c.ellipse(p.x, p.z, r, p === wheel ? 10 : r, 0, 0, Math.PI * 2)
+      c.fillStyle = color
+      c.fill()
+      c.strokeStyle = 'white'
+      c.lineWidth = 0.6
+      c.stroke()
+    }
     c.restore()
     chart = c.getImageData(0, 0, n, n)
   } else c.putImageData(chart, 0, 0)
@@ -68,8 +87,8 @@ export function drawChart(canvas, plan, hero) {
   c.shadowOffsetY = 3
   c.fillText('Đảo Dã Ngoại', 529, 113)
   c.fillText('Bến tàu', 571, 229)
-  c.fillText('Sông Ngân', 283, 493)
-  c.fillText('San Hô', 501, 694)
+  c.fillText('Sông Ngân', 347, (133 + river.z) * 4 + 11)
+  c.fillText('San Hô', 520, 627)
   c.shadowBlur = c.shadowOffsetY = 0
   c.font = '1000 26px Nunito'
   pads.forEach((p, i) => {

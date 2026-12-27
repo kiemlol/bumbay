@@ -10,88 +10,76 @@ out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 errors = []
 locations = {
-    "festive-tall": (-4.55, 6.2),
-    "festive": (-4.55, 6.2),
-    "arch": (-18, -3.4),
+    "festive-tall": (-8.84, 5.62),
+    "festive": (-8.84, 5.62),
+    "tree-day": (-8.84, 5.62),
+    "arch": (-17, -0.3),
     "night": (0, 5),
     "night-tall": (0, 5),
     "sunset": (0, 5),
     "summer": (0, 5),
-    "entry": (0, -28.5),
-    "hall-tall": (0, -24.9),
-    "hall": (0, -24.9),
-    "cast-tall": (-18, -4.7),
-    "cast": (-18, -4.7),
-    "span": (-16, -4.7),
-    "market": (-29, -22.2),
-    "lantern": (-11, 4.7),
-    "exit-tall": (0, -28.5),
-    "entry-tall": (0, -28.5),
+    "entry": (-12, 31.35),
+    "hall-tall": (-12, 25.85),
+    "hall": (-12, 25.85),
+    "hall-night": (-12, 25.85),
+    "cast-center-tall": (0, -0.42),
+    "cast-seat-tall": (-11.25, 0.4),
+    "cast-tall": (-18, -0.39),
+    "cast": (-18, -0.39),
+    "span": (2, 0.1),
+    "market": (51, 16.1),
+    "exit-tall": (-12, 31.35),
+    "entry-tall": (-12, 31.35),
     "angle-tall": (0, 5),
-    "behind": (-57.4, 9.5),
-    "behindTree": (-11.6, -5.12),
-    "behindRide": (23, 10.24),
-    "port-tall": (5, -54),
-    "hall-night": (0, -24.9),
-    "cast-bridge": (-43, -13),
-    "cast-bridge-tall": (0, -13),
+    "behindTree": (-7.14, 0.08),
+    "clearTree": (-7.14, 0.08),
+    "port-tall": (-38, 26),
+    "cast-bridge": (-35, -13),
+    "cast-bridge-tall": (16, -13),
     "cast-wharf": (16, -67),
     "cast-island": (-35, -70),
-    "cast-pond": (27, 40.7),
-    "hotel": (-55, -35),
-    "river": (-20, -4.7),
-    "ball": (55, -23.7),
-    "mine": (-44, 26.1),
-    "surf": (43, -37),
-    "forge": (-23, 26.1),
-    "lab": (59, 26.1),
-    "car": (43, 26.1),
-    "cake": (-57.4, 26.1),
-    "clearTree": (-11.6, -5.12),
+    "cast-pond": (41, 22.96),
+    "cast-north-tall": (-18, -25.57),
+    "hotel": (-55, -34),
+    "river": (-20, 0.12),
+    "mine": (-51, 26),
+    "surf": (12, 26),
+    "forge": (-25, 26),
+    "lab": (51, 26),
+    "car": (38, 26),
+    "cake": (-64, 26),
     "hello": (1.98, 5.3),
     "square": (0, 5),
     "square-tall": (0, 5),
-    "avenue": (-34, 4),
-    "coffee": (-17.85, -23),
-    "concert": (34, -22),
-    "pier": (16, -49),
-    "sand": (-7, -53),
-    "fair": (31, 4),
-    "sports": (55, -23.7),
-    "park": (31, 29),
+    "sports": (25, 26),
+    "park": (1, 23),
     "bridge": (-35, -44),
     "island": (-35, -90),
-    "inn": (-55, -36),
     "wide": (0, 5),
-    "picnic": (-42, -88),
-    "boat": (16, -62),
-    "light": (-41, -97),
-    "cross": (-35, -76),
-    "ocean": (3, -51),
     "overview": (0, 5),
     "overview-tall": (0, 5),
-    "map": (0, 5),
+    "overview-night": (0, 5),
     "map-tall": (0, 5),
     "list-tall": (0, 5),
-    "bell": (-9.72, -30.65),
-    "fountain": (-21, 40),
-    "shops-tall": (-47, -22),
-    "ride": (23, 24.44),
-    "bench": (10.8, -2),
-    "bench-wide": (10.8, -2),
+    "bell": (32, -40.05),
+    "ride": (0, 29.75),
+    "bench": (-11.25, 0.44),
+    "bench-wide": (-11.25, 0.44),
+    "bench-north-tall": (-9, -26.44),
     "well": (-24, -42),
-    "pond": (27, 40.62),
-    "spray": (-21, 39.78),
-    "treat": (-42, -94.89),
-    "style": (-52.7, -27.96),
-    "drum": (20, 0.58),
+    "pond": (41, 22.98),
+    "spray": (-45, 22.38),
     "sail": (16, -63.78),
-    "show": (34, -27.99),
-    "food": (-17.85, -27.96),
-    "wheel": (19.6, -30),
-    "peak": (19.6, -30),
-    "wheel-tall": (19.6, -30),
-    "sail-tall": (16, -63.78),
+    "show": (-8, -51.14),
+    "food": (60.11, 6.1),
+    "wheel": (-67, 16.5),
+    "cross": (16, -13),
+    "cross-tall": (-35, -13),
+    "west": (-57, 16.5),
+    "pedestrian": (-16, 6.4),
+    "banks": (8, -31.9),
+    "path-tall": (-20, 7),
+    "walk": (16, -4.58),
 }
 with sync_playwright() as play:
     browser = play.chromium.launch(
@@ -114,7 +102,8 @@ with sync_playwright() as play:
         # physics, venue transitions, camera and mobile HUD.
         src = src.replace("requestAnimationFrame(frame)", "window.manualFrame=frame")
         r.fulfill(
-            body=src + """
+            body=src
+            + """
         window.visitTown=(name,x,z)=>{
           enterPlaza(-1)
           plaza.dayMode=name.startsWith('night')||name==='lantern'||name.includes('-night')?3:name==='sunset'?2:0
@@ -125,15 +114,20 @@ with sync_playwright() as play:
           plaza.moved=!name.startsWith('square')&&name!=='wide'
           if(name.startsWith('overview'))overview(true)
           const id=({style:'Boutique',bench:'bench',well:'well',pond:'pond',spray:'spray',drum:'drum',treat:'picnic',peak:'wheel',bell:'bell',sail:'sail',show:'show',food:'Cafe',wheel:'wheel',ride:'ride'})[name.replace('-tall','').replace('-wide','')]
-          if(id){plaza.active=places.findIndex(p=>p.id===id&&Math.abs(p.x-x)<.1);plaza.elapsed=name==='peak'?9.7:2.5}
+          if(id||name==='bench-north-tall'){plaza.active=places.findIndex(p=>p.id===(id||'bench')&&Math.abs(p.at.x-x)<.1&&Math.abs(p.at.z-z)<.1);plaza.elapsed=name==='peak'?9.7:2.5}
+          if(['square','square-tall'].includes(name))plaza.moved=true
+          if(['west'].includes(name))plaza.viewAngle=plaza.orbit=Math.PI/2
+          if(['market'].includes(name))plaza.viewAngle=plaza.orbit=-Math.PI/2
+          if(['pedestrian','banks'].includes(name))plaza.viewAngle=plaza.orbit=1.38
+          if(['cake','lab','car','hall','hall-night','hall-tall','mine','surf','forge','sports','park','banks'].includes(name))plaza.viewAngle=plaza.orbit=Math.PI
           if(name==='span'||name==='lantern')plaza.viewAngle=plaza.orbit=name==='span'?-1.15:-.51
           if(name==='angle-tall')plaza.viewAngle=plaza.orbit=-.42
           if(name==='river')plaza.viewAngle=plaza.orbit=-1.14
-          if(name==='behindTree')plaza.viewAngle=plaza.orbit=.74
-          if(name==='clearTree')plaza.viewAngle=plaza.orbit=-2.77
+          if(name==='behindTree')plaza.viewAngle=plaza.orbit=.13
+          if(name==='clearTree')plaza.viewAngle=plaza.orbit=-2.3
           if(name==='arch')plaza.viewAngle=plaza.orbit=-1.08
           if(name==='festive-tall'||name==='festive'){
-            plaza.dayMode=3;plaza.viewAngle=plaza.orbit=.487;plaza.pitch=plaza.pitchGoal=-.091
+            plaza.dayMode=3;plaza.viewAngle=plaza.orbit=-.138;plaza.pitch=plaza.pitchGoal=-.091
           }
           if(name==='port-tall')plaza.viewAngle=plaza.orbit=Math.PI
           if(name==='exit-tall'){
@@ -142,8 +136,8 @@ with sync_playwright() as play:
           }
           if(name.startsWith('cast')){
             plaza.step({},dt);plaza.cast()
-            plaza.viewAngle=plaza.orbit;plaza.pitch=plaza.pitchGoal
-            plaza.fishing.hookTime=1.67
+            if(!plaza.fishing)throw Error("No water for "+name)
+            for(let i=0;i<1.83/dt;i++)plaza.step({},dt)
           }
           if(name.startsWith('entry'))for(let i=0;i<2.86/dt;i++)plaza.step({},dt)
           window.info.reset()

@@ -1,0 +1,5 @@
+{
+  "Canal": { "length": 26, "half": 3.9, "crown": 2.05, "arch": 3.78 },
+  "Aurora": { "length": 26, "half": 4.7, "crown": 2.05, "arch": 4.84 },
+  "Crossing": { "length": 36, "half": 3.34, "crown": 2.38, "arch": 6.8 }
+}

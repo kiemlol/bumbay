@@ -19,9 +19,10 @@ test('The first scene is clear of all nine entrances and stationary until input'
   assert.equal(p.hero.x, 0)
   assert.equal(p.hero.z, 5)
 })
-test('Walking straight from spawn enters survival, returning does not retrigger it', () => {
+test('Walking south from the square enters survival, returning does not retrigger it', () => {
   const p = new Plaza()
-  assert.equal(move(p, { z: -1 }, 860), 0)
+  p.hero.x = pads[0].x
+  assert.equal(move(p, { z: 1 }, 880), 0)
   p.leaveHall(0)
   assert.equal(move(p, {}, 1000), -1)
   assert.equal(move(p, { z: -1, dash: true }, 430), 0)
@@ -39,53 +40,10 @@ test('Every map shortcut goes to its own physical pad from every spawn', () => {
 test('The player can walk to all modes without using shortcuts', () => {
   // Follow real streets with only stick input. Each turn is independent of
   // walk.js so this also exercises the passage widths around the new blocks.
-  const streets = [
-    [],
-    [
-      [43, 5],
-      [43, -25],
-      [55, -25],
-    ],
-    [
-      [-33, 5],
-      [-33, 24],
-      [-44, 24],
-    ],
-    [
-      [43, 5],
-      [43, -25],
-      [43, -37],
-    ],
-    [
-      [-33, 5],
-      [-33, 24],
-      [-23, 24],
-    ],
-    [
-      [51, 5],
-      [51, 25],
-      [59, 25],
-    ],
-    [
-      [33, 5],
-      [33, 25],
-      [43, 25],
-    ],
-    [
-      [0, -25],
-      [6.5, -25],
-      [6.47, -38],
-      [7.1, -40],
-      [11.65, -40],
-      [11.65, -48],
-      [10.45, -53],
-    ],
-    [
-      [-33, 5],
-      [-33, 26],
-      [-57.4, 26],
-    ],
-  ]
+  const streets = pads.map((p) => [
+    [0, 27.3],
+    [p.x, 27.3],
+  ])
   for (const [i, pad] of pads.entries()) {
     const p = new Plaza()
     const corners = [...streets[i], [pad.x, pad.z]]
@@ -112,9 +70,9 @@ test('Manual input cancels auto-walk and cannot leave the waterfront', () => {
   move(p, { x: 1, z: 1 }, 20)
   assert.equal(p.destination, -1)
   for (const [x, z, dx, dz] of [
-    [0, 38, 0, 1],
-    [66, 0, 1, 0],
-    [-9, -51, 0, -1],
+    [0, 45, 0, 1],
+    [69, 13, 1, 0],
+    [-42, -51, 0, -1],
     [-35, -120, 0, -1],
   ]) {
     p.reset()
@@ -150,6 +108,7 @@ test('Returning from the island does not activate a game en route', () => {
 test('The player can jump past a pad without entering during the jump', () => {
   const p = new Plaza()
   p.reset(0)
+  p.viewAngle = p.orbit = Math.PI
   move(p, { z: -1 }, 65)
   assert.equal(move(p, { z: -1, jump: true, dash: true }, 52), -1)
   assert(p.hero.y > 0)

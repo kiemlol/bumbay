@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { coast, sites, pads, ride, pond, fountain, crossings } from './town.js'
+import { coast, sites, seaLevel, river, banks } from './town.js'
 import { group, batch, oval } from './art.js'
 
 const tau = Math.PI * 2
@@ -88,8 +88,7 @@ export function streetPlan(n = 2048) {
   const c = canvas(n)
   c.scale(n / 192, n / 192)
   c.translate(96, 133)
-  const lawn = '#99d477',
-    tile = '#ffe0b3'
+  const lawn = '#99d477'
   function path(x, z, w, h, r, color) {
     c.beginPath()
     c.roundRect(x - w / 2, z - h / 2, w, h, r)
@@ -111,67 +110,12 @@ export function streetPlan(n = 2048) {
       random() * 1.4,
       random() > 0.5 ? '#528c4114' : '#ffffdd16'
     )
-  // Continuous promenades, with inlaid borders outside the walking lane.
-  function avenue(x, z, w, h, r = 2.2) {
-    path(x, z, w + 0.84, h + 0.84, r + 0.42, '#f4a27d')
-    path(x, z, w + 0.47, h + 0.47, r + 0.235, '#ffefd3')
-    path(x, z, w, h, r, tile)
-  }
-  avenue(0, 5, 132, 10)
-  avenue(0, -24.47, 133, 7.79)
-  avenue(0, 27, 129, 6.1)
-  avenue(-22.2, -40, 69.6, 4)
-  avenue(43, -40, 30, 4)
-  avenue(11.9, -41.5, 3, 6.3)
-  avenue(22, -43.97, 21, 3.2)
-  avenue(30.5, -40.6, 4.2, 7.2)
-  for (const { x, half } of crossings) {
-    avenue(x, -5, half * 2, 30)
-    if (x > 0) avenue(x, -30, half * 2, 22)
-  }
-  for (const x of [-34, 0, 33, 51]) avenue(x, 16, 5.6, 24)
-  avenue(10, -52, 16, 4.2)
-  avenue(-4, -42, 4, 12)
-  avenue(-35.3, -33, 4.28, 15)
-  avenue(-35, -48, 6, 17)
-  avenue(16, -50, 6, 13)
-  avenue(-35, -96, 5.7, 21)
-  avenue(-34, -103, 25, 5)
-  for (const p of pads)
-    avenue(p.x, p.doorZ + p.front * 1.04, 12, Math.abs(p.doorZ + p.front * 1.04) > 40 ? 10 : 14)
-  for (const { x, z } of [ride, fountain, pond]) {
-    circle(x, z, 8.5, '#d78066')
-    circle(x, z, 8.27, '#fff6d4')
-    circle(x, z, 8, '#f6bf98')
-    circle(x, z, 7.1, tile)
-  }
-  // Nautical compass mosaic with eight gilt points.
-  for (const [radius, color] of [
-    [8, '#d79170'],
-    [7.77, '#ffefbe'],
-    [7.51, '#eda486'],
-    [6.91, '#fff4d8'],
-    [6.71, tile],
-  ])
-    circle(0, 5, radius, color)
-  c.save()
-  c.translate(0, 5)
-  for (let i = 0; i < 32; i++) {
-    c.rotate(tau / 32)
-    path(0, 7.24, 0.31, 0.31, 0.1, '#fff1c3')
-    if (i % 4) continue
-    for (const s of [-1, 1]) {
-      c.beginPath()
-      c.moveTo(0, 0)
-      c.lineTo(s * 0.98, 1.76)
-      c.lineTo(0, i % 8 ? 6.3 : 4.23)
-      c.fillStyle = s > 0 ? '#edb188' : '#fff4cc'
-      c.fill()
-    }
-  }
-  c.restore()
-  circle(0, 5, 1.79, '#e69a70')
-  circle(0, 5, 1.55, '#fff4cc')
+  // The town has continuous square pavers. The island keeps its garden paths.
+  path(0, -4, 189, 125, 0, '#c8cbd1')
+  path(-35, -96, 5.7, 21, 2.3, '#f7ddbb')
+  path(-34, -103, 25, 5, 2.1, '#f7ddbb')
+  for (const b of banks)
+    path((b.left + b.right) * 0.5, b.z + b.side * 0.24, b.right - b.left, 0.58, 0.12, '#f0e3ce')
   for (const p of sites) {
     if (
       ![
@@ -197,6 +141,8 @@ export function streetPlan(n = 2048) {
         'Picnic',
         'Hedge',
         'Cypress',
+        'Solstice',
+        'Noel',
         'Parasol',
       ].includes(p.model)
     )
@@ -242,7 +188,7 @@ export function terrain(scene, atlas, u) {
   plan.flipY = false
   plan.colorSpace = T.SRGBColorSpace
   plan.anisotropy = 4
-  const ground = new T.PlaneGeometry(164, 184, 164, 184).rotateX(-Math.PI / 2).translate(0, 0, -39)
+  const ground = new T.PlaneGeometry(174, 184, 174, 184).rotateX(-Math.PI / 2).translate(0, 0, -39)
   const pos = ground.attributes.position,
     depth = []
   for (let i = 0; i < pos.count; i++) {
@@ -250,7 +196,9 @@ export function terrain(scene, atlas, u) {
       z = pos.getZ(i),
       d = coast(x, z)
     depth.push(d)
-    pos.setY(i, -0.008 - Math.max(0, d + 0.97) * 0.29)
+    const channel = Math.abs(z - river.z) <= river.half
+    const slope = channel ? Math.max(0, d) * 2.5 : Math.max(0, d + 0.82) * 0.99
+    pos.setY(i, -0.008 - Math.min(6, slope))
   }
   ground.setAttribute('shore', new T.Float32BufferAttribute(depth, 1))
   ground.computeVertexNormals()
@@ -281,12 +229,29 @@ export function terrain(scene, atlas, u) {
       float beach=smoothstep(-9.1,-5.2,d+sin(p.x*1.7)*.27+sin(p.y*.8)*.57);
       float wet=smoothstep(-2.3,1.25,d+sin(p.x*2.5+p.y*.72)*.15);
       vec3 sand=mix(vec3(1.,.784,.463),vec3(.69,.415,.235),wet)*cloth(p/5.5,vec2(0,1));
-      beach*=mix(.15,1.,smoothstep(9.,17.,abs(p.y+13.)));
+
       vec3 ground=mix(base,sand,beach);
       float drift=clamp(.91+.11*cos(p.x*.93+p.y)+.06*sin(p.y*2.34)+.08*(lawn.g-.4),.74,1.);
       vec3 snow=vec3(.83,.926,1.)*drift;
       float cover=max(grass, smoothstep(-2.65,-1.,d)*.89);
-      diffuseColor.rgb=mix(ground,snow,midwinter*mix(.18,1.,cover));
+      vec3 garden=mix(ground,snow,midwinter*mix(.18,1.,cover));
+      // World-space joints stay visible under fresh snow. Integrate the
+      // thin groove across the pixel footprint to avoid shimmer at distance.
+      vec2 cell=p/2.0;
+      vec2 aa=max(fwidth(cell),vec2(.0001));
+      vec2 dist=abs(fract(cell+.5)-.5);
+      vec2 lines=1.-smoothstep(vec2(.007)-.5*aa,vec2(.007)+.5*aa,dist);
+      lines*=min(vec2(1.),.019/aa);
+      float joint=max(lines.x,lines.y);
+      float bevel=1.-smoothstep(.005,.023+aa.y,min(dist.x,dist.y));
+      float tone=fract(sin(dot(floor(cell),vec2(3.741,81.213)))*356.771);
+      vec3 grit=cloth(p*.43,vec2(1.));
+      vec3 tile=dye*(.94+.065*tone)*(.88+grit*.12);
+      vec3 powder=vec3(.68,.766,.89)*(.945+.03*tone+.039*grit.g+.016*sin(p.x*.92+p.y*.79));
+      vec3 paving=mix(tile,powder,midwinter);
+      paving*=1.+bevel*.047-joint*.39;
+      paving*=mix(1.,clamp(dye.g*1.62,.59,1.),midwinter);
+      diffuseColor.rgb=mix(garden,paving,smoothstep(-77.,-72.,p.y));
     `
       )
     s.fragmentShader = s.fragmentShader.replace(
@@ -462,7 +427,7 @@ export function bay(scene, renderer, u) {
       void main(){
         vec3 v=position;
         float wave=sin(t*1.56+v.x*.65+v.z*.78)*.062+sin(v.z*1.31-v.x*.47-t*1.115)*.067;
-        v.y=-.43+wave+.092*sin(shore*1.51+t*1.61)*exp(-abs(shore)*.114);
+        v.y=${seaLevel}+wave+.092*sin(shore*1.51+t*1.61)*exp(-abs(shore)*.114);
         sea=vec4(v,shore);projected=mirror*vec4(v,1.);
         gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);
       }`,
@@ -525,7 +490,7 @@ export function bay(scene, renderer, u) {
     prev.copy(p)
     camera.getWorldDirection(dir)
     dir.y *= -1
-    mirror.position.set(p.x, -p.y - 0.86, p.z)
+    mirror.position.set(p.x, 2 * seaLevel - p.y, p.z)
     mirror.lookAt(dir.add(mirror.position))
     mirror.projectionMatrix.copy(camera.projectionMatrix)
     mirror.updateMatrixWorld()

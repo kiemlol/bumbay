@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { dt } from '../src/rules.js'
 import { Plaza, pads } from '../src/plaza.js'
-import { decks, crossings, coast, blocked, fountain, pond, sites } from '../src/town.js'
+import { decks, crossings, coast, blocked, fountain, pond, sites, bounds } from '../src/town.js'
 import { fishingSpot } from '../src/waterfront.js'
 import { skyTime, dayLength } from '../src/season.js'
 import { decodeTown, instances } from '../src/scenery.js'
@@ -70,15 +70,19 @@ test('Crossings and central walking lanes stay clear with side margins', () => {
       for (const offset of [-1.8, 0, 1.8]) assert(!blocked(b.x + offset, z, 0.21))
       for (const s of [-1, 1]) assert(blocked(b.x + s * b.half, z))
     }
-  for (const z of [5, -24.47, 27])
-    for (let x = -64; x <= 64; x += 0.25) assert(!blocked(x, z, 0.35), [x, z].join())
-  for (const x of [-34, 0, 33, 51])
+  for (const [z, right] of [
+    [6, 60],
+    [-32, 41],
+    [27, 60],
+  ])
+    for (let x = -64; x <= right; x += 0.25) assert(!blocked(x, z, 0.35), [x, z].join())
+  for (const x of [-36, -22, 0, 12, 58])
     for (let z = 5; z <= 27; z += 0.25) assert(!blocked(x, z, 0.35), [x, z].join())
 })
 test('Both banks, all decks, coast and pools give real wet targets at walkable edges', (t) => {
   let count = 0
-  for (let x = -72; x <= 72; x += 0.5)
-    for (let z = -125; z <= 47; z += 0.5) {
+  for (let x = -bounds.x; x <= bounds.x; x += 0.5)
+    for (let z = bounds.minZ; z <= bounds.maxZ; z += 0.5) {
       if (blocked(x, z) || coast(x, z) < -3.85) continue
       const spot = fishingSpot(x, z)
       assert(spot, [x, z].join())
@@ -94,14 +98,14 @@ test('Both banks, all decks, coast and pools give real wet targets at walkable e
   assert.equal(fishingSpot(0, 5), undefined)
   assert.equal(fishingSpot(pond.x, pond.z + 6).water, 'Hồ cá koi')
   assert.equal(fishingSpot(fountain.x + 5, fountain.z).water, 'Đài Cá Voi')
-  assert.equal(fishingSpot(-19, -4.1).water, 'Sông Ngân')
+  assert.equal(fishingSpot(-19, -0.32).water, 'Sông Ngân')
   for (const d of decks) assert(fishingSpot(d.x, (d.start + d.end) / 2).raised)
 })
 test('Local fishing has early pull, bite, catch, timeout and cancel, independent of match scoring', () => {
   const g = new Plaza()
   g.cast()
   assert(!g.fishing)
-  Object.assign(g.hero, { x: -19, z: -4.1 })
+  Object.assign(g.hero, { x: -19, z: -0.32 })
   tick(g, 1)
   g.cast()
   assert.equal(g.fishing.hook, 'wait')
@@ -150,15 +154,15 @@ test('Scene keeps full geometry between camera and hero, and only drops a distan
     return draw(camera, { x, z: heroZ }, false, winter)
   }
   const visible = (k) => scene.children.some((o) => o.geometry === lib[k] && o.visible && o.count > 0)
-  assert(see(pads[8].x, 25, 9.5).has(8))
+  assert(see(pads[8].x, 46, 25).has(8))
   assert(visible('BakeryHall'))
   const fir = sites.find((s) => s.model === 'Solstice')
   see(fir.x, 10, -5)
   assert(visible('Solstice'))
   see(fir.x, 10, -5, false)
   assert(!visible('Solstice'))
-  assert(see(0, 18, 5).has(0))
+  assert(see(pads[0].x, 18, 25).has(0))
   assert(visible('Harbour') && !visible('Harbour_LOD'))
-  assert(!see(0, 45, 30).has(0))
+  assert(!see(pads[0].x, -39, -21).has(0))
   assert(!visible('Harbour') && !visible('Harbour_LOD'))
 })

@@ -80,7 +80,7 @@ test('The plaza blends a 9 m/s sustained sprint into actual stride and stops on 
     const g = new Plaza(),
       f = g.hero,
       order = [id, ...[0, 1, 2, 3].filter((i) => i !== id)]
-    Object.assign(f, { x: -24, z: 4, a: Math.PI / 2 })
+    Object.assign(f, { x: -24, z: 7, a: Math.PI / 2 })
     let cadence,
       cycle,
       before = 0,

@@ -1,39 +1,53 @@
-// Survey in metres. The marina opens north, the other halls south. Each pad is the
-// waiting point in the street, 1.85 metres from the sliding door.
+import spans from './spans.json' with { type: 'json' }
+
+// The games face north across the south square. Shopfronts face west.
 const halls = ['Harbour', 'Pitch', 'Mine', 'Breakers', 'Forge', 'Lab', 'Paddock', 'Anglers', 'BakeryHall']
 export const pads = [
-  [0, -28.5, '#ffae16', '#f17912'],
-  [55, -28, '#38de88', '#05a96d'],
-  [-44, 21.5, '#ffcc22', '#ed8211'],
-  [43, -42, '#29dfeb', '#0a9ac2'],
-  [-23, 21.5, '#ff6d57', '#f23530'],
-  [59, 21.5, '#b6ed32', '#4ead42'],
-  [43, 21.5, '#8f7aff', '#6751f0'],
-  [5, -51.6, '#38d7ff', '#1588de', -1],
-  [-57.4, 21.5, '#ff80ba', '#ee4393'],
-].map(([x, z, tone, ink, front = 1], i) => ({
+  [-12, '#ffae16', '#f17912'],
+  [25, '#38de88', '#05a96d'],
+  [-51, '#ffcc22', '#ed8211'],
+  [12, '#29dfeb', '#0a9ac2'],
+  [-25, '#ff6d57', '#f23530'],
+  [51, '#b6ed32', '#4ead42'],
+  [38, '#8f7aff', '#6751f0'],
+  [-38, '#38d7ff', '#1588de'],
+  [-64, '#ff80ba', '#ee4393'],
+].map(([x, tone, ink], i) => ({
   x,
-  z,
+  z: 31.35,
+  doorZ: 33.2,
   tone,
   ink,
-  front,
-  yaw: front === 1 ? 0 : Math.PI,
+  front: -1,
+  yaw: Math.PI,
   model: halls[i],
-  doorZ: z - 1.85 * front,
 }))
-export const bounds = { x: 72, minZ: -125, maxZ: 47 }
+export const bounds = { x: 83, minZ: -125, maxZ: 51 }
 export const island = { x: -35, z: -103, r: 22 }
 export const wharf = { x: 16, start: -52, end: -76, half: 3.34 }
-export const bridge = { x: island.x, start: -52, end: -88, half: 3.34 }
-export const river = { z: -13, half: 6.6 }
-export const crossings = [-43, 0, 43].map((x) => ({
-  x,
-  z: river.z,
-  start: -4.5,
-  end: -21.5,
-  half: x ? 3.34 : 4.7,
-}))
-export const decks = [...crossings, bridge, wharf]
+export const river = { z: -13, half: 11 }
+export const seaLevel = -1.56
+function span(model, x, z) {
+  const spec = spans[model]
+  return { model, x, z, ...spec, start: z + spec.length / 2, end: z - spec.length / 2 }
+}
+export const bridge = span('Crossing', island.x, -70)
+export const crossings = [span('Canal', island.x, river.z), span('Aurora', wharf.x, river.z)]
+export const bridges = [...crossings, bridge]
+export const decks = [...bridges, wharf]
+// Same cosine shoulders and level inlay as the source mesh in festival.py.
+export function deckHeight(x, z) {
+  for (const d of bridges) {
+    if (Math.abs(x - d.x) > d.half + 0.42 || z > d.start || z < d.end) continue
+    const u = Math.max(0, Math.abs(z - d.z) - 1.75) / (d.length / 2 - 1.75)
+    return d.crown * 0.5 * (1 + Math.cos(Math.PI * u))
+  }
+  return 0
+}
+export const banks = [
+  { z: river.z + river.half, side: 1, left: -71, right: 71, seats: [-60, -46, -22, -11.25, 6, 30, 45, 57] },
+  { z: river.z - river.half, side: -1, left: -69, right: 41, seats: [-58, -46, -22, -9, 6, 30] },
+]
 export const sites = [],
   obstacles = [],
   places = []
@@ -49,8 +63,8 @@ function solid(model, x, z, w, d, h, round = false, yaw = 0, scale = 1) {
   wall(x, z, w, d, h, round)
   return add(model, x, z, yaw, scale)
 }
-function stop(id, name, label, icon, x, z, offset, h = 3.6) {
-  const p = { id, name, label, icon, x, z, offset, h }
+function stop(id, name, label, icon, x, z, offset, h = 3.6, offsetX = 0) {
+  const p = { id, name, label, icon, x, z, offset, h, offsetX, at: { x: x + offsetX, z: z + offset } }
   places.push(p)
   return p
 }
@@ -59,19 +73,47 @@ for (const [i, p] of pads.entries()) {
   site.hall = i
   wall(p.x, p.doorZ - 4 * p.front, 5.5, 4, 6.5)
 }
-export const stage = { x: 34, z: -32.85 }
-export const fountain = { x: -21, z: 34.4 }
-export const wheel = { x: 19.6, z: -35, r: 10, hub: 13.5, drop: 1.71 }
-export const clock = { x: -9.72, z: -35.6 }
-export const ride = { x: 23, z: 17.9 }
-export const pond = { x: 27, z: 35 }
+
+export const stage = { x: -8, z: -56 }
+export const fountain = { x: -45, z: 17 }
+export const wheel = { x: -72, z: 16.5, r: 10, hub: 13.5, drop: 1.71, yaw: Math.PI / 2 }
+export const clock = { x: 32, z: -45 }
+export const ride = { x: 0, z: 36.5 }
+export const pond = { x: 41, z: 17 }
 stop('well', 'Giếng ước', 'Thả đồng xu', 'heart', -24, -45, 3, 5)
-stop('ride', 'Đu quay hoa', 'Lên đu quay', 'ferris-wheel', ride.x, ride.z, 6.54, 8)
-stop('bench', 'Ghế ven sông', 'Ngồi nghỉ', 'armchair', -14, -3.74, 1.74, 2.28)
-stop('pond', 'Hồ cá koi', 'Cho cá ăn', 'fish', pond.x, pond.z, 5.62, 4.75)
+stop('ride', 'Đu quay hoa', 'Lên đu quay', 'ferris-wheel', ride.x, ride.z, -6.75, 8)
+stop('pond', 'Hồ cá koi', 'Cho cá ăn', 'fish', pond.x, pond.z, 5.98, 4.75)
 stop('bell', 'Tháp đồng hồ', 'Rung chuông', 'bell', clock.x, clock.z, 4.95, 5)
-stop('drum', 'Trống lễ hội', 'Gõ trống', 'drum', 20, -2.24, 2.82, 4.25)
-stop('bench', 'Ghế ngắm cầu', 'Ngồi nghỉ', 'armchair', 10.8, -3.74, 1.74, 2.28)
+stop('drum', 'Trống lễ hội', 'Gõ trống', 'drum', 5, -44, 2.82, 4.25)
+for (const b of banks) {
+  const z = b.z + 0.28 * b.side
+  let from = b.left
+  // Join the parapet to the outside of each bridge post. Collision has
+  // exactly the same gaps as the masonry, including at the two abutments.
+  for (const d of [...crossings, null]) {
+    const to = d ? d.x - d.half : b.right
+    const n = Math.round((to - from) / 4),
+      width = (to - from) / n
+    wall((from + to) / 2, z, (to - from) / 2, 0.18, 1.4)
+    for (let i = 0; i < n; i++)
+      add('Quay', from + (i + 0.5) * width, z, b.side === 1 ? Math.PI : 0).width = width / 4
+    if (d) from = d.x + d.half
+  }
+  for (const [i, x] of b.seats.entries()) {
+    const seat = stop(
+      'bench',
+      b.side === 1 ? 'Ghế ven sông' : 'Ghế ngắm cầu',
+      'Ngồi nghỉ',
+      'armchair',
+      x,
+      z + 4.17 * b.side,
+      -2.01 * b.side,
+      2.28
+    )
+    seat.yaw = b.side === 1 ? Math.PI : 0
+    seat.local = i !== 3
+  }
+}
 for (const p of places) {
   const [w, d, h, round] = {
     well: [1.89, 1.87, 5, true],
@@ -90,10 +132,10 @@ solid('Light', -41, -111, 3, 3, 16, true)
 solid('Hotel', -55, -46, 8.5, 5, 13)
 solid('Picnic', -42, -98, 2.18, 1.71, 1.65)
 solid('Picnic', -24, -100, 2.18, 1.71, 1.65)
-add('Trestle', wheel.x, wheel.z)
-wall(wheel.x, wheel.z - 3.44, 6.62, 2.62, 5)
-wall(wheel.x, wheel.z, 6.61, 1.3, 2.17)
-stop('wheel', 'Vòng quay Vịnh Bông', 'Ngắm toàn cảnh', 'ferris-wheel', wheel.x, wheel.z, 5, 7)
+add('Trestle', wheel.x, wheel.z, wheel.yaw)
+wall(wheel.x - 3.44, wheel.z, 2.62, 6.62, 5)
+wall(wheel.x, wheel.z, 1.3, 6.61, 2.17)
+stop('wheel', 'Vòng quay Vịnh Bông', 'Ngắm toàn cảnh', 'ferris-wheel', wheel.x, wheel.z, 0, 7, 5)
 stop('show', 'Sân khấu Vỏ Sò', 'Biểu diễn', 'star', stage.x, stage.z, 4.86, 6)
 stop('spray', 'Đài Cá Voi', 'Bật vòi phun', 'droplets', fountain.x, fountain.z, 5.38, 5.35)
 stop('picnic', 'Đảo Dã Ngoại', 'Mở giỏ bánh', 'apple', -42, -98, 3.11)
@@ -101,82 +143,95 @@ stop('look', 'Hải đăng Sao Mai', 'Ngắm vịnh', 'binoculars', -41, -111, 4
 stop('resort', 'Khu nghỉ Vịnh Bông', 'Đi dạo bãi biển', 'palmtree', -55, -46, 6.69, 7)
 stop('sail', 'Bến Thuyền', 'Đi thuyền buồm', 'sailboat', 16, -65, 1.22, 3.2)
 export const shops = [
-  ['Cafe', -17.85, 'Cà phê Mây', 'Uống cà phê', 'coffee'],
-  ['Bakery', -28.55, 'Lò bánh Bơ', 'Nếm bánh mì', 'croissant'],
-  ['Bistro', -42, 'Bếp Vịnh', 'Thử cá nướng', 'fish'],
-  ['Boutique', -52.7, 'Tiệm thời trang', 'Thử trang phục', 'shirt'],
-  ['Gelato', -63.4, 'Kem Bông', 'Thưởng thức kem', 'ice-cream-cone'],
+  ['Cafe', 6.1, 'Cà phê Mây', 'Uống cà phê', 'coffee'],
+  ['Bakery', 15.35, 'Lò bánh Bơ', 'Nếm bánh mì', 'croissant'],
+  ['Bistro', 24.6, 'Bếp Vịnh', 'Thử cá nướng', 'fish'],
+  ['Boutique', 33.85, 'Tiệm thời trang', 'Thử trang phục', 'shirt'],
+  ['Gelato', 43.1, 'Kem Bông', 'Thưởng thức kem', 'ice-cream-cone'],
 ]
-for (const [model, x, name, label, icon] of shops) {
-  solid(model, x, -33, 4.3, 3.5, 9)
-  stop(model, name, label, icon, x, -33, 5.04, 6.38)
+for (const [model, z, name, label, icon] of shops) {
+  solid(model, 65, z, 3.19, 3.96, 10, false, -Math.PI / 2, 0.9)
+  stop(model, name, label, icon, 65, z, 0, 6.38, -4.89)
 }
 for (const d of decks) {
   const mid = (d.start + d.end) / 2
   if (d === wharf) for (const z of [-55, -61, -67, -73]) add('Wharf', d.x, z)
-  else add(d === bridge ? 'Crossing' : d.x ? 'Canal' : 'Aurora', d.x, mid)
-  for (const s of [-1, 1]) wall(d.x + s * d.half, mid, 0.33, (d.start - d.end) / 2, 1.5)
+  else add(d.model, d.x, mid)
+  for (const s of [-1, 1]) {
+    wall(d.x + s * d.half, mid, 0.33, (d.start - d.end) / 2, 1.5)
+    obstacles.at(-1).deck = d
+  }
 }
 export const lamps = [
-  [-6.08, -3.58],
-  [6.08, -3.58],
-  [-6.08, -22],
-  [6.08, -22],
-  [-39, -3],
-  [-47, -3],
-  [39, -3],
-  [47, -3],
-  [-39, -22],
-  [-47, -22],
-  [39, -22],
-  [47, -22],
-  [-23.2, -28.8],
-  [-31.7, -28.8],
-  [-47.35, -28.8],
-  [-58.05, -28.8],
+  ...banks.flatMap((b) =>
+    [-65, -53, -40.6, -29.4, -16, 0, 9.64, 22.36, 36, 51, 61]
+      .filter((x) => x < b.right)
+      .map((x) => (x === 0 ? [2.6, b.z + b.side * 1.09] : [x, b.z + b.side * 4.3]))
+  ),
   [-39, -51],
   [-31, -51],
   [20, -51],
   [12, -51],
-  [-38, 13],
-  [-30, 13],
-  [-17, 11],
-  [10, 13],
-  [37, 13],
-  [55, 12],
-  [-38, 23.1],
-  [-17, 23.1],
-  [12, 23.1],
-  [37, 23.1],
-  [55, 23.1],
-  [-39, -92],
+  [-38, -92],
   [-31, -92],
   [-50, -104],
   [-21, -104],
+  [-16, -53],
+  [0, -53],
+  [-57.5, 29.9],
+  [-44.5, 29.9],
+  [-31.5, 29.9],
+  [-18.5, 29.9],
+  [-6, 29.9],
+  [6, 29.9],
+  [18.5, 29.9],
+  [31.5, 29.9],
+  [44.5, 29.9],
+  [57.5, 29.9],
+  [60.5, 10.73],
+  [60.5, 19.98],
+  [60.5, 29.23],
+  [60.5, 38.48],
+  [-63, 10],
+  [-63, 23],
+  [-56, -39.5],
+  [-42, -39.5],
 ]
 for (const [x, z] of lamps) solid('Lamp', x, z, 0.31, 0.31, 5, true)
 export const firs = [
-  [-8.94, -2.83, 1.04],
-  [9.97, -29.39, 1.09],
-  [-12.8, 18, 0.82],
-  [12.8, 18, 0.73],
+  [-12, -40, 1.03],
   [-27, -105, 0.77],
-  [-29, -45, 0.74],
-  [58, -1, 0.83],
+  [27, 18, 0.93],
+  [-29, 18, 0.89],
+  [23, -47, 0.84],
 ]
 for (const [x, z, k] of firs) solid('Solstice', x, z, 2.56 * k, 2.56 * k, 5, true, 0, k)
+export const spruces = [
+  [-6.72, 3.22, 0.91, 0.35],
+  [26, 3.22, 0.83, 0.38],
+  [40.5, 3.22, 0.89, -0.5],
+  [-50, 3.22, 0.86, Math.PI],
+  [-26.2, 3.22, 0.82, Math.PI],
+  [-4.6, -29.15, 0.9, 0],
+  [-50, -29.15, 0.96, 0],
+  [-26.2, -29.15, 0.87, 0],
+  [26, -29.15, 0.89, 0],
+  [-7.4, 24, 0.96, 0],
+  [7.4, 24, 0.96, 0],
+  [-17, -54, 0.89, 0],
+  [1, -54, 0.89, 0],
+]
+for (const [x, z, k, yaw] of spruces) solid('Noel', x, z, 1.74 * k, 1.83 * k, 4, true, yaw, k)
 for (const [x, z, k] of [
   [-26.17, 11.28, 0.79],
-  [32, -2, 0.84],
-  [-34, -2, 0.87],
-  [-56, -2, 0.8],
-  [-13, -46, 0.75],
-  [23, -48, 0.89],
   [-51, -103, 0.9],
   [-31, -94, 0.78],
-  [-40, 33, 0.79],
-  [55, 34, 0.96],
-  [9, 34, 0.78],
+  [-58, 18, 0.79],
+  [55, 18, 0.92],
+  [-40, -46, 0.89],
+  [23, -38, 0.75],
+  [-18, -47, 0.73],
+  [8, -52, 0.88],
 ]) {
   add('Tub', x, z)
   add('Shade', x, z, x * 0.73, k, 0.47)
@@ -186,42 +241,40 @@ for (const [x, z] of [
   [-46, -111],
   [-38, -116],
   [-23, -110],
-  [-62, 32],
-  [-47, 36],
-  [-40, 35],
-  [-29, 32],
-  [-13, 35],
-  [5, 32],
-  [39, 34],
-  [57, 30],
-  [-63, -42],
-  [52, -46],
-  [57, -45],
-  [-7, -46],
+  [-65, -42],
+  [37, -51],
+  [-58, 46],
+  [49, 46],
 ]) {
   solid('Cypress', x, z, 0.62, 0.62, 4, true, 0, 0.91)
 }
 for (const [x, z] of [
-  [-50, 33.2],
-  [49, 31],
-  [-35, 31],
+  [-63, -35],
+  [33, -36],
+  [-54, 20],
+  [50, 18],
 ])
   solid('Picnic', x, z, 2.18, 1.71, 1.65)
 export function riverDistance(x, z) {
-  return river.half - Math.abs(z - river.z) + 0.29 * Math.sin(0.158 * x) + 0.13 * Math.sin(0.36 * x)
+  return river.half - Math.abs(z - river.z)
+}
+// Separate quays so the ocean runs into both ends of the channel. The
+// western lookout and the shell stage stand on their own rounded aprons.
+function shoreRect(x, z, left, right, top, bottom, r) {
+  const u = Math.max(left - x, x - right) + r,
+    v = Math.max(top - z, z - bottom) + r
+  return Math.min(0, Math.max(u, v)) + Math.hypot(Math.max(0, u), Math.max(0, v)) - r
 }
 export function coast(x, z) {
-  const u = Math.abs(x) - 52,
-    v = Math.abs(z + 6) - 32
-  const main = Math.min(0, Math.max(u, v)) + Math.hypot(Math.max(0, u), Math.max(0, v)) - 19.4
+  const south = shoreRect(x, z, -73, 73, river.z + river.half, 50, 3.6)
+  const north = shoreRect(x, z, -71, 43, -57.4, river.z - river.half, 3.6)
+  const theatre = shoreRect(x, z, -19, 3, -62, -46, 5)
+  const pier = shoreRect(x, z, -81, -60, 3, 30, 5)
   const ripple =
     1.45 * Math.sin(x * 0.19 + z * 0.068) +
     0.76 * Math.sin(z * 0.23 - x * 0.12) +
     0.44 * Math.cos(0.37 * x + 0.36 * z)
-  return Math.max(
-    riverDistance(x, z),
-    Math.min(main, Math.hypot(x - island.x, z - island.z) - island.r) + ripple
-  )
+  return Math.min(north, south, theatre, pier, Math.hypot(x - island.x, z - island.z) - island.r + ripple)
 }
 let seed = 775
 const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -229,9 +282,10 @@ for (let i = 0; i < 1370; i++) {
   const x = random() * 150 - 75,
     z = random() * 176 - 126,
     d = coast(x, z)
-  if (Math.abs(z + 13) < 12 || Math.abs(x + 35) < 5 || Math.abs(x - 16) < 5) continue
-  if (d > 1.2 && d < 4.2) add('Reef', x, z, random() * 6, 0.33 + random() * 0.94, -0.94)
-  else if (d < -0.5 && d > -4.21) add(i % 3 ? 'Pebbles' : 'Shell', x, z, random() * 6, 0.53 + random() * 0.51)
+  if (Math.abs(z - river.z) < river.half + 4 || Math.abs(x + 35) < 5 || Math.abs(x - 16) < 5) continue
+  if (d > 1.2 && d < 4.2) add('Reef', x, z, random() * 6, 0.33 + random() * 0.94, seaLevel - 0.51)
+  else if (z < -80 && d < -0.5 && d > -4.21)
+    add(i % 3 ? 'Pebbles' : 'Shell', x, z, random() * 6, 0.53 + random() * 0.51)
 }
 
 // Uniform broad phase for narrow passages. The safety margin keeps the
@@ -270,8 +324,10 @@ export function blocked(x, z, margin = 0) {
 export function district(x, z) {
   if (z < -83) return 'Đảo Dã Ngoại'
   if (z < -53 && Math.abs(x + 35) < 5) return 'Cầu Sao Bắc'
-  if (Math.abs(z + 13) < 8.51) return 'Sông Ngân'
-  if (z < -51 || z > 38 || Math.abs(x) > 63) return 'Bờ biển Sao Mai'
+  if (Math.abs(z - river.z) < river.half + 1.18) return 'Sông Ngân'
+  if (z > 27) return 'Phố Hội'
+  if (x > 57 && z > 0) return 'Phố Cánh Buồm'
+  if (z < -51 || Math.abs(x) > 67) return 'Bờ biển Sao Mai'
   if (z < -20) return x < -14 ? 'Phố Cánh Buồm' : 'Bến Bắc'
   if (z > 11 && x > 12) return 'Công viên San Hô'
   if (z > 11) return 'Phố Hội'

@@ -311,17 +311,18 @@ function festival() {
     'Khám phá Vịnh Bông',
     '<p>Chọn một điểm để tự chạy đến và tương tác.</p><div class="choices fest">' +
       places
-        .map(
-          (p, i) =>
-            '<button class="pick" data-go="' +
-            i +
-            '">' +
-            icon(p.icon) +
-            '<b>' +
-            p.name +
-            '</b><span>' +
-            p.label +
-            '</span></button>'
+        .map((p, i) =>
+          p.local
+            ? ''
+            : '<button class="pick" data-go="' +
+              i +
+              '">' +
+              icon(p.icon) +
+              '<b>' +
+              p.name +
+              '</b><span>' +
+              p.label +
+              '</span></button>'
         )
         .join('') +
       '<button class="pick" id="returnCenter">' +
@@ -350,13 +351,14 @@ function festivities() {
   const line = plaza.fishing,
     cast = $('castLine')
   const canCast = !!plaza.bank && !p && !dest && !plaza.door && plaza.hero.on && plaza.near < 0
-  cast.hidden = !canCast || ['caught', 'miss'].includes(line?.hook)
+  cast.hidden = !!plaza.stowing || !canCast || ['caught', 'miss'].includes(line?.hook)
   if (!cast.hidden) {
     title(cast, line ? 'Giật!' : 'Câu cá')
     cast.classList.toggle('bite', line?.hook === 'bite')
   }
   document.body.classList.toggle('passage', !!plaza.door)
-  $('strike').hidden = canCast || !!p || !!dest || plaza.destination >= 0 || plaza.exitTime > 0
+  $('strike').hidden =
+    !!plaza.stowing || canCast || !!p || !!dest || plaza.destination >= 0 || plaza.exitTime > 0
   const button = $('action')
   const friend = plaza.neighbour()
   button.hidden = !p && ((!near && !friend) || !!dest || !!plaza.welcome)
@@ -1052,6 +1054,7 @@ $('hud').addEventListener('pointermove', (e) => {
   if (!swipe.moved) return
   if (swipe.bench) plaza.seatView = Math.max(-0.97, Math.min(0.97, swipe.angle - (dx * 2.08) / innerWidth))
   else {
+    if (plaza.fishing || plaza.stowing) (plaza.fishing || plaza.stowing).manual = true
     plaza.orbit = swipe.angle - (dx * 4.36) / innerWidth
     plaza.pitchGoal = Math.min(0.47, Math.max(-0.155, swipe.pitch + (dy * 1.04) / innerHeight))
     plaza.moved = true
@@ -1105,6 +1108,7 @@ initControls(
     if (panel) return false
     if (inPlaza) {
       if (key === 'KeyR') {
+        if (plaza.fishing || plaza.stowing) (plaza.fishing || plaza.stowing).manual = true
         plaza.orbit = plaza.pitchGoal = plaza.seatView = 0
         return true
       }

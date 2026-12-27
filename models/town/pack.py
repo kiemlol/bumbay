@@ -34,6 +34,10 @@ def finish(obj, far):
     fixture[np.isin(pigment, (0xFFF090, 0xFFED88, 0xFFE998, 0xFFF197))] = 1
     fixture[np.isin(pigment, (0x58B6CE, 0x3A7893, 0x345879, 0x70C2D3))] = 2
     fixture[pigment == 0xFFF8C1] = 3
+    # The small spruce already has separate snow crests. Preserve the
+    # green undersides, ornaments, snowman's hat and gift wrapping.
+    if obj.name in ("Noel", "Noel_LOD"):
+        fixture[fixture == 0] = 4
     # Box projection in local space, matching texel density on adjacent facets.
     axis = np.abs(norm).argmax(1)
     coords = pts[loops]

@@ -111,13 +111,30 @@ def lantern(x, y, z):
         ell(gold, (0, 1.32, 0), (0.091, 0.14, 0.091), 8, 4)
 
 
-def span(name, length, width, rise):
+def span(name, length, half, crown, arch):
+    width, rise = half * 2, arch
     asset(name)
-    # Tied arches outside the railings leave the walking plane flush at both ends.
+    # Each transverse ring is lifted after assembly, including the handrails.
     h = length / 2
     w = width / 2
-    box(navy, (0, -0.38, 0), (width + 0.64, 0.57, length), 0.06)
-    box(brass, (0, -0.14, 0), (width + 0.8, 0.092, length))
+
+    def strip(color, x, y, w, height):
+        pts = []
+        n = round(length * 2)
+        for i in range(n + 1):
+            pts.extend(
+                (x + u * w / 2, y + v * height / 2, i * length / n - h)
+                for u, v in [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+            )
+        fs = [
+            (k + j, k + (j + 1) % 4, k + (j + 1) % 4 + 4, k + j + 4)
+            for k in range(0, 4 * n, 4)
+            for j in range(4)
+        ]
+        mesh(color, pts, fs + [(3, 2, 1, 0), tuple(range(n * 4, n * 4 + 4))])
+
+    strip(navy, 0, -0.38, width + 0.64, 0.57)
+    strip(brass, 0, -0.14, width + 0.8, 0.092)
     count = round(length * 1.82)
     for j in range(count):
         z = -h + length * (j + 0.5) / count
@@ -134,14 +151,14 @@ def span(name, length, width, rise):
     for side in [-1, 1]:
         x = side * w
         for k in [0.6, 0.77]:
-            box(gold, (side * (w - k), 0.012, 0), (0.069, 0.015, length))
+            strip(gold, side * (w - k), 0.012, 0.069, 0.015)
         for dz in [-h + 0.61, h - 0.61]:
             box(navy, (x, 0.86, dz), (0.89, 2.63, 0.91), 0.09)
             for y, size in [(0.14, 1.19), (0.49, 0.98), (1.83, 0.99), (2.23, 1.1)]:
                 box(gold if y > 0.3 else sea, (x, y, dz), (size, 0.14, size), 0.05)
             lantern(x, 2.28, dz)
         for height, color, r in [(0.31, sea, 0.09), (1.31, navy, 0.123), (1.446, gold, 0.043)]:
-            post(color, (x, height, -h + 0.4), (x, height, h - 0.4), r, n=8)
+            tube(color, [(x, height, (h - 0.4) * i / 32) for i in range(-32, 33)], r, 8)
         n = round(length / 1.48)
         for j in range(n):
             a = -h + j * length / n
@@ -191,6 +208,13 @@ def span(name, length, width, rise):
         post(c, (0, 0.012, 0), (0, 0.031 - r * 0.008, 0), r, n=36)
     with transform((0, 0.038, 0), (-pi / 2, 0, 0), (1, 1, 0.017)):
         star(0, 0, 0, 1.28, brass, 8)
+
+    # The centre has a flat landing for the compass. This same grade drives
+    # the collision mesh, foot targets and camera in town.js.
+    for points, *_ in models[name]:
+        for v in points:
+            u = max(0, min(1, (abs(v.z) - 1.75) / (h - 1.75)))
+            v.y += crown * (0.5 + 0.5 * cos(pi * u))
 
 
 # Facades are measured from the actual door threshold. The entrance tunnel
@@ -343,7 +367,13 @@ def hall(i):
             box(navy, (s * 3.8, 9.12, -0.23), (3.1, 1.49, 0.49), 0.14)
             for j in range(4):
                 for k in range(2):
-                    ell(light, (s * 3.8 + (j - 1.5) * 0.688, 8.8 + 0.64 * k, 0.031), (0.25, 0.25, 0.12), 8, 5)
+                    ell(
+                        light,
+                        (s * 3.8 + (j - 1.5) * 0.688, 8.8 + 0.64 * k, 0.031),
+                        (0.25, 0.25, 0.12),
+                        8,
+                        5,
+                    )
         ell(milk, (0, 8.22, -0.9), (1.91,) * 3, 16, 10)
         for j in range(6):
             a = j * 2.4
@@ -359,7 +389,9 @@ def hall(i):
         for j in range(-2, 3):
             h = 4.89 - 0.84 * abs(j)
             with transform((j * 0.937, 6.61, -1.05), (0, 0, -0.32 * j)):
-                lathe(["9852df", "35e7f2", "ff649c"][abs(j)], zero, [(0.39, 0), (0.83, h - 0.99), (0, h)], 6)
+                lathe(
+                    ["9852df", "35e7f2", "ff649c"][abs(j)], zero, [(0.39, 0), (0.83, h - 0.99), (0, h)], 6
+                )
         with transform((0, 7.87, 0.64), (0, 0, pi)):
             lathe("70ffe3", zero, [(0, -0.84), (1.43, -0.37), (1.39, 0.11), (0, 1.28)], 7)
     if i == 3:
@@ -392,7 +424,9 @@ def hall(i):
             for k in [0.03, 0.84, 1.64]:
                 post(accent, (x, y - k, -4), (x, y - k + 0.34, -4), 0.624)
         for j in range(-10, 11):
-            box(accent if j % 2 else navy, (j * 0.516, 6.73, 0.31), (0.45, 0.75, 0.25), 0.015, (0, 0, -0.42))
+            box(
+                accent if j % 2 else navy, (j * 0.516, 6.73, 0.31), (0.45, 0.75, 0.25), 0.015, (0, 0, -0.42)
+            )
         ell(navy, (0, 8.07, -0.13), (1.69,) * 3, 16, 9)
         post(gold, (0, 9.14, -0.14), (0.64, 10.15, -0.14), 0.418)
         tube(
@@ -459,7 +493,13 @@ def hall(i):
                 a = tau * k / 24
                 ell(milk, (r * sin(a), y + 1.31, r * cos(a) - 3), (0.5, 0.41 + 0.23 * (k % 2), 0.475), 7, 5)
                 if not k % 2:
-                    ell(red, (r * 0.93 * sin(a), y + 1.8, r * 0.93 * cos(a) - 3), (0.282, 0.371, 0.282), 8, 5)
+                    ell(
+                        red,
+                        (r * 0.93 * sin(a), y + 1.8, r * 0.93 * cos(a) - 3),
+                        (0.282, 0.371, 0.282),
+                        8,
+                        5,
+                    )
         ell(red, (0, 10.2, -3), (0.88,) * 3)
         tube(jade, [(0, 10.2, -3), (0.36, 11.33, -3), (0.88, 11.68, -3)], 0.105)
         for s in [-1, 1]:
@@ -468,8 +508,10 @@ def hall(i):
 
 def build():
     fir()
-    span("Aurora", 17, 9.4, 5.38)
-    span("Canal", 17, 6.68, 3.17)
-    span("Crossing", 36, 6.68, 7.72)
+    import json
+
+    with open("src/spans.json") as fp:
+        for key, spec in json.load(fp).items():
+            span(key, **spec)
     for i in range(9):
         hall(i)

@@ -79,7 +79,7 @@ export function contactSkin(m) {
         if (!n.isMesh) return
         const bone = n.parent
         const name = bone.name
-        const depth = (name.startsWith('Tummy') ? 0.023 : 0.017) - clearance(n)
+        const depth = (name.startsWith('Tummy') ? 0.023 : 0.017) + (f.ground || 0) - clearance(n)
         if (depth <= 0) return
         // Contact at an extremity folds the stuffing back towards the
         // attachment. The residual is shared by the entire supported body.

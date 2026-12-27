@@ -242,7 +242,7 @@ if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1 :]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     export = args == ["export"]
-    for mod in ["shops", "landmarks", "flora", "pier", "festival"] if export else args:
+    for mod in ["shops", "landmarks", "flora", "pier", "festival", "quayside"] if export else args:
         importlib.import_module(mod).build()
     if export:
         import pack

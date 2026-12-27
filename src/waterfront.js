@@ -1,5 +1,8 @@
-import { coast, decks, pond, fountain, river, onLand } from './town.js'
+import { coast, decks, pond, fountain, river, onLand, seaLevel, obstacles } from './town.js'
 
+import { ramp, gait } from './balance.js'
+
+const turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k
 // Choose open water from the actual shoreline, including a cast from a deck.
 // Pools have a different surface height and a short cast to clear the masonry.
 export function fishingSpot(x, z) {
@@ -14,9 +17,9 @@ export function fishingSpot(x, z) {
       return {
         angle: Math.atan2(dx, dz),
         depth: y,
-        span: distance - 2.16,
+        span: distance - (p === pond ? 1.26 : 1.16),
         water: p === pond ? 'Hồ cá koi' : 'Đài Cá Voi',
-        side: 0.32,
+        side: 0,
       }
   }
   const above = decks.find((d) => z <= d.start && z >= d.end && Math.abs(x - d.x) <= d.half)
@@ -44,30 +47,76 @@ export function fishingSpot(x, z) {
         angle,
         span,
         raised: !!above,
-        depth: -0.406,
+        depth: seaLevel + 0.045,
         side: 0,
-        water: Math.abs(tz - river.z) < 7.3 ? 'Sông Ngân' : 'Vịnh Bông',
+        water: Math.abs(tz - river.z) < river.half ? 'Sông Ngân' : 'Vịnh Bông',
       }
     }
+}
+// Pick a clear shoulder once, before casting. Do not hide scenery or
+// re-aim during play. A drag always gives the view back to the player.
+function castView(f, spot) {
+  const back = spot.angle + Math.PI
+  const sweep = spot.raised ? 0.38 : 0.23
+  const near = obstacles.filter(
+    (o) => o.height > 1.7 && Math.abs(o.x - f.x) < o.w + 15 && Math.abs(o.z - f.z) < o.d + 15
+  )
+  for (const offset of [sweep, 0.12, 0.04, 0.43, -sweep, -0.1, 0.54, -0.54, 0]) {
+    const yaw = back + offset
+    const x = Math.sin(yaw),
+      z = Math.cos(yaw)
+    let clear = true
+    for (const o of near) {
+      const dx = o.x - f.x,
+        dz = o.z - f.z
+      const reach = dx * x + dz * z
+      const wide = Math.abs(z) * o.halfWidth + Math.abs(x) * o.halfDepth
+      const front = reach - Math.abs(x) * o.halfWidth - Math.abs(z) * o.halfDepth
+      if (
+        reach > 0 &&
+        front < 14 &&
+        o.height > 1 + Math.max(0, front) * 0.77 &&
+        Math.abs(dx * z - dz * x) < wide + 0.93
+      ) {
+        clear = false
+        break
+      }
+    }
+    if (clear) return yaw
+  }
+  return back + sweep
 }
 export function cast(plaza) {
   const line = plaza.fishing
   if (!line) {
-    if (!plaza.bank || !plaza.hero.on || plaza.hero.punch > 0 || plaza.door) return
+    if (
+      plaza.stowing ||
+      plaza.active >= 0 ||
+      !plaza.bank ||
+      !plaza.hero.on ||
+      plaza.hero.punch > 0 ||
+      plaza.door
+    )
+      return
     const spot = plaza.bank
     plaza.stop()
     const f = plaza.hero
-    plaza.orbit = spot.angle + Math.PI + (spot.raised ? 0.84 : 0.51)
-    plaza.pitchGoal = spot.raised ? 0.47 : 0.21
-    f.a = spot.angle
-    f.run = 0
-    f.steps = null
     plaza.fishing = {
       ...spot,
+      session: {},
+      x: f.x,
+      z: f.z,
+      entry: f.a,
+      age: 0,
+      weight: 0,
+      frame: 0,
+      view: plaza.orbit,
+      pitch: plaza.pitchGoal,
+      viewGoal: castView(f, spot),
       hook: 'wait',
       hookTime: 0,
       rare: Math.random() < 0.23,
-      wait: 1.9 + Math.random() * 2.85,
+      wait: 2.35 + Math.random() * 2.85,
     }
     plaza.sound = 'go'
   } else if (line.hook === 'bite' || line.hook === 'wait') {
@@ -78,8 +127,45 @@ export function cast(plaza) {
     plaza.sound = won ? 'goal' : 'miss'
   }
 }
+// Remain in the same animated/physical rig. The camera and the hand blend
+// have separate envelopes so a player can walk while winding in the line.
+export function stow(plaza) {
+  const line = plaza.fishing
+  if (!line) return
+  plaza.stowing = {
+    ...line,
+    elapsed: 0,
+    fromWeight: line.weight,
+    fromFrame: line.frame,
+    returnView: plaza.orbit,
+    returnPitch: plaza.pitchGoal,
+  }
+  plaza.fishing = null
+}
+export function tickStow(plaza, dt) {
+  const l = plaza.stowing
+  if (!l) return
+  const a = (l.elapsed += dt)
+  l.frame = l.fromFrame * (1 - ramp(a, 0, 0.59))
+  l.weight = l.fromWeight * (1 - ramp(a, 0.13, 0.58))
+  if (!l.manual) {
+    plaza.orbit = turn(l.returnView, l.view, ramp(a, 0, 0.54))
+    plaza.pitchGoal = l.returnPitch + (l.pitch - l.returnPitch) * ramp(a, 0, 0.54)
+  }
+  if (a >= 0.6) plaza.stowing = null
+}
 export function tickLine(plaza, dt) {
   const line = plaza.fishing
+  const a = (line.age += dt)
+  const hero = plaza.hero
+  hero.a = turn(line.entry, line.angle, ramp(a, 0, 0.47))
+  gait(hero, 0, 0, dt, 1.118)
+  line.weight = ramp(a, 0.035, 0.45)
+  line.frame = ramp(a, 0, 0.65)
+  if (!line.manual) {
+    plaza.orbit = turn(line.view, line.viewGoal, line.frame)
+    plaza.pitchGoal = line.pitch + ((line.raised ? 0.47 : 0.346) - line.pitch) * line.frame
+  }
   line.hookTime += dt
   if (line.hook === 'wait' && line.hookTime >= line.wait) {
     line.hook = 'bite'
@@ -89,5 +175,5 @@ export function tickLine(plaza, dt) {
     line.hook = 'miss'
     line.hookTime = 0
     plaza.sound = 'miss'
-  } else if ((line.hook === 'caught' || line.hook === 'miss') && line.hookTime > 1.6) plaza.stop()
+  } else if ((line.hook === 'caught' || line.hook === 'miss') && line.hookTime > 1.01) plaza.stop()
 }

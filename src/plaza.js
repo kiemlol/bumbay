@@ -1,8 +1,8 @@
-import { cast, tickLine, fishingSpot } from './waterfront.js'
+import { cast, tickLine, fishingSpot, stow, tickStow } from './waterfront.js'
 import { beginPassage, passage, waitAtDoor } from './door.js'
 import { aimPalm, gait, withinSwing } from './balance.js'
 import { contact, preload, extension, topple, stepTumble } from './impact.js'
-import { pads, places, bounds, blocked } from './town.js'
+import { pads, places, bounds, blocked, deckHeight } from './town.js'
 import { route } from './walk.js'
 export { pads, places, bounds, obstacles } from './town.js'
 export const limit = (v, a, b) => Math.min(b, Math.max(a, v))
@@ -20,6 +20,7 @@ const blank = () => ({
   x: 0,
   z: 5,
   y: 0,
+  ground: 0,
   a: 0,
   i: 0,
   vx: 0,
@@ -50,7 +51,7 @@ export class Plaza {
     this.prevCamX = this.camX = this.hero.x
     this.prevCamZ = this.camZ = this.hero.z
     this.viewAngle = this.orbit = this.pitch = this.pitchGoal = 0
-    this.bank = this.fishing = this.door = null
+    this.bank = this.fishing = this.stowing = this.door = null
     this.near = -1
     this.route = []
     this.progress = 0
@@ -94,7 +95,7 @@ export class Plaza {
   explore(i) {
     if (this.door) return
     const p = places[i]
-    this.walkTo(p.x, p.z + p.offset)
+    this.walkTo(p.at.x, p.at.z)
     this.tour = this.route.length ? i : -1
   }
   neighbour() {
@@ -122,7 +123,7 @@ export class Plaza {
   }
   stop() {
     if (this.door) return
-    this.fishing = null
+    stow(this)
     if (places[this.active]?.id === 'bench') {
       this.exitSeat = this.active
       this.exitTime = 0.42 * Math.min(1, this.elapsed / 0.46)
@@ -336,8 +337,9 @@ export class Plaza {
       this.spar({}, dt)
       return passage(this, dt)
     }
+    tickStow(this, dt)
     const damping = 1 - Math.exp(-dt * 18)
-    if (this.near >= 0 && this.progress > 0.09) {
+    if (this.near >= 0 && this.progress > 0.09 && !input.x && !input.z) {
       this.orbit = pads[this.near].yaw
       this.pitchGoal = 0
     }
@@ -363,7 +365,7 @@ export class Plaza {
     if ((dx || dz || input.jump) && (this.route.length || this.active >= 0 || this.destination >= 0))
       this.stop()
     this.exitTime = Math.max(0, this.exitTime - dt)
-    this.spar(input, dt)
+    this.spar(this.stowing ? {} : input, dt)
     if (
       this.welcome &&
       (this.time >= this.welcome.until || dx || dz || input.jump || h.punch || this.route.length)
@@ -374,7 +376,7 @@ export class Plaza {
       this.camX += (h.x - this.camX) * (1 - Math.exp(-dt * 9))
       this.camZ += (h.z - this.camZ) * (1 - Math.exp(-dt * 9))
       const p = places[this.active]
-      h.a = p.id === 'bench' || p.id === 'ride' ? 0 : Math.PI
+      h.a = p.id === 'bench' ? p.yaw : p.id === 'ride' ? 0 : Math.atan2(-p.offsetX, -p.offset)
       h.run = 0
       if (this.elapsed > 5.7 && !['ride', 'bench', 'wheel', 'look', 'sail'].includes(p.id)) this.stop()
       return -1
@@ -446,7 +448,7 @@ export class Plaza {
     } else if (!blocked(x, h.z)) h.x = x
     else if (!blocked(h.x, z)) h.z = z
     this.bank = !this.route.length && this.active < 0 && h.on ? fishingSpot(h.x, h.z) : null
-    this.spot = places.findIndex((p) => length(h, { x: p.x, z: p.z + p.offset }) < 2.38)
+    this.spot = places.findIndex((p) => length(h, p.at) < 2.38)
     gait(h, h.x - ox, h.z - oz, dt, 1.118)
     // Transfer only the blocked component, once per impact. Continuous
     // stick pressure must not feed the tangential speed back into the wall.
@@ -465,13 +467,15 @@ export class Plaza {
     const edgeZ = h.z + 0.112 * h.wallZ
     h.wallX = wallX || (h.wallX && (blocked(edgeX, h.z) || edgeX !== clampX(edgeX)) ? h.wallX : 0)
     h.wallZ = wallZ || (h.wallZ && (blocked(h.x, edgeZ) || edgeZ !== clampZ(edgeZ)) ? h.wallZ : 0)
+    h.ground = deckHeight(h.x, h.z)
+    if (h.on) h.y = h.ground
     if (preload(h, input.jump && h.on, dt)) {
       h.vy = 8.4
       h.on = false
     }
     h.vy -= dt * 23
-    h.y = Math.max(0, h.y + h.vy * dt)
-    if (!h.y) {
+    h.y = Math.max(h.ground, h.y + h.vy * dt)
+    if (h.y === h.ground) {
       if (h.vy < -1.6) contact(h, 'floor', 0, -h.vy, 0.1, 0, 20)
       h.vy = 0
       h.on = true

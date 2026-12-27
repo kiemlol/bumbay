@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
-import { sites, wheel, places, stage, fountain as basin } from './town.js'
+import { sites, wheel, places, stage, fountain as basin, seaLevel } from './town.js'
 import { surfaceAtlas, terrain, bay, pool } from './landscape.js'
 import { group, box, batch, tube, oval, ring, cyl, white } from './art.js'
 import { sit } from './motion.js'
@@ -8,7 +8,7 @@ import { sit } from './motion.js'
 // Corner splits preserve hard edges, texture seams and baked Blender AO.
 // Decode once, then share these buffers across all copies in town.
 export async function loadTown() {
-  const response = await fetch('./bay.bin?v=10-winter')
+  const response = await fetch('./bay.bin?v=10-quay')
   if (!response.ok) throw new Error('Vịnh Bông ' + response.status)
   return decodeTown(new Uint8Array(await response.arrayBuffer()))
 }
@@ -69,7 +69,7 @@ function finish(atlas, breeze, clock, u) {
       float bulb=float(fixture==1.);
       float pane=float(fixture==2.);
       float signLight=float(fixture==3.);
-      coating=vec3(smoothstep(.19,.84,normal.y)*smoothstep(.16,.75,position.y),bulb+signLight*.76,pane);
+      coating=vec3(float(fixture!=4.)*smoothstep(.19,.84,normal.y)*smoothstep(.16,.75,position.y),bulb+signLight*.76,pane);
     `
       )
     if (breeze) {
@@ -124,20 +124,25 @@ function finish(atlas, breeze, clock, u) {
 }
 const foliage = /^(Shade|Cypress|Solstice)$/
 const minor = /^(Pebbles|Shell)$/
-const reflective = /^(Aurora|Canal|Crossing|Wharf|Light|Clock|Hotel|Reef|Shade|Solstice|Lamp)$/
+const reflective = /^(Quay|Noel|Aurora|Canal|Crossing|Wharf|Light|Clock|Hotel|Reef|Shade|Solstice|Lamp)$/
 export function instances(scene, library, paint, leaves) {
   const byName = {}
   const o = new T.Object3D()
   for (const site of [
     ...sites,
     ...sites
-      .filter((p) => p.model === 'Solstice')
-      .map((p) => ({ ...p, model: 'Cypress', warm: true, scale: p.scale * 1.37 })),
+      .filter((p) => p.model === 'Solstice' || p.model === 'Noel')
+      .map((p) => ({
+        ...p,
+        model: 'Cypress',
+        warm: true,
+        scale: p.scale * (p.model === 'Noel' ? 0.81 : 1.37),
+      })),
   ]) {
     const { model, x, y, z, yaw, scale } = site
     o.position.set(x, y, z)
     o.rotation.y = yaw
-    o.scale.setScalar(scale)
+    o.scale.set(scale * (site.width || 1), scale, scale)
     o.updateMatrix()
     const bounds = library[model].boundingBox.clone().applyMatrix4(o.matrix)
     ;(byName[model] ??= []).push({ x, z, hall: site.hall, warm: site.warm, bounds, matrix: o.matrix.clone() })
@@ -177,7 +182,12 @@ export function instances(scene, library, paint, leaves) {
       const { local, street, map, tiny } = set
       local.count = street.count = map.count = 0
       for (const entry of set.items) {
-        if ((entry.warm && winter) || (set.name === 'Solstice' && !winter) || (overview && tiny)) continue
+        if (
+          (entry.warm && winter) ||
+          ((set.name === 'Solstice' || set.name === 'Noel') && !winter) ||
+          (overview && tiny)
+        )
+          continue
         if (!frustum.intersectsBox(entry.bounds)) continue
         if (entry.hall !== undefined) seen.add(entry.hall)
         const shadow = !tiny && Math.abs(entry.x - hero.x) < 21 && Math.abs(entry.z - hero.z) < 21
@@ -258,7 +268,7 @@ export function flight(t) {
 }
 export function gondola(t) {
   const a = 0.32 * t
-  return [wheel.x + wheel.r * Math.sin(a), wheel.hub - wheel.drop - wheel.r * Math.cos(a), wheel.z]
+  return [wheel.x, wheel.hub - wheel.drop - wheel.r * Math.cos(a), wheel.z - wheel.r * Math.sin(a)]
 }
 function moving(scene, library, paint) {
   const model = (key, parent = scene) => {
@@ -269,6 +279,7 @@ function moving(scene, library, paint) {
     return m
   }
   const orbit = model('Orbit')
+  orbit.rotation.y = wheel.yaw
   orbit.position.set(wheel.x, wheel.hub, wheel.z)
   const cabins = Array.from({ length: 12 }, (_, i) => model('Cabin' + (i % 4)))
   const boats = [
@@ -282,7 +293,7 @@ function moving(scene, library, paint) {
     [49, -65, 1.58],
   ].map(([x, z, yaw], i) => {
     const m = model(i === 0 || i % 3 === 0 ? 'Yacht' : 'Skiff')
-    m.position.set(x, -0.44, z)
+    m.position.set(x, seaLevel - 0.01, z)
     m.rotation.y = yaw
     return m
   })
@@ -304,16 +315,17 @@ function moving(scene, library, paint) {
         m.castShadow = close
         const k = orbit.rotation.z + (i * Math.PI) / 6
         m.position.set(
-          wheel.x + wheel.r * Math.sin(k),
+          wheel.x,
           wheel.hub - wheel.drop - wheel.r * Math.cos(k),
-          wheel.z
+          wheel.z - wheel.r * Math.sin(k)
         )
+        m.rotation.y = wheel.yaw
         m.rotation.z = 0.054 * Math.sin(1.7 * t + i)
       })
       boats.forEach((m, i) => {
         m.visible = overview || sailing || m.position.distanceToSquared(camera.position) < 78 * 78
         m.castShadow = false
-        m.position.y = -0.44 + 0.118 * Math.sin(1.79 * t + i * 4.74)
+        m.position.y = seaLevel - 0.01 + 0.118 * Math.sin(1.79 * t + i * 4.74)
         m.rotation.x = 0.045 * Math.sin(1.61 * t + i)
         m.rotation.z = 0.084 * Math.sin(1.34 * t + i * 2)
       })
@@ -375,7 +387,8 @@ function refreshments(scene) {
     last = snacks[id]
     if (!last) return
     last.visible = true
-    m.root.rotation.y = 0.17 * Math.sin(a)
+    const yaw = id === 'picnic' ? 0 : -Math.PI / 2
+    m.root.rotation.y = yaw + 0.17 * Math.sin(a)
     const k = (1 - Math.cos(Math.min(a * 2.71, Math.PI * 4))) * 0.5
     for (const s of [-1, 1]) {
       m.parts['Arm' + s].rotation.x = -0.71 - k * 0.75
@@ -384,7 +397,9 @@ function refreshments(scene) {
     m.parts.Face.rotation.x = 0.26 - k * 0.37
     last.position.copy(m.root.position)
     last.position.y += 1.38 + 0.73 * k
-    last.position.z += 1.11
+    last.position.x += Math.sin(yaw) * 1.11
+    last.position.z += Math.cos(yaw) * 1.11
+    last.rotation.y = yaw
     last.scale.setScalar(1 - (0.61 * Math.floor(a * 0.43)) / 2)
     last.rotation.x = -0.29 * k
   }

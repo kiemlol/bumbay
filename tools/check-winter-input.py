@@ -22,7 +22,7 @@ window.advance=(seconds,render=false)=>{
     day:plaza.dayMode,winter:plaza.winter
   }
 }
-window.bankTest=()=>{plaza.walkTo(-18,-4.6)}
+window.bankTest=()=>{plaza.walkTo(-18,-.39)}
 """
 
 
@@ -75,7 +75,7 @@ with sync_playwright() as pw:
     print("Drag, no unintended walking, camera reset, day and season controls OK", flush=True)
     tap("#map")
     tap('[data-pick="0"]')
-    state = step(3.9)
+    state = step(3.33)
     assert 0 < state["progress"] < 1, state
     state = step(1.63, True)
     assert state["door"] is False, state

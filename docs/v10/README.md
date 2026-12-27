@@ -14,7 +14,17 @@ Cây và nhà vẫn ở nguyên chỗ kể cả khi đứng khuất. Hai ảnh b
 | --- | --- |
 | ![Cây ở trước máy](behindTree.jpg) | ![Xoay quanh nhân vật](clearTree.jpg) |
 
-Ba cầu nối hai bờ sông. Qua cầu giữa để tới nhà Sinh tồn, rẽ trái ghé [Cà phê Mây](food.jpg), tiếp tục qua phố bánh để đi [cầu Sao Bắc](bridge.jpg) đến [Đảo Dã Ngoại](island.jpg). Ở phía đông có [sân khấu Vỏ Sò](show.jpg), [vòng quay](wheel.jpg) và [bến thuyền](sail.jpg). Đu quay hoa có sân riêng tại [công viên San Hô](park.jpg), gần [hồ cá koi](pond.jpg). Mở **Khám phá** để đi đến 19 điểm, gồm cả [ghế ven sông](bench-wide.jpg) và [đài phun](spray.jpg).
+Chín nhà trò chơi nằm dọc mép nam, hai bên [Đu quay hoa](park.jpg). Năm cửa tiệm, gồm cả [Cà phê Mây](food.jpg), quay mặt vào quảng trường từ phía đông. [Vòng quay Vịnh Bông](wheel.jpg) ở mép tây. Qua sông để đến [sân khấu Vỏ Sò](show.jpg) bên bờ biển phía bắc. Phần đất nhô ra phía đông bắc đã trở thành mặt nước.
+
+## Hai bờ Sông Ngân
+
+[Sông Ngân](arch.jpg) rộng 22 m. Mặt kè cao hơn mực nước 1,56 m. Đi [cầu bên trái](cross-tall.jpg) để tới lối qua [cầu Sao Bắc](bridge.jpg) lên [Đảo Dã Ngoại](island.jpg) và Hải đăng Sao Mai. [Cầu bên phải](arch.jpg) thẳng hướng [bến thuyền](sail.jpg). Cả hai cầu qua sông có mặt đường cong, cao nhất ở giữa cầu, cách mặt quảng trường 2,05 m.
+
+Dọc lan can có tám ghế ở bờ nam và sáu ghế ở bờ bắc. Đi vào lối giữa ghế và lan can rồi chọn **Ngồi nghỉ** để nhìn ra sông. Trong 19 điểm của **Khám phá** có hai ghế đại diện. Mười hai ghế còn lại dùng được khi đi bộ tới gần.
+
+[Ghế bờ bắc](bench-north-tall.jpg) · [Ghế bờ nam](bench-wide.jpg)
+
+![Hàng ghế trước quảng trường](bench-wide.jpg)
 
 ## Chín nhà trò chơi
 
@@ -29,12 +39,16 @@ Ba cầu nối hai bờ sông. Qua cầu giữa để tới nhà Sinh tồn, r�
 | 5 | [Chuyền bom](forge.jpg) | Quả bom và ngòi lửa |
 | 6 | [Lây nhiễm](lab.jpg) | Phòng thí nghiệm |
 | 7 | [Đua xe](car.jpg) | Lốp xe và cờ ca rô |
-| 8 | [Câu cá](port-tall.jpg) | Cá lớn trên mái, cửa quay ra bến |
+| 8 | [Câu cá](port-tall.jpg) | Cá lớn trên mái, gần cầu bên trái |
 | 9 | [Giữ tiệc](cake.jpg) | Bánh kem nhiều tầng |
 
 ## Câu tự do và đổi mùa
 
 Đứng gần mép nước ở [bờ sông](cast-tall.jpg), bờ biển, [trên cầu](cast-bridge-tall.jpg), bến, hồ hoặc đài phun. Chạm **Câu cá** rồi chờ tín hiệu cá cắn. Bấm **Giật!** khi nút đổi sang vàng. Bàn phím dùng **C**. Giật sớm hay để quá lâu sẽ tuột cá. Bấm **Cất cần**, đi bộ hoặc nhảy để dừng. Số cá bắt được tính trong phiên chơi sảnh, độc lập với trận Câu cá.
+
+Nhân vật xoay về phía nước, nhấc cần rồi vung tay. Có thể di chuyển ngay khi đang thu dây. Góc máy trở về hướng cũ khi cất cần, trừ khi người chơi đã kéo để xoay góc nhìn trong lúc câu.
+
+Nền lát gạch xám vuông, vẫn thấy các đường chỉ dưới tuyết. Dọc bờ kè, hai bên đu quay và sân khấu có 13 [cây thông nhỏ](festive-tall.jpg) với đèn, châu đỏ và vàng, ngôi sao, người tuyết và hộp quà.
 
 **Cài đặt** lưu hai lựa chọn trên trình duyệt. Ánh sáng tự động khởi đầu lúc 15 giờ và chạy đủ một ngày sau tám phút thời gian chơi. Có thể chọn ngày, [chiều](sunset.jpg) hoặc đêm cố định. [Thông Giáng sinh](festive-tall.jpg) có đèn sáng dần khi nắng tắt. **Trời ấm** bỏ tuyết và thay thông trang trí bằng cây thường, giữ đường đi và kiến trúc. [Xem cùng quảng trường khi trời ấm](summer.jpg).
 
@@ -61,17 +75,18 @@ PORT=3746 python tools/venues.py
 
 ## Chỉnh model và cảnh
 
-- `models/Vinh-Bong.blend` có 57 mẫu chỉnh được, lớp màu Pigment và UV Surface. Mở bằng Blender 4.3.2. `models/town/festival.py` dựng thông tám tầng, cầu vòm có đèn treo và chín nhà. `shops.py`, `landmarks.py`, `flora.py`, `pier.py` dùng chung công cụ trong `kit.py`.
+- `models/Vinh-Bong.blend` có 59 mẫu chỉnh được, lớp màu Pigment và UV Surface. Mở bằng Blender 4.3.2. `models/town/festival.py` dựng thông tám tầng, cầu vòm có đèn treo và chín nhà. `models/town/quayside.py` dựng lan can bờ sông và thông nhỏ. `shops.py`, `landmarks.py`, `flora.py`, `pier.py` dùng chung công cụ trong `kit.py`.
 - Chạy `npm run models:town` khi cần dựng lại từ script. Lệnh ghi lại cả tệp Blender và `public/bay.bin`. Sao lưu chỉnh sửa thủ công trước khi chạy. Chữ tiếng Việt cần phông Noto Sans Bold tại `/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf`.
-- `pack.py` giữ 17 mẫu cũ trong thư viện Blender. Gói web chứa 40 mẫu đang dùng và phiên bản nhẹ cho chế độ toàn cảnh. Thuộc tính `fixture` đánh dấu bóng đèn, cửa kính và bảng hiệu trước khi tính bóng tiếp xúc.
-- `src/town.js` quản lý vị trí theo mét, bờ sông, cầu, đường bờ và vật cản. `chart.js`, `walk.js`, `physics.js` dùng chung dữ liệu này. `door.js` dùng hướng mặt tiền để xử lý cả cửa quay về phía biển. `plaza.js` điều khiển di chuyển và tương tác.
+- `pack.py` giữ 17 mẫu cũ trong thư viện Blender. Gói web chứa 42 mẫu đang dùng và phiên bản nhẹ cho chế độ toàn cảnh. Thuộc tính `fixture` đánh dấu bóng đèn, cửa kính và bảng hiệu trước khi tính bóng tiếp xúc.
+- `src/town.js` quản lý vị trí theo mét, bờ sông, cầu, đường bờ và vật cản. `chart.js`, `walk.js`, `physics.js` dùng chung dữ liệu này. `door.js` xử lý lối vào theo hướng mặt tiền. `src/spans.json` cung cấp kích thước cho Blender, hàm cao độ mặt cầu và lưới va chạm Rapier. `plaza.js` điều khiển di chuyển và tương tác.
 - `season.js` điều khiển thời gian, màu trời, sương, hạt tuyết, ánh đèn và hai cánh cửa. `landscape.js` tạo lớp phủ mặt đất và phản chiếu. `scenery.js` giữ model chi tiết khi đi bộ, kể cả ở tiền cảnh. Sương bắt đầu sau nhân vật 9 m theo chiều sâu khung nhìn và đặc dần trên 35 m tiếp theo. Vật thể tĩnh chỉ được bỏ qua khi toàn bộ hộp bao đã ngoài khung hoặc sau mặt phẳng sương đặc.
-- `waterfront.js` thử hướng và tầm quăng theo đường bờ, mép cầu và cao độ từng mặt nước. `angling.js` tính vị trí cần theo lòng bàn tay và hướng người câu.
+- `waterfront.js` thử hướng và tầm quăng theo đường bờ, mép cầu và cao độ từng mặt nước. `angling.js` neo cán cần vào bàn tay và hướng đầu cần theo phao. Nhân vật tiếp tục dùng cùng bộ xương vật lý khi vào và ra khỏi tư thế câu. Tay chuyển dần sang tư thế cầm cần trong 0,45 giây và thu cần trong 0,6 giây.
 
 ## Kết quả kiểm thử
 
-- 78 bài kiểm thử tự động đã qua. Có kiểm tra đường đi giữa 19 điểm, chín nhà, ra vào cửa hai chiều, xoay camera, va chạm và hiển thị khi nhân vật bị che.
-- Lưới cách 0,5 m có 9.828 điểm đi được trên cầu, bến hoặc dọc bờ trong vùng câu. Đã kiểm tra có đích thả phao hợp lệ ở các điểm này, đồng thời thử riêng hồ và đài phun.
+- 83 bài kiểm thử tự động đã qua. Có kiểm tra đường đi giữa 19 điểm, chín nhà, ra vào cửa hai chiều, xoay camera, va chạm và hiển thị khi nhân vật bị che.
+- Lưới cách 0,5 m có 9.266 điểm đi được trên cầu, bến hoặc dọc bờ trong vùng câu. Đã kiểm tra có đích thả phao hợp lệ ở các điểm này, đồng thời thử riêng hồ và đài phun.
+- Đã thử lối đi trước 14 ghế, hướng ngồi ở cả hai bờ, đứng lên và chạy qua ba mặt cầu cong bằng Rapier. Đã kiểm tra vị trí tay cầm, độ lệch ngang giữa phao và hướng cần trên cả bốn thú. Có thử ngắt động tác khi vừa quăng, lúc chờ và khi cá cắn.
 - Chromium với SwiftShader đã chạy chuỗi thao tác kéo, đặt lại hướng, đổi ánh sáng và mùa, câu cá và đi qua đủ chín cửa rồi trở về. Bài thử điều khiển chạy theo đồng hồ mô phỏng và bỏ qua khung vẽ giữa các mốc kiểm tra.
 - `tools/venues.py` đã kiểm tra cả chín trò trên Chromium ở 780 × 1688 và 1688 × 780. Cả 18 lượt dựng hình đều không có lỗi WebGL hoặc mất ngữ cảnh. Bản HTML đóng gói cũng đã mở được khi trình duyệt ngoại tuyến.
 - Chưa đo tốc độ khung hình, nhiệt độ hoặc mức dùng bộ nhớ trên iPhone thật. Khi camera nhìn xuyên qua vị trí một công trình, vật đó có thể che kín nhân vật cho tới khi người chơi xoay góc nhìn.

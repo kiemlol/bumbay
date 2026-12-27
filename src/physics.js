@@ -269,7 +269,9 @@ export class PhysicsWorld {
       const f = p.f
       p.plaza = !!game.hero
       if (game.id === 'gems' && f.held) p.gemIndex = game.gems.indexOf(f.held)
-      const active = !f.out && !(game.hero === f && (game.active >= 0 || game.exitTime > 0 || game.door))
+      const aboard = game.bike && (f === game.hero || f.i === game.bike.passenger)
+      const active =
+        !aboard && !f.out && !(game.hero === f && (game.active >= 0 || game.exitTime > 0 || game.door))
       if (active !== p.active) {
         p.active = active
         for (const b of p.list) b.rb.setEnabled(active)

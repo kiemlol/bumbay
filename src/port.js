@@ -1,3 +1,5 @@
+import { roadPitch } from './scooter.js'
+import { scooter, releaseRider } from './riders.js'
 import { buildTown, flight, gondola } from './scenery.js'
 import { footfalls } from './footfalls.js'
 import * as T from 'three'
@@ -11,7 +13,7 @@ import { buildBoardwalk } from './boardwalk.js'
 import { rod } from './angling.js'
 const { sin, cos } = Math
 
-export function createPort(renderer, crew, library) {
+export function createPort(renderer, crew, library, model) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(48, 1, 0.18, 450)
   scene.background = new T.Color('#58d9f3')
@@ -29,6 +31,7 @@ export function createPort(renderer, crew, library) {
   const air = weather(scene, renderer, light, soft, back)
   const town = buildTown(scene, renderer, library, air.u)
   const doors = hallDoors(scene)
+  const vehicle = scooter(scene, model)
   const rodGroup = group(scene)
   const fish = rod(rodGroup, 0)
   const updateBoardwalk = buildBoardwalk(scene)
@@ -183,6 +186,25 @@ export function createPort(renderer, crew, library) {
       )
       camera.lookAt(hero.x, 2.34, hero.z)
     }
+    if (plaza.bike) {
+      const cruise = plaza.bike.view === 0
+      const b = plaza.bike
+      const span = cruise
+        ? 14.2 + mobile * 2
+        : Math.max(10.67 + 1.05 * limit((560 - innerHeight) / 180, 0, 1), 7.91 / aspect)
+      const y = hero.ground + (cruise ? 3.3 : 2.56)
+      const goal = roadPitch(hero, yaw, span, y, plaza.pitch)
+      b.clearPitch ??= goal
+      b.clearPitch += (goal - b.clearPitch) * (1 - Math.exp(-delta * (goal > b.clearPitch ? 12 : 5)))
+      const pitch = b.clearPitch
+      camera.fov = cruise ? 54 : 49
+      camera.position.set(
+        cx + sin(yaw) * cos(pitch) * span,
+        y + sin(pitch) * span,
+        cz + cos(yaw) * cos(pitch) * span
+      )
+      camera.lookAt(cx, y, cz)
+    }
     camera.updateMatrixWorld()
     const subject = vec.set(cx, 1.5, cz).applyMatrix4(camera.matrixWorldInverse)
     if (overview) setHorizon(scene.fog, -subject.z, 125, 136)
@@ -206,6 +228,7 @@ export function createPort(renderer, crew, library) {
         i === plaza.spot ||
         top.behind ||
         !!plaza.door ||
+        !!plaza.bike ||
         !!plaza.fishing ||
         (p.x - cx) * sin(yaw) + (p.z - cz) * cos(yaw) > 0.2 ||
         (Math.abs(top.x - innerWidth * 0.5) < 114 &&
@@ -230,6 +253,7 @@ export function createPort(renderer, crew, library) {
         !overview &&
         !activity &&
         !plaza.door &&
+        !plaza.bike &&
         !plaza.fishing &&
         dist < 32 &&
         !center.behind &&
@@ -243,8 +267,17 @@ export function createPort(renderer, crew, library) {
         label.style.transform = 'translate(-50%,-100%) translate(' + top.x + 'px,' + top.y + 'px)'
     })
     rodGroup.visible = !!line
+    vehicle.place(plaza, air.u.night.value)
     order.forEach((animal, i) => {
       const actor = crewModels[animal]
+      if (plaza.bike) {
+        if (i === 0 || i === plaza.bike.passenger) {
+          actor.pose(i === 0 ? hero : plaza.friends[i - 1], t, delta, true)
+          vehicle.rider(actor, plaza.bike, i !== 0, t)
+        } else actor.hide()
+        return
+      }
+      releaseRider(actor)
       let f = hero
       if (i > 0) {
         f = plaza.friends[i - 1]
@@ -284,7 +317,7 @@ export function createPort(renderer, crew, library) {
       }
       actor.skin()
     })
-    footprints(crewModels, t, !activity)
+    footprints(crewModels, t, !activity && !plaza.bike)
     renderer.render(scene, camera)
   }
   return { render, point, plan: town.plan }

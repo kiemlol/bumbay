@@ -1,6 +1,6 @@
 # Thị trấn Vịnh Bông · Giáng sinh bên Sông Ngân
 
-[Chơi thử riêng tư](https://bump-bay-winter.j2mc-3675.chatgpt.site) · [Bản đồ](map-tall.jpg) · [Dọc](square-tall.jpg) · [Ngang](wide.jpg) · [Ban đêm](night.jpg)
+[Chơi thử riêng tư](https://bump-bay-v10-vinh-bong.j2mc-3675.chatgpt.site) · [Bản đồ](map-tall.jpg) · [Dọc](square-tall.jpg) · [Ngang](wide.jpg) · [Ban đêm](night.jpg)
 
 ![Toàn cảnh thị trấn trong game](overview.jpg)
 
@@ -15,6 +15,25 @@ Cây và nhà vẫn ở nguyên chỗ kể cả khi đứng khuất. Hai ảnh b
 | ![Cây ở trước máy](behindTree.jpg) | ![Xoay quanh nhân vật](clearTree.jpg) |
 
 Chín nhà trò chơi nằm dọc mép nam, hai bên [Đu quay hoa](park.jpg). Năm cửa tiệm, gồm cả [Cà phê Mây](food.jpg), quay mặt vào quảng trường từ phía đông. [Vòng quay Vịnh Bông](wheel.jpg) ở mép tây. Qua sông để đến [sân khấu Vỏ Sò](show.jpg) bên bờ biển phía bắc. Phần đất nhô ra phía đông bắc đã trở thành mặt nước.
+
+## Xe SH hai chỗ
+
+Đứng ở khoảng đường trống, chọn **Xe SH** hoặc nhấn **V**. Hai mũi tên xoay mẫu xe qua tám góc. Chọn **Đi một mình** hoặc một trong ba bạn thú. Nếu đang chơi hai người trên cùng máy, bạn thú của người chơi thứ hai có dấu **P2**. Người lái điều khiển xe, bạn ngồi sau đi cùng và xuống tại điểm đến. Ghế sau dùng nhân vật trong phiên chơi hiện tại, chưa có kết nối giữa hai thiết bị.
+
+![Bơ lái, Mây ngồi sau nghiêng về trái](sh.jpg)
+
+| Thao tác | Trên màn hình | Bàn phím |
+| --- | --- | --- |
+| Tăng ga | Giữ **Ga** hoặc đẩy cần lên | W hoặc phím cách |
+| Rẽ | Kéo cần sang hai bên | A và D |
+| Phanh | Giữ **Phanh** | J |
+| Lùi | Kéo cần xuống | S |
+| Xem từ bốn góc | **Góc nhìn** | V |
+| Xuống xe | **Xuống xe** | E |
+
+Khi khởi hành, góc máy chuyển từ phía trước sang phía sau xe. Có thể kéo trên vùng trống để xoay quanh hai bạn, hoặc nhấn **R** để bám đuôi xe. Đèn pha tự sáng lúc trời tối. Khi gặp vật cản, nhả ga, lùi lại rồi rẽ. Xuống xe trước khi vào nhà trò chơi, câu cá hoặc mở bản đồ.
+
+[Chọn bạn](sh-menu.jpg) · [Màn hình dọc](sh-tall.jpg) · [Màn hình ngang](sh-wide.jpg) · [Trên đường](sh-road.jpg)
 
 ## Hai bờ Sông Ngân
 
@@ -82,9 +101,23 @@ PORT=3746 python tools/venues.py
 - `season.js` điều khiển thời gian, màu trời, sương, hạt tuyết, ánh đèn và hai cánh cửa. `landscape.js` tạo lớp phủ mặt đất và phản chiếu. `scenery.js` giữ model chi tiết khi đi bộ, kể cả ở tiền cảnh. Sương bắt đầu sau nhân vật 9 m theo chiều sâu khung nhìn và đặc dần trên 35 m tiếp theo. Vật thể tĩnh chỉ được bỏ qua khi toàn bộ hộp bao đã ngoài khung hoặc sau mặt phẳng sương đặc.
 - `waterfront.js` thử hướng và tầm quăng theo đường bờ, mép cầu và cao độ từng mặt nước. `angling.js` neo cán cần vào bàn tay và hướng đầu cần theo phao. Nhân vật tiếp tục dùng cùng bộ xương vật lý khi vào và ra khỏi tư thế câu. Tay chuyển dần sang tư thế cầm cần trong 0,45 giây và thu cần trong 0,6 giây.
 
+### Model SH
+
+Mở [SH.blend](../../models/SH.blend) trong Blender 4.3 để chỉnh từng nhóm chi tiết. Mẫu SH 150i màu trắng ngọc trai dựa trên ảnh góc ba phần tư bên phải. Các mặt khuất, cụm đồng hồ và biển số trang trí 59-BB 010.10 được dựng bổ sung. Cụm `Steering` quay quanh cổ lái, hai bánh `FrontWheel` và `RearWheel` có tâm quay độc lập. Trong game, xe được phóng theo tỉ lệ của thú.
+
+[models/sh.py](../../models/sh.py) dựng lại mẫu từ thông số. Hai lệnh dưới đây lần lượt xuất bản web vào `public/sh.bin` và bản có UV, tệp GLB cùng ba ảnh vào thư mục tạm. Thay đường dẫn nếu cần. Lệnh xuất web không đọc các chỉnh sửa thủ công trong tệp Blender.
+
+```sh
+npm run models:sh
+blender -b -t 4 --python-exit-code 1 -P models/sh.py -- studio /tmp/SH
+```
+
+`src/scooter.js` dò vật cản quanh thân xe, hai bánh, gương và vai người ngồi sau. Độ dốc lấy từ cao độ tại từng trục bánh. `src/riders.js` giải vị trí hai tay theo góc cổ lái và hai bên eo người lái. Hông bám yên sau, thân nghiêng trái, bàn chân tựa vào gác chân. Khi xuống xe, nhân vật trở lại hoạt ảnh và hệ vật lý đi bộ.
+
 ## Kết quả kiểm thử
 
-- 83 bài kiểm thử tự động đã qua. Có kiểm tra đường đi giữa 19 điểm, chín nhà, ra vào cửa hai chiều, xoay camera, va chạm và hiển thị khi nhân vật bị che.
+- 88 bài kiểm thử tự động đã qua. Có kiểm tra đường đi giữa 19 điểm, chín nhà, ra vào cửa hai chiều, xoay camera, va chạm và hiển thị khi nhân vật bị che.
+- Đã kiểm tra 12 cặp lái và ngồi sau với hai kiểu chân, ba góc đánh lái, vị trí bàn tay, độ nghiêng, ba cầu, lùi khỏi vật cản và trở lại trạng thái đi bộ. Chromium đã thử chọn bạn, đi một mình, tăng ga, phanh, lùi, rẽ và xuống xe.
 - Lưới cách 0,5 m có 9.266 điểm đi được trên cầu, bến hoặc dọc bờ trong vùng câu. Đã kiểm tra có đích thả phao hợp lệ ở các điểm này, đồng thời thử riêng hồ và đài phun.
 - Đã thử lối đi trước 14 ghế, hướng ngồi ở cả hai bờ, đứng lên và chạy qua ba mặt cầu cong bằng Rapier. Đã kiểm tra vị trí tay cầm, độ lệch ngang giữa phao và hướng cần trên cả bốn thú. Có thử ngắt động tác khi vừa quăng, lúc chờ và khi cá cắn.
 - Chromium với SwiftShader đã chạy chuỗi thao tác kéo, đặt lại hướng, đổi ánh sáng và mùa, câu cá và đi qua đủ chín cửa rồi trở về. Bài thử điều khiển chạy theo đồng hồ mô phỏng và bỏ qua khung vẽ giữa các mốc kiểm tra.

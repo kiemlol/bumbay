@@ -787,3 +787,185 @@ button.portal.aim {
 .plaza #moment {
   white-space: nowrap;
 }
+
+/* Scooter showroom and driving controls */
+.plaza #scooter svg {
+  fill: #87dfed;
+}
+.plaza #foot .sub {
+  width: min(5.25rem, 15.3vw);
+  font-size: min(0.97rem, 2.79vw);
+  white-space: nowrap;
+}
+@media (min-aspect-ratio: 1/1) and (max-width: 775px) {
+  .plaza #foot .sub {
+    width: 8.2vw;
+    font-size: 1.57vw;
+  }
+}
+.panel.garage {
+  width: min(37rem, 98vw);
+  padding: 1.15rem 1.32rem 0.86rem;
+}
+.garage h1,
+.garage h3 {
+  margin: 0.4rem auto 0.68rem;
+}
+.garage .choices {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.56rem;
+  margin: 0.48rem auto;
+}
+.garage .beast {
+  font-size: 1.03rem;
+  padding: 0.22rem 0.11rem 0.67rem;
+  gap: 0.27rem;
+  min-width: 0;
+}
+.garage .beast img {
+  max-height: 6.08rem;
+}
+.garage .solo {
+  background: #ceefff;
+}
+.garage .solo svg {
+  width: 3.4rem;
+  height: 3.4rem;
+  margin: 0.8rem auto;
+  fill: white;
+}
+.turntable {
+  height: 15.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0.86rem;
+  border-radius: 1.3rem;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 30% 7% at 50% 88%, #315f8170, transparent),
+    linear-gradient(#84dcff, #dbf8ff 73%, #b9eaf4 73%, #e1faff);
+}
+.turntable img {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 132%;
+  pointer-events: none;
+}
+.turntable .circle {
+  z-index: 1;
+  width: 2.87rem;
+  height: 2.87rem;
+}
+#tripGuide {
+  font-weight: 800;
+  font-size: 1rem;
+  line-height: 1.35;
+  margin: 0.8rem auto 0.45rem;
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  .panel.garage {
+    width: min(57rem, 96vw);
+    padding: 0.62rem 0.93rem;
+    display: grid;
+    gap: 0.32rem 1rem;
+    grid-template-columns: 43% auto;
+    align-items: center;
+  }
+  .garage h1 {
+    grid-column: 1/3;
+    font-size: 1.85rem;
+  }
+  .garage .turntable {
+    grid-row: 2/5;
+    height: min(16rem, 67vh);
+  }
+  .garage .beast img {
+    max-height: 4.56rem;
+  }
+  .garage .beast {
+    font-size: 0.91rem;
+  }
+  .garage h3,
+  #tripGuide {
+    margin: 0.33rem auto;
+  }
+  .garage .solo svg {
+    margin: 0.35rem auto;
+  }
+}
+.plaza.driving #foot {
+  display: none;
+}
+.plaza #trip {
+  position: absolute;
+  bottom: 1.85rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.57rem;
+  border-radius: 1.6rem;
+  padding: 0.36rem 0.46rem 0.55rem;
+  background: #fffdf4;
+  border: 0.21rem solid var(--ink);
+  box-shadow:
+    inset 0 -0.25rem #c9e7ed,
+    0 0.23rem var(--ink);
+}
+#trip button {
+  font-size: 1.05rem;
+  white-space: nowrap;
+  padding: 0 0.81rem 0.18rem;
+  height: 3.18rem;
+  gap: 0.4rem;
+  border-radius: 1.1rem;
+}
+#trip svg {
+  width: 1.42rem;
+  fill: #7ceafb;
+}
+#trip #speed {
+  font: 1000 1.03rem 'Nunito';
+  white-space: nowrap;
+  min-width: 5.44rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.plaza.driving #up svg {
+  fill: #fff;
+}
+@media (orientation: portrait) {
+  .plaza #trip {
+    bottom: 2.6rem;
+    max-width: 98vw;
+    gap: 1vw;
+  }
+  #trip button {
+    font-size: min(1.06rem, 3.7vw);
+    padding-inline: 2.2vw;
+  }
+  #trip #speed {
+    min-width: 19vw;
+    font-size: min(1rem, 3.4vw);
+  }
+}
+@media (orientation: landscape) and (max-width: 760px) {
+  .plaza #trip {
+    bottom: 1rem;
+    gap: 0.22rem;
+  }
+  #trip button {
+    font-size: 0.96rem;
+    padding: 0 0.6rem 0.14rem;
+  }
+  #trip #speed {
+    min-width: 4.3rem;
+    font-size: 0.86rem;
+  }
+  #trip svg {
+    display: none;
+  }
+}

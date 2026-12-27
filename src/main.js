@@ -1,3 +1,4 @@
+import { mount, setBikeView } from './scooter.js'
 import '@fontsource/nunito/1000.css'
 import '@fontsource/nunito/800.css'
 import '@fontsource/lilita-one/latin-400.css'
@@ -43,6 +44,9 @@ import {
   Bomb,
   Biohazard,
   CarFront,
+  Motorbike,
+  Camera,
+  CircleStop,
   Fish,
   Shield,
   RotateCcw,
@@ -67,7 +71,7 @@ import { createView } from './view.js'
 import { nick, style } from './actors.js'
 import { modes, arenas, finishLine, dt, Match, tau } from './rules.js'
 import { initControls, clearInput, readInputs } from './input.js'
-import { soundOn, sound, unlock } from './effects.js'
+import { soundOn, sound, unlock, motor } from './effects.js'
 const physics = new PhysicsWorld()
 const icons = {
   Map,
@@ -103,6 +107,9 @@ const icons = {
   Bomb,
   Biohazard,
   CarFront,
+  Motorbike,
+  Camera,
+  CircleStop,
   Fish,
   Shield,
   RotateCcw,
@@ -344,7 +351,96 @@ function travel(i) {
 }
 let lastSerial = 0,
   lastBeat = -1
+function garage() {
+  if (plaza.door || plaza.bike) return
+  portraits ??= view.portraits()
+  let angle = 0
+  modal(
+    'garage',
+    'SH 150i',
+    `
+    <div class="turntable">
+      <button class="circle" id="bikeLeft" aria-label="Xoay xe sang trái">${icon('chevron-left')}</button>
+      <img id="bikePreview" alt="SH trắng ngọc trai" src="${view.bikePreview(0)}">
+      <button class="circle" id="bikeRight" aria-label="Xoay xe sang phải">${icon('chevron-right')}</button>
+    </div>
+    <h3>${nick[order[0]]} lái xe · Ai ngồi sau?</h3>
+    <div class="choices">
+    ${order
+      .map((id, i) =>
+        i === 0
+          ? '<button class="pick beast solo" data-seat="0">' + icon('motorbike') + 'Đi một mình</button>'
+          : '<button class="pick beast pet' +
+            id +
+            '" data-seat="' +
+            i +
+            '"><img alt="" src="' +
+            portraits[id] +
+            '">' +
+            nick[id] +
+            (i === 1 && players === 2 ? ' · P2' : '') +
+            '</button>'
+      )
+      .join('')}
+    </div><p id="tripGuide">${touch ? 'Giữ Ga để chạy, kéo cần sang hai bên để rẽ hoặc kéo xuống để lùi.' : 'W để tăng ga, A/D để rẽ, S để lùi, J để phanh. Nhấn R để nhìn theo xe, E để xuống xe.'}</p>`
+  )
+  const turn = (d) => {
+    angle = (angle + d + 8) % 8
+    $('bikePreview').src = view.bikePreview(angle)
+  }
+  $('bikeLeft').onclick = () => turn(-1)
+  $('bikeRight').onclick = () => turn(1)
+  document.querySelectorAll('[data-seat]').forEach(
+    (el) =>
+      (el.onclick = () => {
+        if (!mount(plaza, +el.dataset.seat)) {
+          title($('tripGuide'), 'Hãy đứng trên đường trống và kết thúc hoạt động hiện tại trước khi gọi xe.')
+          return
+        }
+        close()
+        plazaDirty = true
+        drivingUI(true)
+      })
+  )
+}
+function drivingUI(on) {
+  document.body.classList.toggle('driving', on)
+  $('trip').hidden = !on
+  $('up').innerHTML = icon(on ? 'zap' : 'arrow-big-up') + '<span>' + (on ? 'Ga' : 'Nhảy') + '</span>'
+  $('up').setAttribute('aria-label', on ? 'Ga' : 'Nhảy')
+  $('strike').innerHTML = icon(on ? 'circle-stop' : 'zap') + '<span>' + (on ? 'Phanh' : 'Đấm') + '</span>'
+  $('strike').title = on ? 'Phanh · J' : 'Đấm · F hoặc J · Nhấn liên tiếp để đổi tay'
+  refresh()
+}
+function nextView() {
+  const b = plaza.bike
+  if (!b) return
+  b.departing = false
+  setBikeView(plaza, (b.view + 1) % 4)
+}
+function getOff() {
+  if (!plaza.bike) return
+  plaza.stop()
+  clearInput()
+  drivingUI(false)
+}
+$('scooter').onclick = garage
+$('bikeView').onclick = nextView
+$('getOff').onclick = getOff
 function festivities() {
+  if (plaza.bike) {
+    const b = plaza.bike
+    $('guideHint').hidden = $('action').hidden = $('moment').hidden = $('castLine').hidden = true
+    $('strike').hidden = false
+    title(
+      $('speed'),
+      b.obstructed
+        ? 'Vướng lối'
+        : (b.speed < 0 ? 'Lùi · ' : '') + Math.round(Math.abs(b.speed) * 3.6) + ' km/h'
+    )
+    return
+  }
+  if (!$('trip').hidden) drivingUI(false)
   const p = places[plaza.active],
     near = places[plaza.spot],
     dest = places[plaza.tour]
@@ -848,6 +944,9 @@ function portUI(visible) {
   inPlaza = visible
   document.body.classList.toggle('plaza', visible)
   $('arena').hidden = visible || playing
+  $('scooter').hidden = !visible
+  $('trip').hidden = true
+  document.body.classList.remove('driving')
   $('portalLabels').hidden = $('map').hidden = $('wardrobe').hidden = $('festival').hidden = !visible
   document.body.classList.remove('passage')
   $('castLine').hidden = $('moment').hidden = $('action').hidden = true
@@ -1055,6 +1154,10 @@ $('hud').addEventListener('pointermove', (e) => {
   if (swipe.bench) plaza.seatView = Math.max(-0.97, Math.min(0.97, swipe.angle - (dx * 2.08) / innerWidth))
   else {
     if (plaza.fishing || plaza.stowing) (plaza.fishing || plaza.stowing).manual = true
+    if (plaza.bike) {
+      plaza.bike.view = -1
+      plaza.bike.departing = false
+    }
     plaza.orbit = swipe.angle - (dx * 4.36) / innerWidth
     plaza.pitchGoal = Math.min(0.47, Math.max(-0.155, swipe.pitch + (dy * 1.04) / innerHeight))
     plaza.moved = true
@@ -1067,6 +1170,7 @@ $('hud').addEventListener('click', (e) => {
     plaza.door ||
     panel ||
     swipe?.moved ||
+    plaza.bike ||
     plaza.fishing ||
     e.target.closest('button,#stick,.logo,#guideHint')
   )
@@ -1107,6 +1211,23 @@ initControls(
     }
     if (panel) return false
     if (inPlaza) {
+      if (key === 'KeyV') {
+        if (plaza.bike) nextView()
+        else garage()
+        return true
+      }
+      if (plaza.bike) {
+        if (key === 'KeyR') {
+          plaza.bike.departing = false
+          setBikeView(plaza, 0)
+          return true
+        }
+        if (key === 'KeyE') {
+          getOff()
+          return true
+        }
+        return key === 'KeyM' || key === 'KeyC'
+      }
       if (key === 'KeyR') {
         if (plaza.fishing || plaza.stowing) (plaza.fishing || plaza.stowing).manual = true
         plaza.orbit = plaza.pitchGoal = plaza.seatView = 0
@@ -1143,22 +1264,25 @@ initControls(
   () => inPlaza || (playing && game.id !== 'fish' && game.id !== 'kart')
 )
 window.addEventListener('blur', () => {
+  motor(null)
   clearInput()
   if (playing && !panel) pause()
 })
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) motor(null)
   if (document.hidden && playing && !panel) pause()
 })
 function frame(time) {
   const delta = Math.min(0.166, (time - prev) * 0.001)
   prev = time
   if (!panel) t += delta
+  motor(inPlaza && !panel && document.hasFocus() ? plaza.bike : null)
   if (inPlaza) {
     if (!panel) {
       acc += delta
       while (acc >= dt) {
         const keys = readInputs(1)[0]
-        if (keys.jump && plaza.hero.on && !plaza.hero.preload) sound('jump')
+        if (!plaza.bike && keys.jump && plaza.hero.on && !plaza.hero.preload) sound('jump')
         const next = plaza.step(keys, dt)
         physics.step(plaza, order, dt, !style.legs)
         if (plaza.sound) {

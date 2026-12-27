@@ -137,3 +137,42 @@ export function sound(type) {
     src.start()
   }
 }
+
+// Loop a short train of filtered exhaust pulses. Ramp pitch continuously
+// with road speed and retire the source on dismount, mute or loss of focus.
+let engine
+export function motor(bike) {
+  if (!ctx) return
+  const t = ctx.currentTime
+  if (!bike || !enabled) {
+    if (engine) {
+      engine.gain.gain.setTargetAtTime(0, t, 0.028)
+      engine.source.stop(t + 0.16)
+      engine = null
+    }
+    return
+  }
+  if (!engine) {
+    const source = ctx.createBufferSource(),
+      gain = ctx.createGain()
+    const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+    const data = buffer.getChannelData(0)
+    let breath = 0
+    for (let i = 0; i < data.length; i++) {
+      const phase = ((i / ctx.sampleRate) * 22) % 1
+      breath = 0.79 * breath + 0.21 * (Math.random() * 2 - 1)
+      data[i] = Math.exp(-phase * 5) * (0.64 * Math.sin(phase * 22) + 0.5 * breath)
+    }
+    source.buffer = buffer
+    source.loop = true
+    const filter = ctx.createBiquadFilter()
+    filter.frequency.value = 675
+    gain.gain.value = 0
+    source.connect(filter).connect(gain).connect(ctx.destination)
+    source.start()
+    engine = { gain, source }
+  }
+  const revs = Math.min(1, Math.abs(bike.speed) / 18)
+  engine.source.playbackRate.setTargetAtTime(0.84 + 1.93 * revs, t, 0.12)
+  engine.gain.gain.setTargetAtTime(0.066 + 0.145 * revs, t, 0.064)
+}

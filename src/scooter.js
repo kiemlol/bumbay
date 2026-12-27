@@ -1,0 +1,284 @@
+import { blocked, deckHeight, clearance, obstacles } from './town.js'
+
+// The asset is in metres. Distances and speeds in the simulation are in
+// plaza units, including the spacing between contacts on arched bridges.
+export const bikeScale = 3.18
+export const axle = 0.674 * bikeScale
+const radius = 0.3 * bikeScale
+const { cos, sin, abs, PI } = Math
+const angle = (a) => Math.atan2(sin(a), cos(a))
+const approach = (a, b, step) => a + Math.sign(b - a) * Math.min(abs(a - b), step)
+
+// Probe both wheels, the tail, the shield, the mirrors and the passenger's
+// left shoulder. blocked() already sweeps a pedestrian-sized footprint.
+export function bikeFits(x, z, a, tandem) {
+  const s = sin(a),
+    c = cos(a)
+  for (const d of [-2.75, -2.07, -1.4, -0.7, 0, 0.68, 1.35, 2, 2.69]) {
+    if (blocked(x + d * s, z + d * c, abs(d) > 2.6 ? 0 : clearance)) return false
+  }
+  if (blocked(x + s + c * 0.76, z + c - s * 0.76) || blocked(x + s - c * 0.76, z + c + s * 0.76)) return false
+  return !tandem || !blocked(x - 1.54 * s + 1.74 * c, z - 1.54 * c - 1.74 * s, 0.32)
+}
+
+// Stay on the same side of fences and shorelines when making space.
+// Search headings before moving the origin, then try a short clear path.
+function parkingSpace(h, heading, tandem) {
+  function tryAt(x, z) {
+    let fallback
+    for (const offset of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6]) {
+      const a = heading + (offset * PI) / 6
+      if (!bikeFits(x, z, a, tandem)) continue
+      fallback ??= { x, z, a }
+      // Prefer a stretch of open road when starting next to a railing.
+      let d = 0.5
+      for (; d <= 10; d += 0.5) if (!bikeFits(x + d * sin(a), z + d * cos(a), a, tandem)) break
+      if (d > 10) return { x, z, a }
+    }
+    return fallback
+  }
+  const here = tryAt(h.x, h.z)
+  if (here) return here
+  for (let step = 1; step <= 9; step++) {
+    for (let i = 0; i < 12; i++) {
+      const x = 0.43 * sin((i * PI) / 6),
+        z = 0.43 * cos((i * PI) / 6)
+      let j = 1
+      for (; j <= step; j++) if (blocked(h.x + j * x, h.z + j * z)) break
+      if (j <= step) continue
+      const spot = tryAt(h.x + step * x, h.z + step * z)
+      if (spot) return spot
+    }
+  }
+}
+
+// Zero means one rider. A second seat refers to a specific roster slot,
+// never a second copy of the driver.
+export function mount(g, passenger = 0) {
+  const h = g.hero
+  if (
+    !Number.isInteger(passenger) ||
+    passenger < 0 ||
+    passenger > g.friends.length ||
+    !h.on ||
+    h.tumble ||
+    g.bike ||
+    g.fishing ||
+    g.stowing ||
+    g.overview ||
+    g.active >= 0 ||
+    g.door ||
+    g.exitTime > 0
+  )
+    return false
+  const spot = parkingSpace(h, g.viewAngle + PI, passenger > 0)
+  if (!spot) return false
+  g.stop()
+  g.contact = g.bank = null
+  g.spot = -1
+  g.queued = 0
+  g.moved = true
+  Object.assign(h, spot, {
+    steps: null,
+    palm: null,
+    preload: 0,
+    walk: 0,
+    run: 0,
+    vy: 0,
+    punch: 0,
+    wallX: 0,
+    wallZ: 0,
+  })
+  h.ground = h.y = deckHeight(h.x, h.z)
+  g.camX = g.prevCamX = h.x
+  g.camZ = g.prevCamZ = h.z
+  g.bike = {
+    passenger,
+    speed: 0,
+    roll: 0,
+    steer: 0,
+    lean: 0,
+    compression: 0,
+    brake: false,
+    obstructed: false,
+    view: 1,
+    departing: true,
+    oldOrbit: g.orbit,
+    oldPitch: g.pitchGoal,
+  }
+  if (passenger) {
+    const f = g.friends[passenger - 1]
+    Object.assign(f, {
+      steps: null,
+      walk: 0,
+      run: 0,
+      vx: 0,
+      vz: 0,
+      vy: 0,
+      hit: 0,
+      stun: 0,
+      down: 0,
+      offsetX: 0,
+      offsetZ: 0,
+      glance: 0,
+      spin: 0,
+      tumble: null,
+      on: true,
+      pause: 0,
+      returning: false,
+      passSide: 0,
+    })
+    f.contacts.length = 0
+    carry(g)
+  }
+  setBikeView(g, 1)
+  g.viewAngle = angle(g.orbit)
+  g.pitch = g.pitchGoal
+  return true
+}
+
+function carry(g) {
+  const f = g.friends[g.bike.passenger - 1]
+  if (!f) return
+  const { x, z, a } = g.hero
+  f.x = x - 1.67 * sin(a) + 0.29 * cos(a)
+  f.z = z - 1.67 * cos(a) - 0.29 * sin(a)
+  f.a = a
+  f.ground = f.y = deckHeight(f.x, f.z)
+}
+
+// Drop the actual companion off nearby. Resume the ordinary short stroll
+// here rather than pulling them back through the river to the old square.
+function alight(g, f) {
+  const h = g.hero
+  let best,
+    score = -1
+  for (const offset of [PI / 2, -PI / 2, PI, 0, PI * 0.75, -PI * 0.75, PI * 0.25, -PI * 0.25]) {
+    const a = h.a + offset
+    const x = h.x + 2.65 * sin(a),
+      z = h.z + 2.65 * cos(a)
+    if (blocked(x, z) || blocked((x + h.x) / 2, (z + h.z) / 2)) continue
+    const separation = Math.min(
+      2.25,
+      ...g.friends.filter((o) => o !== f).map((o) => Math.hypot(o.x - x, o.z - z))
+    )
+    if (separation > score) {
+      best = { x, z, a: a + PI }
+      score = separation
+    }
+  }
+  // Wheel positions are always guaranteed clear, even in a narrow alley.
+  best ??= { x: h.x - axle * sin(h.a), z: h.z - axle * cos(h.a), a: h.a }
+  Object.assign(f, best)
+  f.stroll = best
+  f.ground = f.y = deckHeight(f.x, f.z)
+}
+
+export function dismount(g) {
+  if (g.bike.passenger) alight(g, g.friends[g.bike.passenger - 1])
+  g.orbit = g.bike.oldOrbit
+  g.pitchGoal = g.bike.oldPitch
+  g.bike = null
+  const h = g.hero
+  h.vx = h.vz = 0
+  h.ground = h.y = deckHeight(h.x, h.z)
+}
+
+export function setBikeView(g, index) {
+  const b = g.bike
+  b.view = index
+  g.orbit = g.hero.a + [PI, 0.72, -1.04, PI * 0.5][index]
+  g.pitchGoal = index === 0 ? 0.272 : 0.105
+}
+export function wheelPlane(x, z, a) {
+  const dx = sin(a) * axle,
+    dz = cos(a) * axle
+  const front = deckHeight(x + dx, z + dz),
+    rear = deckHeight(x - dx, z - dz)
+  const tilt = Math.atan2(rear - front, 2 * axle)
+  return { tilt, height: (front + rear) * 0.5 + radius * (1 - cos(tilt)) }
+}
+
+export function drive(g, input, dt) {
+  const b = g.bike,
+    h = g.hero
+  g.time += dt
+  const lever = input.z || 0
+  const throttle = input.jump ? 1 : Math.max(-lever, 0)
+  const reverse = lever > 0 && !throttle
+  const brake = !!input.hit || (reverse && b.speed > 0) || (throttle > 0 && b.speed < 0)
+  const target = brake ? 0 : reverse ? -5.4 * lever : throttle * (input.sprint || input.dash ? 21 : 16)
+  const before = b.speed
+  const velocity = approach(before, target, dt * (brake ? 32 : target ? 11.5 : 8.7))
+  const bar = -(input.x || 0)
+  const damp = 1 - Math.exp(-dt * 11)
+  b.steer += (bar * 0.36 - b.steer) * damp
+  const turn = b.steer * (velocity < -0.01 ? -1 : 1) * (4.2 + Math.min(1, abs(velocity) / 10))
+  const heading = angle(h.a + turn * dt)
+  const step = velocity * dt
+  const tandem = !!b.passenger
+  // Resolve rotation and translation independently so the rider can
+  // steer away while braking and reverse out of a dead end.
+  if (bikeFits(h.x, h.z, heading, tandem)) h.a = heading
+  const dx = sin(h.a) * step,
+    dz = cos(h.a) * step
+  b.obstructed = !!step && !bikeFits(h.x + dx, h.z + dz, h.a, tandem)
+  b.speed = b.obstructed ? 0 : velocity
+  b.brake = !!brake || b.obstructed
+  const dip = b.brake ? 0.07 * Math.min(1, abs(before) * 0.26) : -0.025 * Math.sign(velocity - before)
+  b.compression += (dip - b.compression) * damp
+  b.lean += (-0.48 * b.steer * Math.min(1, abs(b.speed) / 13) - b.lean) * damp
+  if (!b.obstructed) {
+    h.x += dx
+    h.z += dz
+    b.roll = (b.roll + step / radius) % (2 * PI)
+    h.y = h.ground = deckHeight(h.x, h.z)
+  }
+  carry(g)
+  g.camX = h.x
+  g.camZ = h.z
+  if (b.departing && (reverse || throttle)) {
+    setBikeView(g, 0)
+    b.departing = false
+  }
+  if (b.view >= 0) setBikeView(g, b.view)
+  g.viewAngle = angle(g.viewAngle + angle(g.orbit - g.viewAngle) * (1 - Math.exp(-dt * 6)))
+  g.pitch += (g.pitchGoal - g.pitch) * (1 - Math.exp(-dt * 7))
+}
+
+// Raise the riding camera when its sightline crosses a tree, arch or
+// facade. Keep the whole vehicle in frame and the pedestrian view intact.
+export function roadPitch(hero, yaw, span, targetY, desired) {
+  const sx = sin(yaw),
+    sz = cos(yaw)
+  let pitch = desired
+  for (const o of obstacles) {
+    const u = o.x - hero.x,
+      v = o.z - hero.z
+    const height = o.deck?.crown ? 9 + o.deck.crown : o.height
+    if (height < targetY - 0.5 || abs(u) > span + o.w || abs(v) > span + o.d) continue
+    const side = abs(u * sz - v * sx)
+    const across = o.halfWidth * abs(sz) + o.halfDepth * abs(sx)
+    if (side > across + 1) continue
+    const d = u * sx + v * sz
+    const reach = o.halfWidth * abs(sx) + o.halfDepth * abs(sz)
+    if (d + reach < 1 || d - reach > span) continue
+    // Slab intersection, including long thin railings at oblique angles.
+    let near = 1,
+      far = span
+    for (const [delta, dir, r] of [
+      [u, sx, o.halfWidth + 0.36],
+      [v, sz, o.halfDepth + 0.36],
+    ]) {
+      if (abs(dir) < 1e-6) {
+        if (abs(delta) > r) far = 0
+        continue
+      }
+      near = Math.max(near, delta / dir - r / abs(dir))
+      far = Math.min(far, delta / dir + r / abs(dir))
+    }
+    if (near > far) continue
+    pitch = Math.max(pitch, Math.min(Math.atan2(height + 0.55 - targetY, near), Math.acos(near / span)))
+  }
+  return Math.min(1.19, pitch)
+}

@@ -1,3 +1,4 @@
+import { loadBike } from './riders.js'
 import { loadTown } from './scenery.js'
 import { steerKart } from './motion.js'
 import { footfalls } from './footfalls.js'
@@ -43,9 +44,10 @@ export async function createView(canvas) {
   let stage, stageId
   const effects = fx(scene)
   const footprints = footfalls(scene)
-  const [crew, library] = await Promise.all([loadCrew(), loadTown()]),
+  const [crew, library, bike] = await Promise.all([loadCrew(), loadTown(), loadBike()]),
     actors = [0, 1, 2, 3].map((id) => actor(crew, scene, id))
-  const port = createPort(renderer, crew, library)
+  const displayBike = bike.clone()
+  const port = createPort(renderer, crew, library, bike)
   const p = new T.Vector3()
   function pin(el, x, y, z) {
     p.set(x, y, z).project(camera)
@@ -99,13 +101,28 @@ export async function createView(canvas) {
     a.shade.visible = a.shoe.visible = false
     cam.position.set(0, full ? 3.04 : 3.13, full ? 8.78 : 6.12)
     cam.lookAt(0, full ? 1.95 : 2.49, 0)
+    const image = snapshot()
+    a.hide()
+    return image
+  }
+  const angles = []
+  function bikePreview(i) {
+    if (angles[i]) return angles[i]
+    const a = -0.902 + (i * Math.PI) / 4
+    art.add(displayBike)
+    cam.position.set(Math.sin(a) * 4.51, 1.725, Math.cos(a) * 4.51)
+    cam.lookAt(0, 0.617, 0)
+    const image = snapshot()
+    art.remove(displayBike)
+    return (angles[i] = image)
+  }
+  function snapshot() {
     renderer.setRenderTarget(buffer)
     renderer.setClearColor(0, 0)
     renderer.render(art, cam)
     const data = new Uint8Array(N * N * 4)
     renderer.readRenderTargetPixels(buffer, 0, 0, N, N, data)
     renderer.setRenderTarget(null)
-    a.hide()
     const img = document.createElement('canvas')
     img.width = img.height = N
     const c = img.getContext('2d')
@@ -142,6 +159,7 @@ export async function createView(canvas) {
     plan: port.plan,
     portraits,
     preview,
+    bikePreview,
     burst(e) {
       effects.burst(fishingSpot(e, dockOffset))
     },

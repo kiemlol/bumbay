@@ -19,9 +19,10 @@ window.advance=(seconds,render=false)=>{
     active:inPlaza,angle:plaza.viewAngle,tilt:plaza.pitch,x:plaza.hero.x,z:plaza.hero.z,
     queue:plaza.route.length,door:plaza.door?.exit,progress:plaza.progress,game:index,
     line:plaza.fishing?.hook,wait:plaza.fishing?.wait,caught:plaza.catchCount,
-    day:plaza.dayMode,winter:plaza.winter
+    day:plaza.dayMode,winter:plaza.winter,bike:plaza.bike,yaw:plaza.hero.a
   }
 }
+window.resetPlaza=()=>enterPlaza(-1)
 window.bankTest=()=>{plaza.walkTo(-18,-.39)}
 """
 
@@ -57,6 +58,51 @@ with sync_playwright() as pw:
     def tap(selector):
         page.locator(selector).tap()
 
+    step(0.04)
+    tap("#scooter")
+    assert page.locator("[data-seat]").count() == 4
+    photo = page.locator("#bikePreview").get_attribute("src")
+    tap("#bikeRight")
+    assert page.locator("#bikePreview").get_attribute("src") != photo
+    tap('[data-seat="1"]')
+    state = step(0.21, True)
+    assert state["bike"]["passenger"] == 1 and state["bike"]["view"] == 1, state
+    assert not page.locator("#foot").is_visible()
+    assert page.locator("#up").inner_text() == "Ga"
+    initial = state["yaw"]
+
+    def hold(selector, seconds):
+        box = page.locator(selector).bounding_box()
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        page.mouse.down()
+        state = step(seconds)
+        page.mouse.up()
+        return state
+
+    state = hold("#up", 1.03)
+    assert state["bike"]["speed"] > 9 and state["bike"]["view"] == 0, state
+    assert hold("#strike", 0.53)["bike"]["speed"] == 0
+    page.keyboard.down("a")
+    state = step(0.27)
+    page.keyboard.up("a")
+    assert abs(state["yaw"] - initial) > 0.12 and not state["queue"], state
+    page.keyboard.down("s")
+    assert step(0.26)["bike"]["speed"] < 0
+    page.keyboard.up("s")
+    tap("#bikeView")
+    assert step(0.41)["bike"]["view"] == 1
+    tap("#getOff")
+    assert step(0.31, True)["bike"] is None
+    assert page.locator("#up").inner_text() == "Nhảy"
+    page.set_viewport_size({"width": 844, "height": 390})
+    page.keyboard.press("v")
+    tap('[data-seat="0"]')
+    assert step(0.08)["bike"]["passenger"] == 0
+    page.keyboard.press("e")
+    assert step(0.1)["bike"] is None
+    print("SH showroom, two seats, throttle, brakes, steering, reverse and alighting OK", flush=True)
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate("resetPlaza()")
     step(0.04)
     page.mouse.move(278, 420)
     page.mouse.down()

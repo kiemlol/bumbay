@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "models:sh": "blender -b -t 4 --python-exit-code 1 -P models/sh.py -- web",
     "models:town": "blender -b -t 3 --python-exit-code 1 -P models/town/kit.py -- export",
     "models": "npm run rig",
     "test": "node --test tests/*.test.js",

@@ -5,6 +5,7 @@ let page = read('dist/index.html', 'utf8')
 const font = (file) => data('dist' + file, 'font/woff2')
 const svg = data('dist/mark.svg', 'image/svg+xml')
 const town = data('dist/bay.bin', 'application/octet-stream')
+const bike = data('dist/sh.bin', 'application/octet-stream')
 const model = data('dist/crew.glb', 'model/gltf-binary')
 page = page
   .replace(/<link rel="stylesheet" crossorigin href="([^"]+)">/g, (_, link) => {
@@ -17,6 +18,7 @@ page = page
   .replace(/<script type="module" crossorigin src="([^"]+)"><\/script>/g, (_, link) => {
     const js = read('dist' + link, 'utf8')
       .replaceAll('./crew.glb?v=kinetic7', model)
+      .replaceAll('./sh.bin?v=10-ride', bike)
       .replaceAll('./bay.bin?v=10-quay', town)
       .replaceAll('</script', '<\\/script')
     return '<script type="module">' + js + '</script>'
@@ -38,6 +40,7 @@ page = page.replace(
 )
 assert(page.includes(model))
 assert(page.includes(town))
+assert(page.includes(bike))
 assert(!page.includes('url(/assets'))
 write('dist/BumpBay.html', page)
 console.log('Offline game packed into dist/BumpBay.html')

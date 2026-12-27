@@ -1,7 +1,7 @@
 import * as T from 'three'
 // Two-link solver in model space. The pole keeps the elbow out of the belly.
 const downAxis = new T.Vector3(0, -1, 0)
-export function reach(m, side, target, rotation = new T.Quaternion()) {
+export function reach(m, side, target, rotation = new T.Quaternion(), elbowPole) {
   const a = m.parts['Arm' + side],
     b = m.parts['Elbow' + side],
     p = m.parts['Paw' + side]
@@ -17,7 +17,7 @@ export function reach(m, side, target, rotation = new T.Quaternion()) {
   // This keeps the palm centred on the crank even at maximum extension.
   a.position.addScaledVector(axis, length - span)
   const along = (span * span + u * u - v * v) / (2 * span)
-  const pole = new T.Vector3(side * 0.8, -1, -0.13)
+  const pole = elbowPole || new T.Vector3(side * 0.8, -1, -0.13)
   pole.addScaledVector(axis, -pole.dot(axis)).normalize()
   const bend = axis
     .clone()

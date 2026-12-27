@@ -1,3 +1,4 @@
+import { drive, dismount } from './scooter.js'
 import { cast, tickLine, fishingSpot, stow, tickStow } from './waterfront.js'
 import { beginPassage, passage, waitAtDoor } from './door.js'
 import { aimPalm, gait, withinSwing } from './balance.js'
@@ -51,7 +52,7 @@ export class Plaza {
     this.prevCamX = this.camX = this.hero.x
     this.prevCamZ = this.camZ = this.hero.z
     this.viewAngle = this.orbit = this.pitch = this.pitchGoal = 0
-    this.bank = this.fishing = this.stowing = this.door = null
+    this.bike = this.bank = this.fishing = this.stowing = this.door = null
     this.near = -1
     this.route = []
     this.progress = 0
@@ -90,7 +91,7 @@ export class Plaza {
     beginPassage(this, i, true)
   }
   cast() {
-    cast(this)
+    if (!this.bike) cast(this)
   }
   explore(i) {
     if (this.door) return
@@ -99,11 +100,12 @@ export class Plaza {
     this.tour = this.route.length ? i : -1
   }
   neighbour() {
-    if (this.route.length || this.active >= 0 || this.spot >= 0 || this.overview) return
+    if (this.bike || this.route.length || this.active >= 0 || this.spot >= 0 || this.overview) return
     return this.friends.find((f) => !f.tumble && length(f, this.hero) < 2.97)
   }
   use() {
     if (this.door) return
+    if (this.bike) return this.stop()
     if (this.fishing || (this.spot < 0 && this.bank)) {
       this.cast()
       return
@@ -123,6 +125,7 @@ export class Plaza {
   }
   stop() {
     if (this.door) return
+    if (this.bike) dismount(this)
     stow(this)
     if (places[this.active]?.id === 'bench') {
       this.exitSeat = this.active
@@ -223,12 +226,12 @@ export class Plaza {
       f.offsetX = (f.offsetX + f.vx * dt) * Math.exp(-dt * 9.0)
       f.offsetZ = (f.offsetZ + f.vz * dt) * Math.exp(-dt * 9.0)
       f.vy -= dt * 19
-      f.y = Math.max(0, f.y + dt * f.vy)
-      f.on = f.y === 0
+      f.y = Math.max(f.ground, f.y + dt * f.vy)
+      f.on = f.y === f.ground
       if (f.on && f.vy < -1.7) contact(f, 'floor', 0, -f.vy, 0.1, 0, 20)
       if (f.on) f.vy = 0
-      const x = side * (f.i === 3 ? 15 : 3.66) + 0.65 * Math.sin(cycle)
-      const z = (f.i === 1 ? 3.79 : f.i === 2 ? 4.37 : 2.27) + 0.5 * Math.cos(cycle)
+      const x = (f.stroll?.x ?? side * (f.i === 3 ? 15 : 3.66)) + 0.65 * Math.sin(cycle)
+      const z = (f.stroll?.z ?? (f.i === 1 ? 3.79 : f.i === 2 ? 4.37 : 2.27)) + 0.5 * Math.cos(cycle)
       const dx = x - h.x,
         dz = z - h.z,
         d = Math.hypot(dx, dz)
@@ -291,6 +294,14 @@ export class Plaza {
           }
         }
       }
+      if (f.stroll) {
+        if (blocked(f.x, f.z)) {
+          f.x = oldX
+          f.z = oldZ
+        }
+        f.ground = deckHeight(f.x, f.z)
+        if (f.on) f.y = f.ground
+      }
       gait(f, f.x - oldX, f.z - oldZ, dt, 0.94)
       const glance = angle(Math.atan2(h.x - f.x, h.z - f.z) - f.a)
       const lookAtPlayer = d < 5.35 && d > 2.66 && Math.abs(glance) < 1.47
@@ -336,6 +347,10 @@ export class Plaza {
     if (this.door) {
       this.spar({}, dt)
       return passage(this, dt)
+    }
+    if (this.bike) {
+      drive(this, input, dt)
+      return -1
     }
     tickStow(this, dt)
     const damping = 1 - Math.exp(-dt * 18)

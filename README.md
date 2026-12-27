@@ -1,11 +1,12 @@
 # Bump Bay · Thị trấn Vịnh Bông
 
-[Chơi V10 riêng tư](https://bump-bay-winter.j2mc-3675.chatgpt.site) · [Hướng dẫn, ảnh và kiểm thử](docs/v10/README.md)
+[Chơi V10 riêng tư](https://bump-bay-v10-vinh-bong.j2mc-3675.chatgpt.site) · [Hướng dẫn, ảnh và kiểm thử](docs/v10/README.md)
 
 Bản thử nghiệm Giáng sinh bên Sông Ngân nằm trên nhánh `feature/v10-bay-town`. Nhánh `main` vẫn chạy V9 ở `b69bbbb`. Đường dẫn V10 yêu cầu đăng nhập tài khoản ChatGPT chủ sở hữu.
 
 ![Quảng trường nhìn ra Sông Ngân](docs/v10/square.jpg)
 
+- **[Xe SH hai chỗ](docs/v10/sh.jpg)** · Chọn **Xe SH** hoặc nhấn V để xem xe. Chọn đi một mình hoặc mời một bạn thú ngồi sau. Giữ **Ga** và dùng cần để lái. [Hướng dẫn lái và chỉnh model](docs/v10/README.md#xe-sh-hai-chỗ).
 - **Góc nhìn** · Kéo ngang để xoay, kéo dọc để thay đổi độ cao. Nhấn R trên bàn phím để đặt lại. Cây, nhà và đồ vật vẫn hiện khi che thú. Đổi góc để nhìn quanh vật chắn.
 - **[Bờ sông](docs/v10/arch.jpg)** · Hai cầu cong nối đôi bờ Sông Ngân. Đi dọc lối giữa lan can và hàng ghế để ngồi ngắm sông. [Xem toàn cảnh](docs/v10/overview.jpg).
 - **Bản đồ** · Chạm nút hoặc nhấn M, chọn một trong chín nhà trò chơi rồi đứng yên trước cửa hai giây. Nhấn **Về sảnh** để bước ra. Chạm bản đồ để đi bộ hoặc chọn **Toàn cảnh** để nhìn cả vịnh.

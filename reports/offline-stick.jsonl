@@ -1,0 +1,10 @@
+{"width": 390, "height": 844, "event": "Start", "radius": 0, "glow": false}
+{"width": 390, "height": 844, "event": "Move", "radius": 0.89, "glow": true}
+{"width": 390, "height": 844, "event": "Move", "radius": 0.76, "glow": true}
+{"width": 390, "height": 844, "event": "Move", "radius": 0.65, "glow": false}
+{"width": 390, "height": 844, "event": "End", "radius": 0, "glow": false}
+{"width": 844, "height": 390, "event": "Start", "radius": 0, "glow": false}
+{"width": 844, "height": 390, "event": "Move", "radius": 0.89, "glow": true}
+{"width": 844, "height": 390, "event": "Move", "radius": 0.76, "glow": true}
+{"width": 844, "height": 390, "event": "Move", "radius": 0.65, "glow": false}
+{"width": 844, "height": 390, "event": "End", "radius": 0, "glow": false}

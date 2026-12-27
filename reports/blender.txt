@@ -1,0 +1,9 @@
+PASS CorgiRig 14 meshes, 30 bones, 19 actions
+PASS MochiRig 15 meshes, 32 bones, 19 actions
+PASS PandaRig 13 meshes, 29 bones, 19 actions
+PASS ChirpRig 13 meshes, 28 bones, 19 actions
+BLENDER OK
+Blender 4.3.2
+Read blend: "/workspace/BumpBay-9/models/BayMotion-V9.blend"
+
+Blender quit

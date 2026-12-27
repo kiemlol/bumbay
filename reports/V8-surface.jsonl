@@ -1,0 +1,2 @@
+{"id":0,"leg":0,"frames":1520,"legs":3040,"miss":137,"low":-2.8966604755783725,"pin":138,"maxError":4.3790830159156,"resets":1,"worst":["diagonal",114,0,1]}
+{"id":0,"leg":1,"frames":1520,"legs":3040,"miss":186,"low":-3.1592393528787466,"pin":161,"maxError":4.371611229617298,"resets":1,"worst":["diagonal",111,0,0]}

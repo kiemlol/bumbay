@@ -1,0 +1,6 @@
+43 1.4618
+Offline playback, step and seek verified 1 43
+105 1.751
+Offline playback, step and seek verified 2 105
+43 1.4352
+Offline playback, step and seek verified 0 43

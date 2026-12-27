@@ -1,0 +1,10 @@
+{"id":"raft","ticks":1440,"finished":false,"hitEvents":25,"grabEvents":3,"launches":5,"falls":17,"peakBodySpeed":23.485,"maxAnchorGap":0.1169,"maxLinks":34,"maxDown":2.922}
+{"id":"soccer","ticks":1440,"finished":false,"hitEvents":19,"grabEvents":0,"launches":0,"falls":2,"peakBodySpeed":24,"maxAnchorGap":0.1004,"maxLinks":32,"maxDown":2.7}
+{"id":"gems","ticks":1319,"finished":true,"hitEvents":17,"grabEvents":14,"launches":0,"falls":0,"peakBodySpeed":22.201,"maxAnchorGap":0.0958,"maxLinks":32,"maxDown":0}
+{"id":"run","ticks":1399,"finished":true,"hitEvents":23,"grabEvents":0,"launches":0,"falls":0,"peakBodySpeed":24,"maxAnchorGap":0.2497,"maxLinks":32,"maxDown":0}
+{"id":"bomb","ticks":1440,"finished":false,"hitEvents":4,"grabEvents":7,"launches":0,"falls":2,"peakBodySpeed":24,"maxAnchorGap":0.1004,"maxLinks":32,"maxDown":2.9}
+{"id":"infect","ticks":388,"finished":true,"hitEvents":0,"grabEvents":0,"launches":0,"falls":0,"peakBodySpeed":24,"maxAnchorGap":0.0803,"maxLinks":32,"maxDown":0}
+{"id":"kart","ticks":1440,"finished":false,"hitEvents":26,"grabEvents":0,"launches":0,"falls":0,"peakBodySpeed":0,"maxAnchorGap":0,"maxLinks":0,"maxDown":0}
+{"id":"fish","ticks":1440,"finished":false,"hitEvents":0,"grabEvents":0,"launches":0,"falls":0,"peakBodySpeed":0,"maxAnchorGap":0,"maxLinks":0,"maxDown":0}
+{"id":"crabs","ticks":1440,"finished":false,"hitEvents":15,"grabEvents":0,"launches":0,"falls":0,"peakBodySpeed":23.767,"maxAnchorGap":0.1166,"maxLinks":32,"maxDown":0}
+Total elapsed (seconds) 19.266000000000002

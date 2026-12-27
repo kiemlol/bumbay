@@ -1,0 +1,8 @@
+{"id":3,"leg":0,"frames":1520,"legs":3040,"miss":0,"low":0.22762659762002063,"pin":0,"maxError":0.7351373777374693,"resets":0,"worst":["pair",213,0,1]}
+{"id":3,"leg":1,"frames":1520,"legs":3040,"miss":0,"low":0.049214462649449064,"pin":0,"maxError":0.749276566454329,"resets":0,"worst":["maple",222,0,1]}
+{"id":0,"leg":0,"frames":1520,"legs":3040,"miss":0,"low":0.23572746518109838,"pin":0,"maxError":0.7209440338241188,"resets":0,"worst":["along",84,0,0]}
+{"id":0,"leg":1,"frames":1520,"legs":3040,"miss":0,"low":0.05044590580736841,"pin":0,"maxError":0.731112394313781,"resets":0,"worst":["maple",222,0,1]}
+{"id":1,"leg":0,"frames":1520,"legs":3040,"miss":0,"low":0.23292738455285233,"pin":0,"maxError":0.7842353686058579,"resets":0,"worst":["pair",171,0,0]}
+{"id":1,"leg":1,"frames":1520,"legs":3040,"miss":0,"low":0.04811481033960696,"pin":0,"maxError":0.7436725558756176,"resets":0,"worst":["post",222,0,0]}
+{"id":2,"leg":0,"frames":1520,"legs":3040,"miss":0,"low":0.24160762745656672,"pin":0,"maxError":0.70838526514127,"resets":0,"worst":["bench",60,0,1]}
+{"id":2,"leg":1,"frames":1520,"legs":3040,"miss":0,"low":0.06564552973843896,"pin":0,"maxError":0.7101405420387759,"resets":0,"worst":["maple",222,0,1]}

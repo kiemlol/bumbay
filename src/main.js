@@ -1,0 +1,1076 @@
+import '@fontsource/nunito/1000.css'
+import '@fontsource/nunito/800.css'
+import '@fontsource/lilita-one/latin-400.css'
+import '@fontsource/baloo-2/800.css'
+import './style.css'
+import './plaza.css'
+import { clothes, emptySet, applySet, catalog, swatches } from './wardrobe.js'
+import { Plaza, pads, places } from './plaza.js'
+import {
+  createIcons,
+  Map,
+  ArrowLeft,
+  ArrowBigUp,
+  Footprints,
+  PawPrint,
+  Shirt,
+  Crown,
+  Ribbon,
+  Glasses,
+  FerrisWheel,
+  Flower2,
+  Drum,
+  Bell,
+  Armchair,
+  Play,
+  Gamepad2,
+  Settings,
+  ChevronLeft,
+  ChevronRight,
+  Volume2,
+  VolumeX,
+  Pause,
+  X,
+  Zap,
+  Maximize,
+  Minimize,
+  Swords,
+  Goal,
+  Gem,
+  Flag,
+  Bomb,
+  Biohazard,
+  CarFront,
+  Fish,
+  Shield,
+  RotateCcw,
+  House,
+  Trophy,
+  Check,
+  Users,
+  Timer,
+  Heart,
+} from 'lucide'
+import { initPhysics, PhysicsWorld } from './physics.js'
+import { createView } from './view.js'
+import { nick, style } from './actors.js'
+import { modes, arenas, finishLine, dt, Match, tau } from './rules.js'
+import { initControls, clearInput, readInputs } from './input.js'
+import { soundOn, sound, unlock } from './effects.js'
+const physics = new PhysicsWorld()
+const icons = {
+  Map,
+  ArrowLeft,
+  ArrowBigUp,
+  Footprints,
+  PawPrint,
+  Shirt,
+  Crown,
+  Ribbon,
+  Glasses,
+  FerrisWheel,
+  Flower2,
+  Drum,
+  Bell,
+  Armchair,
+  Play,
+  Gamepad2,
+  Settings,
+  ChevronLeft,
+  ChevronRight,
+  Volume2,
+  VolumeX,
+  Pause,
+  X,
+  Zap,
+  Maximize,
+  Minimize,
+  Swords,
+  Goal,
+  Gem,
+  Flag,
+  Bomb,
+  Biohazard,
+  CarFront,
+  Fish,
+  Shield,
+  RotateCcw,
+  House,
+  Trophy,
+  Check,
+  Users,
+  Timer,
+  Heart,
+}
+const icon = (s) => '<i data-lucide="' + s + '"></i>'
+const refresh = () => createIcons({ icons })
+const $ = (id) => document.getElementById(id)
+const tags = [0, 1, 2, 3].map((i) => $('player' + i))
+const touch = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0
+const title = (el, value) => {
+  if (el.textContent !== value) el.textContent = value
+}
+let audio = true,
+  level = 1,
+  players = 1,
+  order = [0, 1, 2, 3],
+  index = 0,
+  game,
+  view,
+  portraits
+const plaza = new Plaza()
+let inPlaza = false,
+  returnPad = -1,
+  plazaDirty = true
+let playing = false,
+  panel = '',
+  count = 0,
+  acc = 0,
+  t = 0,
+  toast = 0,
+  prev = 0,
+  playerPick = 0,
+  endDelay = 0
+try {
+  const st = JSON.parse(localStorage.getItem('bumpbay'))
+  if (st) {
+    audio = st.audio
+    level = st.level
+    style.legs = st.legs === 1 ? 1 : 0
+    order = st.order
+    players = touch ? 1 : st.players
+  }
+} catch {}
+function save() {
+  try {
+    localStorage.setItem('bumpbay', JSON.stringify({ audio, level, order, players, legs: style.legs }))
+  } catch {}
+}
+function volume() {
+  soundOn(audio)
+  $('audio').innerHTML = icon(audio ? 'volume-2' : 'volume-x')
+  $('audio').setAttribute('aria-label', audio ? 'Tắt âm thanh' : 'Bật âm thanh')
+  refresh()
+}
+document.addEventListener('pointerdown', unlock)
+document.addEventListener('keydown', unlock)
+document.addEventListener(
+  'click',
+  (e) => {
+    if (e.target.closest('button')) sound('click')
+  },
+  true
+)
+$('audio').onclick = () => {
+  audio = !audio
+  volume()
+  unlock()
+  save()
+}
+function close() {
+  panel = ''
+  $('screen').hidden = true
+  $('dialog').innerHTML = ''
+  clearInput()
+}
+function modal(key, name, content, dismiss = true) {
+  panel = key
+  clearInput()
+  $('screen').hidden = false
+  $('dialog').className = 'panel ' + key
+  $('dialog').innerHTML =
+    '<h1 id="panelTitle">' +
+    name +
+    '</h1>' +
+    (dismiss ? '<button class="circle back" id="close" aria-label="Đóng">' + icon('x') + '</button>' : '') +
+    content
+  if (dismiss) $('close').onclick = leave
+  $('dialog').scrollTop = 0
+  refresh()
+}
+function leave() {
+  if (panel === 'result') enterPlaza()
+  else if (playing && panel === 'help') pause()
+  else close()
+}
+$('screen').onclick = (e) => {
+  if (e.target === $('screen') && panel !== 'result') leave()
+}
+function gallery() {
+  if (inPlaza) {
+    // The three columns match the clusters a player sees on the promenade.
+    const groups = [
+      [7, 2, 8],
+      [1, 0, 6],
+      [3, 4, 5],
+    ]
+    const here = plaza.hero.x < -9 ? 0 : plaza.hero.x > 9 ? 2 : 1
+    const keys = groups
+      .map(
+        (ids, k) =>
+          '<div class="harbourGroup ' +
+          (here === k ? 'current' : '') +
+          '"><b>' +
+          ['Phố mì', 'Cổng đền', 'Phố trà'][k] +
+          '</b>' +
+          ids
+            .map(
+              (i) =>
+                '<button class="pick" data-pick="' +
+                i +
+                '" style="--tone:' +
+                pads[i].tone +
+                '">' +
+                icon(modes[i].icon) +
+                '<b>' +
+                modes[i].name +
+                '</b></button>'
+            )
+            .join('') +
+          '</div>'
+      )
+      .join('')
+    modal(
+      'gallery',
+      'Bản đồ trò chơi',
+      '<p>Chọn một trò để tự chạy đến bục.</p><div class="choices quay">' +
+        keys +
+        '</div><button id="toFestival" class="sub small">Khám phá lễ hội</button>'
+    )
+    $('toFestival').onclick = festival
+    document.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => chooseMode(+b.dataset.pick)))
+    return
+  }
+  modal(
+    'gallery',
+    'Chọn chế độ',
+    '<div class="choices">' +
+      modes
+        .map(
+          (m, i) =>
+            '<button class="pick ' +
+            (i === index ? 'selected' : '') +
+            '" data-pick="' +
+            i +
+            '">' +
+            icon(m.icon) +
+            '<b>' +
+            m.name +
+            '</b><span>' +
+            [
+              'Loại trực tiếp',
+              'Đội 2 vs 2',
+              'Đội 2 vs 2',
+              'Vượt chướng ngại',
+              'Đuổi bắt',
+              'Sinh tồn',
+              'Tốc độ',
+              'Thư giãn',
+              'Hợp tác',
+            ][i] +
+            '</span></button>'
+        )
+        .join('') +
+      '</div>'
+  )
+  document.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => chooseMode(+b.dataset.pick)))
+}
+function festival() {
+  modal(
+    'gallery',
+    'Hội hoa anh đào',
+    '<p>Chọn một điểm để tự chạy đến và tương tác.</p><div class="choices fest">' +
+      places
+        .map(
+          (p, i) =>
+            '<button class="pick" data-go="' +
+            i +
+            '">' +
+            icon(p.icon) +
+            '<b>' +
+            p.name +
+            '</b><span>' +
+            p.label +
+            '</span></button>'
+        )
+        .join('') +
+      '<button class="pick" id="returnCenter">' +
+      icon('house') +
+      '<b>Quảng trường</b><span>Về trung tâm</span></button><button class="pick" id="returnGallery">' +
+      icon('gamepad-2') +
+      '<b>Sân chơi</b><span>9 trò chơi</span></button></div>'
+  )
+  document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => travel(+b.dataset.go)))
+  $('returnCenter').onclick = () => {
+    close()
+    plaza.walkTo(0, 5)
+  }
+  $('returnGallery').onclick = gallery
+}
+function travel(i) {
+  close()
+  plaza.explore(i)
+}
+let lastSerial = 0,
+  lastBeat = -1
+function festivities() {
+  const p = places[plaza.active],
+    near = places[plaza.spot],
+    dest = places[plaza.tour]
+  $('strike').hidden = !!p || !!dest || plaza.destination >= 0 || plaza.exitTime > 0
+  const button = $('action')
+  button.hidden = !p && (!near || !!dest)
+  if (!button.hidden)
+    title(
+      button,
+      (touch ? '' : 'E · ') +
+        (p ? (p.id === 'ride' ? 'Xuống đu quay' : p.id === 'bench' ? 'Đứng lên' : 'Rời đi') : near.label)
+    )
+  const a = plaza.elapsed
+  const el = $('moment')
+  el.hidden = !p && !dest
+  if (dest) title(el, 'Đang đến ' + dest.name + '…')
+  if (!p) {
+    lastSerial = lastBeat = -1
+    return
+  }
+  if (lastSerial !== plaza.serial) {
+    lastSerial = plaza.serial
+    lastBeat = -1
+  }
+  const beat = p.id === 'drum' ? Math.floor(a * 1.241) : p.id === 'pond' ? Math.floor(a) : 0
+  if (beat !== lastBeat) {
+    sound({ well: 'goal', pond: 'splash', bell: 'bell', drum: 'drum', bench: 'click', ride: 'go' }[p.id])
+    lastBeat = beat
+  }
+  const wishes = [
+    'Duyên lành sẽ tới trong một chuyến đi.',
+    'Có người đang nhớ nụ cười của bạn.',
+    'Một tình bạn mới đang chờ bên hồ.',
+    'Điều bạn mong sẽ sớm nở hoa.',
+    'Một lời chào sẽ mang lại bất ngờ.',
+  ]
+  title(el, p.id === 'well' && a > 1.18 ? wishes[plaza.serial % wishes.length] : p.name)
+}
+function wardrobe() {
+  const id = order[0]
+  let category = 1,
+    angle = 0.158,
+    draft = { wear: [...clothes[id].wear], colors: [...clothes[id].colors] }
+  function show() {
+    const item = catalog[category]
+    modal(
+      'wardrobe',
+      'Tủ đồ của ' + nick[id],
+      '<div class="fitting"><div id="mirror"><img alt="Thử đồ trên ' +
+        nick[id] +
+        '" id="mannequin"><div class="turn"><button id="turnL" aria-label="Xoay sang trái">' +
+        icon('chevron-left') +
+        '</button><button id="turnR" aria-label="Xoay sang phải">' +
+        icon('chevron-right') +
+        '</button></div></div><div class="closet"><div class="drawers">' +
+        catalog
+          .map(
+            (g, i) =>
+              '<button class="pick ' +
+              (category === i ? 'selected' : '') +
+              '" data-cat="' +
+              i +
+              '">' +
+              icon(g.icon) +
+              g.name +
+              '</button>'
+          )
+          .join('') +
+        '</div><div class="items">' +
+        item.items
+          .map((name, i) => '<button data-wear="' + i + '" class="pick">' + name + '</button>')
+          .join('') +
+        '</div><div id="paints">' +
+        swatches
+          .map(
+            (color, i) =>
+              '<button class="shade" aria-label="' +
+              ['Đỏ', 'Xanh lam', 'Xanh ngọc', 'Hồng', 'Tím', 'Vàng', 'Đen', 'Kem'][i] +
+              '" style="background:' +
+              color +
+              '" data-color="' +
+              i +
+              '"></button>'
+          )
+          .join('') +
+        '</div></div></div><div class="finish"><button id="takeOff" class="sub small">' +
+        icon('rotate-ccw') +
+        'Tháo hết</button><button id="saveOutfit" class="yellow small">' +
+        icon('check') +
+        'Lưu bộ đồ</button></div>'
+    )
+    document.querySelectorAll('[data-cat]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          category = +b.dataset.cat
+          show()
+        })
+    )
+    document.querySelectorAll('[data-wear]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          draft.wear[category] = +b.dataset.wear
+          paint()
+        })
+    )
+    document.querySelectorAll('[data-color]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          draft.colors[category] = +b.dataset.color
+          if (!draft.wear[category]) draft.wear[category] = 1
+          paint()
+        })
+    )
+    $('turnL').onclick = () => {
+      angle -= Math.PI / 4
+      paint()
+    }
+    $('turnR').onclick = () => {
+      angle += Math.PI / 4
+      paint()
+    }
+    $('takeOff').onclick = () => {
+      draft = emptySet()
+      paint()
+    }
+    $('saveOutfit').onclick = () => {
+      applySet(id, draft)
+      portraits = null
+      plazaDirty = true
+      close()
+    }
+    paint()
+  }
+  function paint() {
+    document
+      .querySelectorAll('[data-wear]')
+      .forEach((b) => b.classList.toggle('selected', +b.dataset.wear === draft.wear[category]))
+    document
+      .querySelectorAll('[data-color]')
+      .forEach((b) =>
+        b.classList.toggle('chosen', +b.dataset.color === draft.colors[category] && !!draft.wear[category])
+      )
+    $('mannequin').src = view.preview(id, { wear: [...draft.wear], colors: [...draft.colors] }, angle)
+  }
+  show()
+}
+
+function roster() {
+  portraits ??= view.portraits()
+  modal(
+    'roster',
+    'Chọn thú',
+    (players === 2 ? options('pickPlayer', ['Người 1', 'Người 2'], playerPick) : '') +
+      '<div class="choices">' +
+      nick
+        .map(
+          (s, i) =>
+            '<button class="pick beast pet' +
+            i +
+            (order[playerPick] === i ? ' selected' : '') +
+            '" data-pet="' +
+            i +
+            '"><img src="' +
+            portraits[i] +
+            '" alt="">' +
+            s +
+            (players === 2 && order.indexOf(i) < 2 ? ' · P' + (order.indexOf(i) + 1) : '') +
+            '</button>'
+        )
+        .join('') +
+      '</div><button id="ok" class="yellow small">' +
+      icon('check') +
+      'Xong</button>'
+  )
+  document.querySelectorAll('[data-pet]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const id = +b.dataset.pet,
+          idx = order.indexOf(id)
+        order[idx] = order[playerPick]
+        order[playerPick] = id
+        save()
+        roster()
+      })
+  )
+  $('ok').onclick = close
+  bindOptions('pickPlayer', (v) => {
+    playerPick = v
+    roster()
+  })
+}
+function options(id, list, n) {
+  return (
+    '<div class="seg">' +
+    list
+      .map(
+        (s, i) =>
+          '<button data-opt="' +
+          id +
+          '" data-i="' +
+          i +
+          '" class="' +
+          (n === i ? 'selected' : '') +
+          '">' +
+          s +
+          '</button>'
+      )
+      .join('') +
+    '</div>'
+  )
+}
+function bindOptions(id, fn) {
+  document.querySelectorAll('[data-opt="' + id + '"]').forEach((b) => (b.onclick = () => fn(+b.dataset.i)))
+}
+function settings() {
+  modal(
+    'settings',
+    'Cài đặt',
+    '<h3>Người chơi trên máy</h3>' +
+      options('people', ['1 người', '2 người'], players - 1) +
+      '<p>' +
+      (players === 2 ? 'Hai người dùng chung bàn phím.' : 'Chơi cùng 3 nhân vật máy.') +
+      '</p><h3>Kỹ năng của máy</h3>' +
+      options('level', ['Dễ', 'Vừa', 'Khó'], level) +
+      '<h3>Dáng chân</h3>' +
+      options('legs', ['Bản cũ', 'Bông tròn'], style.legs) +
+      (document.fullscreenEnabled
+        ? '<button class="sub small" id="full">' +
+          icon(document.fullscreenElement ? 'minimize' : 'maximize') +
+          (document.fullscreenElement ? 'Thu nhỏ' : 'Toàn màn hình') +
+          '</button>'
+        : '')
+  )
+  bindOptions('people', (n) => {
+    players = n + 1
+    playerPick = 0
+    game = new Match(index, players, level)
+    save()
+    settings()
+  })
+  bindOptions('legs', (n) => {
+    style.legs = n
+    portraits = null
+    plazaDirty = true
+    save()
+    settings()
+  })
+  bindOptions('level', (n) => {
+    level = n
+    save()
+    settings()
+  })
+  if ($('full'))
+    $('full').onclick = async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen()
+        else await document.documentElement.requestFullscreen()
+        settings()
+      } catch {
+        $('full').textContent = 'Trình duyệt không hỗ trợ'
+      }
+    }
+}
+function buttons() {
+  const id = game.id
+  if (id === 'fish') return [['J', ',', 'Thả / giật cần']]
+  if (id === 'kart')
+    return [
+      ['W S', '↑ ↓', 'Ga / phanh'],
+      ['A D', '← →', 'Đổi làn'],
+      ['J', ',', 'Tăng tốc'],
+    ]
+  const list = [['WASD', '↑ ← ↓ →', 'Di chuyển']]
+  if (!['run', 'infect', 'bomb'].includes(id)) list.push(['J', ',', id === 'soccer' ? 'Sút / đánh' : 'Đấm'])
+  if (['gems', 'raft'].includes(id)) list.push(['K', '.', 'Giữ / thả'])
+  list.push(['Space', '/', 'Nhảy'], ['Shift', 'Enter', 'Lướt'])
+  return list
+}
+function help() {
+  if (inPlaza) {
+    modal(
+      'help',
+      'Khám phá sảnh',
+      `
+   <strong>Bước vào vòng sáng để đến sân chơi.</strong>
+   <p>Ba bục ở giữa và sáu bục ở hai bên. Bấm vào tên trò, vật thể nổi hoặc mở Bản đồ để thú tự chạy tới.</p>
+   <div class="keys">
+    <div><span>Di chuyển</span><kbd>WASD</kbd><kbd>↑ ← ↓ →</kbd></div>
+    <div><span>Xoay góc khi ngồi</span><kbd>Kéo ngang</kbd></div>
+    <div><span>Đấm liên tiếp</span><kbd>F / J</kbd></div>
+    <div><span>Nhảy</span><kbd>Space</kbd></div>
+    <div><span>Chạy nhanh</span><kbd>Kéo sát viền cần</kbd><kbd>Shift</kbd></div>
+    <div><span>Tương tác</span><kbd>E</kbd></div>
+    <div><span>Bản đồ</span><kbd>M</kbd></div>
+   </div>
+   <p>Chạm Lễ hội để tìm giếng, ghế, đu quay, hồ cá, chuông và trống. Chạm mặt đất để đi. Khi chơi hai người, người thứ nhất chọn trò cho cả hai.</p>
+   <button id="browse" class="sub small">Mở bản đồ</button>`
+    )
+    $('browse').onclick = gallery
+    return
+  }
+
+  const rule = game.rules
+  const mobileLabels = (s) =>
+    touch
+      ? s
+          .replace(/\bK\b/g, rule.id === 'gems' ? 'Nhặt' : 'Ôm')
+          .replace(/\bJ\b/g, { kart: 'Ga +', soccer: 'Sút', fish: 'Câu' }[rule.id] || 'Đấm')
+      : s
+  modal(
+    'help',
+    rule.name,
+    '<p>' +
+      arenas[id].name +
+      '</p><strong>' +
+      mobileLabels(rule.goal) +
+      '</strong><p>' +
+      mobileLabels(rule.tips) +
+      '</p><div class="keys">' +
+      (players === 2 ? '<div><b>Thao tác</b><b>Người 1</b><b>Người 2</b></div>' : '') +
+      buttons()
+        .map(
+          ([a, b, name]) =>
+            '<div><span>' +
+            name +
+            '</span><kbd>' +
+            a +
+            '</kbd>' +
+            (players === 2 ? '<kbd>' + b + '</kbd>' : '') +
+            '</div>'
+        )
+        .join('') +
+      '</div>' +
+      (touch && !['kart', 'fish'].includes(game.id)
+        ? '<p>Kéo nhẹ để đi. Kéo sát viền cần đến khi hiện hai mũi tên để chạy nhanh. Thu cần vào để giảm tốc.</p>'
+        : '') +
+      (!playing ? '<button id="browse" class="sub small">Chọn chế độ khác</button>' : '')
+  )
+  if ($('browse')) $('browse').onclick = gallery
+}
+function pause() {
+  if (!playing || game.result) return
+  modal(
+    'pause',
+    'Tạm dừng',
+    '<p>' +
+      game.rules.goal +
+      '</p><button id="resume" class="yellow small">' +
+      icon('play') +
+      'Tiếp tục</button><button id="guide" class="sub small">' +
+      icon('gamepad-2') +
+      'Cách chơi</button>' +
+      again
+  )
+  $('resume').onclick = close
+  $('guide').onclick = help
+  bindEnd()
+}
+const again =
+  '<div class="row"><button class="sub small" id="again">' +
+  icon('rotate-ccw') +
+  'Chơi lại</button><button class="sub small" id="home">' +
+  icon('house') +
+  'Sảnh</button></div>'
+function bindEnd() {
+  $('again').onclick = start
+  $('home').onclick = () => enterPlaza()
+}
+function result() {
+  const { winners, caption } = game.result
+  const win = winners.some((i) => i < players)
+  let msg = win ? 'Bạn thắng!' : 'Thử lại nhé!'
+  if (!winners.length && game.id !== 'crabs') msg = 'Hòa rồi!'
+  if (game.rules.team && winners.length) msg = win ? 'Đội xanh thắng!' : 'Đội đỏ thắng!'
+  else if (game.id === 'crabs' && win) msg = 'Giữ tiệc thành công!'
+  else if ((players === 2 || !win) && winners.length === 1) msg = nick[order[winners[0]]] + ' thắng!'
+  if (win) sound('goal')
+  modal(
+    'result',
+    msg,
+    '<div class="prize">' +
+      icon('trophy') +
+      '</div><h3>' +
+      caption +
+      '</h3>' +
+      (game.id === 'fish'
+        ? '<p>' + game.fighters.map((f) => nick[order[f.i]] + ' ' + f.points).join(' · ') + '</p>'
+        : '') +
+      again +
+      '<button class="yellow small" id="browse">Đổi chế độ</button>',
+    false
+  )
+  $('browse').onclick = () => {
+    enterPlaza()
+    gallery()
+  }
+  bindEnd()
+}
+function chooseMode(i) {
+  if (!inPlaza) {
+    home(i)
+    return
+  }
+  close()
+  plaza.visit(i)
+}
+function portUI(visible) {
+  inPlaza = visible
+  document.body.classList.toggle('plaza', visible)
+  $('arena').hidden = visible || playing
+  $('portalLabels').hidden = $('map').hidden = $('wardrobe').hidden = $('festival').hidden = !visible
+  $('moment').hidden = $('action').hidden = true
+  $('toPlaza').hidden = visible || playing
+  $('guideHint').hidden = true
+}
+function enterPlaza(at = returnPad) {
+  close()
+  playing = false
+  clearInput()
+  view?.reset()
+  physics.clear()
+  plaza.reset(at)
+  plazaDirty = true
+  portUI(true)
+  acc = 0
+  document.body.classList.remove('playing')
+  for (const name of [
+    'info',
+    'controls',
+    'call',
+    'toast',
+    'pause',
+    'modes',
+    'play',
+    'carry',
+    'rush',
+    'strike',
+  ])
+    $(name).hidden = true
+  for (const name of ['gear', 'mobile', 'foot', 'up', 'stick']) $(name).hidden = false
+  document.querySelector('.logo').hidden = false
+  tags.forEach((el) => (el.hidden = true))
+  $('up').innerHTML = icon('arrow-big-up') + '<span>Nhảy</span>'
+  $('guideHint').innerHTML = icon('flower-2') + 'Hội hoa anh đào'
+  $('guideHint').hidden = false
+  $('up').setAttribute('aria-label', 'Nhảy')
+  $('strike').hidden = false
+  $('strike').innerHTML = icon('zap') + '<span>Đấm</span>'
+  $('strike').title = 'Đấm · F hoặc J · Nhấn liên tiếp để đổi tay'
+  refresh()
+}
+function home(i = index) {
+  playing = false
+  portUI(false)
+  index = (i + modes.length) % modes.length
+  returnPad = index
+  $('toPlaza').hidden = false
+  $('up').textContent = 'Nhảy'
+  $('modes').hidden = $('play').hidden = false
+  count = 0
+  toast = 0
+  close()
+  view?.reset()
+  game = new Match(index, players, level)
+  document.querySelectorAll('.home').forEach((el) => (el.hidden = false))
+  for (const name of ['info', 'mobile', 'controls', 'call', 'toast', 'pause']) $(name).hidden = true
+  $('gear').hidden = false
+  $('mode').textContent = game.rules.name
+  $('arena').textContent = arenas[game.id].name
+  $('dots').innerHTML = modes
+    .map(
+      (m, i) =>
+        '<button class="' +
+        (i === index ? 'active' : '') +
+        '" data-mode="' +
+        i +
+        '" aria-label="' +
+        m.name +
+        '"></button>'
+    )
+    .join('')
+  document.querySelectorAll('#dots [data-mode]').forEach((el) => (el.onclick = () => home(+el.dataset.mode)))
+  document.body.classList.remove('playing')
+}
+function start() {
+  close()
+  view.reset()
+  playing = true
+  portUI(false)
+  game = new Match(index, players, level)
+  count = 2.55
+  endDelay = 0
+  toast = 0
+  acc = 0
+  document.body.classList.add('playing')
+  document.querySelectorAll('.home').forEach((el) => (el.hidden = true))
+  $('gear').hidden = $('toast').hidden = true
+  $('info').hidden = $('call').hidden = $('pause').hidden = false
+  $('modeName').innerHTML = icon(game.rules.icon) + game.rules.name
+  $('objective').textContent = touch
+    ? game.rules.goal.replaceAll('bấm J', 'bấm Câu').replaceAll('Bấm J', 'Bấm Câu')
+    : game.rules.goal
+  $('count').textContent = '3'
+  const id = game.id
+  $('mobile').hidden = !touch
+  $('controls').hidden = touch
+  $('stick').hidden = id === 'fish'
+  $('carry').hidden = !['raft', 'gems'].includes(id)
+  $('up').hidden = $('rush').hidden = ['kart', 'fish'].includes(id)
+  $('strike').hidden = ['run', 'infect', 'bomb'].includes(id)
+  $('strike').removeAttribute('title')
+  $('strike').textContent = { fish: 'Câu', soccer: 'Sút', kart: 'Ga +' }[id] || 'Đấm'
+  $('carry').textContent = id === 'gems' ? 'Nhặt' : 'Ôm'
+  $('controls').innerHTML = Array.from(
+    { length: players },
+    (_, i) =>
+      '<div>' +
+      (players > 1 ? '<b>P' + (i + 1) + '</b>' : '') +
+      buttons()
+        .map((b) => '<span><kbd>' + b[i] + '</kbd>' + b[2] + '</span>')
+        .join('') +
+      '</div>'
+  ).join('')
+  refresh()
+  board()
+  sound('count')
+}
+function board() {
+  const m = game,
+    f = m.fighters[0],
+    id = m.id,
+    sec = Math.ceil(id === 'bomb' ? m.clock : m.remaining)
+  const fmt = (i) => String(i).padStart(2, '0')
+  title($('timer'), fmt(Math.floor(sec / 60)) + ':' + fmt(sec % 60))
+  $('timer').classList.toggle('low', sec <= 5)
+  let stat
+  if (id === 'raft')
+    stat =
+      (players === 1 ? '♥ ' + f.lives : 'P1 ♥ ' + f.lives + '  P2 ♥ ' + m.fighters[1].lives) +
+      ' · ' +
+      m.alive.length +
+      '/4'
+  else if (m.rules.team) stat = '🔵 ' + m.score[0] + ' – ' + m.score[1] + ' 🔴'
+  else if (id === 'infect') stat = m.alive.filter((p) => !p.infected).length + ' khỏe'
+  else if (id === 'run')
+    stat =
+      '#' +
+      (1 + m.alive.filter((p) => p.z < f.z).length) +
+      ' · ' +
+      Math.max(0, Math.floor(((2.5 - f.z) / (2.5 - finishLine)) * 100)) +
+      '%'
+  else if (id === 'kart') {
+    const meter = (p) =>
+      Math.min(3, Math.floor(p.progress / tau) + 1) +
+      '/3 · ' +
+      (p.turbo >= 1 ? '⚡' : Math.floor(p.turbo * 100) + '%')
+    stat = players === 1 ? 'Vòng ' + meter(f) : 'P1 ' + meter(f) + '   P2 ' + meter(m.fighters[1])
+  } else if (id === 'crabs') stat = 'Đợt ' + m.wave + '/3 · ♥ ' + Math.max(0, m.health)
+  else if (id === 'fish') {
+    stat = 'Điểm · ' + f.points
+    if (touch)
+      title($('strike'), { idle: 'Thả', bite: 'Giật!', wait: 'Đợi…', caught: 'Được!', miss: 'Hụt!' }[f.hook])
+  } else stat = m.alive.length + '/4 còn lại'
+  if (!m.result && m.fighters.slice(0, players).every((f) => f.out)) stat = 'Đang xem · ' + stat
+  title($('stat'), stat)
+}
+$('map').onclick = gallery
+$('toPlaza').onclick = () => enterPlaza()
+$('portalLabels').innerHTML = modes
+  .map(
+    (m, i) =>
+      `<button class="portal" aria-label="Đến ${m.name}" style="--tone:${pads[i].tone};--edge:${pads[i].ink}">${m.name}</button>`
+  )
+  .join('')
+$('festival').onclick = festival
+$('wardrobe').onclick = wardrobe
+$('action').onclick = () => plaza.use()
+$('portalLabels').insertAdjacentHTML(
+  'beforeend',
+  places
+    .map((p, i) => '<button class="marker" data-place="' + i + '">' + icon(p.icon) + p.name + '</button>')
+    .join('')
+)
+document.querySelectorAll('.marker').forEach((el, i) => (el.onclick = () => travel(i)))
+document.querySelectorAll('.portal').forEach((el, i) => (el.onclick = () => chooseMode(i)))
+// Drag around the bench while seated. A drag must not also walk to the ground
+// behind the seat when the browser synthesizes a click on release.
+let swipe
+$('hud').addEventListener('pointerdown', (e) => {
+  if (!e.isPrimary) return
+  swipe = null
+  if (!inPlaza || panel || places[plaza.active]?.id !== 'bench' || e.target.closest('button,#stick,.logo'))
+    return
+  swipe = { x: e.clientX, angle: plaza.seatView, pointer: e.pointerId, moved: false }
+  $('hud').setPointerCapture(e.pointerId)
+})
+$('hud').addEventListener('pointermove', (e) => {
+  if (e.pointerId !== swipe?.pointer || !$('hud').hasPointerCapture(e.pointerId)) return
+  const dx = e.clientX - swipe.x
+  if (Math.abs(dx) > 6) swipe.moved = true
+  if (swipe.moved) plaza.seatView = Math.max(-0.97, Math.min(0.97, swipe.angle - (dx * 2.08) / innerWidth))
+})
+$('hud').addEventListener('click', (e) => {
+  if (!inPlaza || panel || e.target.closest('button,#stick,.logo,#guideHint')) return
+  if (places[plaza.active]?.id === 'bench' && swipe?.moved) return
+  const p = view.point(e.clientX, e.clientY)
+  if (p?.id !== undefined) chooseMode(p.id)
+  else if (p) plaza.walkTo(p.x, p.z)
+})
+$('gear').onclick = settings
+$('pause').onclick = pause
+$('modeName').onclick = help
+$('roster').onclick = () => {
+  playerPick = 0
+  roster()
+}
+$('next').onclick = () => home(index + 1)
+$('prev').onclick = () => home(index - 1)
+$('mode').onclick = gallery
+$('help').onclick = help
+$('play').onclick = start
+initControls(
+  () => (panel ? 0 : inPlaza ? 1 : playing ? players : 0),
+  (key) => {
+    if (!view) return false
+    if (key === 'Escape' || (key === 'KeyP' && playing && !panel)) {
+      if (panel) leave()
+      else if (playing) pause()
+      else if (!inPlaza) enterPlaza()
+      else {
+        plaza.stop()
+        clearInput()
+      }
+      return true
+    }
+    if (panel) return false
+    if (inPlaza) {
+      if (key === 'KeyE') {
+        plaza.use()
+        return true
+      }
+      if (key === 'KeyM') {
+        gallery()
+        return true
+      }
+      return false
+    }
+    if (
+      !playing &&
+      ['Enter', 'Space'].includes(key) &&
+      !document.activeElement.matches('button:focus-visible')
+    ) {
+      start()
+      return true
+    }
+    if (!playing && ['ArrowLeft', 'ArrowRight'].includes(key)) {
+      home(index + (key === 'ArrowLeft' ? -1 : 1))
+      return true
+    }
+    return false
+  },
+  () => inPlaza || (playing && game.id !== 'fish' && game.id !== 'kart')
+)
+window.addEventListener('blur', () => {
+  clearInput()
+  if (playing && !panel) pause()
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && playing && !panel) pause()
+})
+function frame(time) {
+  const delta = Math.min(0.166, (time - prev) * 0.001)
+  prev = time
+  if (!panel) t += delta
+  if (inPlaza) {
+    if (!panel) {
+      acc += delta
+      while (acc >= dt) {
+        const keys = readInputs(1)[0]
+        if (keys.jump && plaza.hero.on && !plaza.hero.preload) sound('jump')
+        const next = plaza.step(keys, dt)
+        physics.step(plaza, order, dt, !style.legs)
+        if (plaza.sound) {
+          sound(plaza.sound)
+          plaza.sound = null
+        }
+        acc -= dt
+        if (next >= 0) {
+          sound('go')
+          $('world').animate?.([{ opacity: 0.52 }, { opacity: 1 }], { duration: 255, easing: 'ease-out' })
+          home(next)
+          break
+        }
+      }
+      if (inPlaza) {
+        $('guideHint').hidden = plaza.moved
+        festivities()
+      }
+    }
+    if (inPlaza) {
+      physics.interpolate(acc / dt)
+      if (plazaDirty || !panel || panel === 'roster' || panel === 'settings')
+        view.drawPlaza(plaza, t, delta, order, players)
+      plazaDirty = false
+      requestAnimationFrame(frame)
+      return
+    }
+  }
+  if (playing && !panel) {
+    if (count > 0) {
+      count -= delta
+      const txt = count > 0 ? Math.ceil(count / 0.85) + '' : 'GO!'
+      if (txt !== $('count').textContent) {
+        $('count').textContent = txt
+        sound(count > 0 ? 'count' : 'go')
+      }
+    } else if (!game.result) {
+      if (count > -0.34) count -= delta
+      else $('call').hidden = true
+      acc += delta
+      while (acc >= dt && !game.result) {
+        game.step(readInputs(players))
+        physics.step(game, order, dt, !style.legs)
+        acc -= dt
+      }
+      for (const e of game.events) {
+        if (e.type === 'note') {
+          toast = 1.35
+          $('toast').textContent = e.extra
+        } else {
+          view.burst(e)
+          sound(e.type)
+        }
+      }
+      game.events.length = 0
+      toast -= delta
+      $('toast').hidden = toast <= 0 || count > -0.34
+      board()
+    } else if ((endDelay += delta) > 0.78) {
+      $('toast').hidden = $('call').hidden = true
+      result()
+    }
+  }
+  physics.interpolate(acc / dt)
+  if (!panel || panel === 'roster' || panel === 'settings') view.draw(game, t, delta, !playing, order, tags)
+  requestAnimationFrame(frame)
+}
+try {
+  const [scene] = await Promise.all([createView($('world')), initPhysics()])
+  view = scene
+  volume()
+  game = new Match(index, players, level)
+  enterPlaza()
+  await document.fonts.ready
+  $('loading').hidden = true
+  requestAnimationFrame(frame)
+} catch (e) {
+  console.error(e)
+  $('loading').innerHTML = '<span>Không thể tải cảnh 3D. Hãy bật WebGL 2 rồi tải lại.</span>'
+}

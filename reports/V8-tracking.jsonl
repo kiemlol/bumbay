@@ -1,0 +1,12 @@
+{"hz":30,"gait":"walk","speed":2.304,"landscapePeakPx":0.0002,"peakShiftPx":0.0003,"p95ShiftPx":0.0002,"cameraSpeedError":0.0002,"chestDelta95Px60":0.1081,"wristDelta95Px60":0.9623,"phaseRadPerSec":[7.7991,7.7991]}
+{"hz":60,"gait":"walk","speed":2.304,"landscapePeakPx":0.4484,"peakShiftPx":0.6523,"p95ShiftPx":0.6522,"cameraSpeedError":0.7682,"chestDelta95Px60":1.3492,"wristDelta95Px60":2.3809,"phaseRadPerSec":[5.1994,10.3988]}
+{"hz":120,"gait":"walk","speed":2.304,"landscapePeakPx":0.6724,"peakShiftPx":0.9783,"p95ShiftPx":0.9783,"cameraSpeedError":2.304,"chestDelta95Px60":2.6227,"wristDelta95Px60":4.0279,"phaseRadPerSec":[0,10.3988]}
+{"hz":"irregular","gait":"walk","speed":2.304,"landscapePeakPx":0.7531,"peakShiftPx":1.0957,"p95ShiftPx":1.0565,"cameraSpeedError":2.304,"chestDelta95Px60":1.8006,"wristDelta95Px60":2.7148,"phaseRadPerSec":[0,13.3319]}
+{"hz":30,"gait":"run","speed":6.4,"landscapePeakPx":0.0006,"peakShiftPx":0.0009,"p95ShiftPx":0.0004,"cameraSpeedError":0.0006,"chestDelta95Px60":0.2129,"wristDelta95Px60":2.7337,"phaseRadPerSec":[14.3649,14.3649]}
+{"hz":60,"gait":"run","speed":6.4,"landscapePeakPx":1.2455,"peakShiftPx":1.812,"p95ShiftPx":1.8117,"cameraSpeedError":2.1338,"chestDelta95Px60":3.7147,"wristDelta95Px60":8.0013,"phaseRadPerSec":[9.5766,19.1532]}
+{"hz":120,"gait":"run","speed":6.4,"landscapePeakPx":1.8679,"peakShiftPx":2.7174,"p95ShiftPx":2.7174,"cameraSpeedError":6.4,"chestDelta95Px60":7.2729,"wristDelta95Px60":15.2137,"phaseRadPerSec":[0,19.1532]}
+{"hz":"irregular","gait":"run","speed":6.4,"landscapePeakPx":2.092,"peakShiftPx":3.0435,"p95ShiftPx":2.9348,"cameraSpeedError":6.4,"chestDelta95Px60":4.9234,"wristDelta95Px60":8.8993,"phaseRadPerSec":[0,24.5554]}
+{"hz":30,"gait":"sprint","speed":9,"landscapePeakPx":0.0009,"peakShiftPx":0.0013,"p95ShiftPx":0.0006,"cameraSpeedError":0.0008,"chestDelta95Px60":0.3507,"wristDelta95Px60":5.3697,"phaseRadPerSec":[18.0348,18.0348]}
+{"hz":60,"gait":"sprint","speed":9,"landscapePeakPx":1.7515,"peakShiftPx":2.5481,"p95ShiftPx":2.5477,"cameraSpeedError":3.0006,"chestDelta95Px60":5.2547,"wristDelta95Px60":12.0797,"phaseRadPerSec":[12.0232,24.0463]}
+{"hz":120,"gait":"sprint","speed":9,"landscapePeakPx":2.6267,"peakShiftPx":3.8214,"p95ShiftPx":3.8214,"cameraSpeedError":9,"chestDelta95Px60":10.227,"wristDelta95Px60":22.4401,"phaseRadPerSec":[0,24.0463]}
+{"hz":"irregular","gait":"sprint","speed":9,"landscapePeakPx":2.9419,"peakShiftPx":4.28,"p95ShiftPx":4.1271,"cameraSpeedError":9,"chestDelta95Px60":6.7853,"wristDelta95Px60":13.0862,"phaseRadPerSec":[0,30.8286]}

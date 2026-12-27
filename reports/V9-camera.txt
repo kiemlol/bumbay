@@ -1,0 +1,4 @@
+{"hz":30,"peakShiftPx":0.0013,"p95ShiftPx":0.0006,"cameraSpeedError":0.0008,"chestDelta95Px60":0.2355,"wristDelta95Px60":3.9396,"phaseRadPerSec":[12.4781,12.4781]}
+{"hz":60,"peakShiftPx":0.0008,"p95ShiftPx":0.0004,"cameraSpeedError":0.001,"chestDelta95Px60":0.1329,"wristDelta95Px60":2.1128,"phaseRadPerSec":[12.4781,12.4781]}
+{"hz":120,"peakShiftPx":0.0004,"p95ShiftPx":0.0002,"cameraSpeedError":0.0009,"chestDelta95Px60":0.0671,"wristDelta95Px60":1.1122,"phaseRadPerSec":[12.4781,12.4781]}
+{"hz":"irregular","peakShiftPx":0.0008,"p95ShiftPx":0.0003,"cameraSpeedError":0.0009,"chestDelta95Px60":0.1294,"wristDelta95Px60":2.1222,"phaseRadPerSec":[12.4781,12.4781]}

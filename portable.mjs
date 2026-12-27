@@ -1,0 +1,40 @@
+import { readFileSync as read, writeFileSync as write } from 'node:fs'
+import { strict as assert } from 'node:assert'
+const data = (p, type) => 'data:' + type + ';base64,' + read(p).toString('base64')
+let page = read('dist/index.html', 'utf8')
+const font = (file) => data('dist' + file, 'font/woff2')
+const svg = data('dist/mark.svg', 'image/svg+xml')
+const model = data('dist/crew.glb', 'model/gltf-binary')
+page = page
+  .replace(/<link rel="stylesheet" crossorigin href="([^"]+)">/g, (_, link) => {
+    const css = read('dist' + link, 'utf8').replace(
+      /url\((\/assets\/[^)]+\.woff2)\)/g,
+      (_, file) => 'url(' + font(file) + ')'
+    )
+    return '<style>' + css + '</style>'
+  })
+  .replace(/<script type="module" crossorigin src="([^"]+)"><\/script>/g, (_, link) => {
+    const js = read('dist' + link, 'utf8')
+      .replaceAll('./crew.glb?v=kinetic7', model)
+      .replaceAll('</script', '<\\/script')
+    return '<script type="module">' + js + '</script>'
+  })
+  .replaceAll('./mark.svg', svg)
+const licenses = [
+  'three',
+  '@dimforge/rapier3d-compat',
+  'lucide',
+  '@fontsource/nunito',
+  '@fontsource/lilita-one',
+  '@fontsource/baloo-2',
+]
+  .map((name) => name + '\n' + read('node_modules/' + name + '/LICENSE', 'utf8'))
+  .join('\n\n')
+page = page.replace(
+  '</body>',
+  () => '<script type="text/plain" id="credits">' + licenses + '</script>\n</body>'
+)
+assert(page.includes(model))
+assert(!page.includes('url(/assets'))
+write('dist/BumpBay.html', page)
+console.log('Offline game packed into dist/BumpBay.html')

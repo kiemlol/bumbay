@@ -40,11 +40,105 @@ function gradient(g, h, ...colors) {
   colors.forEach((c, i) => grad.addColorStop(i / (colors.length - 1), c))
   return grad
 }
+// The inside of another player's fan is public stage art. Draw a little
+// carnival jester, with matching miniature portraits in both index corners.
+function jester(g) {
+  const ink = '#302046',
+    gold = '#ffbe32',
+    red = '#ed3159',
+    teal = '#098f9a'
+  const dot = (x, y, r, fill, stroke, weight = 2) => {
+    g.beginPath()
+    g.arc(x, y, r, 0, Math.PI * 2)
+    g.fillStyle = fill
+    g.fill()
+    if (stroke) {
+      g.strokeStyle = stroke
+      g.lineWidth = weight
+      g.stroke()
+    }
+  }
+  const detail = (d, fill, stroke = ink, w = 2.5) => {
+    const path = new Path2D(d)
+    g.lineJoin = g.lineCap = 'round'
+    if (fill) {
+      g.fillStyle = fill
+      g.fill(path)
+    }
+    if (stroke) {
+      g.strokeStyle = stroke
+      g.lineWidth = w
+      g.stroke(path)
+    }
+  }
+  rounded(g, 1, 1, 126, 178, 12, gradient(g, 180, '#fff8db', '#fffef9', '#ffe9bd'), '#c97644', 2)
+  rounded(g, 6, 6, 116, 168, 8, '#fffcf4', '#e7b569', 1.6)
+  for (let i = 0; i < 2; i++) {
+    g.save()
+    if (i) {
+      g.translate(128, 180)
+      g.rotate(Math.PI)
+    }
+    star(g, 99, 34, 8, gold)
+    star(g, 112, 20, 4, teal)
+    star(g, 96, 17, 3, red)
+    star(g, 43, 27, 3, red)
+    for (const x of [14, 114]) star(g, x, 61, 3, teal)
+    g.restore()
+  }
+  function portrait() {
+    detail('M0 24 Q-5 50 -28 41 L-34 25 Q-37 18 -19 20 Z', teal)
+    detail('M0 24 Q6 50 27 41 L34 25 Q36 18 19 20 Z', red)
+    dot(0, 31, 7, gold, ink)
+    for (const s of [-1, 1]) {
+      g.save()
+      g.scale(s, 1)
+      for (const [x, y] of [
+        [27, -9],
+        [34, 1],
+        [31, 14],
+        [21, 18],
+      ]) {
+        dot(x, y, 10, red, ink)
+        dot(x - 2, y - 3, 4, '#ff8686')
+      }
+      g.restore()
+    }
+    dot(0, 3, 26, '#ffd994', ink, 3)
+    dot(0, 1, 24, '#fff9e4')
+    detail('M-22 -10 Q-35 -43 -10 -44 Q-7 -58 3 -42 Q27 -49 39 -22 Q20 -34 17 -10 Z', red)
+    detail('M-21 -12 Q-22 -37 -41 -22 Q-29 -53 -4 -40 Q6 -29 -1 -14 Z', teal)
+    detail('M-7 -15 L0 -31 L8 -15 Z', gold, ink, 1.3)
+    detail('M-24 -14 Q-2 -25 24 -14 L22 -7 Q-3 -15 -23 -7 Z', gold)
+    for (const s of [-1, 1]) {
+      dot(s * 39, -21, 5, gold, ink)
+      dot(s * 39 - 1, -23, 1.9, '#fffcd4')
+      dot(s * 10, -1, 3.35, ink)
+      dot(s * 10 - 1, -2, 1, 'white')
+      dot(s * 17, 7, 4, '#ffaca1')
+    }
+    detail('M-12 11 Q0 17 12 11 Q0 31 -12 11 Z', red)
+    dot(0, 5, 6.8, red, ink, 1.7)
+    dot(-2, 3, 2.2, '#fff6e0')
+  }
+  for (const [x, y, k] of [
+    [64, 91, 1],
+    [23, 25, 0.31],
+    [105, 155, -0.31],
+  ]) {
+    g.save()
+    g.translate(x, y)
+    g.scale(k, k)
+    portrait()
+    g.restore()
+  }
+}
+
 function card(g, id, game) {
   const back = id === -1
   const { value, suit, color } = back ? {} : face(id, game)
   const uno = game === 'uno'
-  rounded(g, 1, 1, 126, 178, 13, '#fffcf4', '#e6bb7a', 2)
+  rounded(g, 1, 1, 126, 178, 13, gradient(g, 180, '#fff7e0', '#fffffc', '#fff8e6'), '#b47145', 2)
   if (back) {
     rounded(g, 6, 6, 116, 168, 10, gradient(g, 180, '#ffc234', '#f17022', '#c42b3d'), '#9f263e', 2)
     g.save()
@@ -93,15 +187,66 @@ function card(g, id, game) {
     type(g, value, 64, 91, value.length > 1 ? 60 : 84, '#fffeef', '#24264e', 4)
     star(g, 95, 45, 10, '#fffedb')
     star(g, 36, 135, 7, '#fffedb')
-  } else type(g, suit, 64, 95, 85, color)
+  } else {
+    // Linen border and a blind-stamped pip remain visible on the sliver
+    // of paper below the rank, even in the full thirteen-card fan.
+    const light = color === '#d92745' ? '#f4b7a8' : '#c2cddd'
+    rounded(g, 6, 6, 116, 168, 9, '#ffffff20', light, 1.2)
+    for (const side of [-1, 1]) {
+      const x = 64 + side * 45
+      star(g, x, 90, 4, light)
+      for (const y of [71, 109]) star(g, x, y, 2, light)
+    }
+    g.save()
+    g.translate(64, 90)
+    g.rotate(-0.12)
+    g.globalAlpha = 0.07
+    g.fillStyle = color
+    g.beginPath()
+    g.ellipse(0, 0, 39, 49, 0, 0, 2 * Math.PI)
+    g.fill()
+    g.restore()
+    const court = 'JQK'.includes(value)
+    type(g, suit, 64, court ? 105 : 95, court ? 67 : 78, light)
+    type(g, suit, 64, court ? 101 : 91, court ? 67 : 78, color)
+    if (court) {
+      g.beginPath()
+      g.moveTo(50, 61)
+      for (const [x, y] of [
+        [46, 44],
+        [58, 52],
+        [64, 39],
+        [70, 52],
+        [82, 44],
+        [78, 61],
+      ])
+        g.lineTo(x, y)
+      g.closePath()
+      g.fillStyle = '#ffbf36'
+      g.fill()
+      g.strokeStyle = '#b56129'
+      g.lineWidth = 1.8
+      g.stroke()
+      star(g, 64, 54, 4, '#fff8de')
+    }
+  }
   for (let i = 0; i < 2; i++) {
     g.save()
     if (i) {
       g.translate(128, 180)
       g.rotate(Math.PI)
     }
-    type(g, value, 25, 25, 26, uno ? 'white' : color, uno ? '#352449' : null, 2)
-    if (!uno) type(g, suit, 24, 51, 26, color)
+    type(
+      g,
+      value,
+      value.length > 1 ? 22 : 19,
+      23,
+      value.length > 1 ? 23 : 30,
+      uno ? 'white' : color,
+      uno ? '#352449' : null,
+      2
+    )
+    if (!uno) type(g, suit, 19, 50, 29, color)
     g.restore()
   }
 }
@@ -197,7 +342,32 @@ export function printShop() {
     page.width = isTile ? 512 : ['seal', 'arrows'].includes(key) ? 400 : 128
     page.height = isTile ? 330 : ['seal', 'arrows'].includes(key) ? 400 : 180
     const g = page.getContext('2d')
-    if (isTile) tile(g, key)
+    if (key === 'guest') {
+      // One texture and one draw per leaf, regardless of viewing side.
+      page.width = 512
+      page.height = 360
+      g.scale(2, 2)
+      jester(g)
+      g.translate(128, 0)
+      card(g, -1, 'back')
+    } else if (key === 'gold') {
+      rounded(g, 1, 1, 126, 178, 14, gradient(g, 180, '#fff894', '#ffb813', '#ff741b'), '#f59000', 2)
+    } else if (key === 'gleam') {
+      const r = g.createRadialGradient(64, 90, 2, 64, 90, 62)
+      r.addColorStop(0, '#fff6b0')
+      r.addColorStop(0.32, '#ffc24379')
+      r.addColorStop(1, '#ffb83300')
+      g.fillStyle = r
+      g.fillRect(0, 0, 128, 180)
+      star(g, 64, 90, 61, '#ffcd67')
+      star(g, 64, 90, 45, '#fffde9')
+    } else if (key === 'shadow') {
+      const gradient = g.createRadialGradient(64, 90, 0, 64, 90, 66)
+      gradient.addColorStop(0, '#4c0e25a1')
+      gradient.addColorStop(1, '#4c0e2500')
+      g.fillStyle = gradient
+      g.fillRect(0, 0, 128, 180)
+    } else if (isTile) tile(g, key)
     else if (key === 'arrows') arrows(g)
     else if (key === 'seal') seal(g)
     else {
@@ -210,10 +380,27 @@ export function printShop() {
     const mat = new T.MeshBasicMaterial({
       map: texture,
       transparent: true,
-      depthWrite: true,
-      alphaTest: 0.3,
+      depthWrite: key !== 'shadow',
+      alphaTest: key === 'shadow' ? 0 : 0.3,
       side: T.DoubleSide,
+      forceSinglePass: true,
     })
+    if (key === 'guest') {
+      mat.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          `
+          float x=gl_FrontFacing ? vMapUv.x*.5 : 1.-vMapUv.x*.5;
+          diffuseColor *= texture2D(map, vec2(x,vMapUv.y));
+        `
+        )
+      }
+    }
+    if (key === 'gleam') {
+      mat.depthWrite = false
+      mat.blending = T.AdditiveBlending
+      mat.alphaTest = 0
+    }
     materials.set(key, mat)
     return mat
   }
@@ -224,10 +411,8 @@ export function printShop() {
     parent.add(mesh)
     return mesh
   }
-  const urls = new Map()
   function image(key) {
-    if (!urls.has(key)) urls.set(key, stock(key).map.image.toDataURL())
-    return urls.get(key)
+    return stock(key).map.image
   }
   // Two layers of branching arcs wrap the animal on an electric draw.
   const glow = document.createElement('canvas')

@@ -1,10 +1,10 @@
-import { act, snapshot, tables, tick, visitor } from './room.js'
+import { act, atTable, snapshot, tables, tick, visitor } from './room.js'
 
 export function connect(pose, receive, status) {
   const token = Array.from(crypto.getRandomValues(new Uint8Array(24)), (n) =>
     n.toString(16).padStart(2, '0')
   ).join('')
-  const queue = []
+  let sequence = 0
   const endpoint = '/api/cafe'
   let offline = ['file:', 'about:'].includes(location.protocol),
     closed = false,
@@ -32,11 +32,13 @@ export function connect(pose, receive, status) {
     }
   }
   let lastMove = 0
-  async function poll() {
-    if (pending || closed) return
+  // A button press supersedes any background read. The old request may
+  // still finish at the server, but its reply cannot undo a later command.
+  async function poll(cmd = { type: 'sync' }) {
+    if (closed || (pending && cmd.type === 'sync')) return
     clearTimeout(timer)
+    const version = ++sequence
     pending = true
-    const cmd = queue.shift() || { type: 'sync' }
     let delay = 500
     try {
       let state
@@ -51,10 +53,10 @@ export function connect(pose, receive, status) {
         else if (!response.ok) throw new Error()
         else state = await response.json()
       }
-      if (closed) return
+      if (closed || version !== sequence) return
       if (offline) state = practice(cmd)
       if (!state.tables) {
-        status(state.error)
+        status(state.error, cmd)
         return
       }
       connected = true
@@ -68,14 +70,16 @@ export function connect(pose, receive, status) {
             ? 360
             : 620
     } catch (e) {
-      if (!closed) {
-        status('Đang nối lại…')
+      if (!closed && version === sequence) {
+        status('Đang nối lại…', cmd)
         delay = 1400
         console.warn('Cà phê Mây', e)
       }
     } finally {
-      pending = false
-      if (!closed) timer = setTimeout(poll, queue.length ? 0 : delay)
+      if (version === sequence) {
+        pending = false
+        if (!closed) timer = setTimeout(poll, delay)
+      }
     }
   }
   function quit() {
@@ -85,8 +89,7 @@ export function connect(pose, receive, status) {
   poll()
   return {
     send(cmd) {
-      queue.push(cmd)
-      poll()
+      poll(cmd)
     },
     moved() {
       if (performance.now() - lastMove > 700) poll()
@@ -99,4 +102,33 @@ export function connect(pose, receive, status) {
       quit()
     },
   }
+}
+
+// Rehearse only public seating actions. Never generate cards locally or
+// settle bets from a snapshot (which deliberately omits other hands).
+export function preview(state, pose, commands, now) {
+  if (!commands.length) return state
+  const next = structuredClone(state)
+  const me = visitor(state.id, pose)
+  for (const cmd of commands) {
+    const i = atTable(next.tables, state.id)
+    const t = next.tables[i]
+    if (cmd.type === 'leave' && t) {
+      t.seats = t.seats.filter((p) => p.id !== state.id)
+      if (!t.seats.some((p) => !p.bot)) next.tables[i] = null
+    } else if (cmd.type === 'start' && t) {
+      t.phase = 'starting'
+      t.pile = []
+      t.event = null
+      t.started = null
+      for (const p of t.seats) p.count = 0
+    } else if (t && (cmd.type === 'draw' || cmd.type === 'play')) {
+      // The client may anticipate a gesture, never the result of a turn.
+      t.preparing = { id: state.id, type: cmd.type }
+    } else if (['sit', 'join', 'bot', 'create', 'wave'].includes(cmd.type)) {
+      act(next.tables, me, cmd, now)
+      for (const p of next.tables[cmd.table ?? i].seats) p.count ??= 0
+    }
+  }
+  return next
 }

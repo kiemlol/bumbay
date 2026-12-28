@@ -24,6 +24,8 @@ export function visitor(id, input) {
     x: clamp(input.x, -21.9, 21.9),
     z: clamp(input.z, -11.1, 15.5),
     a: clamp(input.a, -7, 7),
+    look: clamp(input.look, -1.53, 1.53),
+    tilt: clamp(input.tilt, -0.96, 1.35),
     y: clamp(input.y, 0, 3),
   }
 }
@@ -62,6 +64,7 @@ function start(t, now) {
   }
   t.phase = 'play'
   t.round++
+  t.started = now
   t.deck = deck(t.game)
   t.pile = []
   t.hue = t.opening = t.lead = null
@@ -258,6 +261,7 @@ function play(t, p, cmd, now) {
     t.opening = null
     t.pile = [...a].sort((x, y) => x - y)
     announce(t, p, now, 'play', combination(a).kind, a.length)
+    t.event.cards = t.pile.slice()
     p.hand = p.hand.filter((c) => !a.includes(c))
     if (!p.hand.length) return win(t, p)
     return nextTrick(t, p, now)
@@ -289,6 +293,7 @@ function play(t, p, cmd, now) {
   else message = a.length > 1 ? a.length + ' lá ' + value : 'Đánh ' + value
   if (p.hand.length === 1) message = 'UNO!'
   announce(t, p, now, kind, message, a.length)
+  t.event.cards = a.slice()
   if (!p.hand.length) return win(t, p)
   turn(t, pick(people, p.id, step * t.direction), now)
 }

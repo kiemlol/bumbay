@@ -1238,7 +1238,7 @@ def assemble():
             place("MayPendant", x, z, 0, first)
             for k in range(6):
                 a = k * tau / 6
-                place("MayChair", x + 2.94 * sin(a), z + 2.94 * cos(a), pi + a, first and not k)
+                place("MayChair", x + 3.42 * sin(a), z + 3.42 * cos(a), pi + a, first and not k)
     for area in bpy.context.screen.areas:
         if area.type == "VIEW_3D":
             view = area.spaces.active.region_3d

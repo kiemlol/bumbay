@@ -1,9 +1,8 @@
 import * as T from 'three'
-import { actor, plazaSize } from '../actors.js'
-import { sit } from '../motion.js'
-import { reach } from '../limbs.js'
+import { guest } from './seated.js'
+import { choreography } from './deal.js'
 import { decodeTown } from '../scenery.js'
-import { chair, dist, layout } from './plan.js'
+import { chair, chairRadius, dist, layout } from './plan.js'
 import { printShop } from './print.js'
 const { PI, sin, cos, exp } = Math
 const clamp = (x, min, max) => Math.max(min, Math.min(x, max))
@@ -121,163 +120,58 @@ function tabletop(scene, shop, { x, z }) {
   const seal = shop.paper(group, 'seal', 2.4, 2.4)
   seal.position.y = 0.012
   const circle = shop.paper(group, 'arrows', 2.78, 2.78)
-  const pile = Array.from({ length: 13 }, () => shop.paper(group, 'back/-1', 0.65, 0.91))
+  const deal = choreography(group, shop)
   const deck = Array.from({ length: 3 }, (_, i) => {
     const m = shop.paper(group, 'back/-1', 0.55, 0.78)
     m.position.set(-1.41 + i * 0.018, 0.02 + i * 0.014, 0.17)
     m.rotation.z = -0.16
     return m
   })
-  const flying = shop.paper(group, 'back/-1', 0.63, 0.887)
   const pointer = new T.Mesh(
     new T.RingGeometry(0.86, 0.94, 48),
     new T.MeshBasicMaterial({ color: 0xffcf41, side: T.DoubleSide })
   )
   pointer.rotation.x = -PI / 2
   group.add(pointer)
-  function render(t, now) {
+  let choosing = false,
+    shownAt = 0
+  function render(t, now, time, guests, audible) {
+    if (!choosing && t?.phase === 'choose') shownAt = time
+    choosing = t?.phase === 'choose'
     group.visible = !!t
     if (!t) return
-    seal.visible = t.phase === 'wait' || t.phase === 'end'
-    for (const { tile } of menu) tile.visible = t.phase === 'choose'
+    seal.visible = t.phase === 'wait' || (t.phase === 'end' && !t.pile.length)
+    for (const [i, { tile }] of menu.entries()) {
+      tile.visible = choosing
+      if (choosing) {
+        const k = clamp((time - shownAt - i * 0.034) / 0.255, 0, 1)
+        const spring = 1 - 0.24 * (1 - k) ** 3 + 0.048 * sin(PI * k)
+        tile.scale.set(1.7 * spring, 1.1 * spring, 1)
+        tile.rotation.z = (i === 0 ? -1 : 1) * 0.055 * (1 - k) ** 2
+        tile.position.y = 0.012 + 0.106 * sin(k * PI)
+      }
+    }
     circle.visible = t.phase === 'play' && t.game === 'uno'
     circle.scale.x = 2.78 * (t.direction || 1)
-    for (const card of deck) card.visible = t.phase === 'play' && t.game !== 'tien'
+    for (const [i, card] of deck.entries()) {
+      card.visible =
+        t.phase === 'starting' || (t.phase === 'play' && (t.game !== 'tien' || now - t.started < 900))
+      const sweep = t.phase === 'starting' ? sin(9 * time + i) * 0.17 : 0
+      card.position.x = -1.41 + i * 0.018 + sweep
+      card.rotation.z = -0.16 + sweep
+    }
     const current = t.seats.find((p) => p.id === t.turn)
     pointer.visible = !!current
     if (current) {
       const a = (current.chair * PI) / 3
-      pointer.position.set(sin(a) * 2.94, -1.64, cos(a) * 2.94)
+      pointer.position.set(sin(a) * chairRadius, -1.64, cos(a) * chairRadius)
       pointer.scale.setScalar(1.15 + 0.038 * sin(now * 0.01))
     }
-    const event = t.event
-    const age = event ? (now - event.at) / 1000 : 10
-    const drawing = ['draw', 'shock'].includes(event?.kind)
-    const length = drawing ? Math.min(1, 0.36 + 0.095 * (event.amount - 1)) : 0.56
-    flying.visible = age >= 0 && age < length && event.kind !== 'pass'
-    if (flying.visible) {
-      const a = (event.chair * PI) / 3
-      const k = drawing ? ((age / length) * Math.min(4, event.amount)) % 1 : age / length,
-        u = drawing ? k : 1 - k
-      flying.material = shop.stock(drawing ? 'back/-1' : t.game + '/' + t.pile.at(-1))
-      flying.position.set(
-        sin(a) * 1.93 * u - (drawing ? 1.4 * (1 - u) : 0),
-        0.09 + 0.77 * u + 0.64 * sin(PI * k),
-        cos(a) * 1.93 * u
-      )
-      flying.rotation.set(-PI / 2 + 0.32 * sin(k * PI), 0.23 * sin(PI * k), a * u + 0.24 * sin(PI * k))
-    }
-    pile.forEach((m, i) => {
-      const n = t.pile.length
-      m.visible = t.phase === 'play' && i < n && !(flying.visible && !drawing)
-      if (!m.visible) return
-      m.material = shop.stock(t.game + '/' + t.pile[i])
-      const u = i - (n - 1) / 2
-      m.position.set(u * Math.min(0.51, 2.4 / n), 0.02 + i * 0.009, 0.01 * u * u)
-      m.rotation.z = n === 1 ? 0.14 : -u * 0.052
-      const width = n > 6 ? 0.5 : 0.75
-      m.scale.set(width, width * 1.4, 1)
-    })
+    deal.render(t, time, guests, audible)
   }
-  return { render, menu }
+  return { render, menu, deal }
 }
 
-function guest(crew, scene, id, shop) {
-  const a = actor(crew, scene, id)
-  const lightning = new T.Sprite(shop.flash)
-  lightning.position.set(0, 1.65, 0)
-  a.root.add(lightning)
-  const fan = new T.Group()
-  fan.position.set(0, 0.293, 0.83)
-  a.pivot.add(fan)
-  const backs = Array.from({ length: 7 }, (_, i) => shop.paper(fan, 'back/-1', 0.39, 0.56))
-  // The first-person view shares the same rig, sleeves and IK gestures
-  // as a bystander's view. Keep just the arms in front of the lens.
-  let masked = false
-  const hidden = new Map()
-  function firstPerson(on) {
-    if (masked === on) return
-    masked = on
-    if (!on) {
-      for (const [m, visible] of hidden) m.visible = visible
-      hidden.clear()
-      return
-    }
-    a.model.traverse((m) => {
-      if (!m.isMesh || m.parent === a.parts.Arm1 || m.parent === a.parts['Arm-1']) return
-      hidden.set(m, m.visible)
-      m.visible = false
-    })
-  }
-  const f = { x: 0, y: 0, z: 0, a: 0, i: id, vx: 0, vz: 0, walk: 0, run: 0, punch: 0 }
-  const target = new T.Vector3()
-  function pose(p, idx, t, time, dt, now, self) {
-    const seated = idx >= 0,
-      pos = seated ? chair(idx, p.chair, 2.95) : p
-    const k = self || seated || !a.root.visible ? 1 : 1 - exp(-dt * 8.5)
-    const x = f.x,
-      z = f.z
-    f.x += (pos.x - f.x) * k
-    f.z += (pos.z - f.z) * k
-    f.a += Math.atan2(sin(pos.a - f.a), cos(pos.a - f.a)) * k
-    f.y = seated ? 0.606 : pos.y || 0
-    const moving = !seated && a.root.visible && dt > 0
-    f.vx = moving ? clamp((f.x - x) / dt, -8, 8) : 0
-    f.vz = moving ? clamp((f.z - z) / dt, -8, 8) : 0
-    f.run = Math.min(1, Math.hypot(f.vx, f.vz) / 5)
-    f.walk += f.run * dt * 5
-    f.on = seated || f.y === 0
-    const fp = seated && self && t.phase !== 'choose'
-    if (!fp) firstPerson(false)
-    a.pose(f, time, dt, true, p)
-    if (fp) firstPerson(true)
-    a.root.scale.setScalar(plazaSize(false))
-    fan.visible = seated && !fp && p.count > 0
-    lightning.visible = false
-    if (seated) {
-      a.shade.visible = a.shoe.visible = false
-      sit(a, time)
-      const event = t.event?.id === p.id ? t.event : null
-      const age = event ? (now - event.at) / 1000 : 10
-      const toss = sin(PI * clamp(age / 0.57, 0, 1))
-      const shock = event?.kind === 'shock' && age < 1.26 ? sin(age * 47) * 0.122 : 0
-      const wave = t.wave?.id === p.id ? sin(PI * clamp((now - t.wave.at) / 1150, 0, 1)) : 0
-      if (shock) {
-        lightning.visible = true
-        const size = 4.1 + 0.3 * cos(age * 32)
-        lightning.scale.set(size * (sin(age * 17) > 0 ? 1 : -1), size, 1)
-      }
-      a.pivot.rotation.x += 0.148 + 0.24 * toss
-      a.pivot.rotation.z += shock - 0.13 * wave
-      a.parts.Face.rotation.x += 0.086 - toss * 0.2
-      if (event?.kind === 'cloak' && age < 1.1) a.model.visible = age > 0.85 || age < 0.13
-      else a.model.visible = true
-      for (const s of [-1, 1]) {
-        const throwCard = s === 1 ? toss : 0,
-          greet = s === -1 ? wave : 0
-        target.set(
-          s * (0.51 + 0.23 * greet - 0.25 * throwCard),
-          1.012 + 0.38 * throwCard + 0.69 * greet,
-          0.751 + 0.37 * throwCard - 0.4 * greet
-        )
-        if (!p.count && !greet) target.set(s * 0.746, 0.544, 0.41)
-        reach(a, s, target, undefined, { fixedShoulder: true })
-      }
-      if (fan.visible) {
-        const n = Math.min(p.count, 7)
-        for (const [j, b] of backs.entries()) {
-          b.visible = j < n
-          const arc = (j - (n - 1) / 2) * 0.164
-          b.position.set(arc, 0.05 - arc * arc * 0.48, j * 0.01)
-          b.rotation.set(-0.3, 0, -arc * 0.75)
-        }
-      }
-    } else a.model.visible = true
-    a.skin()
-    return f
-  }
-  return { id, pose, hide: () => a.hide() }
-}
 export async function cafeScene(renderer, crew, resize) {
   const r = await fetch('./cafe.bin?v=may1')
   if (!r.ok) throw Error('Không tải được quán')
@@ -295,9 +189,16 @@ export async function cafeScene(renderer, crew, resize) {
     look = new T.Vector3()
   const pool = [],
     guests = new Map()
+  // Stage the two-sided print while entering the lounge. Reuse the
+  // generic stock shader for every other face, including the menu tiles.
+  const warmup = shop.paper(scene, 'guest', 0.01, 0.01)
+  warmup.frustumCulled = false
+  warmup.position.y = -15
   const ray = new T.Raycaster()
+  let localHand
   function hit(x, y) {
     ray.setFromCamera({ x: (x / innerWidth) * 2 - 1, y: 1 - (2 * y) / innerHeight }, camera)
+    if (localHand) return { card: localHand.pick(ray) }
     if (ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -1.67), vec)) {
       const i = layout.findIndex((p) => dist(p, vec) < 2.4)
       if (i >= 0) return { i }
@@ -313,8 +214,24 @@ export async function cafeScene(renderer, crew, resize) {
     }
   }
   let focus = null,
+    switched = 0,
     ready = false
-  function render({ me, state, idx, watch, turn, door, now, time, dt, tag, gameButton, angle, tilt }) {
+  function render({
+    me,
+    state,
+    idx,
+    watch,
+    door,
+    now,
+    time,
+    dt,
+    tag,
+    gameButton,
+    angle,
+    tilt,
+    selected = [],
+    page = 0,
+  }) {
     resize()
     const aspect = (camera.aspect = innerWidth / innerHeight)
     const portrait = clamp(1.21 - aspect, 0, 1)
@@ -323,60 +240,80 @@ export async function cafeScene(renderer, crew, resize) {
     const chooser = table?.phase === 'choose'
     const first = table && !chooser
     const watching = watch >= 0
-    const radius = watching ? 5.75 : table ? (chooser ? 3.66 : 3.69) : 8.45
-    const yaw = table ? (turn * PI) / 3 + angle : angle
-    const height = watching ? 11.95 : table ? (chooser ? 7.62 : 4.13) : 8.61 + tilt * 4
     const center = place || layout[watch] || me
+    const clock = performance.now() * 0.001
     const key = idx + ':' + chooser + ':' + watch
     if (key !== focus) {
+      if (ready) switched = clock
       focus = key
       ready = false
     }
-    const k = ready ? 1 - exp(-dt * 12) : 1
-    ready = true
-    const width = watching ? 9.55 : chooser ? 5.6 : first ? 6.4 : 10.48
-    const distance = Math.hypot(radius, height - (table ? 1.65 : 1.1))
-    camera.fov = clamp(
-      (360 / PI) * Math.atan(width / 2 / distance / aspect),
-      first ? 62 : chooser ? 53 : 55,
-      84
-    )
-    camera.updateProjectionMatrix()
-    eye.set(center.x + radius * sin(yaw), height, center.z + radius * cos(yaw))
-    const aimY = watching
-      ? 1.22
-      : first
-        ? 1.89 + 0.55 * clamp(aspect - 0.65, 0, 1)
-        : chooser
-          ? 1.57
-          : 1.46 + portrait * 0.61
-    aim.set(center.x, aimY, center.z)
-    camera.position.lerp(eye, k)
-    look.lerp(aim, k)
-    camera.lookAt(look)
-    camera.updateMatrixWorld()
-    walls(camera.position, door, center)
+    const roster = new Map(state?.visitors.map((p) => [p.id, p]))
     const used = new Set(),
       seated = new Set()
-    function person(p, i = -1, table = null) {
+    function person(p, i = -1, t = null) {
       const self = p.id === state?.id || p === me
       if (i >= 0) seated.add(p.id)
       if (!self && dist(center, i >= 0 ? layout[i] : p) > 26) return
       let m = guests.get(p.id)
+      if (m && m.id !== p.pet) {
+        m.hide()
+        pool.push(m)
+        m = null
+      }
       if (!m) {
         const j = pool.findIndex((a) => a.id === p.pet)
         m = j < 0 ? guest(crew, scene, p.pet, shop) : pool.splice(j, 1)[0]
         guests.set(p.id, m)
       }
       used.add(p.id)
-      const f = m.pose(p, i, table, time, dt, now, self)
-      if (!self) tag(p, project(f.x, f.y + 3.73, f.z), table, i)
+      const gaze = self ? me : roster.get(p.id)
+      const motion = t && surfaces[i].deal.gesture(p, clock)
+      const f = m.pose(p, i, t, time, dt, now, self, gaze, motion, selected, page)
+      if (!self) tag(p, project(f.x, f.y + 3.73, f.z), t, i)
+      return m
     }
+    for (const [i, s] of surfaces.entries()) s.deal.sync(state?.tables[i], now, clock, guests)
+    localHand = null
+    if (first) {
+      const self = person(
+        table.seats.find((p) => p.id === state.id),
+        idx,
+        table
+      )
+      self.eyes(camera)
+      localHand = self.fan
+      camera.fov = clamp((2 * Math.atan(0.665 / aspect) * 180) / PI, 91, 119)
+    } else {
+      const radius = watching ? 5.75 : chooser ? 1.08 : 8.45
+      const yaw = chooser ? 0 : angle
+      const height = watching ? 11.95 : chooser ? 8.03 : 8.61 + tilt * 4
+      const k = ready ? 1 - exp(-dt * 12) : 1
+      const width = watching ? 9.55 : chooser ? 5.04 : 10.48
+      const distance = Math.hypot(radius, height - (chooser ? 1.65 : 1.1))
+      camera.fov = clamp((360 / PI) * Math.atan(width / 2 / distance / aspect), chooser ? 43 : 55, 84)
+      eye.set(center.x + radius * sin(yaw), height, center.z + radius * cos(yaw))
+      aim.set(
+        center.x,
+        watching ? 1.22 : chooser ? 1.65 : 1.46 + portrait * 0.61,
+        center.z - (chooser ? 0.16 : 0)
+      )
+      camera.position.lerp(eye, k)
+      look.lerp(aim, k)
+      camera.lookAt(look)
+    }
+    ready = true
+    // Settle optically instead of interpolating through another occupant.
+    // The eye stays on the head socket throughout the transition.
+    camera.fov += 4.2 * clamp(1 - (clock - switched) / 0.26, 0, 1) ** 3
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    walls(camera.position, door, center)
     surfaces.forEach(({ render, menu }, i) => {
       const t = state?.tables[i]
-      render(t, now)
       const { x, z } = layout[i]
-      for (const p of t?.seats || []) person(p, i, t)
+      for (const p of t?.seats || []) if (!used.has(p.id)) person(p, i, t)
+      render(t, now, clock, guests, i === idx || i === watch)
       if (idx === i && chooser)
         for (const { game, tile } of menu) {
           const a = project(x + tile.position.x - 0.82, 1.7, z + tile.position.z - 0.5)
@@ -395,12 +332,14 @@ export async function cafeScene(renderer, crew, resize) {
         guests.delete(id)
       }
     renderer.render(scene, camera)
+    warmup.visible = false
   }
   return {
     render,
     hit,
     image: shop.image,
     reset() {
+      switched = 0
       ready = false
     },
   }

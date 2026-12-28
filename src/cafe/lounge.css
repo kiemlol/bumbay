@@ -389,7 +389,7 @@
   display: grid;
   place-items: center;
   background: #2a122b73;
-  backdrop-filter: blur(4px);
+  touch-action: manipulation;
   padding: 2vh 0;
   z-index: 3;
 }
@@ -453,54 +453,37 @@
   font-size: 1.1em;
   gap: 1em;
 }
-.mayBet img {
+.mayBet canvas {
   width: 43%;
   transform: rotate(-4deg);
 }
 .mayHand {
-  --cw: clamp(52px, 8.72vh, 94px);
-  overflow: auto hidden;
-  width: 100%;
-  touch-action: pan-x;
-  padding-top: 1.42em;
-  margin-top: -1.59em;
-  scrollbar-width: none;
-  pointer-events: auto;
+  position: absolute;
+  height: 1px;
+  width: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
 }
-.mayHand > div {
-  display: flex;
-  width: max-content;
-  padding: 0 0.6em 0.3em;
-  margin: 0 auto;
+#may {
+  touch-action: none;
 }
-.mayHand button {
-  --spacing: clamp(
-    25px,
-    calc((min(96vw, 940px) - var(--cw) - 1.25em) / var(--count)),
-    calc(var(--cw) * 0.91)
-  );
-  background: none;
-  padding: 0;
-  width: var(--cw);
-  margin-left: calc(var(--spacing) - var(--cw));
-  touch-action: pan-x;
-  filter: drop-shadow(-1px 2px 2px #30121b55);
-  transition: transform 0.15s;
+#may button {
+  touch-action: manipulation;
 }
-.mayHand button:first-child {
+.mayPrompt:has(+ .mayHand) {
+  position: fixed;
+  left: 50%;
+  bottom: calc(max(2.9vh, env(safe-area-inset-bottom)) + 4.55em);
   margin: 0;
+  transform: translateX(-50%);
+  font-size: 0.98em;
+  max-width: 90vw;
+  width: max-content;
 }
-.mayHand button.picked {
-  transform: translateY(-1.09em);
-  filter: drop-shadow(0 0 5px #ffe966);
-}
-.mayHand button.muted {
-  filter: brightness(0.74) saturate(0.75);
-}
-.mayHand img {
-  width: 100%;
-  height: auto;
-  pointer-events: none;
+#mayBottom .pages {
+  position: absolute;
+  right: 3vw;
+  bottom: 4.3em;
 }
 @media (max-width: 590px) {
   .mayEmotes {
@@ -511,7 +494,13 @@
   .mayHand ~ .mayEmotes {
     bottom: 0;
     left: 2vw;
+    gap: 0.34em;
     flex-direction: row;
+  }
+  .mayHand ~ .mayEmotes .mayCircle:first-child {
+    position: absolute;
+    bottom: 3em;
+    left: 0;
   }
   .mayHand ~ .mayEmotes .mayCircle {
     width: 2.34em;
@@ -551,9 +540,7 @@
     bottom: max(8px, env(safe-area-inset-bottom));
     gap: 0.42em;
   }
-  .mayHand {
-    --cw: clamp(40px, 12.4vh, 63px);
-  }
+
   .mayHand ~ .mayRow .mayBtn {
     min-height: 2.58em;
   }
@@ -574,7 +561,7 @@
     font-size: 12px;
     padding: 0.8em 1.21em 1.21em;
   }
-  #maySheet .mayBet img {
+  #maySheet .mayBet canvas {
     width: 25%;
   }
   .mayList {
@@ -610,6 +597,9 @@
   .mayPrompt:has(+ .mayHand) {
     position: absolute;
     right: 2vw;
+    left: auto;
+    top: auto;
+    transform: none;
     bottom: 0;
     margin: 0;
     max-width: 25vw;
@@ -623,9 +613,6 @@
     top: 60px;
     left: 8vw;
     transform: none;
-  }
-  .mayHand {
-    margin-top: 0;
   }
 }
 .mayTag.guest.current {

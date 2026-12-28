@@ -14,16 +14,22 @@ import {
   Bot,
   UserRound,
   ArrowDown,
+  ScanEye,
 } from 'lucide'
-import { sound } from '../effects.js'
+import { sound, paperSound } from '../effects.js'
 import { clearInput } from '../input.js'
-import { connect } from './connection.js'
+import { handSize } from './deal.js'
+import { connect, preview } from './connection.js'
 import { dist, collide, route, layout, nearest } from './plan.js'
 import { atTable, canPay, stakes } from './room.js'
 import { games, accepts, beats, suggestion, points, face, colors, hues } from './cards.js'
 import './lounge.css'
 
-const icon = (shape) => createElement(shape).outerHTML
+const icons = new Map()
+function icon(shape) {
+  if (!icons.has(shape)) icons.set(shape, createElement(shape).outerHTML)
+  return icons.get(shape)
+}
 const btn = (id, title, kind = '', disabled = false) =>
   '<button type="button" class="mayBtn ' +
   kind +
@@ -87,7 +93,9 @@ export function openCafe(view, pet, outfit, exit) {
     selected = [],
     skew = 0,
     expires = 0,
-    busy = false
+    page = 0,
+    confirmed
+  const pending = []
   let angle = 0,
     tilt = 0,
     door = 1,
@@ -127,24 +135,41 @@ export function openCafe(view, pet, outfit, exit) {
     draw()
   }
   function command(type, props = {}) {
-    if (busy || !state || closed) return
-    busy = true
-    channel.send({ type, stamp: table()?.stamp, ...props })
+    if (!confirmed || closed || pending.length >= 10) return
+    if (pending.some((c) => ['play', 'pass', 'draw', 'start'].includes(c.type))) return
+    if (type === 'start') paperSound()
+    pending.push({ type, stamp: table()?.stamp, ...props })
+    if (!reconcile()) return
+    if (pending.length === 1) channel.send(pending[0])
   }
   function receive(next, cmd) {
     if (closed) return
-    const old = table()
-    const last = idx
-    state = next
+    confirmed = next
     skew = next.now - Date.now()
-    idx = atTable(next.tables, next.id)
     me.id = next.id
-    if (cmd.type !== 'sync') busy = false
+    if (cmd.type !== 'sync') pending.shift()
+    if (next.error) pending.length = 0
+    reconcile()
     if (next.error) tell(next.error)
+    if (pending.length) channel.send(pending[0])
+  }
+  function reconcile() {
+    const old = table(),
+      last = idx
+    let error
+    try {
+      state = preview(confirmed, me, pending, now())
+    } catch (e) {
+      error = e.message
+      pending.length = 0
+      state = confirmed
+    }
+    idx = atTable(state.tables, state.id)
     if (last !== idx || (watch >= 0 && !state.tables[watch])) {
       watch = -1
       clearInput()
-      angle = tilt = 0
+      angle = tilt = me.look = me.tilt = 0
+      drag = null
       walking = []
       destination = -1
       game = null
@@ -154,15 +179,23 @@ export function openCafe(view, pet, outfit, exit) {
     }
     const t = table()
     if (t?.stamp !== old?.stamp || t?.phase !== old?.phase) {
-      if (t?.phase === 'end') sound('goal')
+      if (t?.phase === 'end' && old?.phase !== 'end') sound('goal')
       else if (t?.turn === state.id && old?.turn !== state.id) sound('count')
       selected = []
-      if (modal !== 'help' && modal !== 'confirm') modal = ''
+      if (t?.phase !== old?.phase) page = 0
+      else page = Math.min(page, Math.max(0, Math.ceil((seat()?.count || 0) / handSize) - 1))
+      if (modal !== 'help' && modal !== 'confirm' && !(modal === 'bet' && t?.phase === 'choose')) modal = ''
+      if (t?.phase === 'starting') angle = tilt = 0
     }
     draw()
+    if (error) tell(error)
+    return !error
   }
-  const channel = connect(me, receive, (msg) => {
-    if (msg) busy = false
+  const channel = connect(me, receive, (msg, failed) => {
+    if (failed && pending.length) {
+      pending.length = 0
+      reconcile()
+    }
     if (!loading) status.textContent = msg
     else initialStatus = msg
   })
@@ -237,14 +270,14 @@ export function openCafe(view, pet, outfit, exit) {
       labels.set(key, el)
       tags.append(el)
     }
-    visible.add(key)
     const wave = t?.wave?.id === p?.id && t?.wave && now() - t.wave.at < 1450
     const event = p && t?.event?.id === p.id && now() - t.event.at < 1650
     const turn = p && p.id === t?.turn
     if (!event && !wave) {
-      if (p && idx >= 0 && at.y < (innerHeight < 520 ? 72 : 128)) return
       if (p && i >= 0 && idx < 0 && watch < 0) return
     }
+    if (p && idx >= 0 && at.y < (innerHeight < 520 ? 68 : 141)) return
+    visible.add(key)
     el.className = 'mayTag ' + (p ? 'guest' : 'desk ' + (t?.game || '')) + (turn ? ' current' : '')
     const words = p
       ? (wave ? (t.wave.icon === 'heart' ? '♥' : '🌸') + ' ' : '') +
@@ -278,7 +311,13 @@ export function openCafe(view, pet, outfit, exit) {
     })
   }
   function chooseCard(c) {
-    if (table()?.phase !== 'play' || seat()?.wait) return
+    if (
+      table()?.phase !== 'play' ||
+      seat()?.wait ||
+      pending.some((c) => ['play', 'draw', 'pass'].includes(c.type))
+    )
+      return
+    paperSound()
     if (selected.includes(c)) selected = selected.filter((k) => k !== c)
     else if (
       table().game === 'uno' &&
@@ -326,10 +365,12 @@ export function openCafe(view, pet, outfit, exit) {
         destination = +n
         break
       case 'pick':
+        sound('click')
         game = n
         show('bet')
         break
       case 'stake':
+        sound('click')
         stake = +n
         break
       case 'create':
@@ -360,6 +401,9 @@ export function openCafe(view, pet, outfit, exit) {
       case 'hint':
         selected = suggestion(seat().hand, t.pile, t.opening) || []
         if (!selected.length) tell('Không thể chặn • Bỏ lượt')
+        break
+      case 'page':
+        page = (page + 1) % Math.ceil(seat().count / handSize)
         break
       case 'reset':
         angle = tilt = 0
@@ -393,15 +437,20 @@ export function openCafe(view, pet, outfit, exit) {
     if (Math.hypot(dx, dy) < 7 && !drag.moved) return
     drag.moved = true
     angle = drag.angle - (dx * 3.8) / innerWidth
-    if (idx >= 0) angle = Math.max(-0.53, Math.min(0.53, angle))
-    else {
+    if (idx >= 0) {
+      angle = Math.max(-1.53, Math.min(1.53, drag.angle + (dx * 2.7) / innerWidth))
+      tilt = Math.max(-0.96, Math.min(1.35, drag.tilt - (dy * 2.35) / innerHeight))
+    } else {
       angle = Math.atan2(Math.sin(angle), Math.cos(angle))
       tilt = Math.min(1.45, Math.max(-0.85, drag.tilt + (dy * 2.4) / innerHeight))
     }
   })
   root.addEventListener('pointerup', (e) => {
     if (drag?.id !== e.pointerId) return
-    if (!drag.moved && idx < 0 && watch < 0) {
+    if (!drag.moved && idx >= 0 && !modal) {
+      const c = scene.hit(e.clientX, e.clientY)?.card
+      if (c != null && seat()?.hand?.includes(c)) action('card-' + c)
+    } else if (!drag.moved && idx < 0 && watch < 0) {
       const p = scene.hit(e.clientX, e.clientY)
       if (p?.i != null) visit(p.i)
       else if (p) {
@@ -436,9 +485,7 @@ export function openCafe(view, pet, outfit, exit) {
     if (modal === 'bet') {
       heading = games[game].title + ' · Bàn ' + (idx + 1)
       body =
-        '<div class="mayBet"><img src="' +
-        scene.image(game) +
-        '" alt=""><div><b>2–' +
+        '<div class="mayBet"><div><b>2–' +
         games[game].max +
         ' người</b><br>' +
         games[game].deal +
@@ -500,7 +547,7 @@ export function openCafe(view, pet, outfit, exit) {
         '<p>' +
         (hints[t?.game] ||
           'Chạm vào bàn để đi tới. Khi ở gần, chạm bàn trống để ngồi, chọn trò và đặt cược. Bàn đang chơi còn ghế sẽ nhận bạn vào chờ ván sau. Vuốt nền để xoay camera.') +
-        '</p><p>Chủ bàn có thể thêm bạn máy hoặc chờ người thật rồi bấm Bắt đầu. Mỗi lượt kéo dài 20 giây. Người hết bài trước nhận tiền cược cả bàn, riêng xì dách tính thắng thua với nhà cái.</p><p>500 xu ảo mỗi lần ngồi, không quy đổi. Bài riêng chỉ mình bạn thấy trong ván.</p>'
+        '</p><p>Chạm lá bài trên tay để chọn. Vuốt để quay đầu và nhìn lên xuống. Bấm biểu tượng mắt hoặc phím R để nhìn về bàn.</p><p>Chủ bàn có thể thêm bạn máy hoặc chờ người thật rồi bấm Bắt đầu. Mỗi lượt kéo dài 20 giây. Người hết bài trước nhận tiền cược cả bàn, riêng xì dách tính thắng thua với nhà cái.</p><p>500 xu ảo mỗi lần ngồi, không quy đổi. Bài riêng chỉ mình bạn thấy trong ván.</p>'
     }
     return (
       '<section role="dialog" aria-modal="true"><header><h2>' +
@@ -516,6 +563,7 @@ export function openCafe(view, pet, outfit, exit) {
     const mine = t.turn === state.id
     const xi = t.game === 'xi',
       uno = t.game === 'uno'
+    const sending = pending.some((c) => ['play', 'pass', 'draw'].includes(c.type))
     const hand = p.hand,
       allowed = mine && (uno ? accepts(t, selected) : !xi && beats(selected, t.pile, t.opening))
     const extra = xi ? points(hand) : null
@@ -537,10 +585,9 @@ export function openCafe(view, pet, outfit, exit) {
             ? 'Chặn bộ trên bàn'
             : 'Mở vòng mới'
     const cards = hand
-      .map((c, j) => {
+      .map((c) => {
         const info = face(c, t.game)
         const raised = selected.includes(c)
-        const muted = mine && uno && !accepts(t, [c]) && !raised
         return (
           '<button data-may="card-' +
           c +
@@ -550,12 +597,6 @@ export function openCafe(view, pet, outfit, exit) {
           (info.suit || hues[info.hue] || 'Tự chọn') +
           '" aria-pressed="' +
           raised +
-          '" class="' +
-          (raised ? 'picked' : muted ? 'muted' : '') +
-          '" style="--n:' +
-          j +
-          '"><img draggable="false" alt="" src="' +
-          scene.image(t.game + '/' + c) +
           '"></button>'
         )
       })
@@ -564,22 +605,31 @@ export function openCafe(view, pet, outfit, exit) {
       'draw',
       icon(ArrowDown) + 'Rút' + (t.debt || t.shock ? ' ' + (t.debt || t.shock) : ''),
       'gold',
-      !mine
+      !mine || sending
     )
     const actions =
-      (uno || xi ? draw : btn('hint', 'Gợi ý', 'plain', !mine)) +
+      (uno || xi ? draw : btn('hint', 'Gợi ý', 'plain', !mine || sending)) +
       (!uno
-        ? btn('pass', xi ? 'Dằn' : 'Bỏ lượt', 'blue', !mine || (xi ? extra.best < valid : !t.pile.length))
+        ? btn(
+            'pass',
+            xi ? 'Dằn' : 'Bỏ lượt',
+            'blue',
+            sending || !mine || (xi ? extra.best < valid : !t.pile.length)
+          )
         : '') +
-      (!xi ? btn('play', 'Đánh' + (selected.length ? '  ' + selected.length : ''), 'gold', !allowed) : '')
+      (!xi
+        ? btn('play', 'Đánh' + (selected.length ? '  ' + selected.length : ''), 'gold', sending || !allowed)
+        : '')
     return (
       '<div class="mayPrompt">' +
       message +
-      '</div><div class="mayHand"><div style="--count:' +
-      Math.max(1, hand.length - 1) +
-      '">' +
+      '</div><div class="mayHand">' +
       cards +
-      '</div></div><div class="mayRow">' +
+      '</div>' +
+      (hand.length > handSize
+        ? btn('page', 'Bài ' + (page + 1) + ' / ' + Math.ceil(hand.length / handSize), 'plain pages')
+        : '') +
+      '<div class="mayRow">' +
       actions +
       '</div>'
     )
@@ -671,6 +721,7 @@ export function openCafe(view, pet, outfit, exit) {
         } else content = btn('list', icon(Grid2x2) + ' Xem tám bàn', 'cream')
       }
     } else if (chooser) content = btn('exit', icon(ChevronLeft) + 'Đứng dậy', 'blue')
+    else if (t.phase === 'starting') content = '<div class="mayPrompt">Đang chia bài…</div>'
     else if (active && !p.wait) {
       content = playing(t, p)
     } else {
@@ -731,6 +782,7 @@ export function openCafe(view, pet, outfit, exit) {
     const emotes =
       t && !chooser
         ? '<div class="mayEmotes">' +
+          round('reset', 'Nhìn về bàn', ScanEye) +
           round('heart', 'Thả tim', Heart) +
           round('flower', 'Tặng hoa', Flower2) +
           '</div>'
@@ -747,7 +799,11 @@ export function openCafe(view, pet, outfit, exit) {
         : ''
     )
     sheet.hidden = !modal
-    setHTML(sheet, sheetHtml(t))
+    if (modal || sheet.lastHtml) setHTML(sheet, sheetHtml(t))
+    if (modal === 'bet') {
+      const bet = sheet.querySelector('.mayBet')
+      if (!bet.querySelector('canvas')) bet.prepend(scene.image(game))
+    }
     top.hidden = leaving
   }
   function step(input, time, dt) {
@@ -817,10 +873,19 @@ export function openCafe(view, pet, outfit, exit) {
       if (dist(old, me) > 0.01 || me.y) channel.moved()
     }
     if (closed) return
+    if (idx >= 0 && (me.look !== angle || me.tilt !== tilt)) {
+      me.look = angle
+      me.tilt = tilt
+      channel.moved()
+    }
     const watching = state?.tables[watch]
-    const myEvent = t?.event?.id === state?.id && t?.event && now() - t.event.at < 1400
-    const hint =
-      now() < expires
+    const recent = t?.event && now() - t.event.at < 1050
+    const myEvent = recent && t.event.id === state.id
+    const actor = recent && t.seats.find((p) => p.id === t.event.id)
+    const reaction = actor && !myEvent ? actor.name.split(' ')[0] + ' · ' + t.event.message : ''
+    const hint = pending.some((c) => ['play', 'pass', 'draw'].includes(c.type))
+      ? 'Đang gửi lượt…'
+      : now() < expires
         ? notice
         : watching?.phase === 'play'
           ? 'Lượt ' +
@@ -828,8 +893,10 @@ export function openCafe(view, pet, outfit, exit) {
             ' · ' +
             Math.max(0, Math.ceil((watching.until - now()) / 1000)) +
             ' s'
-          : myEvent
-            ? t.event.message
+          : recent
+            ? myEvent
+              ? t.event.message
+              : reaction
             : t?.phase === 'play'
               ? (t.turn === state.id
                   ? 'Lượt của bạn'
@@ -842,14 +909,15 @@ export function openCafe(view, pet, outfit, exit) {
                 : ''
     if (note.textContent !== hint) note.textContent = hint
     note.classList.toggle('zap', !!myEvent && t.event.kind === 'shock')
-    note.classList.toggle('mine', !!t && t.turn === state.id)
+    note.classList.toggle('mine', !recent && !!t && t.turn === state.id)
     visible.clear()
     scene.render({
       me,
       state,
       idx,
       watch,
-      turn: seat()?.chair || 0,
+      selected,
+      page,
       door,
       now: now(),
       time,

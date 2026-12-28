@@ -3,7 +3,8 @@ export const layout = Array.from({ length: 8 }, (_, i) => ({
   z: i < 4 ? -4.75 : 6.25,
 }))
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
-export function chair(i, j, r = 2.94) {
+export const chairRadius = 3.42
+export function chair(i, j, r = chairRadius) {
   const a = (j * Math.PI) / 3
   return { x: layout[i].x + Math.sin(a) * r, z: layout[i].z + Math.cos(a) * r, a: a + Math.PI }
 }

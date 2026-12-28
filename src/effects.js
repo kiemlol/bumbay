@@ -138,6 +138,37 @@ export function sound(type) {
   }
 }
 
+// Reuse one dry noise buffer. A fast high-frequency rub reads as a
+// shuffle, the shorter low pass as the card tapping the felt.
+let paperNoise
+export function paperSound(impact = false) {
+  if (!enabled || !ctx || ctx.state !== 'running') return
+  const now = ctx.currentTime,
+    id = impact ? 'felt' : 'paper'
+  if (now - (last[id] ?? -1) < 0.066) return
+  last[id] = now
+  if (!paperNoise) {
+    paperNoise = ctx.createBuffer(1, Math.ceil(0.16 * ctx.sampleRate), ctx.sampleRate)
+    const data = paperNoise.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  }
+  const source = ctx.createBufferSource(),
+    gain = ctx.createGain(),
+    filter = ctx.createBiquadFilter()
+  source.buffer = paperNoise
+  const duration = impact ? 0.061 : 0.116
+  source.playbackRate.value = 0.9 + Math.random() * 0.16
+  filter.type = impact ? 'lowpass' : 'bandpass'
+  filter.frequency.setValueAtTime(impact ? 2000 : 5300, now)
+  filter.frequency.exponentialRampToValueAtTime(impact ? 220 : 1580, now + duration)
+  gain.gain.setValueAtTime(0.0001, now)
+  gain.gain.linearRampToValueAtTime(impact ? 0.29 : 0.074, now + (impact ? 0.003 : 0.019))
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration)
+  source.connect(filter).connect(gain).connect(ctx.destination)
+  source.start(now)
+  source.stop(now + duration)
+}
+
 // Loop a short train of filtered exhaust pulses. Ramp pitch continuously
 // with road speed and retire the source on dismount, mute or loss of focus.
 let engine

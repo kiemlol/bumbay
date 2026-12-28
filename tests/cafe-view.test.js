@@ -1,0 +1,219 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { act, snapshot, tables, visitor } from '../src/cafe/room.js'
+import { connect, preview } from '../src/cafe/connection.js'
+import { choreography, handFan, handSize } from '../src/cafe/deal.js'
+
+const plane = new T.PlaneGeometry()
+const paper = new T.MeshBasicMaterial({ side: T.DoubleSide })
+const shop = {
+  stock: (key) => key,
+  paper(parent, key, w, h) {
+    const m = new T.Mesh(plane, paper)
+    m.scale.set(w, h, 1)
+    parent.add(m)
+    return m
+  },
+}
+
+test('Seated eyes remain on the rig and every rank is in reach on each of the eleven animals', async () => {
+  // The rig uses a canvas for the shared fur texture, never for the camera.
+  const context = {
+    createRadialGradient: () => ({ addColorStop() {} }),
+    beginPath() {},
+    moveTo() {},
+    quadraticCurveTo() {},
+    stroke() {},
+    fillRect() {},
+  }
+  globalThis.document = { createElement: () => ({ getContext: () => context }) }
+  try {
+    const { guest } = await import('../src/cafe/seated.js')
+    const { friends, names } = await import('../src/actors.js')
+    const bytes = (name) => new Uint8Array(readFileSync(new URL('../public/' + name, import.meta.url)))
+    const { scene: crew } = await new GLTFLoader().parseAsync(bytes('crew.glb').buffer, '')
+    crew.add(await friends(bytes('friends.bin')))
+    for (const [i, name] of names.entries()) {
+      const scene = new T.Scene(),
+        wearer = guest(crew, scene, i, shop)
+      const p = { ...visitor('000001', { pet: i }), chair: i % 6 }
+      const t = { phase: 'play', game: 'tien', seats: [p] }
+      const motion = { toss: 0, lift: 0, catchCard: 0, age: 10, receive: () => 1 }
+      const camera = new T.PerspectiveCamera(103, 390 / 735, 0.08, 87)
+      function pose(look = 0, tilt = 0, local = true) {
+        wearer.pose(p, 6, t, 1, 0.1, 100, local, { look, tilt }, motion, [], 0)
+        scene.updateMatrixWorld()
+        wearer.eyes(camera)
+        camera.updateMatrixWorld()
+      }
+      const model = scene.getObjectByName(name)
+      const eyes = model.children
+        .find((c) => c.name.startsWith('Face'))
+        .children.find((c) => c.name.startsWith('Eyes'))
+      const body = model.children.find((c) => c.name.startsWith('Tummy')).children.find((m) => m.isMesh)
+      const original = body.geometry
+      for (const count of [2, 6, 13]) {
+        p.count = count
+        p.hand = Array.from({ length: count }, (_, i) => i)
+        pose()
+        assert.equal(eyes.parent.visible, false)
+        assert.equal(body.visible, true)
+        assert.equal(body.geometry.attributes.position.count, original.attributes.position.count)
+        assert(body.geometry.index.count < original.index.count)
+        assert(wearer.right.y > 1.65 && wearer.right.y < 1.95, name)
+        const leaves = []
+        scene.traverse((m) => {
+          if (m.visible && m.userData.card != null) leaves.push(m)
+        })
+        assert.equal(leaves.length, count)
+        for (const q of leaves) q.material = paper
+        for (const m of leaves) {
+          const rank = m.localToWorld(new T.Vector3(-0.35, 0.36, 0)).project(camera)
+          assert(Math.abs(rank.x) < 1 && Math.abs(rank.y) < 0.86, name)
+          const ray = new T.Raycaster()
+          ray.setFromCamera(rank, camera)
+          assert.equal(wearer.fan.pick(ray), m.userData.card, name)
+          const edge = m.localToWorld(new T.Vector3(0, -0.5, 0))
+          assert(edge.y > 1.66 && edge.y < 2.07, name)
+        }
+      }
+      const start = camera.position.clone()
+      const heading = () => {
+        const facing = eyes.parent.getWorldDirection(new T.Vector3())
+        return Math.atan2(facing.x, facing.z)
+      }
+      const forward = heading()
+      const turn = () => Math.atan2(Math.sin(heading() - forward), Math.cos(heading() - forward))
+      pose(1.15, 1.16)
+      assert(camera.position.distanceTo(start) > 0.32)
+      assert(camera.position.distanceTo(eyes.getWorldPosition(new T.Vector3())) < 1e-6)
+      assert(Math.abs(turn() - 1.15) < 0.05, name)
+      assert(Math.abs(new T.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).y) < 0.025, name)
+      assert(camera.getWorldDirection(new T.Vector3()).y < -0.8)
+      delete p.hand
+      // Remote poses ease towards the latest received heading.
+      for (let frame = 0; frame < 5; frame++) pose(-1.2, 0, false)
+      assert(Math.abs(turn() + 1.2) < 0.1, name)
+      assert.equal(eyes.parent.visible, true)
+      assert.equal(body.geometry, original)
+      scene.traverse((m) => {
+        if (m.userData.card != null) assert.equal(m.material, 'guest')
+      })
+    }
+  } finally {
+    delete globalThis.document
+  }
+})
+
+test('A sorted UNO draw targets the right paw slot even on the last, shorter page', () => {
+  const fan = handFan(new T.Group(), shop)
+  const p = { count: handSize + 2, hand: Array.from({ length: handSize + 2 }, (_, i) => i + 3) }
+  const t = { phase: 'play', game: 'uno' }
+  const hand = new T.Vector3(0.5, 1.85, 0.7)
+  const motion = { toss: 0, lift: 0, receive: () => 1 }
+  const target = new T.Vector3()
+  for (const page of [0, 1]) {
+    fan.arrange(p, t, true, [], page, motion, hand, hand, 0.1)
+    assert.equal(fan.target(0, target), page === 0)
+    assert.equal(fan.target(handSize + 1, target), page === 1)
+    assert.deepEqual(target, fan.held(p.hand[page === 0 ? 0 : handSize + 1]))
+    assert.equal(fan.target(p.count, target), false)
+  }
+})
+
+test('A late public play starts at the hand and settles as the full packet, including the final play', () => {
+  const me = visitor('001122', {}),
+    other = visitor('001133', {}),
+    room = tables()
+  act(room, me, { type: 'sit', table: 0 }, 10)
+  act(room, me, { type: 'create', game: 'tien', stake: 5 }, 20)
+  act(room, other, { type: 'join', table: 0, game: 'tien', stake: 5 }, 25)
+  act(room, me, { type: 'start' }, 100)
+  const t = room[0]
+  t.turn = me.id
+  t.opening = 0
+  t.seats[0].hand = [0, 4, 8]
+  act(room, me, { type: 'play', cards: [0, 4, 8], stamp: t.stamp }, 5000)
+  const publicTable = snapshot(room, [me, other], 'observer', 5600).tables[0]
+  assert.equal(publicTable.phase, 'end')
+  assert.deepEqual(publicTable.event.cards, [0, 4, 8])
+  assert(publicTable.seats.every((p) => !('hand' in p)))
+  const group = new T.Group(),
+    stage = choreography(group, shop)
+  const right = new T.Vector3(0.32, 0.4, 1.9)
+  const guests = new Map([[me.id, { right, fan: { held() {} } }]])
+  stage.sync(publicTable, 5600, 10, guests)
+  stage.render(publicTable, 10.2, guests, false)
+  const faces = () => group.children.filter((m) => m.visible && String(m.material).startsWith('tien/'))
+  assert.equal(faces().length, 3)
+  assert(faces().every((m) => m.position.y > 0.6 && m.position.z > 1.6))
+  stage.render(publicTable, 10.55, guests, false)
+  assert(faces().every((m) => m.position.z < 1.6 && m.position.y > 0.1))
+  stage.render(publicTable, 11.5, guests, false)
+  assert.deepEqual(
+    faces().map((m) => m.material),
+    ['tien/0', 'tien/4', 'tien/8']
+  )
+  assert(faces().every((m) => m.position.y > 0 && m.position.y < 0.06))
+})
+test('An action can pass a slow background sync and the stale reply is ignored', async () => {
+  const original = globalThis.fetch
+  const requests = [],
+    received = []
+  globalThis.window = new EventTarget()
+  globalThis.location = { protocol: 'https:' }
+  globalThis.fetch = (url, opt) =>
+    new Promise((resolve) => requests.push({ cmd: JSON.parse(opt.body), resolve }))
+  const client = connect(
+    {},
+    (s) => received.push(s.now),
+    () => {}
+  )
+  try {
+    client.send({ type: 'sit', table: 6 })
+    assert.deepEqual(
+      requests.map((r) => r.cmd.type),
+      ['sync', 'sit']
+    )
+    const resolve = async (i) => {
+      requests[i].resolve(Response.json({ now: i, tables: tables(), visitors: [] }))
+      await new Promise(setImmediate)
+    }
+    await resolve(1)
+    await resolve(0)
+    assert.deepEqual(received, [1])
+  } finally {
+    client.close()
+    globalThis.fetch = original
+    delete globalThis.location
+    delete globalThis.window
+  }
+})
+
+test('Queued seating controls preview instantly, with no local deal or chip settlement', () => {
+  const me = visitor('00abc1', { look: 4, tilt: -12 })
+  assert.equal(me.look, 1.53)
+  assert.equal(me.tilt, -0.96)
+  const initial = snapshot(tables(), [me], me.id, 1)
+  const cmds = [
+    { type: 'sit', table: 6 },
+    { type: 'create', game: 'uno', stake: 5 },
+    { type: 'bot' },
+    { type: 'start' },
+  ]
+  const render = (n) => preview(initial, me, cmds.slice(0, n), 100).tables[6]
+  assert.equal(render(1).phase, 'choose')
+  assert.equal(render(2).phase, 'wait')
+  assert.equal(render(3).seats.length, 2)
+  const upcoming = render(4)
+  assert.equal(upcoming.phase, 'starting')
+  assert(!upcoming.deck)
+  assert(upcoming.seats.every((p) => p.count === 0 && p.coins === 500))
+  assert.equal(initial.tables[6], null)
+  const rejected = preview(initial, me, cmds.slice(0, 1), 200)
+  assert.throws(() => preview(rejected, me, [cmds[0]], 250))
+  assert.equal(rejected.tables[6].seats.length, 1)
+})

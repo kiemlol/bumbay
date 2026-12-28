@@ -17,6 +17,7 @@ export const species = [
   ['Sư tử san hô', 3, 41, 69, [1], 1, 1, 2.1],
   ['Phượng cực quang', 3, 65, 121, [2], 3, 2, 1.15],
   ['Long ngư thiên hà', 4, 99, 186, [3], 3, 1, 1.3],
+  ['Long Lân Xích Triều', 4, 108, 198, [1, 3], 2, 2, 1.46],
 ].map(([name, grade, min, max, areas, period, sky, fat], id) => ({
   id,
   name,
@@ -46,8 +47,7 @@ export function zone(x, z) {
   return 0
 }
 // No hard clock lockouts. Accurate casts, weather and time improve the odds.
-export function shoal(x, z, conditions, rod, random) {
-  const area = zone(x, z)
+export function shoal(x, z, conditions, rod, random, area = zone(x, z)) {
   const options = species.filter((s) => s.areas.includes(area))
   const weights = options.map(
     (s) =>
@@ -99,17 +99,17 @@ export function target(p, angle, power, rod) {
   }
   return { x, z, span, angle, landing: Math.min(span, landing), area: zone(x, z) }
 }
-function alongLine(p, angle, span, side) {
+function alongLine(p, angle, span, side, clear = openWater) {
   const dx = Math.sin(angle),
     dz = Math.cos(angle)
   let x = p.x + dx * span,
     z = p.z + dz * span
-  if (!openWater(x, z)) return null
+  if (!clear(x, z)) return null
   const n = Math.max(1, Math.ceil(Math.abs(side) / 0.14))
   for (let i = 1; i <= n; i++) {
     const u = x + (dz * side) / n,
       v = z - (dx * side) / n
-    if (!openWater(u, v)) return { span, side: (side * (i - 1)) / n, x, z }
+    if (!clear(u, v)) return { span, side: (side * (i - 1)) / n, x, z }
     x = u
     z = v
   }
@@ -120,8 +120,10 @@ export function retrieve(p, mark, progress, sway) {
   return alongLine(p, mark.angle, span, sway * (1 - progress))
 }
 const cap = (n) => Math.max(0, Math.min(n, 1))
+const lake = { bank, target, toss, openWater }
 export class Angler {
-  constructor(random = Math.random) {
+  constructor(random = Math.random, waters = lake) {
+    this.waters = waters
     this.random = random
     this.rod = rods[0]
     this.set('roam')
@@ -134,7 +136,7 @@ export class Angler {
     this.time = 0
   }
   down(p) {
-    if ((this.state === 'roam' || this.state === 'ready') && bank(p)) {
+    if ((this.state === 'roam' || this.state === 'ready') && this.waters.bank(p)) {
       if (this.state === 'roam') {
         this.age = 0
         this.session = {}
@@ -142,7 +144,8 @@ export class Angler {
       this.set('aim')
       this.mark = this.prize = this.bob = null
       this.power = this.pull = this.strain = 0
-      this.angle = this.heading = p.a ?? Math.PI
+      this.heading = this.waters.heading ?? p.a ?? Math.PI
+      if (this.waters.heading == null) this.angle = this.heading
       this.note = ''
     } else if (this.state === 'wait' && this.time > 1.43) this.lose('Giật sớm quá')
     else if (this.state === 'bite') {
@@ -162,13 +165,13 @@ export class Angler {
   up(p, conditions) {
     this.held = false
     if (this.state !== 'aim') return
-    this.mark = target(p, this.angle, this.power, this.rod)
+    this.mark = this.waters.target(p, this.angle, this.power, this.rod)
     if (!this.mark) {
-      this.mark = toss(p, this.angle, this.power, this.rod)
+      this.mark = this.waters.toss(p, this.angle, this.power, this.rod)
       this.set('ground')
       return
     }
-    this.prize = shoal(this.mark.x, this.mark.z, conditions, this.rod, this.random)
+    this.prize = shoal(this.mark.x, this.mark.z, conditions, this.rod, this.random, this.mark.area)
     this.wait = 2.92 + this.random() * 3.32
     this.seed = this.random() * Math.PI * 2
     this.set('wait')
@@ -222,7 +225,7 @@ export class Angler {
 
     // Keep both the fish and the path back to the original retrieve line in
     // open water. Slide along a bank and let the sideways impulse dissipate.
-    const next = alongLine(origin, mark.angle, span, side)
+    const next = alongLine(origin, mark.angle, span, side, this.waters.openWater)
     if (next) {
       this.distance = d
       if (Math.hypot(next.x - this.bob.x, next.z - this.bob.z) > 0.001)

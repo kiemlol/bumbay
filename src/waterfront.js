@@ -1,23 +1,12 @@
-import fountainSpec from './fountain.json' with { type: 'json' }
-import { coast, decks, fountain, river, onLand, seaLevel, obstacles } from './town.js'
+import { Angler } from './camp/lake.js'
+import { coast, decks, wharf, river, onLand, seaLevel, obstacles } from './town.js'
 
 import { ramp, gait } from './balance.js'
 
 const turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k
-// Choose open water from the actual shoreline, including a cast from a deck.
-// The fountain has a raised surface and a short cast to clear the rim.
-export function fishingSpot(x, z) {
-  const dx = fountain.x - x,
-    dz = fountain.z - z
-  const distance = Math.hypot(dx, dz)
-  if (distance > 0 && distance < fountainSpec.basin + 3.22)
-    return {
-      angle: Math.atan2(dx, dz),
-      depth: fountainSpec.water,
-      span: distance - 2.625,
-      water: 'Đài Cá Voi',
-      side: 0,
-    }
+// Swimming still uses the shoreline normal on the bridges. The low
+// harbour wharf remains a fishing location, separate from the crossings.
+export function shoreline(x, z) {
   const above = decks.find((d) => z <= d.start && z >= d.end && Math.abs(x - d.x) <= d.half)
   if (!above && coast(x, z) < -3.85) return
   const normal = above ? Math.sign(x - above.x) || 1 : coast(x + 0.25, z) - coast(x - 0.25, z)
@@ -40,6 +29,7 @@ export function fishingSpot(x, z) {
       )
         continue
       return {
+        bridge: !!above && above !== wharf,
         angle,
         span,
         raised: !!above,
@@ -48,6 +38,10 @@ export function fishingSpot(x, z) {
         water: Math.abs(tz - river.z) < river.half ? 'Sông Ngân' : 'Vịnh Bông',
       }
     }
+}
+export function fishingSpot(x, z) {
+  const spot = shoreline(x, z)
+  return spot?.bridge ? undefined : spot
 }
 // Pick a clear shoulder once, before casting. Do not hide scenery or
 // re-aim during play. A drag always gives the view back to the player.
@@ -71,8 +65,8 @@ function castView(f, spot) {
       if (
         reach > 0 &&
         front < 14 &&
-        o.height > 1 + Math.max(0, front) * 0.77 &&
-        Math.abs(dx * z - dz * x) < wide + 0.93
+        o.height > 1 + Math.max(0, front) * 0.61 &&
+        Math.abs(dx * z - dz * x) < wide + 1.91
       ) {
         clear = false
         break
@@ -82,95 +76,136 @@ function castView(f, spot) {
   }
   return back + sweep
 }
-export function cast(plaza) {
-  const line = plaza.fishing
-  if (!line) {
-    if (
-      plaza.stowing ||
-      plaza.active >= 0 ||
-      !plaza.bank ||
-      !plaza.hero.on ||
-      plaza.hero.punch > 0 ||
-      plaza.hero.flip ||
-      plaza.door
-    )
-      return
-    const spot = plaza.bank
-    plaza.stop()
-    const f = plaza.hero
-    plaza.fishing = {
-      ...spot,
-      session: {},
-      x: f.x,
-      z: f.z,
-      entry: f.a,
-      age: 0,
-      weight: 0,
-      frame: 0,
-      view: plaza.orbit,
-      pitch: plaza.pitchGoal,
-      viewGoal: castView(f, spot),
-      hook: 'wait',
-      hookTime: 0,
-      rare: Math.random() < 0.23,
-      wait: 2.35 + Math.random() * 2.85,
+// Find the first unobstructed stretch of water along the chosen bearing.
+// Leave clearance to reel back to the shoreline or the edge of the wharf.
+export function townWaters(spot) {
+  const openWater = (x, z) =>
+    coast(x, z) > 0.18 &&
+    !decks.some((d) => z < d.start + 0.25 && z > d.end - 0.25 && Math.abs(x - d.x) < d.half + 0.34)
+  let last
+  function lane(p, angle, rod) {
+    if (last && last.angle === angle && last.rod === rod && last.x === p.x && last.z === p.z) return last
+    const dx = Math.sin(angle),
+      dz = Math.cos(angle)
+    let first, end
+    for (let i = 1; i <= rod.range * 20; i++) {
+      const d = i / 20
+      if (!openWater(p.x + d * dx, p.z + d * dz)) {
+        if (first) break
+      } else {
+        first ??= d
+        end = d
+      }
     }
-    plaza.sound = 'go'
-  } else if (line.hook === 'bite' || line.hook === 'wait') {
-    const won = line.hook === 'bite'
-    line.hook = won ? 'caught' : 'miss'
-    line.hookTime = 0
-    if (won) plaza.catchCount++
-    plaza.sound = won ? 'goal' : 'miss'
+    const landing = Math.max(2.56, (first ?? rod.range) + 0.48)
+    const start = Math.max(3.25, landing + 0.4)
+    const usable = end - start > 0.19
+    last = {
+      x: p.x,
+      z: p.z,
+      angle,
+      rod,
+      usable,
+      landing,
+      start: usable ? start : 3.25,
+      end: usable ? end - 0.09 : rod.range,
+    }
+    return last
   }
+  function toss(p, angle, power, rod) {
+    const { start, end } = lane(p, angle, rod)
+    const span = start + power * (end - start)
+    return { angle, span, x: p.x + span * Math.sin(angle), z: p.z + span * Math.cos(angle) }
+  }
+  function target(p, angle, power, rod) {
+    const path = lane(p, angle, rod)
+    if (!path.usable) return null
+    const m = toss(p, angle, power, rod)
+    const stream = Math.abs(m.z - river.z) < river.half
+    const area = m.span > 9 ? 3 : !stream ? 1 : m.z < river.z ? 2 : 0
+    return { ...m, landing: path.landing, area, water: stream ? 'Sông Ngân' : 'Vịnh Bông' }
+  }
+  return { bank: () => !spot.bridge, heading: spot.angle, target, toss, openWater, lane }
+}
+
+export function cast(plaza) {
+  if (
+    plaza.fishing ||
+    plaza.stowing ||
+    plaza.active >= 0 ||
+    !plaza.bank ||
+    !plaza.hero.on ||
+    plaza.hero.punch > 0 ||
+    plaza.hero.flip ||
+    plaza.door
+  )
+    return
+  const spot = fishingSpot(plaza.hero.x, plaza.hero.z)
+  if (!spot) return
+  plaza.stop()
+  const f = plaza.hero
+  const line = new Angler(Math.random, townWaters(spot))
+  Object.assign(line, spot, {
+    session: {},
+    x: f.x,
+    z: f.z,
+    entry: f.a,
+    weight: 0,
+    frame: 0,
+    view: plaza.orbit,
+    pitch: plaza.pitchGoal,
+    viewGoal: castView(f, spot),
+  })
+  line.set('ready')
+  plaza.fishing = line
+  plaza.sound = 'go'
 }
 // Remain in the same animated/physical rig. The camera and the hand blend
 // have separate envelopes so a player can walk while winding in the line.
 export function stow(plaza) {
   const line = plaza.fishing
   if (!line) return
-  plaza.stowing = {
-    ...line,
+  if (line.state === 'show') {
+    plaza.fishing = null
+    plaza.angling = null
+    return
+  }
+  line.set('stow')
+  plaza.stowing = Object.assign(line, {
     elapsed: 0,
     fromWeight: line.weight,
     fromFrame: line.frame,
     returnView: plaza.orbit,
     returnPitch: plaza.pitchGoal,
-  }
+  })
   plaza.fishing = null
 }
 export function tickStow(plaza, dt) {
   const l = plaza.stowing
   if (!l) return
   const a = (l.elapsed += dt)
+  l.time = a
   l.frame = l.fromFrame * (1 - ramp(a, 0, 0.59))
   l.weight = l.fromWeight * (1 - ramp(a, 0.13, 0.58))
   if (!l.manual) {
     plaza.orbit = turn(l.returnView, l.view, ramp(a, 0, 0.54))
     plaza.pitchGoal = l.returnPitch + (l.pitch - l.returnPitch) * ramp(a, 0, 0.54)
   }
-  if (a >= 0.6) plaza.stowing = null
+  if (a >= 0.6) plaza.stowing = plaza.angling = null
 }
 export function tickLine(plaza, dt) {
   const line = plaza.fishing
-  const a = (line.age += dt)
+  const previous = line.state
+  line.tick(dt)
+  if (previous !== 'caught' && line.state === 'caught') plaza.catchCount++
+  const a = line.age
   const hero = plaza.hero
-  hero.a = turn(line.entry, line.angle, ramp(a, 0, 0.47))
+  hero.a = turn(line.entry, line.angle, ramp(a, 0, 0.73))
   gait(hero, 0, 0, dt, 1.118)
-  line.weight = ramp(a, 0.035, 0.45)
+  line.weight = ramp(a, 0.035, 0.55)
   line.frame = ramp(a, 0, 0.65)
   if (!line.manual) {
     plaza.orbit = turn(line.view, line.viewGoal, line.frame)
     plaza.pitchGoal = line.pitch + ((line.raised ? 0.47 : 0.346) - line.pitch) * line.frame
   }
-  line.hookTime += dt
-  if (line.hook === 'wait' && line.hookTime >= line.wait) {
-    line.hook = 'bite'
-    line.hookTime = 0
-    plaza.sound = 'bite'
-  } else if (line.hook === 'bite' && line.hookTime > (line.rare ? 0.83 : 1.23)) {
-    line.hook = 'miss'
-    line.hookTime = 0
-    plaza.sound = 'miss'
-  } else if ((line.hook === 'caught' || line.hook === 'miss') && line.hookTime > 1.01) plaza.stop()
 }

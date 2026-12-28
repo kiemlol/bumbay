@@ -153,6 +153,9 @@ export async function createView(canvas) {
     samples = 0,
     tier = 0
   return {
+    waterfront() {
+      return port.waterfront(() => resize(budgets[tier]))
+    },
     camp() {
       return (camp ??= campScene(renderer, crew, () => resize(budgets[tier]), library))
     },

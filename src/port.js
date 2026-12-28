@@ -6,12 +6,11 @@ import { footfalls } from './footfalls.js'
 import * as T from 'three'
 import { townHorizon, plazaFrame } from './framing.js'
 import { party, plazaSize } from './actors.js'
-import { group } from './art.js'
 import { pads, limit, places } from './plaza.js'
 import { cafePad, cafeEntrance, stage, fountain, deckHeight, seaLevel, bridges, coast } from './town.js'
 import { weather, hallDoors } from './season.js'
 import { buildBoardwalk } from './boardwalk.js'
-import { rod } from './angling.js'
+import { campScene } from './camp/scene.js'
 const { sin, cos } = Math
 
 export function createPort(renderer, crew, library, bikes) {
@@ -33,8 +32,9 @@ export function createPort(renderer, crew, library, bikes) {
   const town = buildTown(scene, renderer, library, air.u)
   const doors = hallDoors(scene)
   const vehicles = bikes.map((m, i) => scooter(scene, m, i))
-  const rodGroup = group(scene)
-  const fish = rod(rodGroup, 0)
+  let tackle,
+    casting = false
+  const waterfront = (resize) => (tackle ??= campScene(renderer, crew, resize, library, { scene, camera }))
   const updateBoardwalk = buildBoardwalk(scene)
   const footprints = footfalls(scene)
   const pick = party(crew, scene)
@@ -253,6 +253,63 @@ export function createPort(renderer, crew, library, bikes) {
       camera.rotation.set(T.MathUtils.lerp(camera.rotation.x, -pitch, focus), yaw, 0, 'YXZ')
     }
     if (plaza.bike) frameBike(camera, plaza, model, walking, delta)
+    if (!line && casting) {
+      tackle.reset()
+      casting = false
+    }
+    const crewModels = pick(order)
+    crewModels.forEach((actor, i) => {
+      if (plaza.bike) {
+        if (i === 0 || i === plaza.bike.passenger) {
+          actor.pose(i === 0 ? hero : plaza.friends[i - 1], t, delta, true)
+          vehicle.rider(actor, plaza.bike, i !== 0, t)
+        } else actor.hide()
+        return
+      }
+      releaseRider(actor)
+      let f = hero
+      if (i > 0) {
+        f = plaza.friends[i - 1]
+        if (overview || Math.abs(f.x - cx) > 12 || Math.abs(f.z - cz) > 12 || activity) {
+          actor.hide()
+          return
+        }
+      }
+      const idle = i === 0 && !plaza.door && !hero.run && !hero.walk && !plaza.nextPunch
+      actor.pose(f, t, delta, idle)
+      const size = plazaSize(i !== 0)
+      actor.root.scale.setScalar(size)
+      actor.shade.scale.setScalar(size)
+      actor.shoe.scale.setScalar(size)
+      const { x, z } = actor.root.position
+      const ground = deckHeight(x, z)
+      const slope = Math.atan2(deckHeight(x, z + 0.12) - deckHeight(x, z - 0.12), 0.24)
+      for (const sh of [actor.shade, actor.shoe]) {
+        sh.rotation.x = -Math.PI / 2 - slope
+        sh.position.y = ground + 0.024
+        sh.material.opacity = Math.max(
+          0,
+          1 - (actor.root.position.y - ground) * (sh === actor.shoe ? 2 : 0.38)
+        )
+      }
+      if (i === 0) {
+        if (plaza.door) actor.root.rotation.y = hero.a
+        updateBoardwalk.pose(actor, plaza, t)
+        town.pose(actor, plaza, t)
+        if (plaza.swim) paddle(actor, plaza, t)
+        if (line && plaza.angling) {
+          casting = true
+          tackle.draw(plaza.angling, t, delta, actor)
+        }
+      }
+      if (plaza.welcome && (i === 0 || plaza.welcome.friend === f)) {
+        const u = 3.2 - plaza.welcome.until + plaza.time
+        const weight = limit(u * 5, 0, 1) * limit((1.87 - u) * 3, 0, 1)
+        const paw = actor.parts[i === 0 ? 'Arm1' : 'Arm-1']
+        paw.rotation.z += (i === 0 ? 1 : -1) * weight * (1.98 + 0.25 * sin(u * 12))
+      }
+      actor.skin()
+    })
     camera.updateMatrixWorld()
     const subject = vec.set(cx, 1.5, cz).applyMatrix4(camera.matrixWorldInverse)
     townHorizon(scene.fog, -subject.z, overview)
@@ -318,59 +375,8 @@ export function createPort(renderer, crew, library, bikes) {
       if (!label.hidden)
         label.style.transform = 'translate(-50%,-100%) translate(' + top.x + 'px,' + top.y + 'px)'
     })
-    rodGroup.visible = !!line
-    const crewModels = pick(order)
-    crewModels.forEach((actor, i) => {
-      if (plaza.bike) {
-        if (i === 0 || i === plaza.bike.passenger) {
-          actor.pose(i === 0 ? hero : plaza.friends[i - 1], t, delta, true)
-          vehicle.rider(actor, plaza.bike, i !== 0, t)
-        } else actor.hide()
-        return
-      }
-      releaseRider(actor)
-      let f = hero
-      if (i > 0) {
-        f = plaza.friends[i - 1]
-        if (overview || Math.abs(f.x - cx) > 12 || Math.abs(f.z - cz) > 12 || activity) {
-          actor.hide()
-          return
-        }
-      }
-      const idle = i === 0 && !plaza.door && !hero.run && !hero.walk && !plaza.nextPunch
-      actor.pose(f, t, delta, idle)
-      const size = plazaSize(i !== 0)
-      actor.root.scale.setScalar(size)
-      actor.shade.scale.setScalar(size)
-      actor.shoe.scale.setScalar(size)
-      const { x, z } = actor.root.position
-      const ground = deckHeight(x, z)
-      const slope = Math.atan2(deckHeight(x, z + 0.12) - deckHeight(x, z - 0.12), 0.24)
-      for (const sh of [actor.shade, actor.shoe]) {
-        sh.rotation.x = -Math.PI / 2 - slope
-        sh.position.y = ground + 0.024
-        sh.material.opacity = Math.max(
-          0,
-          1 - (actor.root.position.y - ground) * (sh === actor.shoe ? 2 : 0.38)
-        )
-      }
-      if (i === 0) {
-        if (plaza.door) actor.root.rotation.y = hero.a
-        updateBoardwalk.pose(actor, plaza, t)
-        town.pose(actor, plaza, t)
-        if (plaza.swim) paddle(actor, plaza, t)
-        if (line) fish(actor, line, t)
-      }
-      if (plaza.welcome && (i === 0 || plaza.welcome.friend === f)) {
-        const u = 3.2 - plaza.welcome.until + plaza.time
-        const weight = limit(u * 5, 0, 1) * limit((1.87 - u) * 3, 0, 1)
-        const paw = actor.parts[i === 0 ? 'Arm1' : 'Arm-1']
-        paw.rotation.z += (i === 0 ? 1 : -1) * weight * (1.98 + 0.25 * sin(u * 12))
-      }
-      actor.skin()
-    })
     footprints(crewModels, t, !activity && !plaza.bike && !plaza.swim)
     renderer.render(scene, camera)
   }
-  return { render, point, plan: town.plan }
+  return { render, point, plan: town.plan, waterfront }
 }

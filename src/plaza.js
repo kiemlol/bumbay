@@ -12,7 +12,7 @@ import {
 import { danceDuration, danceFade } from './dance.js'
 import { launch, returnToLand, swimStep } from './swim.js'
 import { drive, dismount } from './scooter.js'
-import { cast, tickLine, fishingSpot, stow, tickStow } from './waterfront.js'
+import { cast, tickLine, shoreline, stow, tickStow } from './waterfront.js'
 import { beginPassage, passage, waitAtDoor } from './door.js'
 import { aimPalm, gait, withinSwing } from './balance.js'
 import { contact, preload, extension, topple, stepTumble } from './impact.js'
@@ -70,7 +70,8 @@ export class Plaza {
     this.prevCamX = this.camX = this.hero.x
     this.prevCamZ = this.camZ = this.hero.z
     this.viewAngle = this.orbit = this.pitch = this.pitchGoal = 0
-    this.swim = this.bike = this.bank = this.fishing = this.stowing = this.door = null
+    this.swim = this.bike = this.shore = this.bank = this.door = null
+    this.angling = this.fishing = this.stowing = null
     this.near = -1
     this.route = []
     this.progress = 0
@@ -475,7 +476,6 @@ export class Plaza {
       if (dx || dz || input.jump) this.stop()
       else {
         this.spar({}, dt)
-        if (input.tap) this.cast()
         tickLine(this, dt)
         this.camX += (h.x - this.camX) * (1 - Math.exp(-dt * 8))
         this.camZ += (h.z - this.camZ) * (1 - Math.exp(-dt * 7))
@@ -575,7 +575,8 @@ export class Plaza {
       h.z = z
     } else if (!blocked(x, h.z)) h.x = x
     else if (!blocked(h.x, z)) h.z = z
-    this.bank = !this.route.length && this.active < 0 && h.on ? fishingSpot(h.x, h.z) : null
+    this.shore = !this.route.length && this.active < 0 && h.on ? shoreline(h.x, h.z) : null
+    this.bank = this.shore?.bridge ? null : this.shore
     this.spot = places.findIndex((p) => length(h, p.at) < 2.38)
     gait(h, h.x - ox, h.z - oz, dt, 1.118)
     // Transfer only the blocked component, once per impact. Continuous
@@ -601,9 +602,9 @@ export class Plaza {
       input.jump &&
       !h.flip &&
       h.on &&
-      this.bank &&
+      this.shore &&
       d > 0.14 &&
-      dx * Math.sin(this.bank.angle) + dz * Math.cos(this.bank.angle) > 0.45 * d &&
+      dx * Math.sin(this.shore.angle) + dz * Math.cos(this.shore.angle) > 0.45 * d &&
       launch(this)
     )
       return -1

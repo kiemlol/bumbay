@@ -24,7 +24,8 @@ import {
   retrieve,
   openWater,
 } from '../src/camp/lake.js'
-import { carve } from '../src/camp/aquarium.js'
+import { carve, liveFish } from '../src/camp/aquarium.js'
+import { dragonSkull } from '../src/camp/dragon.js'
 const dt = 1 / 90
 const player = { x: 0, z: -6 }
 function cast(dice = 0.9) {
@@ -89,7 +90,7 @@ test('Each species can bite and land with every rod, including the legendary fis
         reached.add(result.fish.id)
       }
     }
-    assert.equal(reached.size, 10)
+    assert.equal(reached.size, species.length)
     for (const fish of species) {
       const l = cast(0.97)
       l.prize.fish = fish
@@ -137,7 +138,7 @@ test('Rod, counts and largest catch persist. Storage failures are safe.', () => 
   assert.equal(book.rod, 3)
   assert.doesNotThrow(() => journal().equip(2))
 })
-test('All ten model surfaces, eyes, rays and scales batch to one indexed geometry each', () => {
+test('All eleven model surfaces, eyes, rays and scales batch to one indexed geometry each', () => {
   for (const { id } of species) {
     const m = carve(id)
     for (const a of Object.values(m.attributes)) assert(a.array.every(Number.isFinite))
@@ -145,6 +146,34 @@ test('All ten model surfaces, eyes, rays and scales batch to one indexed geometr
     assert(m.boundingSphere.radius < 2.1)
     m.dispose()
   }
+})
+
+test('Xích Triều has a distinct snout, paired antlers and trailing whiskers without reshaping the fish behind the gills', () => {
+  const body = (t, angle, side, offset) => [t, angle, side * offset]
+  const face = dragonSkull(body)
+  const roof = (t) => face(t, Math.PI / 2)[1]
+  assert(roof(0.067) > roof(0.134) && roof(0.201) > 2 * roof(0.134))
+  assert.deepEqual(face(0.36, 0.6, -1, 0.04), body(0.36, 0.6, -1, 0.04))
+  const dragon = liveFish(10)
+  const sibling = liveFish(9)
+  const pos = dragon.geometry.attributes.position
+  // The face is assembled in one mesh. A missing side can be hidden in profile.
+  for (const side of [-1, 1]) {
+    let horn = false,
+      whisker = false
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i),
+        y = pos.getY(i),
+        z = side * pos.getZ(i)
+      if (x < -0.38 && y > 0.78 && z > 0.12) horn = true
+      if (x < -0.78 && y < -0.24 && z > 0.5) whisker = true
+    }
+    assert(horn && whisker)
+  }
+  assert.equal(dragon.material.defines.XICH_TRIEU, 1)
+  assert.equal(sibling.material.defines.XICH_TRIEU, undefined)
+  dragon.material.dispose()
+  sibling.material.dispose()
 })
 
 test('All islands, docks and shores belong to a single walk/swim area, with usable fishing spots', () => {

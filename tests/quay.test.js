@@ -2,7 +2,7 @@ import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { Group, Vector3 } from 'three'
 import { harness } from '../tools/headless.mjs'
-import { rod } from '../src/angling.js'
+import { rod, castPose } from '../src/angling.js'
 import {
   banks,
   bridges,
@@ -101,8 +101,8 @@ test('A live cast and stow keep the same rig, align the bent rod and bobber and 
   for (const [id, x, z] of [
     [0, -18, -0.39],
     [1, -18, -31.6],
-    [2, 16, -13],
-    [3, fountain.x, fountain.z + 6],
+    [2, 16, -69],
+    [3, -70, 40],
   ]) {
     const g = new Plaza(),
       h = g.hero,
@@ -119,6 +119,9 @@ test('A live cast and stow keep the same rig, align the bent rod and bobber and 
     for (let j = -45; j < 290; j++) {
       if (j === 0) {
         g.cast()
+        g.fishing.down(h)
+        g.fishing.up(h, { period: 1, sky: 0 })
+        assert.equal(g.fishing.state, 'wait')
         g.fishing.wait = 2.14
       }
       if (j === 212) g.stop()
@@ -130,7 +133,7 @@ test('A live cast and stow keep the same rig, align the bent rod and bobber and 
       m.pose(h, g.time, dt)
       m.root.scale.setScalar(1.118)
       const f = g.fishing || g.stowing
-      if (f) line(m, f, g.time)
+      if (f) line(m, castPose(h, f), g.time)
       m.skin()
       m.root.updateMatrixWorld(true)
       if (f && f.weight === 1 && f.age > 1.5 && !g.stowing) {
@@ -167,6 +170,8 @@ test('Cancelling during launch, while waiting or during a bite winds in while mo
     g.cast()
     const l = g.fishing
     assert(l)
+    l.down(g.hero)
+    l.up(g.hero, { period: 1, sky: 0 })
     l.wait = 2.22
     for (let i = 0; i < hold; i++) g.step({}, dt)
     l.manual = true

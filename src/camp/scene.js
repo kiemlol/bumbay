@@ -2,13 +2,12 @@ import * as T from 'three'
 import { party } from '../actors.js'
 import { group, ring } from '../art.js'
 import { reach } from '../limbs.js'
-import { rod } from '../angling.js'
+import { rod, castPose } from '../angling.js'
 import { ramp } from '../balance.js'
 import { liveFish } from './aquarium.js'
 import { tackle } from './tackle.js'
 import { trail } from './trail.js'
 import { paddle } from '../paddling.js'
-import { target, toss, openWater } from './lake.js'
 const { PI, sin, cos, exp, min, max, hypot } = Math
 const vec = (x, y, z) => new T.Vector3(x, y, z)
 const wrap = (a) => Math.atan2(sin(a), cos(a))
@@ -63,18 +62,21 @@ function shimmer(scene) {
   }
 }
 
-export function campScene(renderer, crew, resize, library) {
-  const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(54, 1, 0.079, 128)
-  const update = trail(scene, library),
-    pick = party(crew, scene)
+// The town supplies its own camera, lighting, terrain and already posed
+// physics actor. Only the fishing equipment and studio are created there.
+export function campScene(renderer, crew, resize, library, port) {
+  const scene = port?.scene ?? new T.Scene(),
+    camera = port?.camera ?? new T.PerspectiveCamera(54, 1, 0.079, 128)
+  const update = port ? null : trail(scene, library),
+    pick = port ? null : party(crew, scene)
   const rigs = new Map(),
     models = new Map()
   const marker = group(scene)
   for (let r of [0.49, 0.384, 0.07]) {
     const m = ring(marker, 0xffe672, 0, 0, 0, r, 0.033)
     m.rotation.x = PI / 2
-    m.material = new T.MeshBasicMaterial({ color: r < 0.4 ? 0xfffbde : 0xffbd2d })
+    m.material = new T.MeshBasicMaterial({ color: r < 0.4 ? 0xfffbde : 0xffbd2d, transparent: true })
+    m.renderOrder = 7
   }
   const showcase = new T.Scene(),
     studio = new T.PerspectiveCamera(34, 1, 0.04, 55)
@@ -146,15 +148,16 @@ export function campScene(renderer, crew, resize, library) {
     yaw = 0,
     radius = 0,
     height = 0
-  function draw(state, t, dt) {
-    resize()
+  const baseView = new T.PerspectiveCamera()
+  function draw(state, t, dt, actor) {
+    if (!actor) resize()
     const aspect = innerWidth / innerHeight
     const { pet, hero: p, line: l, modal, chosen, spin, clock, climate } = state
     if (modal) {
       inspect(modal, chosen, t, spin, aspect)
       return
     }
-    const [a] = pick([pet])
+    const a = actor ?? pick([pet])[0]
     const h = l.state,
       show = h === 'show',
       caught = h === 'caught',
@@ -162,38 +165,44 @@ export function campScene(renderer, crew, resize, library) {
       aim = h === 'aim'
     const on = h !== 'roam' && !show
     const angle = l.angle
-    const valid = aim ? target(p, angle, l.power, l.rod) : l.mark
-    const mark = aim && !valid ? toss(p, angle, l.power, l.rod) : valid
+    const valid = aim ? l.waters.target(p, angle, l.power, l.rod) : l.mark
+    const mark = aim && !valid ? l.waters.toss(p, angle, l.power, l.rod) : valid
     const cast = h === 'stow' ? 1 - ramp(l.time, 0, 0.56) : on ? ramp(l.age, 0, 0.5) : 0
     const portrait = T.MathUtils.clamp(1.34 - aspect, 0, 1)
-    a.pose(p, t, dt, !p.run)
-    a.root.rotation.y = p.a
-    if (p.y < 0) {
-      a.shade.position.y += p.y
-      a.shoe.position.y += p.y
-    }
-    a.root.scale.setScalar(1.092)
-    if (p.swim > 0)
-      paddle(
-        a,
-        {
-          hero: p,
-          swim: {
-            alpha: 1,
-            before: p,
-            phase: p.phase,
-            blend: p.swim,
-            pace: p.pace,
-            state: 'swim',
-            turn: 0,
-            roll: 0.103 * p.pace * sin(p.phase),
+    if (!actor) {
+      a.pose(p, t, dt, !p.run)
+      a.root.rotation.y = p.a
+      if (p.y < 0) {
+        a.shade.position.y += p.y
+        a.shoe.position.y += p.y
+      }
+      a.root.scale.setScalar(1.092)
+      if (p.swim > 0)
+        paddle(
+          a,
+          {
+            hero: p,
+            swim: {
+              alpha: 1,
+              before: p,
+              phase: p.phase,
+              blend: p.swim,
+              pace: p.pace,
+              state: 'swim',
+              turn: 0,
+              roll: 0.103 * p.pace * sin(p.phase),
+            },
           },
-        },
-        t
-      )
+          t
+        )
+    }
     marker.visible = aim
     if (aim) {
-      marker.position.set(mark.x, openWater(mark.x, mark.z) ? -0.372 : 0.11, mark.z)
+      marker.position.set(
+        mark.x,
+        l.waters.openWater(mark.x, mark.z) ? (l.depth ?? -0.423) + (port ? 0.219 : 0.051) : 0.11,
+        mark.z
+      )
       marker.scale.setScalar(1 + 0.091 * sin(t * 7))
       marker.children.forEach((m, i) =>
         m.material.color.setHex(valid ? (i === 0 ? 0xffbd2d : 0xfffbde) : 0xff453b)
@@ -209,34 +218,7 @@ export function campScene(renderer, crew, resize, library) {
       }
       const { parent, animate } = rigs.get(l.rod.id)
       parent.visible = true
-      const launch = h === 'wait' || h === 'ground'
-      const dry = !!mark && mark.area === undefined
-      hook = animate(
-        a,
-        {
-          camp: true,
-          dry,
-          x: p.x,
-          z: p.z,
-          depth: dry ? 0.21 : -0.423,
-          span: float?.span ?? 5,
-          side: float?.side ?? 0,
-          angle,
-          age: l.age,
-          weight: cast,
-          session: l.session,
-          elapsed: h === 'stow' ? l.time : 0,
-          hook: launch ? 'wait' : aim ? 'idle' : h === 'stow' ? 'miss' : h,
-          charge: aim ? l.power : launch ? l.power * (1 - ramp(l.time, 0, 0.32)) : undefined,
-          hookTime: l.time + (launch ? 0.65 : 0),
-          strain: l.strain,
-          pull: l.pull,
-          crank: l.crank,
-          rare: l.prize?.fish.grade >= 3,
-          fishId: l.prize?.fish.id,
-        },
-        t
-      )
+      hook = animate(a, castPose(p, l, mark), t)
     }
     let catchWidth = 0
     const big = l.prize?.cm >= 50
@@ -259,7 +241,9 @@ export function campScene(renderer, crew, resize, library) {
         for (const s of [-1, 1]) {
           const joint = a.parts['Arm' + s]
           if (!big && s < 0) continue
-          const point = big ? vec(0.805 * s, c.y - 0.097, 0.34) : vec(0.93, c.y - 0.068, 0.6)
+          const point = big
+            ? vec(0.805 * s, c.y - 0.097, 0.34)
+            : vec(1.061, c.y - 0.012 + (port ? 0.087 : 0), 0.67)
           point.lerp(vec(s * 0.54, 1.31, 0.73), 1 - lift)
           joint.parent.worldToLocal(a.root.localToWorld(point))
           reach(a, s, point, undefined, { elbowPole: vec(s, -0.17, 0.2) })
@@ -270,14 +254,20 @@ export function campScene(renderer, crew, resize, library) {
       fish.userData.swim.value = t * (show ? 5 : 14)
       fish.userData.sheen.value = (climate.period === 3 ? 0.87 : 0.11) + l.prize.fish.grade * 0.072
       fish.scale.setScalar(scale)
-      const bob = big ? 0.045 : 0.11
-      const roll = (big ? 0 : -0.45) + bob * cos(4 * t)
-      fish.rotation.set(0.081 * sin(5 * t), big ? 0 : -0.45, lerp(-PI / 2, roll, lift))
+      const roll = big ? 0.045 * cos(4 * t) : -PI / 2 + 0.044 * cos(3.4 * t)
+      fish.rotation.set((big ? 0.081 : 0.028) * sin(5 * t), 0, lerp(-PI / 2, roll, lift))
       const offset = vec((lo.x + hi.x) * 0.5, lo.y * (big ? 0.696 : 0.72), 0)
         .multiplyScalar(scale)
         .applyQuaternion(fish.quaternion)
       const meet = vec(0, 1.54, 1.3)
-      if (show) fish.position.copy(meet).lerp(c.multiplyScalar(1.092), lift).sub(offset)
+      if (show && !big) {
+        // Hang the cheek against the front of the actual paw, even on
+        // different rigs. +X along the fish now points down, head up.
+        const palm = catchPivot.worldToLocal(a.parts.Paw1.getWorldPosition(vec()))
+        const cheek = vec(-0.81, 0, 0).multiplyScalar(scale).applyQuaternion(fish.quaternion)
+        palm.z += 0.234 * a.root.scale.z + min(0.168, hi.z * scale * 0.72)
+        fish.position.copy(meet).sub(offset).lerp(palm.sub(cheek), lift)
+      } else if (show) fish.position.copy(meet).lerp(c.multiplyScalar(1.092), lift).sub(offset)
       else {
         const k = ramp(l.time, 0.42, 0.94)
         const start = catchPivot
@@ -293,8 +283,11 @@ export function campScene(renderer, crew, resize, library) {
       t,
       catchWidth
     )
-    a.skin()
+    if (!actor) a.skin()
+    else baseView.copy(camera, false)
 
+    const bankHeight = port ? (p.ground ?? 0) : 0
+    const waterDrop = port ? bankHeight - l.depth - 0.423 : 0
     // Orbit input stays independent of heading and the camera-only trophy shot.
     // Frame the projected span across the screen when looking along a bank.
     const ease = ready ? 1 - exp(-dt * 10) : 1
@@ -305,9 +298,10 @@ export function campScene(renderer, crew, resize, library) {
     const fishing = mark && on && h !== 'miss' && !caught ? cast : 0
     // Keep the targeting ring moving with power, without pumping the zoom
     // back and forth on each swing of the meter.
-    const x = aim ? sin(angle) * l.rod.range : (float?.x ?? p.x) - p.x
-    const z = aim ? cos(angle) * l.rod.range : (float?.z ?? p.z) - p.z
-    const span = aim ? l.rod.range : hypot(x, z)
+    const reachSpan = aim ? (l.waters.lane?.(p, angle, l.rod).end ?? l.rod.range) : 0
+    const x = aim ? sin(angle) * reachSpan : (float?.x ?? p.x) - p.x
+    const z = aim ? cos(angle) * reachSpan : (float?.z ?? p.z) - p.z
+    const span = aim ? reachSpan : hypot(x, z)
     const width = Math.abs(x * cos(yaw) - z * sin(yaw))
     const along = x * sin(yaw) + z * cos(yaw)
     const frame =
@@ -319,7 +313,7 @@ export function campScene(renderer, crew, resize, library) {
     const dist = show
       ? max(big ? 6.54 : 5.23, 1.26 + max(big ? 3.14 : 2.92, catchWidth + 0.38) / (1.64 * aspect * tan))
       : away
-    const elevation = show ? (big ? 3.19 : 2.51) : high
+    const elevation = show ? (big ? 3.19 : 2.51) + (port ? 1.15 : 0) : high
     // When the hook is nearer to the eye than the angler, bias the view
     // slightly towards the splash. Always orbit on an arc, never through them.
     const bias = 0.46 + 0.12 * Math.tanh(along * 0.32)
@@ -328,9 +322,10 @@ export function campScene(renderer, crew, resize, library) {
     else
       dest.set(
         p.x - ahead * sin(yaw) + x * bias * fishing,
-        lerp(1.36 - p.swim * 0.97, 0.66, fishing),
+        lerp(1.36 - (p.swim || 0) * 0.97, 0.66 - waterDrop * 0.41, fishing),
         p.z - ahead * cos(yaw) + z * bias * fishing
       )
+    dest.y += bankHeight
     if (aim) {
       const side = portrait * 1.25 * Math.cos(yaw - p.a + PI) * max(0, 1 - width / 7) * cast
       dest.x += side * cos(yaw)
@@ -345,12 +340,19 @@ export function campScene(renderer, crew, resize, library) {
     }
     focus.lerp(dest, ease)
     radius = lerp(radius, dist + (!show ? ahead : 0), ease)
-    height = lerp(height, elevation, ease)
+    height = lerp(height, elevation + bankHeight, ease)
     eye.set(focus.x + radius * sin(yaw), height, focus.z + radius * cos(yaw))
     ready = true
     camera.position.copy(eye)
     camera.aspect = aspect
     camera.lookAt(focus)
+    if (actor) {
+      const back = 1 - l.frame
+      camera.position.lerp(baseView.position, back)
+      camera.quaternion.slerp(baseView.quaternion, back)
+      camera.fov = lerp(camera.fov, baseView.fov, back)
+      return
+    }
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     update(
@@ -375,6 +377,9 @@ export function campScene(renderer, crew, resize, library) {
     draw,
     reset() {
       ready = false
+      marker.visible = catchPivot.visible = false
+      for (const item of rigs.values()) item.parent.visible = false
+      sparkle(null)
       yaw = 0
       display.clear()
       catchPivot.clear()

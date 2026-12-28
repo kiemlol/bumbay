@@ -1,3 +1,5 @@
+import { rod, castPose } from '../src/angling.js'
+import { Angler } from '../src/camp/lake.js'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -116,7 +118,7 @@ test('The horizon follows the player in every town view and leaves the overview 
   }
 })
 
-test('The whale discharges reach both pools, with room to fish under maximum pressure', () => {
+test('The whale discharges reach both pools, with fishing disabled around the basin', () => {
   const lanes = discharges()
   assert.equal(lanes.length, spec.count * 3)
   for (const channel of lanes) {
@@ -135,9 +137,7 @@ test('The whale discharges reach both pools, with room to fish under maximum pre
   }
   for (let i = 0; i < 64; i++) {
     const f = fishingSpot(fountain.x + 5 * Math.sin(i), fountain.z + 5 * Math.cos(i))
-    const r = 5 - f.span
-    assert.equal(f.depth, spec.water)
-    assert(r > spec.spill + 0.17 && r < lanes[2].end - 0.15)
+    assert.equal(f, undefined)
   }
 })
 
@@ -182,5 +182,57 @@ test('The whale, map and visitor share the paver facing Survival, with both form
   }
   assert.equal(g.active, i)
   assert(g.hero.z < fountain.z)
-  assert.equal(fishingSpot(g.hero.x, g.hero.z).water, 'Đài Cá Voi')
+  assert.equal(fishingSpot(g.hero.x, g.hero.z), undefined)
+})
+
+test('All eleven casting arms keep their length and wind further back on release, even at half power', (t) => {
+  const g = new Plaza()
+  const space = new Scene()
+  const blanks = [0, 1, 2, 3].map((id) => {
+    const mount = new Scene()
+    const draw = rod(mount, 0, id)
+    return { draw, grip: mount.getObjectByName('Rod grip'), tip: mount.getObjectByName('Rod tip') }
+  })
+  const h = g.hero
+  Object.assign(h, { x: 0, z: 0, a: 0 })
+  let maxBend = 0,
+    minDraw = Infinity,
+    discontinuity = 0
+  for (const [index, name] of nick.entries()) {
+    const model = actor(scene, space, index)
+    const { draw, grip, tip } = blanks[index % blanks.length]
+    const f = new Angler()
+    Object.assign(f, { session: {}, angle: 0, age: 1 })
+    const joint = model.parts['Arm-1'],
+      elbow = model.parts['Elbow-1'],
+      paw = model.parts['Paw-1']
+    const local = (n) => joint.parent.worldToLocal(n.getWorldPosition(new Vector3()))
+    function sample(state, time) {
+      model.pose(h, 2, dt, true)
+      Object.assign(f, { state, time })
+      draw(model, castPose(h, f), 2)
+      model.skin()
+      const L = local(paw).distanceTo(local(joint))
+      const rest = -elbow.position.y - paw.position.y
+      maxBend = Math.max(maxBend, Math.abs(L - rest))
+      const pos = paw.getWorldPosition(new Vector3())
+      assert(tip.getWorldPosition(new Vector3()).y > 0.38, name + ' blank brushed the floor')
+      assert(grip.getWorldPosition(new Vector3()).distanceTo(pos) < 0.0001, name)
+      return pos
+    }
+    for (const power of [0, 0.25, 0.53, 0.8, 1]) {
+      f.power = power
+      const poised = sample('aim', 1)
+      const unlocked = sample('wait', 0)
+      discontinuity = Math.max(discontinuity, unlocked.distanceTo(poised))
+      const extra = sample('wait', 0.164)
+      minDraw = Math.min(minDraw, poised.z - extra.z)
+      for (const time of [0.21, 0.27, 0.34, 0.39, 0.425]) sample('wait', time)
+      assert(sample('wait', 0.45).z > extra.z + 0.27, name)
+    }
+  }
+  t.diagnostic(JSON.stringify({ maxBend, minDraw, discontinuity }))
+  assert(maxBend < 0.002)
+  assert(minDraw > 0.13)
+  assert(discontinuity < 0.001)
 })

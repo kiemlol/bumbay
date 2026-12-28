@@ -20,7 +20,7 @@ Các mốc đòn đánh, vùng quét của chân và vận tốc bật lên nằ
 
 ## Đài Cá Voi
 
-Tâm đài nằm trên [ô gạch trước lối giữa Đu quay hoa và nhà Sinh tồn](whale-square.jpg) tại `x = −7, z = 25`. Chọn **Khám phá** rồi tới **Đài Cá Voi**. Khi bật vòi, máy quay dịch sang bên để nhìn rõ tia nước trên đỉnh cá voi. Nước từ tám vòi đồng rơi vào bể trên rồi tràn qua tám miệng xuống bể dưới. Đèn sáng dần lúc chiều tối. Có thể câu ở khoảng nước giữa màn tràn và thành bể.
+Tâm đài nằm trên [ô gạch trước lối giữa Đu quay hoa và nhà Sinh tồn](whale-square.jpg) tại `x = −7, z = 25`. Chọn **Khám phá** rồi tới **Đài Cá Voi**. Khi bật vòi, máy quay dịch sang bên để nhìn rõ tia nước trên đỉnh cá voi. Nước từ tám vòi đồng rơi vào bể trên rồi tràn qua tám miệng xuống bể dưới. Đèn sáng dần lúc chiều tối. Đài chỉ có hoạt động bật vòi phun. Muốn câu cá, hãy đi ra bờ sông gần đó.
 
 | Ban ngày | Buổi tối |
 | --- | --- |
@@ -147,9 +147,9 @@ Dọc lan can có tám ghế ở bờ nam và sáu ghế ở bờ bắc. Đi và
 
 ## Câu tự do và đổi mùa
 
-Đứng gần mép nước ở [bờ sông](cast-tall.jpg), bờ biển, [trên cầu](cast-bridge-tall.jpg), bến hoặc đài phun. Chạm **Câu cá** rồi chờ tín hiệu cá cắn. Bấm **Giật!** khi nút đổi sang vàng. Bàn phím dùng **C**. Giật sớm hay để quá lâu sẽ tuột cá. Bấm **Cất cần**, đi bộ hoặc nhảy để dừng. Số cá bắt được tính trong phiên chơi sảnh, độc lập với trận Câu cá.
+Tới [bờ sông](cast-tall.jpg), bờ biển hoặc bến tàu, bấm **Câu cá** (C). Giữ nút ném (J), rê ngang hoặc dùng A và D để ngắm rồi nhả. Khi hiện **Giật cần!**, giữ để kéo, nhả khi dây căng. Chọn **Câu tiếp** hoặc **Cất cần** để đi tiếp. Hai bản đồ dùng chung [sổ cá và cần](CAMP.md). Trên ba cầu và ở Đài Cá Voi, nút câu và phím tắt đều bị tắt.
 
-Nhân vật xoay về phía nước, nhấc cần rồi vung tay. Có thể di chuyển ngay khi đang thu dây. Góc máy trở về hướng cũ khi cất cần, trừ khi người chơi đã kéo để xoay góc nhìn trong lúc câu.
+Nhân vật xoay về phía nước, nhấc cần rồi vung tay. Góc máy trở về hướng cũ khi cất cần, trừ khi người chơi đã kéo để xoay góc nhìn trong lúc câu.
 
 Nền lát gạch xám vuông, vẫn thấy các đường chỉ dưới tuyết. Dọc bờ kè, cạnh đu quay và sân khấu có 12 [cây thông nhỏ](festive-tall.jpg) với đèn, châu đỏ và vàng, ngôi sao, người tuyết và hộp quà.
 
@@ -175,7 +175,7 @@ Khi máy chủ phát triển đang chạy, dùng Python, Playwright và Chromium
 
 ```sh
 python tools/check-winter-input.py http://127.0.0.1:3746/
-python tools/check-town.py ../winter-shots http://127.0.0.1:3746/ square square-tall wide night behindTree clearTree entry-tall exit-tall cast-tall cast-bridge-tall
+python tools/check-town.py ../winter-shots http://127.0.0.1:3746/ square square-tall wide night behindTree clearTree entry-tall exit-tall cast-tall no-cast-bridge-tall no-cast-fountain
 PORT=3746 python tools/venues.py
 ```
 
@@ -195,7 +195,7 @@ PORT=3746 python tools/venues.py
 - `pack.py` giữ 17 mẫu cũ trong thư viện Blender. Gói web chứa 42 mẫu thị trấn cùng phiên bản nhẹ cho chế độ toàn cảnh và ba model của phòng thay đồ. Thuộc tính `fixture` đánh dấu bóng đèn, cửa kính và bảng hiệu trước khi tính bóng tiếp xúc.
 - `src/town.js` quản lý vị trí theo mét, bờ sông, cầu, đường bờ và vật cản. `chart.js`, `walk.js`, `physics.js` dùng chung dữ liệu này. `door.js` xử lý lối vào theo hướng mặt tiền. `src/spans.json` cung cấp kích thước cho Blender, hàm cao độ mặt cầu và lưới va chạm Rapier. `plaza.js` điều khiển di chuyển và tương tác.
 - `season.js` điều khiển thời gian, màu trời, sương, hạt tuyết, ánh đèn và hai cánh cửa. `landscape.js` tạo lớp phủ mặt đất và phản chiếu. `scenery.js` giữ model chi tiết khi đi bộ, kể cả ở tiền cảnh. Sương bắt đầu sau nhân vật 15 m theo chiều sâu khung nhìn và đặc dần trong 46 m tiếp theo. Từ 61 m trở đi, sương đã che kín cảnh vật. Góc nhìn dọc của camera tăng thêm 2° khi đi bộ và lái xe ở góc thứ ba. Vật thể tĩnh chỉ được bỏ qua khi toàn bộ hộp bao đã ngoài khung hoặc sau mặt phẳng sương đặc.
-- `waterfront.js` thử hướng và tầm quăng theo đường bờ, mép cầu và cao độ từng mặt nước. `angling.js` neo cán cần vào bàn tay và hướng đầu cần theo phao. Nhân vật tiếp tục dùng cùng bộ xương vật lý khi vào và ra khỏi tư thế câu. Tay chuyển dần sang tư thế cầm cần trong 0,45 giây và thu cần trong 0,6 giây.
+- `waterfront.js` thử hướng và tầm quăng theo đường bờ, mép cầu và cao độ từng mặt nước. `angling.js` neo cán cần vào bàn tay và hướng đầu cần theo phao. Nhân vật tiếp tục dùng cùng bộ xương vật lý khi vào và ra khỏi tư thế câu. Tay chuyển dần sang tư thế cầm cần trong 0,55 giây và thu cần trong 0,6 giây.
 
 ### Bơi và dựng lại model
 
@@ -220,12 +220,12 @@ blender -b -t 4 --python-exit-code 1 -P models/sh.py -- studio /tmp/SH
 ## Kết quả kiểm thử
 
 - `tests/combo.test.js` kiểm tra bốn lần chạm, giữ nút, mất nhịp, hướng đá, ngắt đòn, góc lộn của thân và tiếp đất. Có kiểm tra các nhịp nhấc chân đôi, thứ tự hai tay và hai kiểu chân của 11 thú. Chromium với màn hình cảm ứng mô phỏng đã thử nút **Nhảy múa** và chuỗi đòn. Đã xem các tư thế ở 390 × 844 và 844 × 390. Chưa thử bản này trên iPhone thật.
-- Cả 145 bài kiểm thử tự động đã qua. Bộ kiểm thử bao gồm đổi thú theo vòng, đổi chỗ trong đội, thử đồ, tạo dáng, vị trí đài và tách màu biển hiệu khỏi đèn LED. `tests/lagoon.test.js` kiểm tra chuyển động Cốm, gốc đuôi và khoảng hở với yên trên cả hai xe, tầm sương, hướng câu và các điểm rơi của nước. Các bài trong `tests/portraits.test.js` đo mặt cắt thân và đầu của từng thú trên dữ liệu đã xuất cho game, so chiều ngang với chiều cao từ cổ tới đỉnh đầu, kiểm tra độ đầy của trán và độ tròn của gọng kính. Bộ kiểm thử còn kiểm tra mặc và tháo trang phục, chiều dài xương tay và tỷ lệ chi của cả mười một thú khi bơi, va chạm mép nước, độ tắt dần của sóng, đổi đội hình, trang phục và chỗ ngồi Dream II.
+- Bộ kiểm thử bao gồm đổi thú theo vòng, đổi chỗ trong đội, thử đồ, tạo dáng, vị trí đài và tách màu biển hiệu khỏi đèn LED. `tests/lagoon.test.js` kiểm tra chuyển động Cốm, gốc đuôi và khoảng hở với yên trên cả hai xe, tầm sương, hướng câu và các điểm rơi của nước. Các bài trong `tests/portraits.test.js` đo mặt cắt thân và đầu của từng thú trên dữ liệu đã xuất cho game, so chiều ngang với chiều cao từ cổ tới đỉnh đầu, kiểm tra độ đầy của trán và độ tròn của gọng kính. Bộ kiểm thử còn kiểm tra mặc và tháo trang phục, chiều dài xương tay và tỷ lệ chi của cả mười một thú khi bơi, va chạm mép nước, độ tắt dần của sóng, đổi đội hình, trang phục và chỗ ngồi Dream II.
 - `node tools/check-water.mjs` quét vùng bơi trên lưới 3 × 4 m. Cả 1.706 điểm nước đã về được mặt đất hợp lệ trong 30 giây mô phỏng mỗi điểm ở bước 1/90 giây.
 - Đã thử lưu bộ Jet Jet, gọi cả Dream II và SH 150i, bơi và tự lên bờ qua trình duyệt. Có kiểm tra ba góc lái xe, lối qua các vị trí vừa dọn trống, đường đi giữa 18 điểm, chín nhà, ra vào cửa hai chiều, xoay camera, va chạm và hiển thị khi nhân vật bị che.
 - Đã kiểm tra 12 cặp lái và ngồi sau với hai kiểu chân, đánh lái hết sang hai bên khi tiến và lùi, kích thước nhân vật, chiều dài tay, hướng bàn chân, vị trí bàn tay, độ nghiêng, ba cầu, lùi khỏi vật cản và trở lại trạng thái đi bộ. Chromium đã thử chọn bạn, đi một mình, tăng ga, phanh, lùi, rẽ và xuống xe.
-- Lưới cách 0,5 m có 7.892 điểm đi được trên cầu, bến hoặc dọc bờ trong vùng câu. Đã kiểm tra có đích thả phao hợp lệ ở các điểm này, đồng thời thử riêng đài phun.
-- Đã thử lối đi trước 14 ghế, hướng ngồi ở cả hai bờ, đứng lên và chạy qua ba mặt cầu cong bằng Rapier. Đã kiểm tra vị trí tay cầm, độ lệch ngang giữa phao và hướng cần trên cả bốn thú. Có thử ngắt động tác khi vừa quăng, lúc chờ và khi cá cắn.
+- Đã kiểm tra đích thả phao trên 5.743 điểm dọc bờ và bến, lấy mẫu cách 0,5 m. Các bài thử riêng kiểm tra việc chặn câu trên cầu và ở đài phun, cũng như khả năng xuống nước.
+- Đã thử lối đi trước 14 ghế, hướng ngồi ở cả hai bờ, đứng lên và chạy qua ba mặt cầu cong bằng Rapier. Đã kiểm tra độ duỗi tay của 11 thú ở 5 mức lực, vị trí tay cầm và hướng quăng phao. Có thử ngắt động tác khi vừa quăng, lúc chờ và khi cá cắn.
 - Chromium với SwiftShader đã chạy chuỗi thao tác kéo, đặt lại hướng, đổi ánh sáng và mùa, câu cá và đi qua đủ chín cửa rồi trở về. Bài thử điều khiển chạy theo đồng hồ mô phỏng và bỏ qua khung vẽ giữa các mốc kiểm tra.
 - `tools/venues.py` đã kiểm tra cả chín trò trên Chromium ở 780 × 1688 và 1688 × 780. Cả 18 lượt dựng hình đều không có lỗi WebGL hoặc mất ngữ cảnh. Bản HTML đóng gói cũng đã mở được khi trình duyệt ngoại tuyến.
 - Chưa đo tốc độ khung hình, nhiệt độ hoặc mức dùng bộ nhớ trên iPhone thật. Khi camera nhìn xuyên qua vị trí một công trình, vật đó có thể che kín nhân vật cho tới khi người chơi xoay góc nhìn.

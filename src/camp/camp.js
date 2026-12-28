@@ -32,9 +32,9 @@ import {
   islands,
   journal,
   weather,
-  target,
   bank,
 } from './lake.js'
+import { skyTime } from '../season.js'
 import { Plaza } from '../plaza.js'
 import { clearInput } from '../input.js'
 import { gait } from '../balance.js'
@@ -47,8 +47,9 @@ const pct = (n) => Math.round(n * 100) + '%'
 const states = ['roam', 'aim', 'wait', 'bite', 'fight', 'caught', 'show']
 const sizes = (p) => p.cm + ' cm · ' + p.kg.toLocaleString('vi-VN', { minimumFractionDigits: 2 }) + ' kg'
 
-export function openCamp(view, pet, exit) {
-  const scene = view.camp()
+export function openCamp(view, pet, exit, town) {
+  const plaza = town?.plaza
+  const scene = town ? view.waterfront() : view.camp()
   scene.reset()
   let store
   try {
@@ -62,22 +63,24 @@ export function openCamp(view, pet, exit) {
   document.body.classList.add('camping')
   document.body.classList.remove('passage')
   clearInput()
-  const p = new Plaza().hero
-  Object.assign(p, { x: 0, z: 8.22, a: PI, swim: 0, phase: 0, pace: 0 })
-  const l = new Angler()
+  const p = plaza?.hero ?? new Plaza().hero
+  if (!town) Object.assign(p, { x: 0, z: 8.22, a: PI, swim: 0, phase: 0, pace: 0 })
+  const l = plaza?.fishing ?? new Angler()
   l.rod = rods[book.rod]
   const state = {
     pet,
     hero: p,
     line: l,
-    orbit: 0,
-    pitch: 0,
+    orbit: l.viewGoal ?? 0,
+    pitch: town ? 1.2 : 0,
     clock: 0,
     climate: weather(0),
     modal: '',
     chosen: 0,
     spin: 0,
   }
+  if (town) plaza.angling = state
+  const habitats = town ? ['Bờ nam', 'Bến và vịnh', 'Bờ bắc', 'Nước sâu'] : biomes
   let closed = false,
     carry = 0,
     drag,
@@ -90,7 +93,7 @@ export function openCamp(view, pet, exit) {
   root.innerHTML = `
     <div class="campTop">
       <button data-act="back" aria-label="Về sảnh">${icon(ArrowLeft)}</button>
-      <div class="campTitle">${icon(TentTree)}<span>Trại Hồ Thông<small id="skyName"></small></span></div>
+      <div class="campTitle">${icon(town ? Waves : TentTree)}<span>${town ? l.water : 'Trại Hồ Thông'}<small id="skyName"></small></span></div>
       <button data-act="help" aria-label="Cách câu cá">${icon(HelpCircle)}</button>
     </div>
     <div class="campTools">
@@ -125,7 +128,10 @@ export function openCamp(view, pet, exit) {
     if (key === clockKey) return
     clockKey = key
     find('#skyName').innerHTML =
-      icon([Sunrise, Sun, Sunset, Moon][period]) + periods[period] + ' · ' + skies[sky]
+      icon([Sunrise, Sun, Sunset, Moon][period]) +
+      periods[period] +
+      ' · ' +
+      (town && plaza.winter ? 'Tuyết nhẹ' : skies[sky])
   }
   function stop() {
     if (closed) return
@@ -137,7 +143,7 @@ export function openCamp(view, pet, exit) {
     exit()
   }
   function menu(type = '', id = 0) {
-    if (type && l.state !== 'roam') return
+    if (type && l.state !== 'roam' && l.state !== 'ready') return
     clearInput()
     drag = null
     auto = false
@@ -153,11 +159,11 @@ export function openCamp(view, pet, exit) {
     }
     if (type === 'help') {
       panel.innerHTML = `<section class="campHelp"><button data-act="close" aria-label="Đóng">${icon(X)}</button>
-      <h2>Câu cá ở Hồ Thông</h2>
-      <p><b>1. Chọn chỗ.</b> Đi bằng cần ảo hoặc WASD. Vuốt để xoay góc nhìn. Đi xuống nước để bơi ra đảo, giữ nút bơi hoặc phím cách để tăng tốc. Lên bờ hoặc đứng trên cầu gỗ rồi quay mặt về chỗ muốn thả mồi.</p>
+      <h2>Câu cá ở ${town ? l.water : 'Hồ Thông'}</h2>
+      <p><b>1. Chọn chỗ.</b> ${town ? 'Cất cần để đi dọc sông, tới bến tàu hoặc ra vịnh. Chọn Câu cá ở vị trí mới. Vuốt để xoay góc nhìn.' : 'Đi bằng cần ảo hoặc WASD. Vuốt để xoay góc nhìn. Đi xuống nước để bơi ra đảo, giữ nút bơi hoặc phím cách để tăng tốc. Lên bờ hoặc đứng trên bến gỗ rồi quay mặt về chỗ muốn thả mồi.'}</p>
       <p><b>2. Ném mồi.</b> Giữ nút câu hoặc J để lấy đà, rê ngang hoặc dùng A và D để ngắm. Nhả khi vòng vàng tới chỗ muốn câu. Vòng đỏ báo vướng bờ hoặc đá. Vuốt ngoài nút câu để xem xung quanh.</p>
       <p><b>3. Giật và thu dây.</b> Khi phao chìm và hiện dấu !, giữ nút câu. Cá có thể kéo phao ra xa và giật ngang. Nhả khi kim vào vùng vàng, rồi giữ lại khi cá dịu xuống. Dây đứt nếu quá căng, cá tuột nếu chùng quá lâu.</p>
-      <p><b>4. Tìm cá quý.</b> Xem Sổ cá để biết nơi sống, giờ và thời tiết thuận lợi. Mỗi ngày ở hồ dài 3 phút. Kỷ lục được lưu trên trình duyệt này.</p>
+      <p><b>4. Tìm cá quý.</b> Xem Sổ cá để biết nơi sống, giờ và thời tiết thuận lợi. ${town ? 'Sổ cá và bộ cần dùng chung với Trại Hồ Thông.' : 'Mỗi ngày ở hồ dài 3 phút.'} Kỷ lục được lưu trên trình duyệt này.</p>
       <button data-act="close" class="sunny">Đã hiểu</button></section>`
       return
     }
@@ -166,19 +172,20 @@ export function openCamp(view, pet, exit) {
       m = list[id],
       r = book.fish[id]
     panel.innerHTML = `
-      <div class="campTop"><button data-act="close" aria-label="Đóng">${icon(ArrowLeft)}</button><strong>${fish ? 'Sổ cá · ' + Object.keys(book.fish).length + '/10' : 'Bộ cần câu'}</strong>
+      <div class="campTop"><button data-act="close" aria-label="Đóng">${icon(ArrowLeft)}</button><strong>${fish ? 'Sổ cá · ' + Object.keys(book.fish).length + '/' + species.length : 'Bộ cần câu'}</strong>
         <span>${id + 1} / ${list.length}</span></div>
       <button class="pagePrev" data-act="prev" aria-label="Trước">${icon(ChevronLeft)}</button>
       <button class="pageNext" data-act="next" aria-label="Sau">${icon(ChevronRight)}</button>
       <section class="fieldNote">
         <small style="color:${fish ? gradeInks[m.grade] : '#20627d'}">${fish ? grades[m.grade] + ' · ' + (r ? 'Đã câu ' + r.count + ' lần' : 'Chưa câu được') : 'Cần số 0' + (id + 1)}</small>
         <h2>${m.name}</h2>
-        <p>${fish ? m.areas.map((i) => biomes[i]).join(' / ') + ' · ' + periods[m.period] + ' · ' + skies[m.sky] : m.hint}</p>
+        <p>${fish ? m.areas.map((i) => habitats[i]).join(' / ') + ' · ' + periods[m.period] + (town ? '' : ' · ' + skies[m.sky]) : m.hint}</p>
         ${fish ? '<b>' + (r ? 'Kỷ lục ' + sizes(r) : 'Chiều dài ' + m.min + ' – ' + m.max + ' cm') + '</b>' : '<button class="sunny" data-act="equip">' + icon(Check) + (l.rod.id === id ? 'Đang dùng' : 'Dùng cần này') + ' · ' + m.range + ' m</button>'}
       </section>`
   }
   function cancel() {
     if (state.modal) return menu()
+    if (town) return stop()
     l.cancel()
     auto = false
   }
@@ -261,6 +268,11 @@ export function openCamp(view, pet, exit) {
     else {
       state.orbit = drag.yaw - x
       state.pitch = min(5, max(-2.55, drag.pitch + ((e.clientY - drag.y) * 8) / innerHeight))
+      if (plaza) {
+        l.manual = true
+        plaza.orbit = state.orbit
+        plaza.pitchGoal = min(0.51, max(-0.14, state.pitch * 0.19))
+      }
     }
   }
   root.onlostpointercapture = root.onpointercancel = (e) => {
@@ -286,12 +298,13 @@ export function openCamp(view, pet, exit) {
   function paint() {
     const h = l.state,
       free = h === 'roam',
-      near = !auto && bank(p),
+      near = !auto && l.waters.bank(p),
       aim = h === 'aim',
       fight = h === 'fight',
       show = h === 'show'
     conditions()
-    const id = h + near + !!auto + (p.swim > 0.2) + (l.held ? 'hold' : '')
+    // The trophy and its label must always refer to the same catch.
+    const id = show ? l.prize : h + near + !!auto + (p.swim > 0.2) + (l.held ? 'hold' : '')
     if (last !== id) {
       last = id
       root.dataset.stage = h
@@ -301,8 +314,8 @@ export function openCamp(view, pet, exit) {
         jump.setAttribute('aria-label', jumpLabel.textContent)
       }
       document.body.classList.toggle('campLock', !free)
-      find('.campTools').hidden = get('help').hidden = !free
-      update(find('#campCount'), 'Sổ cá ' + Object.keys(book.fish).length + '/10')
+      find('.campTools').hidden = get('help').hidden = !free && h !== 'ready'
+      update(find('#campCount'), 'Sổ cá ' + Object.keys(book.fish).length + '/' + species.length)
       get('cancel').hidden = free || show || h === 'stow' || h === 'miss' || h === 'caught'
       meter.hidden = !aim && !fight
       find('#retrieve').hidden = !fight
@@ -338,7 +351,7 @@ export function openCamp(view, pet, exit) {
       }
     }
     if (free || h === 'ready') {
-      const island = islands.find(([x, z, w]) => hypot(p.x - x, p.z - z) < w + 1.2)
+      const island = !town && islands.find(([x, z, w]) => hypot(p.x - x, p.z - z) < w + 1.2)
       update(
         info,
         auto
@@ -351,18 +364,18 @@ export function openCamp(view, pet, exit) {
               ? 'Bơi lên bờ hoặc ra đảo để câu'
               : island
                 ? island[4] + ' · Tiến ra mép nước'
-                : 'Ra cầu gỗ hoặc bơi đến các đảo'
+                : 'Ra bến gỗ hoặc bơi đến các đảo'
       )
     }
     if (aim || fight) {
-      const mark = aim ? target(p, l.angle, l.power, l.rod) : l.mark
+      const mark = aim ? l.waters.target(p, l.angle, l.power, l.rod) : l.mark
       const k = fight ? l.strain : l.power
       const warn = k > 0.72
       update(
         find('#gaugeText'),
         aim
           ? mark
-            ? biomes[mark.area] + ' · ' + mark.span.toFixed(1) + ' m'
+            ? (mark.water ?? biomes[mark.area]) + ' · ' + mark.span.toFixed(1) + ' m'
             : 'Vướng bờ hoặc đá · Đổi hướng'
           : (warn
               ? 'Nhả tay!'
@@ -382,7 +395,10 @@ export function openCamp(view, pet, exit) {
       meter.classList.toggle('danger', fight && (warn || l.slack > 0))
     } else if (h === 'ground') update(info, 'Mồi đang bay…')
     else if (h === 'wait')
-      update(info, l.time < 1.43 ? 'Đang thả mồi' : biomes[l.mark.area] + ' · Chờ phao chìm')
+      update(
+        info,
+        l.time < 1.43 ? 'Đang thả mồi' : (l.mark.water ?? biomes[l.mark.area]) + ' · Chờ phao chìm'
+      )
     else if (h === 'bite') update(info, '!  Cá cắn câu')
     else if (h === 'miss') update(info, l.note)
     else if (h === 'caught') update(info, 'Câu được rồi!')
@@ -408,6 +424,10 @@ export function openCamp(view, pet, exit) {
     if (!free) {
       x = z = p.vx = p.vz = 0
       if (l.state === 'aim') l.angle = max(l.heading - 1.35, min(l.heading + 1.35, l.angle - dt * k.x * 1.62))
+    }
+    if (town) {
+      town.step(dt)
+      return
     }
     const u = hypot(x, z),
       speed =
@@ -455,10 +475,16 @@ export function openCamp(view, pet, exit) {
       const dt = 1 / 90
       while (carry >= dt) {
         state.clock += dt
-        state.climate = weather(state.clock)
-        move(input, dt)
+        if (town) {
+          const { hour } = skyTime(t, plaza.dayMode)
+          state.climate = {
+            period: hour < 5 || hour >= 19 ? 3 : hour < 8 ? 0 : hour >= 16.5 ? 2 : 1,
+            sky: plaza.winter ? 2 : 0,
+          }
+        } else state.climate = weather(state.clock)
         const h = l.state
-        l.tick(dt)
+        move(input, dt)
+        if (!town) l.tick(dt)
         carry -= dt
         if (h !== l.state) {
           if (l.state === 'show') {
@@ -475,7 +501,8 @@ export function openCamp(view, pet, exit) {
       }
       paint()
     }
-    scene.draw(state, t, elapsed)
+    if (town && !state.modal) town.draw(t, elapsed)
+    else scene.draw(state, t, elapsed)
   }
   paint()
   return { step, key }

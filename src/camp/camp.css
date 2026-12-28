@@ -308,13 +308,6 @@
     padding: 0.48em 1em;
     font-size: 1em;
   }
-  #campCard {
-    right: auto;
-    left: var(--edge);
-    transform: none;
-    top: 28%;
-    font-size: 0.93em;
-  }
   #camp[data-stage='roam'] #castInfo,
   #castMeter,
   #castInfo {
@@ -353,5 +346,22 @@
   #camp #castInfo {
     max-width: min(42%, calc(100% - 23em));
     font-size: 0.9em;
+  }
+}
+
+/* Keep the trophy itself clear of the label on phones, tablets and desktop. */
+@media (min-aspect-ratio: 1/1) {
+  #campCard {
+    left: var(--edge);
+    max-width: 25vw;
+    transform: none;
+    top: 28%;
+    font-size: min(0.93em, 1.84vw);
+  }
+}
+
+@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) {
+  #campCard {
+    top: 49%;
   }
 }

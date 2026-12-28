@@ -84,11 +84,11 @@ export function launch(g) {
     h.flip
   )
     return false
-  const aim = waterEntry(h, g.bank)
+  const aim = waterEntry(h, g.shore)
   if (!aim) return false
   g.stop()
   g.spot = -1
-  g.welcome = g.bank = g.contact = null
+  g.welcome = g.shore = g.bank = g.contact = null
   g.moved = true
   Object.assign(h, { steps: null, walk: 0, run: 0, punch: 0, preload: 0, vy: 0, on: false })
   g.swim = {

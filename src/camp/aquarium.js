@@ -1,3 +1,5 @@
+import { dragonHead, dragonSkull } from './dragon.js'
+import { skull, features } from './heads.js'
 import * as T from 'three'
 import { species } from './lake.js'
 const { PI, sin, cos, sqrt, pow, abs, max, min } = Math
@@ -113,6 +115,16 @@ const types = [
     0x1fecea,
     0xffb521,
   ],
+  [
+    [0.105, 0.32, 0.311, 0.304, 0.247, 0.149, 0.075],
+    0.203,
+    0x401635,
+    0xea4321,
+    0xffdeb2,
+    0x931031,
+    0xffb032,
+    0x06dfc6,
+  ],
 ]
 const skin = new T.MeshStandardMaterial({
   vertexColors: true,
@@ -208,6 +220,7 @@ export function carve(id) {
   const [profile, width, back, flank, belly, root, edge, iris] = types[id]
   const { patch, detail, filament, finish } = sculpt()
   const height = max(...profile)
+  const dragon = id === 10
   const royal = id >= 8
   const X = (t) => -1.1 + t * 1.83
   const Y = (t) => 0.023 * sin(2 * PI * t) + (id === 5 ? -0.045 : id === 9 ? 0.061 : 0) * cos(tau * t)
@@ -221,7 +234,7 @@ export function carve(id) {
       0.5 * a * (1 - a) * ((1 - a) * (c - (profile[i - 1] ?? b)) - a * ((profile[i + 2] ?? c) - b))
     )
   }
-  function side(t, a, s = 1, lift = 0) {
+  function section(t, a, s = 1, lift = 0) {
     const h = radius(t),
       u = sin(a)
     return [
@@ -230,6 +243,7 @@ export function carve(id) {
       s * cos(a) * (width * pow(h / height, 0.806) + lift),
     ]
   }
+  const side = dragon ? dragonSkull(section) : skull(id, section)
   function tint(t, y) {
     const c = color(flank)
       .lerp(color(back), clamp(y * 0.93))
@@ -244,53 +258,41 @@ export function carve(id) {
       else if (cos(t * 26 - 3 * y) > 0.45 && y > 0.06) c.lerp(color(0x252340), 0.94)
     }
     if (id === 7 && cos(43 * t - 1.7 * y) > 0.02) c.lerp(color(pearl), 0.9)
-    if (royal) c.lerp(color(id === 9 ? 0x13dbe3 : 0xd077ff), 0.46 * pow(0.5 + 0.5 * cos(10 * t + 3 * y), 2))
+    if (dragon) {
+      const fleck = 0.5 + 0.5 * cos(14 * t - 4 * y)
+      c.lerp(color(0xff7c23), 0.36 * fleck * fleck)
+      if (y > 0.51) c.lerp(color(t < 0.272 ? 0xb3142d : 0x082b42), 0.76 * clamp((y - 0.51) * 3.14))
+      if (y < -0.16) c.lerp(color(0xffce79), 0.72 * clamp((-y - 0.16) * 1.92))
+    } else if (royal)
+      c.lerp(color(id === 9 ? 0x13dbe3 : 0xd077ff), 0.46 * pow(0.5 + 0.5 * cos(10 * t + 3 * y), 2))
     return c
   }
+  // Concentrate longitudinal rings at the lip and orbital ridge.
+  const station = (v) => (v < 0.45 ? 0.345 * (v / 0.45) ** 1.56 : 0.345 + (0.655 * (v - 0.45)) / 0.55)
   patch(
     40,
-    76,
-    (u, t) => side(t, u * tau),
-    (u, t) => tint(t, sin(u * tau)),
+    88,
+    (u, t) => side(station(t), u * tau),
+    (u, t) => tint(station(t), sin(u * tau)),
     true
   )
-  patch(
-    28,
-    6,
-    (u, v) => {
-      const p = side(0, u * tau)
-      return [p[0] - profile[0] * 0.88 * sin(v * 1.57), mix(p[1], Y(0), v), p[2] * (1 - v)]
-    },
-    (u, v) => tint(0, sin(u * tau) * (1 - v)),
-    true
-  )
-  const lip = profile[0],
-    snout = -1.1 - lip * 0.85
-  const mouth = (u) => [
-    snout + 0.053 * (2 * u - 1) ** 2,
-    Y(0) - lip * 0.24 + 0.011 * cos(u * tau),
-    width * pow(lip / height, 0.806) * (u * 2 - 1) * 0.82,
-  ]
-  filament(mouth, 0.012, black, 15, 6, 0.85)
-  filament(
-    (u) => {
-      let p = mouth(u)
-      p[1] -= 0.019
-      return p
-    },
-    0.015,
-    0xffa575,
-    15,
-    6,
-    0.83
-  )
+  if (dragon) dragonHead({ patch, detail, filament })
   // Fin membranes with rippled edges and individual tapered lepidotrichia.
   function fin(fn, n, scale = 1, tip = edge, base = root) {
     const web = (u, v) => fn(u, v * (1 - 0.069 * v * sin(n * PI * u) ** 2))
     patch(n * 4, 9, web, (u, v) => {
-      const c = color(base).lerp(color(tip), pow(v, 0.78))
+      let c = color(base).lerp(color(tip), pow(v, 0.78))
       if (id === 7 && v > 0.6 && v < 0.78) c.lerp(color(pearl), 0.66)
-      if (royal) c.lerp(color(0xf368db), 0.7 * pow(sin(v * 5 + u * 1.7), 4))
+      if (dragon) {
+        if (tip === edge) {
+          c = color(0x111a41)
+            .lerp(color(0x0b999c), clamp(v * 1.37))
+            .lerp(color(0xa0ffd8), clamp((v - 0.69) * 3.7))
+        } else c = color(base).lerp(color(tip), v * 0.88)
+        const rim = 0.81 + 0.037 * sin(u * PI * n * 2)
+        if (v >= rim) c.lerp(color(gold), clamp(8 * (v - rim)))
+        c.lerp(color(pearl), 0.67 * pow(sin(PI * n * u), 6) * Math.exp(-(((v - 0.68) / 0.074) ** 2)))
+      } else if (royal) c.lerp(color(0xf368db), 0.7 * pow(sin(v * 5 + u * 1.7), 4))
       return c.multiplyScalar(0.78 + 0.22 * cos(n * tau * u) ** 2)
     })
     for (let i = 0; i <= n; i++)
@@ -298,22 +300,31 @@ export function carve(id) {
         (v) => fn(i / n, v),
         0.011 * scale,
         (u, v) => color(base).lerp(color(royal ? gold : pearl), 0.28 + v * 0.66),
-        9,
+        dragon ? 12 : 9,
         5,
         0.27
       )
     filament((u) => web(u, 1), 0.007 * scale, royal ? gold : tip, n * 4, 5, 0.8)
   }
   // Fork angle, aspect ratio and outer pennants differ by species.
-  const tail = [0.332, 0.292, 0.409, 0.325, 0.607, 0.235, 0.471, 0.387, 0.701, 0.55][id]
+  const tail = [0.332, 0.292, 0.409, 0.325, 0.607, 0.235, 0.471, 0.387, 0.701, 0.55, 0.632][id]
   fin(
     (u, v) => {
       const f = 2 * u - 1,
         a = abs(f),
         delta =
-          ([0.38, 0.25, 0.41, 0.33, 0.144, 0.32, 0.435, 0.48, 0.52, 0.5][id] +
-            [0.23, 0.238, 0.051, 0.211, 0.417, -0.09, 0.29, -0.11, 0.56, 0.42][id] * a * a) *
+          ([0.38, 0.25, 0.41, 0.33, 0.144, 0.32, 0.435, 0.48, 0.52, 0.5, 0.382][id] +
+            [0.23, 0.238, 0.051, 0.211, 0.417, -0.09, 0.29, -0.11, 0.56, 0.42, 0.461][id] * a * a) *
           v
+      if (dragon) {
+        const lobe = 0.36 + 0.36 * sin(PI * a) ** 2 + 0.228 * a + 0.108 * f
+        const shift = f * 0.124 * sin(PI * v)
+        return [
+          0.679 + v * lobe + shift,
+          Y(1) + f * mix(0.083, 0.68, v) + 0.105 * v * sin(PI * (v + u)),
+          0.11 * v * sin(5 * v + PI * u),
+        ]
+      }
       return [
         0.679 + delta,
         Y(1) + f * mix(profile.at(-1) * 1.076, tail, v) + 0.035 * sin(v * 3 + u * 2),
@@ -325,45 +336,7 @@ export function carve(id) {
   )
   for (const s of [-1, 1]) {
     const sh = (t, a, k) => side(t, a, s, k)
-    // Domed operculum, rim, mouth commissure and two colour iris.
-    patch(
-      13,
-      16,
-      (u, v) =>
-        sh(
-          0.119 + u * (0.176 + 0.033 * sin(v * PI)),
-          mix(-0.968, 1.13, v),
-          0.014 + 0.027 * sin(PI * u) * sin(PI * v)
-        ),
-      (u, v) => tint(0.215, sin(mix(-0.968, 1.13, v))).lerp(color(root), 0.19 * sin(u * PI))
-    )
-    filament(
-      (v) => sh(0.296 + 0.033 * sin(v * PI), mix(-0.968, 1.13, v), 0.023),
-      0.016,
-      id >= 6 ? gold : back,
-      15,
-      6,
-      0.49
-    )
-    filament((v) => sh(0.259 + 0.037 * sin(v * PI), mix(-0.74, 0.84, v), 0.044), 0.009, pearl, 13, 5, 0.48)
-    const eye = sh(0.143, 0.223, 0.055),
-      r = id === 5 ? 0.137 : id === 1 ? 0.073 : 0.091
-    detail(sh(0.143, 0.223, 0.009), [r * 1.47, r * 1.43, 0.065], tint(0.143, 0.273), 18, 10)
-    for (const [k, b, c] of [
-      [-0.036, 1.34, back],
-      [-0.012, 1.15, gold],
-      [0.008, 1, iris],
-      [0.032, 0.809, black],
-    ]) {
-      detail([eye[0], eye[1], eye[2] + s * k], [r * b, r * b, 0.038], c, 18, 10)
-    }
-    for (const [x, y, t] of [
-      [-0.273, 0.316, 0.244],
-      [0.32, -0.26, 0.102],
-    ])
-      detail([eye[0] + x * r, eye[1] + y * r, eye[2] + s * 0.068], [r * t, r * t, 0.009], 0xffffff)
-    filament((u) => sh(0.008 + u * 0.12, -0.39 + 0.22 * u, 0.009), 0.012, black, 9, 5, 0.34)
-    filament((u) => sh(0.001 + u * 0.084, -0.57 + 0.164 * u, 0.017), 0.018, id === 4 ? edge : 0xff9072)
+    if (!dragon) features(id, sh, s, { patch, detail, filament, tint, back, root, edge, fin, iris })
     // Overlapping scallops attached to the actual curved flank, not flat stripes.
     const rows = royal ? 8 : 6
     for (let j = 0; j < rows; j++)
@@ -381,7 +354,7 @@ export function carve(id) {
             )
         )
       }
-    if ([0, 3, 5, 7, 8, 9].includes(id))
+    if ([0, 3, 5, 7, 8, 9, 10].includes(id))
       for (let j = 0; j < (royal ? 23 : 15); j++) {
         const t = 0.36 + (j % 8) * 0.073,
           a = (id === 5 ? -0.41 : 0.51) + sin(j * 8.45) * 0.314 - 0.42 * Math.floor(j / 8)
@@ -389,7 +362,7 @@ export function carve(id) {
           r = (0.013 + 0.015 * (0.5 + 0.5 * sin(j * 3.8))) * (1.12 - t * 0.36)
         detail(q, [r, r, 0.013], id === 3 ? 0x4d2944 : id === 5 ? 0x74fff8 : royal ? gold : pearl, 8, 5)
       }
-    const cape = [0.255, 0.182, 0.215, 0.235, 0.296, 0.227, 0.317, 0.587, 0.54, 0.458][id]
+    const cape = [0.255, 0.182, 0.215, 0.235, 0.296, 0.227, 0.317, 0.587, 0.54, 0.458, 0.339][id]
     fin(
       (u, v) => {
         const p = sh(0.305 + u * 0.103, -0.13 - u * 0.37, 0.005)
@@ -414,18 +387,35 @@ export function carve(id) {
       0.71
     )
     if (id === 6 || id === 9)
-      for (let k = 0; k < 2; k++)
+      for (let k = 0; k < 2; k++) {
+        const anchor = sh(0.035 + 0.017 * k, -0.298, 0.002)
         filament(
           (t) => [
-            -1.075 + t * (royal ? 1.082 : 0.469) - 0.27 * sin(t * 3.14),
-            Y(0) - 0.074 - 0.203 * sin(t * 3.1) - 0.139 * k * t,
-            s * (0.082 + t * (0.356 + k * 0.159)),
+            anchor[0] + t * (royal ? 1.082 : 0.469) - 0.255 * sin(t * PI),
+            anchor[1] - 0.203 * sin(t * 3.1) - 0.139 * k * t,
+            anchor[2] + s * (t * (0.356 + k * 0.159)),
           ],
           0.019,
           royal ? gold : root,
           20
         )
-    if (royal) {
+      }
+    if (dragon) {
+      // Lower pennants and gilded flame tips curve around the forked tail.
+      for (let j = 0; j < 2; j++) {
+        const start = sh(0.38 + 0.088 * j, -0.847, 0.004)
+        const flame = (u, v) => [
+          start[0] + (1.63 - 0.43 * j) * v + v * 0.063 * sin(PI * u),
+          start[1] -
+            0.194 * v -
+            0.182 * sin(2.61 * PI * v) * v -
+            0.103 * j * v +
+            (u - 0.5) * (0.158 - 0.043 * j) * sin(PI * v),
+          start[2] + s * (0.293 * sin(2.86 * v) + 0.09 * v),
+        ]
+        fin(flame, 4, 0.58, j ? gold : 0xff903b, j ? 0x961529 : 0xc62226)
+      }
+    } else if (royal) {
       for (let j = 0; j < 3; j++) {
         const fly = (t) => [
           0.12 + t * (1.62 - j * 0.144),
@@ -446,13 +436,25 @@ export function carve(id) {
     }
     if (id === 9) {
       // Branched moonstone antlers and golden brows.
-      filament((t) => sh(0.084 + 0.185 * t, 0.55 + 0.36 * t, 0.049), 0.034, gold)
+      filament(
+        (t) => sh(0.078 + 0.192 * t, 0.763 + 0.196 * sin(PI * t), 0.029 * sin(PI * t)),
+        0.016,
+        gold,
+        19,
+        8
+      )
+      for (let i = 0; i < 3; i++)
+        detail(sh(0.172 + 0.026 * i, -0.279 - 0.117 * i, 0.024), [0.014, 0.012, 0.011], 0x7bffff, 8, 5)
       for (let j = 0; j < 3; j++) {
-        const twig = (t) => [
-          -0.822 + 0.503 * t,
-          0.193 + 0.42 * t + 0.088 * sin(t * 3.14) + j * 0.063 * sin(t * PI),
-          s * (0.113 + 0.172 * t + 0.046 * j * t),
-        ]
+        const twig = (t) => {
+          const p = sh(0.195, 1.013, -0.031)
+          const k = max(0, t - 0.131 * j)
+          return [
+            p[0] + 0.581 * t - 0.16 * j * k,
+            p[1] + 0.437 * t + 0.063 * sin(t * PI) + j * 0.154 * k,
+            p[2] + s * (0.207 * t + 0.19 * j * k),
+          ]
+        }
         filament(
           (t) => twig(t * (1 - j * 0.159)),
           0.043,
@@ -463,22 +465,36 @@ export function carve(id) {
       }
     }
   }
-  const high = [0.211, 0.139, 0.373, 0.213, 0.551, 0.174, 0.259, 0.449, 0.371, 0.312][id]
+  const high = [0.211, 0.139, 0.373, 0.213, 0.551, 0.174, 0.259, 0.449, 0.371, 0.312, 0.229][id]
   fin(
     (u, v) => {
-      const t = 0.231 + 0.689 * u,
+      const t = dragon ? 0.311 + 0.61 * u : 0.231 + 0.689 * u,
         h = high * (0.22 + 0.77 * pow(1 - u, 0.63) + 0.197 * sin(u * PI))
-      const spike = id === 7 ? 0.289 * v * v * (0.5 + 0.5 * cos(u * 24 * PI)) : 0
+      const spike = dragon
+        ? 0.115 * v * v * (0.5 + 0.5 * cos(PI * 18 * u))
+        : id === 7
+          ? 0.289 * v * v * (0.5 + 0.5 * cos(u * 24 * PI))
+          : 0
       return [
         X(t) + (0.237 + 0.106 * sin(u * PI)) * v + (id === 8 ? 0.373 * v * v : 0),
-        Y(t) + radius(t) * 0.836 + v * h + spike,
+        side(t, PI / 2)[1] - radius(t) * 0.091 + v * h + spike,
         0.029 * sin(PI * 3 * u) * v,
       ]
     },
     id === 7 ? 12 : 14,
-    1.15
+    1.15,
+    dragon ? 0xff4c18 : edge
   )
-  if (id === 4) filament((u) => [-1.043 - 0.439 * u, 0.009 + 0.079 * u, 0], 0.049, back, 12, 10)
+  if (id === 4) {
+    filament(
+      (u) => [-0.988 - 0.59 * u, 0.043 + 0.049 * u, 0],
+      0.053,
+      (u, v) => color(back).lerp(color(0x189cc4), v),
+      18,
+      10
+    )
+    filament((u) => [-1.072 - 0.478 * u, 0.093 + 0.006 * u, 0], 0.009, edge, 14, 6)
+  }
   if (id === 5) {
     filament(
       (t) => [-0.661 - 0.663 * t, 0.321 + 0.242 * t + 0.24 * sin(t * PI), 0],
@@ -506,6 +522,7 @@ export function liveFish(id) {
     sheen = { value: 0 },
     phase = { value: 0 }
   m.material = skin.clone()
+  if (id === 10) m.material.defines.XICH_TRIEU = 1
   m.material.onBeforeCompile = (s) => {
     s.uniforms.swim = phase
     s.uniforms.sheen = sheen
@@ -528,6 +545,16 @@ export function liveFish(id) {
       float wave = smoothstep(-.57,1.57,position.x);
       transformed.z+=.23*wave*sin(swim-position.x*3.4);
       transformed.y+=.026*wave*cos(swim*1.3-position.x*3.1);
+      #ifdef XICH_TRIEU
+        // Only the trailing curves clear the cheek here. UV.y follows the
+        // whisker out from the lip, so the root stays fixed during a flick.
+        if (position.x < -.75 && abs(position.z) > .40) {
+          float loose = smoothstep(.40,.508,abs(position.z))*uv.y;
+          float lag = swim*.83 - uv.y*4.2 + .49*sign(position.z);
+          transformed.y += .053*loose*sin(lag);
+          transformed.z += .036*loose*cos(lag*.87);
+        }
+      #endif
     `
       )
   }

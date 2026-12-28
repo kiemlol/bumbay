@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { dt } from '../src/rules.js'
 import { Plaza, pads } from '../src/plaza.js'
-import { decks, crossings, coast, blocked, fountain, sites, bounds } from '../src/town.js'
-import { fishingSpot } from '../src/waterfront.js'
+import { bridges, wharf, decks, crossings, coast, blocked, fountain, sites, bounds } from '../src/town.js'
+import { fishingSpot, townWaters } from '../src/waterfront.js'
 import { skyTime, dayLength } from '../src/season.js'
 import { decodeTown, instances } from '../src/scenery.js'
 
@@ -81,15 +81,23 @@ test('Crossings and central walking lanes stay clear with side margins', () => {
   for (const x of [-36, -22, 0, 12, 58])
     for (let z = 5; z <= (x === 0 ? 31 : 27); z += 0.25) assert(!blocked(x, z, 0.35), [x, z].join())
 })
-test('Both banks, all decks, coast and fountain give real wet targets at walkable edges', (t) => {
-  let count = 0
+test('Banks, wharf and coast have wet targets, bridges and the fountain do not offer fishing', (t) => {
+  let count = 0,
+    excluded = 0
   for (let x = -bounds.x; x <= bounds.x; x += 0.5)
     for (let z = bounds.minZ; z <= bounds.maxZ; z += 0.5) {
       if (blocked(x, z) || coast(x, z) < -3.85) continue
       const spot = fishingSpot(x, z)
+      if (bridges.some((b) => Math.abs(b.x - x) <= b.half && z >= b.end && z <= b.start)) {
+        assert(!spot)
+        excluded++
+        continue
+      }
       assert(spot, [x, z].join())
       count++
-      if (spot.depth > 0) continue
+      assert(spot.depth < 0)
+      const waters = townWaters(spot)
+      assert(waters.target({ x, z }, spot.angle, 0.97, { range: 11 }))
       const tx = x + Math.sin(spot.angle) * spot.span,
         tz = z + Math.cos(spot.angle) * spot.span
       assert(coast(tx, tz) > 1.35)
@@ -97,40 +105,91 @@ test('Both banks, all decks, coast and fountain give real wet targets at walkabl
     }
   t.diagnostic(count + ' shoreline and deck points at 0.5 m resolution')
   // Two rows of buildings now occupy the old fishing strip behind them.
-  assert(count >= 7892)
+  assert(count + excluded >= 7892 && excluded > 0)
   for (const x of [-70, -69.5]) assert(!blocked(x, 40) && fishingSpot(x, 40))
   assert.equal(fishingSpot(0, 5), undefined)
   assert.equal(fishingSpot(41, 23), undefined)
-  assert.equal(fishingSpot(fountain.x + 5, fountain.z).water, 'Đài Cá Voi')
+  assert(!fishingSpot(fountain.x + 5, fountain.z))
   assert.equal(fishingSpot(-19, -0.32).water, 'Sông Ngân')
-  for (const d of decks) assert(fishingSpot(d.x, (d.start + d.end) / 2).raised)
+  for (const d of [...bridges, fountain]) {
+    const g = new Plaza()
+    Object.assign(g.hero, { x: d.x, z: d.z + (d === fountain ? 5 : 0) })
+    tick(g, 3)
+    if (d !== fountain) assert(g.shore)
+    assert(!g.bank)
+    g.cast()
+    assert(!g.fishing)
+    g.use()
+    assert(!g.fishing)
+  }
+  assert(fishingSpot(wharf.x, -68).raised)
 })
-test('Local fishing has early pull, bite, catch, timeout and cancel, independent of match scoring', () => {
+test('Town angling uses charge, strike, line tension, recast, timeout and stow at the same position', () => {
   const g = new Plaza()
   g.cast()
   assert(!g.fishing)
   Object.assign(g.hero, { x: -19, z: -0.32 })
   tick(g, 1)
   g.cast()
-  assert.equal(g.fishing.hook, 'wait')
-  g.cast()
-  assert.equal(g.fishing.hook, 'miss')
+  const l = g.fishing
+  l.random = () => 0.99
+  const cast = () => {
+    assert.equal(l.state, 'ready')
+    l.down(g.hero)
+    tick(g, 118)
+    assert(l.power > 0.9)
+    l.up(g.hero, { period: 2, sky: 2 })
+    assert.equal(l.state, 'wait')
+  }
+  cast()
+  tick(g, 145)
+  l.down(g.hero)
+  assert.equal(l.state, 'miss')
   tick(g, 153)
   assert.equal(g.catchCount, 0)
-  g.cast()
-  tick(g, Math.ceil(g.fishing.wait / dt) + 1)
-  assert.equal(g.fishing.hook, 'bite')
-  tick(g, 1, { tap: true })
-  assert.equal(g.fishing.hook, 'caught')
+  cast()
+  tick(g, Math.ceil(l.wait / dt) + 1)
+  assert.equal(l.state, 'bite')
+  l.down(g.hero)
+  assert.equal(l.state, 'fight')
+  assert.equal(l.prize.fish.id, 10)
+  for (let i = 0; i < 3000 && l.state === 'fight'; i++) {
+    if (l.strain > 0.64) l.up()
+    if (l.strain < 0.28) l.down(g.hero)
+    tick(g, 1)
+    assert(l.waters.openWater(l.bob.x, l.bob.z))
+  }
+  assert.equal(l.state, 'caught')
   tick(g, 157)
-  assert(!g.fishing)
+  assert.equal(l.state, 'show')
   assert.equal(g.catchCount, 1)
-  g.cast()
-  tick(g, Math.ceil(g.fishing.wait / dt) + 118)
-  assert.equal(g.fishing.hook, 'miss')
+  l.again()
+  cast()
+  tick(g, Math.ceil(l.wait / dt) + 170)
+  assert.equal(l.state, 'miss')
   tick(g, 1, { x: 1 })
   assert(!g.fishing)
   assert.equal(g.catchCount, 1)
+})
+test('Spans adapt to wharf and coastal water', () => {
+  for (const p of [
+    { x: -19, z: -0.32 },
+    { x: -70, z: 40 },
+    { x: wharf.x, z: -71 },
+  ]) {
+    const spot = fishingSpot(p.x, p.z)
+    const waters = townWaters(spot)
+    for (const range of [11, 16]) {
+      let previous = 0
+      for (const power of [0, 0.3, 1]) {
+        const mark = waters.target(p, spot.angle, power, { range })
+        assert(mark && mark.span > previous && mark.span <= range, JSON.stringify({ p, mark }))
+        previous = mark.span
+        for (let d = mark.landing; d <= mark.span; d += 0.02)
+          assert(waters.openWater(p.x + Math.sin(mark.angle) * d, p.z + Math.cos(mark.angle) * d))
+      }
+    }
+  }
 })
 test('Cycle repeats, lights crossfade at twilight, pinned day and night are stable', () => {
   assert.deepEqual(skyTime(0), skyTime(dayLength))

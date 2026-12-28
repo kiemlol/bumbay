@@ -465,7 +465,7 @@ function festivities() {
       plaza.active >= 0 ||
       plaza.exitTime ||
       plaza.overview ||
-      plaza.bank ||
+      plaza.shore ||
       plaza.route.length ||
       plaza.near >= 0
     )
@@ -478,7 +478,7 @@ function festivities() {
   }
   const swim = plaza.swim
   const canSwim =
-    plaza.bank?.depth < 0 &&
+    !!plaza.shore &&
     plaza.active < 0 &&
     !plaza.door &&
     !plaza.stowing &&
@@ -491,7 +491,7 @@ function festivities() {
     !plaza.hero.tumble &&
     !plaza.hero.punch &&
     !plaza.hero.flip &&
-    !!waterEntry(plaza.hero, plaza.bank)
+    !!waterEntry(plaza.hero, plaza.shore)
   $('wade').hidden =
     (!canSwim && !swim) || (!!swim && (swim.state === 'enter' || swim.state === 'exit' || plaza.overview))
   const wasSwimming = document.body.classList.contains('swimming')
@@ -522,15 +522,11 @@ function festivities() {
   const p = places[plaza.active],
     near = places[plaza.spot],
     dest = places[plaza.tour]
-  const line = plaza.fishing,
-    cast = $('castLine')
+  const cast = $('castLine')
   const canCast =
     !plaza.hero.flip && !!plaza.bank && !p && !dest && !plaza.door && plaza.hero.on && plaza.near < 0
-  cast.hidden = !!plaza.stowing || !canCast || ['caught', 'miss'].includes(line?.hook)
-  if (!cast.hidden) {
-    title(cast, line ? 'Giật!' : 'Câu cá')
-    cast.classList.toggle('bite', line?.hook === 'bite')
-  }
+  cast.hidden = !!plaza.stowing || !canCast
+  if (!cast.hidden) title(cast, 'Câu cá')
   document.body.classList.toggle('passage', !!plaza.door)
   $('strike').hidden =
     !!plaza.stowing || canCast || !!p || !!dest || plaza.destination >= 0 || plaza.exitTime > 0
@@ -561,19 +557,6 @@ function festivities() {
       plaza.door
         ? (plaza.door.exit ? 'Rời ' : 'Vào ') + name
         : name + ' · Đứng yên ' + (2 * (1 - plaza.progress)).toFixed(1).replace('.', ',') + ' s'
-    )
-  } else if (line) {
-    button.hidden = false
-    title(button, 'Cất cần')
-    el.hidden = false
-    title(
-      el,
-      {
-        wait: line.water + ' · Chờ cá đớp…',
-        bite: 'Cá cắn câu! Giật ngay!',
-        miss: 'Cá tuột mất rồi!',
-        caught: (line.rare ? 'Cá vàng!' : 'Câu được cá!') + ' · Tổng ' + plaza.catchCount,
-      }[line.hook]
     )
   } else if (dest) title(el, 'Đang đến ' + dest.name + '…')
   else if (plaza.welcome) {
@@ -906,7 +889,7 @@ function help() {
       `
    <strong>Đứng trước cửa 2 giây để vào sân chơi.</strong>
    <p>Chạm cửa hoặc chọn một trong chín trò trên Bản đồ để tự chạy tới. Kéo trên khoảng trống để xoay và nâng góc nhìn.</p>
-   <p>Bấm Xuống nước ở bờ sông hoặc biển, dùng cần di chuyển để bơi, bấm Lên bờ để tìm lối lên gần nhất. Đường nét đứt trên bản đồ là giới hạn bơi.</p><p>Đến sát mặt nước, bấm Câu cá rồi chờ cá cắn mới bấm Giật! Trên bàn phím, nhấn C để thả và giật cần. Trong Cài đặt, bạn có thể chọn mùa và ánh sáng.</p>
+   <p>Bấm Xuống nước ở bờ sông hoặc biển, dùng cần di chuyển để bơi, bấm Lên bờ để tìm lối lên gần nhất. Đường nét đứt trên bản đồ là giới hạn bơi.</p><p>Đến bờ sông, bờ biển hoặc bến tàu, bấm Câu cá (C). Giữ nút ném (J), ngắm rồi nhả. Khi cá cắn, giữ để thu dây và nhả khi dây căng. Trong Cài đặt, bạn có thể chọn mùa và ánh sáng.</p>
    <p>Chạm Đấm bốn lần liên tiếp hoặc giữ nút để tung cú đá lộn vòng, kể cả khi đánh hụt. Ngừng đánh một nhịp để bắt đầu lại. Chọn Nhảy múa trên quảng trường, bấm Dừng hoặc di chuyển để dừng.</p>
    <div class="keys">
     <div><span>Di chuyển</span><kbd>WASD</kbd><kbd>↑ ← ↓ →</kbd></div>
@@ -1403,6 +1386,33 @@ function frame(time) {
   prev = time
   if (!panel) t += delta
   motor(inPlaza && !panel && document.hasFocus() ? plaza.bike : null)
+  if (inPlaza && !panel && plaza.fishing && !area) {
+    area = openCamp(
+      view,
+      order[0],
+      () => {
+        plaza.stop()
+        area = null
+        acc = 0
+        festivities()
+      },
+      {
+        plaza,
+        step(dt) {
+          plaza.step({}, dt)
+          physics.step(plaza, order, dt, !style.legs)
+          if (plaza.sound) {
+            sound(plaza.sound)
+            plaza.sound = null
+          }
+        },
+        draw(t, elapsed) {
+          physics.interpolate(1)
+          view.drawPlaza(plaza, t, elapsed, order, players)
+        },
+      }
+    )
+  }
   if (area) {
     area.step(readInputs(1)[0], t, delta)
     requestAnimationFrame(frame)

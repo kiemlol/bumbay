@@ -19,7 +19,7 @@ window.advance=(seconds,render=false)=>{
     dance:plaza.hero.dance?.age||0,chain:plaza.hero.chain,flip:plaza.hero.flip?.flight||0,
     swim:plaza.swim?.state,order:order,active:inPlaza&&!area,angle:plaza.viewAngle,tilt:plaza.pitch,x:plaza.hero.x,z:plaza.hero.z,
     queue:plaza.route.length,door:plaza.door?.exit,progress:plaza.progress,game:index,
-    line:plaza.fishing?.hook,wait:plaza.fishing?.wait,caught:plaza.catchCount,
+    line:plaza.fishing?.state,strain:plaza.fishing?.strain,wait:plaza.fishing?.wait,caught:plaza.catchCount,
     day:plaza.dayMode,winter:plaza.winter,bike:plaza.bike,yaw:plaza.hero.a
   }
 }
@@ -228,13 +228,30 @@ with sync_playwright() as pw:
     state = step(7.5)
     assert not state["queue"] and abs(state["x"] + 18) < 0.05, state
     tap("#castLine")
-    state = step(0.11)
+    assert step(0.82)["line"] == "ready"
+    page.keyboard.down("j")
+    assert step(1.14)["line"] == "aim"
+    page.keyboard.up("j")
+    state = step(0.04)
     assert state["line"] == "wait", state
     assert step(state["wait"])["line"] == "bite"
-    tap("#castLine")
+    page.keyboard.down("j")
     state = step(0.19, True)
+    assert state["line"] == "fight"
+    for i in range(360):
+        if state["strain"] > 0.61:
+            page.keyboard.up("j")
+        if state["strain"] < 0.29:
+            page.keyboard.down("j")
+        state = step(0.087)
+        if state["line"] != "fight":
+            break
+    page.keyboard.up("j")
     assert state["line"] == "caught" and state["caught"] == 1, state
-    tap("#action")
+    assert step(1.13)["line"] == "show"
+    tap("#campCast")
+    assert step(0.26)["line"] == "ready"
+    tap('#camp [data-act="cancel"]')
     assert step(0.05).get("line") is None
     print("Walk to river, cast, bite, reel in, stow OK", flush=True)
     step(0.95)

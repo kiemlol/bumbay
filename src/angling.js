@@ -1,3 +1,4 @@
+import { ramp } from './balance.js'
 import { tackle } from './camp/tackle.js'
 import { liveFish } from './camp/aquarium.js'
 import * as T from 'three'
@@ -11,6 +12,37 @@ const ease = (k) => {
   const x = clamp(k, 0, 1)
   return x * x * (3 - 2 * x)
 }
+export function castPose(p, l, mark = l.mark) {
+  const h = l.state
+  const launch = h === 'wait' || h === 'ground'
+  const dry = !!mark && mark.area === undefined
+  const float = l.bob || mark
+  const weight = h === 'stow' ? 1 - ramp(l.time, 0, 0.56) : ramp(l.age, 0, 0.5)
+  return {
+    camp: true,
+    dry,
+    x: p.x,
+    z: p.z,
+    depth: dry ? 0.21 : (l.depth ?? -0.423),
+    raised: l.raised,
+    span: float?.span ?? 5,
+    side: float?.side ?? 0,
+    angle: l.angle,
+    age: l.age,
+    weight: l.weight ?? weight,
+    session: l.session,
+    elapsed: h === 'stow' ? l.time : 0,
+    hook: launch ? 'wait' : h === 'aim' ? 'idle' : h === 'stow' ? 'miss' : h,
+    charge: h === 'aim' || launch ? l.power : h === 'ready' ? 0 : undefined,
+    hookTime: l.time,
+    strain: l.strain,
+    pull: l.pull,
+    crank: l.crank,
+    rare: l.prize?.fish.grade >= 3,
+    fishId: l.prize?.fish.id,
+  }
+}
+
 const up = v(0, 1, 0)
 function join(m, a, b) {
   const d = b.clone().sub(a)
@@ -115,6 +147,8 @@ export function rod(parent, i, model = 0) {
     previousFollow = 0,
     previousCrank = 0,
     previousLift = 0,
+    previousExtend = 0,
+    extend = 0,
     previousAngle = 0.73
   return (actor, f, t) => {
     const weight = f.weight ?? 1
@@ -122,7 +156,17 @@ export function rod(parent, i, model = 0) {
     const close = f.elapsed ?? 0
     const retract = ease(close / 0.32)
     const free = !!f.session
-    const a = f.hook === 'wait' && free ? Math.max(0, f.hookTime - 0.39) : f.hookTime,
+    // The meter locks on release. Load the spring a little further first,
+    // then drive the shoulder, straight arm and rod tip in that order.
+    const launch = f.camp && f.hook === 'wait'
+    const time = f.hookTime
+    const stroke = launch ? ease((time - 0.164) / 0.311) : 0
+    const loadBack = launch ? ease(time / 0.164) : 0
+    const a = launch
+        ? 0.26 + Math.max(0, time - 0.164)
+        : f.hook === 'wait' && free
+          ? Math.max(0, f.hookTime - 0.39)
+          : f.hookTime,
       casting = f.hook === 'wait',
       fighting = f.hook === 'fight',
       bite = f.hook === 'bite' || fighting,
@@ -133,7 +177,7 @@ export function rod(parent, i, model = 0) {
     if (elapsed < 0 || elapsed > 0.32) tension = reelSpeed = 0
     if (free && lastCast !== f.session) {
       lastCast = f.session
-      tension = reelSpeed = wind = follow = sight = 0
+      tension = reelSpeed = wind = follow = sight = extend = 0
       lastHook = 'idle'
       previousAngle = 0.76
       float.position.set(0, 1, 0)
@@ -145,6 +189,7 @@ export function rod(parent, i, model = 0) {
       if (reel) {
         lastFloat.copy(float.position)
         previousLift = previousAngle
+        previousExtend = extend
         previousWind = wind
         previousFollow = follow
         previousSight = sight
@@ -153,9 +198,10 @@ export function rod(parent, i, model = 0) {
       lastHook = f.hook
     }
     const rest = reel ? ease(a / 0.55) : 0
-    wind =
-      f.charge ??
-      (casting ? ease(a / 0.26) * (1 - ease((a - 0.26) / 0.32)) : reel ? previousWind * (1 - rest) : 0)
+    wind = launch
+      ? ((f.charge ?? 0) + (0.32 - 0.105 * (f.charge ?? 0)) * loadBack) * (1 - stroke)
+      : (f.charge ??
+        (casting ? ease(a / 0.26) * (1 - ease((a - 0.26) / 0.32)) : reel ? previousWind * (1 - rest) : 0))
     follow = casting ? ease((a - 0.26) / 0.32) : bite ? 1 : reel ? previousFollow * (1 - rest) : 0
     const windup = wind * (1 - retract),
       release = follow * (1 - retract)
@@ -163,6 +209,19 @@ export function rod(parent, i, model = 0) {
     // In camp the backswing is a horizontal shoulder sweep. Wind down
     // along exactly the same arc if the power meter reverses.
     const sweep = f.camp ? windup : 0
+    const driving = launch ? sin(PI * stroke) : 0
+    const wrist = launch ? ease((time - 0.204) / 0.312) : 0
+    const lag = stroke - wrist
+    const extra = loadBack * (1 - stroke)
+    extend = !f.camp
+      ? 0
+      : reel
+        ? lerp(previousExtend, caught ? 0 : 1, rest)
+        : f.charge != null
+          ? launch
+            ? 1 - ease((time - 0.456) / 0.295)
+            : 1
+          : 0
     const pull = reel ? ease(a / 0.26) * (1 - ease((a - 0.42) / 0.42)) * (1 - retract) : 0
     const nibble = bite ? ease(a / 0.116) * (1 - retract) : 0
     const tensile = fighting
@@ -189,12 +248,11 @@ export function rod(parent, i, model = 0) {
       actor.parts.Waist.rotation.set(-0.24 * tension, -0.057 * windup + 0.051 * release, 0.057 * flick)
     actor.pivot.position.z += 0.041 * flick - 0.066 * pull
     const t0 = 0.76 + 0.025 * sin(3 * t + i)
-    const nearPool = !f.dry && f.depth > 0 ? 1 - ease(((f.span ?? 6) - 3.32) / 1.65) : 0
-    const lift = (f.raised ? 0.24 : free ? 0.139 : 0) + nearPool * 0.81
+    const lift = f.raised ? 0.24 : free ? 0.139 : 0
     const angle =
       t0 +
       lift +
-      (f.camp ? -0.74 * sweep + 0.126 * sin(PI * sweep) : 1.28 * windup) -
+      (f.camp ? -0.633 * sweep + 0.126 * sin(PI * sweep) + 0.43 * driving + 0.194 * extra : 1.28 * windup) -
       0.521 * release -
       0.199 * flick
     let theta = reel
@@ -209,16 +267,32 @@ export function rod(parent, i, model = 0) {
       0.777 - 0.238 * windup + 0.038 * release
     )
     if (f.camp) {
-      gripPos.x -= 0.21 * sin(PI * sweep)
-      gripPos.y -= 0.436 * sweep
-      gripPos.z -= 0.6 * sweep
+      // Use an angular track around the actual shoulder. A chord between
+      // key poses shortens the reach, folding the elbow at mid-charge.
+      const arm = actor.parts['Arm-1']
+      const origin = arm.userData.rest ?? arm.position
+      const radius = -actor.parts['Elbow-1'].position.y - actor.parts['Paw-1'].position.y - 0.0001
+      const yaw = 0.055 + 1.024 * sweep + 0.27 * extra - 0.18 * release
+      const pitch = 0.081 - 0.15 * sweep + 0.421 * driving + 0.11 * flick
+      const straight = v(-sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+        .multiplyScalar(radius)
+        .add(origin)
+      gripPos.lerp(straight, extend)
     }
-    const side = casting ? 1 - ease(a / 0.26) : reel ? ease(a / 0.64) : bite ? 0 : 1
+    const side = launch ? 1 - wrist : casting ? 1 - ease(a / 0.26) : reel ? ease(a / 0.64) : bite ? 0 : 1
+    // Yaw the casting plane, then pitch inside it. A world-space roll
+    // would dip the tip through the deck as the rod crosses the shoulder.
     const q = new T.Quaternion().setFromEuler(
-      new T.Euler(-theta, -0.17 - 0.205 * side - 1.48 * sweep, 0.155 * windup + 0.331 * pull, 'ZXY')
+      new T.Euler(
+        -theta,
+        -0.17 - 0.205 * side - 1.1 * sweep - 0.51 * extra - 1.1 * lag,
+        0.155 * windup + 0.331 * pull,
+        f.camp ? 'YXZ' : 'ZXY'
+      )
     )
     actor.pivot.rotation.x = tension + 0.08 * release - 0.18 * windup - 0.148 * pull
-    actor.pivot.rotation.y = 0.133 * windup - 0.101 * release - 0.66 * sweep + (f.camp ? 0.135 * flick : 0)
+    actor.pivot.rotation.y =
+      0.133 * windup - 0.101 * release - 0.727 * sweep + (f.camp ? 0.19 * driving + 0.135 * flick : 0)
     actor.parts.Face.rotation.set(
       0.069 - tension * 0.58 + 0.109 * release - 0.145 * pull,
       -0.187 + 0.45 * sweep,
@@ -238,7 +312,7 @@ export function rod(parent, i, model = 0) {
       (casting ? ease((a - 0.366) / 0.233) : bite ? 1 : reel ? previousSight * (1 - ease(a / 0.31)) : 0) *
       (1 - retract)
     if (sight > 0) aimBlank(root, actor.parts['Arm-1'].parent, gripPos, water, theta, sight, q)
-    const palm = reach(actor, -1, gripPos, q)
+    const palm = reach(actor, -1, gripPos, q, { fixedShoulder: extend === 1 })
     crank.rotation.x =
       (reel ? previousCrank + ease(a / 0.81) * 4 * PI : casting ? release * PI * 2 : 0) + retract * 2 * PI
     if (fighting) crank.rotation.x = f.crank
@@ -248,7 +322,10 @@ export function rod(parent, i, model = 0) {
       .applyQuaternion(q)
       .add(gripPos)
     // Let go of the crank for the long sweep and re-grip at the wrist snap.
-    if (f.camp) handle.lerp(v(0.66, 1.18, 0.51), ease(sweep / 0.52))
+    if (f.camp) {
+      // The left paw counterbalances the cast until the blank faces forward.
+      handle.lerp(v(0.71 + 0.2 * driving, 0.91 + 0.09 * sweep, 0.47 - 0.33 * driving), extend)
+    }
     reach(actor, 1, handle)
     if (weight < 1) pose.blend(weight)
     palm.updateWorldMatrix(true, false)
@@ -271,7 +348,11 @@ export function rod(parent, i, model = 0) {
     }
     tip.applyMatrix4(grip.matrix)
     resting.copy(tip).add(v(0.066 * sin(t * 2.5), -1.262 * deployed, 0.137 * cos(t * 2.7)))
-    const airborne = casting ? clamp((a - 0.41) / 0.642, 0, 1) : 0
+    const airborne = launch
+      ? clamp((time - 0.389) / 0.42, 0, 1)
+      : casting
+        ? clamp((a - 0.41) / 0.642, 0, 1)
+        : 0
     if (f.camp && windup > 0) {
       resting.y = Math.max(0.19, resting.y + 0.84 * windup)
       resting.x -= 0.39 * windup
@@ -318,7 +399,7 @@ export function rod(parent, i, model = 0) {
       p.position.set(water.x, (f.depth ?? -0.654) - 0.025, water.z)
       p.scale.setScalar(0.147 + ((t * (bite ? 2.62 : 0.87) + k * 0.5) % 1) * (bite ? 1.55 : 1.02))
     })
-    const splash = casting ? a - 1.038 : bite ? a % 0.49 : reel ? a : -1
+    const splash = launch ? time - 0.805 : casting ? a - 1.038 : bite ? a % 0.49 : reel ? a : -1
     const kick = f.camp && fighting ? 0.37 + 0.91 * f.pull : 1
     drops.forEach((p, k) => {
       p.visible = !f.dry && !close && splash >= 0 && splash < 0.452

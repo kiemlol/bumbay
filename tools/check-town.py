@@ -34,11 +34,11 @@ locations = {
     "behindTree": (-7.14, 0.08),
     "clearTree": (-7.14, 0.08),
     "port-tall": (-38, 33.76),
-    "cast-bridge": (-35, -16),
-    "cast-bridge-tall": (16, -16),
+    "no-cast-bridge": (-35, -16),
+    "no-cast-bridge-tall": (16, -16),
     "cast-wharf": (16, -67),
-    "cast-island": (-35, -70),
-    "cast-fountain": (-7, 19.04),
+    "cast-island": (-54, -103),
+    "no-cast-fountain": (-7, 19.04),
     "cast-north-tall": (-18, -31.57),
     "hotel": (-55, -34),
     "river": (-20, 0.12),
@@ -105,6 +105,7 @@ with sync_playwright() as play:
             body=src
             + """
         window.visitTown=(name,x,z)=>{
+          if(area) document.querySelector('#camp [data-act="back"]')?.click()
           enterPlaza(-1)
           plaza.dayMode=name.startsWith('night')||name==='lantern'||name.includes('-night')?3:name==='sunset'?2:0
           plaza.winter=name!=='summer'
@@ -134,9 +135,17 @@ with sync_playwright() as play:
             plaza.leaveHall(0)
             for(let i=0;i<.92/dt;i++)plaza.step({},dt)
           }
+          if(name.startsWith('no-cast')){
+            plaza.step({},dt);plaza.cast()
+            if(plaza.fishing) throw Error('Fishing enabled at '+name)
+          }
           if(name.startsWith('cast')){
             plaza.step({},dt);plaza.cast()
             if(!plaza.fishing)throw Error("No water for "+name)
+            const line=plaza.fishing
+            line.down(plaza.hero)
+            for(let i=0;i<.92/dt;i++)plaza.step({},dt)
+            line.up(plaza.hero,{period:1, sky:0})
             for(let i=0;i<1.83/dt;i++)plaza.step({},dt)
           }
           if(name.startsWith('entry'))for(let i=0;i<2.86/dt;i++)plaza.step({},dt)

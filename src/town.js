@@ -144,7 +144,7 @@ stop('look', 'Hải đăng Sao Mai', 'Ngắm vịnh', 'binoculars', -41, -111, 4
 stop('resort', 'Khu nghỉ Vịnh Bông', 'Đi dạo bãi biển', 'palmtree', -55, -52, 6.69, 7)
 stop('sail', 'Bến Thuyền', 'Đi thuyền buồm', 'sailboat', 16, -71, 1.22, 3.2)
 export const shops = [
-  ['Cafe', 6.1, 'Cà phê Mây', 'Vào quán', 'coffee'],
+  ['Cafe', 6.1, 'Casino Vịnh Bông', 'Vào Casino', 'crown'],
   ['Bakery', 15.35, 'Lò bánh Bơ', 'Nếm bánh mì', 'croissant'],
   ['Bistro', 24.6, 'Bếp Vịnh', 'Thử cá nướng', 'fish'],
   ['Boutique', 33.85, 'Tiệm thời trang', 'Thử trang phục', 'shirt'],

@@ -1,4 +1,4 @@
-"""Cà phê Mây. Run from the project root with
+"""Casino Vịnh Bông. Run from the project root with
 blender -b -t 3 --python-exit-code 1 -P models/town/cafe.py
 Lengths in metres. +Y up, +Z towards the entrance.
 """
@@ -7,6 +7,7 @@ import os
 import sys
 from math import cos, hypot, pi, sin, tau
 from random import Random
+import gzip, json, struct
 
 import bpy
 from mathutils import Euler, Vector
@@ -15,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
 import kit
 import pack
-from kit import asset, box, construct, ell, mesh, models, post, transform, tube, zero
+from kit import box, construct, ell, mesh, models, post, transform, tube, zero
 from shops import extrude, fan
 
 teal_base = "183c3d"
@@ -170,7 +171,7 @@ def chair():
     for i in range(13):
         a = (i - 6) * 0.18
         t = 0.56 if i in [0, 12] else 1
-        lift = 0.21 * cos(1.44 * a)
+        lift = (0.59 if vip else 0.21) * cos(1.44 * a)
         profile = [
             (0.795 - 0.094 * t, 1.311, brick),
             (0.798 - 0.123 * t, 1.435, cherry),
@@ -195,9 +196,19 @@ def chair():
     faces.extend([tuple(range(n)), tuple(range(12 * n, 13 * n))])
     colors.extend([maple, maple])
     mesh(colors, points, faces, True)
+    if vip:
+        for i in range(-3, 4):
+            a = i * 0.236
+            ell(
+                gold,
+                (0.726 * sin(a), 1.54 + 0.295 * cos(1.44 * a), -0.726 * cos(a)),
+                (0.044, 0.044, 0.044),
+                7,
+                4,
+            )
     # The stitched emblem is let into the curve at the back of the veneer.
     with transform((0, 1.567, -0.964), (-0.145, 0, 0)):
-        cloud(brass, 0, 0, 0, 0.154)
+        starburst(0, 0, 0, 0.156, gold)
     for s in (-1, 1):
         with transform(rot=(0, 0.284 * s, 0)):
             starburst(0, 1.589, -0.963, 0.051, gold)
@@ -229,146 +240,6 @@ def carpet():
                 [(0.064 * sin(tau * j / 7), 0.042, 3.483 + 0.064 * cos(tau * j / 7)) for j in range(7)],
                 [tuple(range(7))],
             )
-
-
-def plank(x, z, width, depth, shade):
-    # Just the two bevel loops and the plank body. The hidden underside has
-    # no bevels and the top keeps a level face for clean reflections.
-    vs, fs = [], []
-    for y, b in [(-0.082, 0), (-0.012, 0), (0, 0.012)]:
-        vs.extend(
-            (x + i * (width / 2 - b), y, z + j * (depth / 2 - b))
-            for i, j in [(-1, -1), (-1, 1), (1, 1), (1, -1)]
-        )
-    for k in range(2):
-        for a in range(4):
-            b = (a + 1) % 4
-            fs.append(tuple(k * 4 + t for t in [a, b, b + 4, a + 4]))
-    fs.extend([(0, 1, 2, 3), (8, 9, 10, 11)])
-    mesh(shade, vs, fs)
-
-
-def cloud(tone, x, y, z, scale):
-    # A three-lobed cloud, the house seal on upholstery and coffee ware.
-    arc = [
-        (-0.95, -0.32),
-        (-1, -0.158),
-        (-0.961, 0.033),
-        (-0.825, 0.207),
-        (-0.663, 0.28),
-        (-0.49, 0.253),
-        (-0.41, 0.421),
-        (-0.207, 0.563),
-        (0, 0.604),
-        (0.222, 0.569),
-        (0.427, 0.417),
-        (0.519, 0.216),
-        (0.736, 0.231),
-        (0.881, 0.154),
-        (0.993, -0.02),
-        (0.986, -0.219),
-        (0.876, -0.321),
-        (0.738, -0.382),
-        (-0.77, -0.382),
-    ]
-    extrude(tone, [(x + a * scale, y + b * scale) for a, b in arc], z, min(0.036, scale * 0.1))
-
-
-def floor():
-    asset("MayFloor")
-    rng = Random(486)
-    box(walnut, (0, -0.182, 0.5), (46, 0.25, 30))
-    shades = ["de9960", "d68a50", "db9256", "e5a161", "db9856", "e19d61"]
-    depth = 30 / 34
-    for j in range(34):
-        z = -14.5 + (j + 0.5) * depth
-        start = -23
-        for end in [i * 5.11 - 21.9 + (j * 3 % 5) * 0.746 for i in range(9)] + [23]:
-            w = end - start
-            x = (start + end) * 0.5
-            plank(x, z, w - 0.005, depth - 0.002, rng.choice(shades))
-            if w > 2:
-                for k in range(2):
-                    length = rng.uniform(0.09, 0.337) * w
-                    mid = x + rng.uniform(-0.12, 0.12) * w
-                    v = z + rng.uniform(-0.3, 0.3)
-                    sheet(
-                        "d78e54" if k else "e6a360",
-                        [
-                            (mid - length, 0.005, v),
-                            (mid, 0.005, v + 0.039),
-                            (mid + length, 0.005, v - 0.01),
-                            (mid, 0.005, v - 0.002),
-                        ],
-                        [(0, 1, 2, 3)],
-                    )
-            start = end
-    # Twin inlays around the perimeter and a woven welcome mat.
-    for s in (-1, 1):
-        for d, w, c in [(0.62, 0.14, maple), (0.766, 0.056, honey)]:
-            box(c, (s * (23 - d), 0.006, 0.5), (w, 0.007, 30 - 2 * d + w))
-            box(c, (0, 0.006, 0.5 + s * (15 - d)), (46 - 2 * d - w, 0.007, w))
-    with transform(scale=(1, 0.42, 1)):
-        box(brick, (0, 0.015, 13.899), (5.804, 0.055, 2.792), 0.026)
-        for i, c in enumerate([honey, gold, coral]):
-            box(c, (0, 0.044 + i * 0.01, 13.899), (5.659 - 0.12 * i, 0.017, 2.654 - 0.12 * i))
-        with transform((0, 0.089, 13.899), (-pi / 2, 0, 0)):
-            cloud(cream, 0, 0, 0, 0.897)
-            for s in (-1, 1):
-                for j in range(4):
-                    starburst((1.297 + 0.365 * j) * s, 0, 0.008, 0.112, gold)
-                for d in (-1, 1):
-                    box(gold, (s * 1.891, d * 0.687, 0.016), (1.11, 0.039, 0.018))
-                    starburst(s * 1.191, d * 0.687, 0.026, 0.106, gold)
-
-
-def window_view(i):
-    # A seaside view behind the sash. Layering the sailboats, dunes and water
-    # gives a little parallax as the camera moves along the windows.
-    box("90def2", (0, 3.52, 0.059), (4.54, 3.24, 0.048))
-    extrude("70c2d3", fan(0, 5.11, 2.266, 1.362, 16), 0.055, 0.042)
-    box("bfeef0", (0, 3.85, 0.091), (4.45, 0.337, 0.017))
-    box("d4f5eb", (0, 3.477, 0.095), (4.45, 0.439, 0.018))
-    for j in range(2):
-        x = (1 if j else -1) * (1.21 + 0.49 * cos(i * 1.242 + j))
-        y = 4.259 + 0.247 * sin(i + j * 4)
-        contour = [
-            (x - 0.53, y),
-            (x - 0.50, y + 0.12),
-            (x - 0.41, y + 0.19),
-            (x - 0.25, y + 0.192),
-            (x - 0.14, y + 0.33),
-            (x + 0.065, y + 0.363),
-            (x + 0.224, y + 0.26),
-            (x + 0.26, y + 0.169),
-            (x + 0.437, y + 0.14),
-            (x + 0.531, y),
-        ]
-        extrude("e2fcf4", contour, 0.111, 0.016)
-    for s in [-1, 1]:
-        rise = 0.38 + 0.241 * sin(i + s * 1.52)
-        extrude(
-            "60bbac",
-            [
-                (2.26 * s, 3.197),
-                (2.26 * s, 3.43 + rise),
-                (1.492 * s, 3.382 + rise),
-                (0.77 * s, 3.38 + 0.24 * rise),
-                (0.37 * s, 3.197),
-            ],
-            0.127,
-            0.017,
-        )
-    box("47bccc", (0, 2.61, 0.135), (4.53, 1.325, 0.026))
-    box("78d7ca", (0, 2.265, 0.153), (4.53, 0.61, 0.014))
-    if i % 2 == 0:
-        with transform((0.71 * sin(i * 2.54 + 1.2), 3.025, 0.154)):
-            extrude("367490", [(-0.52, 0), (0.523, 0), (0.353, -0.151), (-0.37, -0.151)], 0, 0.018)
-            extrude(milk, [(-0.43, 0.047), (0.033, 0.977), (0.034, 0.052)], 0, 0.021)
-            extrude("ffa16e", [(0.085, 0.756), (0.403, 0.054), (0.088, 0.053)], 0, 0.021)
-            box(milk, (0, -0.151, 0.016), (1.277, 0.036, 0.021))
-    for j in range(3):
-        box("b6fff0", (1.5 * cos(i + j * 2), 2.435 + 0.136 * j, 0.174), (0.437, 0.042, 0.013))
 
 
 def drape(side):
@@ -405,31 +276,8 @@ def drape(side):
                 elif k in [5, 7]:
                     cs.append(brass)
                 else:
-                    cs.append(["cb4e41", "ef704c", "ee7556", "dc5d45"][j % 4])
+                    cs.append([brick, blush, coral, cherry][j % 4])
     sheet(cs, vs, fs, (0, 0, 1), True)
-
-
-def window(i):
-    # Arched transom with sunburst muntins.
-    box(walnut, (0, 3.49, 0.013), (4.924, 3.6, 0.111))
-    extrude(teak, fan(0, 5.113, 2.475, 1.591, 16), 0.041, 0.117)
-    extrude(honey, fan(0, 5.11, 2.346, 1.442, 16), 0.093, 0.059)
-    # Keep the view in front of the arched frame's central backing.
-    with transform((0, 0, 0.074)):
-        window_view(i)
-    for k in range(-2, 3):
-        angle = k * pi / 6
-        post(cream, (0, 5.119, 0.245), (2.267 * sin(angle), 5.119 + 1.383 * cos(angle), 0.245), 0.039, n=6)
-    extrude(gold, fan(0, 5.11, 0.44, 0.421, 10), 0.251, 0.065)
-    for s in [-1, 1]:
-        box(cream, (2.279 * s, 3.56, 0.218), (0.133, 3.325, 0.089))
-        box(cream, (0.754 * s, 3.572, 0.266), (0.078, 3.101, 0.042))
-        drape(s)
-    box(cream, (0, 5.104, 0.264), (4.634, 0.123, 0.096))
-    box(teak, (0, 5.36, 0.304), (5.137, 0.138, 0.164), 0.043)
-    box(brass, (0, 5.292, 0.357), (5.067, 0.052, 0.098))
-    box(maple, (0, 1.919, 0.243), (4.706, 0.15, 0.296), 0.037)
-    box(honey, (0, 2.001, 0.284), (4.725, 0.067, 0.299), 0.021)
 
 
 def pilaster(x, lamp=False):
@@ -494,18 +342,6 @@ def wall(x, w):
         box(teal_base, (0, 7.482, -0.142), (w, 0.045, 0.306))
 
 
-def side_walls():
-    for sign, name in [(-1, "MayLeft"), (1, "MayRight")]:
-        asset(name)
-        with transform((sign * 23, 0, 0.5), (0, -sign * pi / 2, 0)):
-            wall(0, 30)
-            for i in range(5):
-                with transform(((i - 2) * 6, 0, 0)):
-                    window(i + sign)
-            for i in [-9, -3, 3, 9]:
-                pilaster(i, True)
-
-
 def entrance():
     asset("MayFront")
     with transform((0, 0, 15.5), (0, pi, 0)):
@@ -529,6 +365,13 @@ def entrance():
             a = k * pi / 8
             post(cream, (0, 4.762, 0.26), (1.739 * sin(a), 4.762 + 1.981 * cos(a), 0.26), 0.044, n=6)
         extrude(gold, fan(0, 4.754, 0.688, 0.676), 0.308, 0.109)
+        if vip:
+            box(ink, (0, 5.618, 0.49), (2.37, 0.879, 0.12), 0.125)
+            typeface("VIP", (0, 5.62, 0.608), 0.593, light, spacing=1.22)
+            for s in [-1, 1]:
+                for dx in [2.962, 9.569, 16.567]:
+                    with transform((s * dx, 0, 1.055)):
+                        fan_vase()
         box(brass, (0, 0.024, 0), (3.647, 0.068, 0.538), 0.032)
     # Local X points from the hinge to the meeting stile on the left leaf.
     # Mirror it for the right leaf. The caller supplies each hinge position.
@@ -541,7 +384,7 @@ def entrance():
                 box(brass, (0.891, 2.866, 0.121 * d), (1.462, 2.872, 0.041))
                 box("70c2d3", (0.891, 2.864, 0.141 * d), (1.362, 2.781, 0.033))
                 box("58b6ce", (0.891, 2.028, 0.162 * d), (1.364, 1.13, 0.017))
-                cloud(cream, 0.891, 2.883, 0.208 * d, 0.359)
+                starburst(0.891, 2.883, 0.208 * d, 0.49, gold)
                 for x in [0.369, 1.406]:
                     starburst(x, 2.904, 0.209 * d, 0.084, gold)
                 box(maple, (0.891, 3.473, 0.172 * d), (1.41, 0.089, 0.088))
@@ -630,623 +473,6 @@ def starburst(x, y, z, radius, tone):
     )
 
 
-def sign():
-    # Routed enamel sign with a brass stepped border and opal channel letters.
-    for color, w, h, z in [
-        (walnut, 8.124, 3.758, 0.091),
-        (brass, 7.963, 3.617, 0.211),
-        (deep, 7.842, 3.49, 0.298),
-        (jade, 7.643, 3.299, 0.376),
-        (enamel, 7.573, 3.221, 0.421),
-    ]:
-        corners = [
-            (-w / 2 + 0.292, -h / 2),
-            (w / 2 - 0.292, -h / 2),
-            (w / 2, -h / 2 + 0.292),
-            (w / 2, h / 2 - 0.292),
-            (w / 2 - 0.292, h / 2),
-            (-w / 2 + 0.292, h / 2),
-            (-w / 2, h / 2 - 0.292),
-            (-w / 2, -h / 2 + 0.292),
-        ]
-        extrude(color, [(x, y + 4.995) for x, y in corners], z, 0.194)
-    typeface("CÀ PHÊ", (0, 6.041, 0.588), 0.535, gold, thickness=0.082, spacing=1.297)
-    for y, z, c in [(4.531, 0.582, bronze), (4.594, 0.738, opal)]:
-        typeface("MÂY", (0, y, z), 1.852, c, "NotoSerifDisplay-Bold", 0.146, 1.071)
-    for s in [-1, 1]:
-        box(brass, (s * 2.296, 6.004, 0.529), (1.761, 0.044, 0.042))
-        starburst(3.192 * s, 6.009, 0.574, 0.169, gold)
-        starburst(2.762 * s, 4.434, 0.554, 0.281, gold)
-        starburst(3.087 * s, 4.894, 0.564, 0.131, cream)
-
-
-def chalkboard(side):
-    x = side * 7.423
-    with transform((x, 4.968, 0)):
-        for c, z, w, h in [
-            (teak, 0.095, 5.678, 3.479),
-            (honey, 0.189, 5.54, 3.351),
-            (walnut, 0.242, 5.43, 3.246),
-            ("23383a", 0.296, 5.281, 3.076),
-        ]:
-            box(c, (0, 0, z), (w, h, 0.153), 0.058)
-        for s in [-1, 1]:
-            for d in [-1, 1]:
-                post(gold, (s * 2.69, d * 1.613, 0.222), (s * 2.69, d * 1.613, 0.297), 0.052, n=7)
-            starburst(s * 1.925, 0.968, 0.4, 0.154, blush)
-        if side < 0:
-            title, items = "Cà phê", ["Đen đá", "Sữa đá", "Bạc xỉu"]
-        else:
-            title, items = "Bánh ngọt", ["Bánh sừng bò", "Bánh kem", "Bánh quy"]
-        typeface(title, (0, 1.014, 0.397), 0.624, gold, "NotoSerif-BoldItalic")
-        box(sea, (0, 0.556, 0.406), (4.574, 0.046, 0.024))
-        for i, item in enumerate(items):
-            y = 0.228 - 0.537 * i
-            typeface(item, (0, y, 0.406), 0.398, milk, "NotoSans-BoldItalic")
-            for s in [-1, 1]:
-                box("8ac2ac", (s * 2.003, y, 0.397), (0.358, 0.034, 0.017), rot=(0, 0, 0.108 * s))
-        box(maple, (0, -1.683, 0.267), (5.804, 0.135, 0.62), 0.047)
-        for k in range(3):
-            x = -0.504 + 0.378 * k
-            post([cream, blush, sea][k], (x, -1.57, 0.484), (x + 0.29, -1.57, 0.496), 0.044, n=7)
-
-
-def pendant(x):
-    with transform((x, 0, 0)):
-        box(deep, (0, 7.116, 1.01), (0.286, 0.282, 2.16), 0.054)
-        box(brass, (0, 7.046, 1.951), (0.331, 0.236, 0.317), 0.039)
-        post(bronze, (0, 6.991, 1.946), (0, 6.418, 1.946), 0.047, n=9)
-        turned(
-            (0, 5.036, 1.946),
-            [
-                (0, 0, None),
-                (0.193, 0.046, light),
-                (0.272, 0.13, light),
-                (0.313, 0.234, light),
-                (0.34, 0.366, light),
-                (0.542, 0.312, cream),
-                (0.754, 0.237, gold),
-                (0.784, 0.284, brass),
-                (0.755, 0.334, brass),
-                (0.69, 0.385, deep),
-                (0.544, 0.578, enamel),
-                (0.428, 0.823, jade),
-                (0.244, 0.979, enamel),
-                (0.207, 1.009, brass),
-                (0.193, 1.123, brass),
-                (0.129, 1.166, bronze),
-                (0.099, 1.403, brass),
-                (0, 1.403, gold),
-            ],
-            18,
-        )
-
-
-def counter():
-    # Rounded end panels around a fluted apron. Each stepped rail follows
-    # the same arc at its own offset, leaving a continuous highlight.
-    contour = []
-    for s in [-1, 1]:
-        for k in range(8):
-            a = s * (k if s > 0 else 7 - k) * pi / 14
-            contour.append((s * 13.049, 1.794, sin(a), cos(a)))
-    section = [
-        (0.721, 0.012, None),
-        (0.721, 0.142, deep),
-        (0.765, 0.173, bronze),
-        (0.765, 0.266, brass),
-        (0.719, 0.293, gold),
-        (0.67, 0.31, enamel),
-        (0.662, 1.54, enamel),
-        (0.725, 1.596, jade),
-        (0.768, 1.616, gold),
-        (0.766, 1.696, brass),
-        (0.845, 1.764, walnut),
-        (0.925, 1.787, maple),
-        (0.951, 1.831, honey),
-        (0.951, 1.934, maple),
-        (0.892, 1.984, honey),
-    ]
-    vs, fs, cs = [], [], []
-    for i, (r, y, c) in enumerate(section):
-        row = [(-13.049 - r, y, 0)]
-        row += [(x + dx * r, y, z + dz * r) for x, z, dx, dz in contour]
-        row.append((13.049 + r, y, 0))
-        vs.extend(row)
-        n = len(row)
-        if i:
-            for j in range(n):
-                a, b = i * n + j, i * n + (j + 1) % n
-                fs.append((a - n, b - n, b, a))
-                cs.append(c)
-    fs.extend([tuple(range(n)), tuple(range(len(vs) - n, len(vs)))])
-    cs.extend([teal_base, "de9659"])
-    mesh(cs, vs, fs, True)
-    for i in range(79):
-        x = (i - 39) * 0.332
-        box(jade, (x, 0.943, 2.455), (0.178, 1.207, 0.114), 0.039)
-    # Four lozenges on the service rail are enamelled like the shop windows.
-    for s in [-1, 1]:
-        for x in [3.895 * s, 11.426 * s]:
-            with transform((x, 0.941, 2.537), (0, 0, pi / 4)):
-                box(brass, zero, (0.762, 0.762, 0.132), 0.059)
-                box(deep, (0, 0, 0.062), (0.636, 0.636, 0.116), 0.049)
-                starburst(0, 0, 0.132, 0.249, gold)
-    tube(
-        brass,
-        [
-            (-13.387, 0.427, 2.393),
-            (-13.387, 0.427, 2.594),
-            (-13.282, 0.427, 2.686),
-            (13.282, 0.427, 2.686),
-            (13.387, 0.427, 2.594),
-            (13.387, 0.427, 2.393),
-        ],
-        0.062,
-        9,
-    )
-    for j in range(-5, 6):
-        post(bronze, (j * 2.341, 0.427, 2.633), (j * 2.341, 0.427, 2.413), 0.069, n=7)
-
-
-def cup(x, y, z, c=milk, coffee=False):
-    with transform((x, y, z)):
-        turned(
-            zero,
-            [
-                (0, 0, None),
-                (0.132, 0, cream),
-                (0.197, 0.042, c),
-                (0.226, 0.121, c),
-                (0.235, 0.283, c),
-                (0.226, 0.303, gold),
-                (0.197, 0.303, cream),
-                (0.184, 0.228 if coffee else 0.076, cream),
-                (0, 0.228 if coffee else 0.076, "502821" if coffee else plaster),
-            ],
-            12,
-        )
-        if coffee:
-            with transform((0, 0.234, 0), (-pi / 2, 0, 0)):
-                cloud(cream, 0, 0, 0, 0.129)
-        tube(
-            c,
-            [
-                (0.201, 0.241, 0),
-                (0.301, 0.245, 0),
-                (0.363, 0.191, 0),
-                (0.359, 0.139, 0),
-                (0.295, 0.068, 0),
-                (0.195, 0.073, 0),
-            ],
-            0.029,
-            6,
-        )
-
-
-def cake(x, y, z, chocolate=False):
-    sponge = "8b4939" if chocolate else honey
-    jam = "ffa736" if chocolate else coral
-    icing = "6c352d" if chocolate else milk
-    fruit = "f4a22e" if chocolate else "e04040"
-    with transform((x, y, z)):
-        turned(
-            zero,
-            [
-                (0, 0, None),
-                (0.409, 0, brass),
-                (0.474, 0.046, brass),
-                (0.273, 0.112, gold),
-                (0.186, 0.19, brass),
-                (0.186, 0.367, brass),
-                (0.452, 0.405, bronze),
-                (0.839, 0.474, brass),
-                (0.849, 0.509, gold),
-                (0.763, 0.536, cream),
-                (0.675, 0.537, milk),
-                (0.675, 0.689, sponge),
-                (0.663, 0.74, cream),
-                (0.663, 0.797, jam),
-                (0.664, 0.855, cream),
-                (0.675, 1.013, sponge),
-                (0.698, 1.077, icing),
-                (0.632, 1.143, icing),
-                (0, 1.143, icing if chocolate else "ffdfd0"),
-            ],
-            20,
-        )
-        for j in range(7):
-            a = j * tau / 7
-            with transform(rot=(0, a, 0)):
-                ell(milk, (0, 1.168, 0.495), (0.204, 0.108, 0.134), 8, 4)
-                ell(fruit, (0, 1.287, 0.505), (0.109, 0.124, 0.112), 8, 5)
-                ell("459465", (0.072, 1.33, 0.488), (0.058, 0.101, 0.028), 6, 3, (0, 0, -0.659))
-
-
-def croissant(x, y, z, flip):
-    # The laminated roll is swept about a curved centreline. Scored seams
-    # expose lighter dough just inside each baked fold.
-    rows = [0.028, 0.069, 0.112, 0.095, 0.151, 0.162, 0.145, 0.191, 0.21]
-    rs = rows + rows[-2::-1]
-    vs, fs, cs = [], [], []
-    for j, r in enumerate(rs):
-        t = (j - 8) / 8
-        for k in range(8):
-            a = tau * k / 8
-            dx = r * cos(a)
-            vs.append(
-                (
-                    0.452 * t - dx * sin(t),
-                    0.79 * r * sin(a) + 0.041 * (1 - t * t),
-                    0.309 * t * t + dx * cos(t) - 0.082,
-                )
-            )
-            if j:
-                m, n = j * 8 + k, j * 8 + (k + 1) % 8
-                fs.append((m - 8, n - 8, n, m))
-                cs.append("ffe099" if j in [4, 7, 11, 14] else "ed963f" if 1 < k < 5 else maple)
-    fs.extend([tuple(range(8)), tuple(range(len(vs) - 8, len(vs)))])
-    cs.extend([maple, maple])
-    with transform((x, y, z), (0, 0.138 * flip, 0)):
-        mesh(cs, vs, fs, True)
-
-
-def pastry_case(x):
-    with transform((x, 1.981, 1.171)):
-        box(teak, (0, 0.093, 0), (4.194, 0.212, 1.543), 0.066)
-        box(enamel, (0, 0.827, -0.657), (4.044, 1.336, 0.142), 0.063)
-        for s in [-1, 1]:
-            for d in [-1, 1]:
-                post(bronze, (s * 1.986, 0.141, d * 0.603), (s * 1.986, 1.411, d * 0.603), 0.05, n=7)
-        for i in range(2):
-            y = 0.237 + i * 0.594
-            box(brass, (0, y, 0), (4.185, 0.136, 1.493), 0.048)
-            box(cream, (0, y + 0.06, 0), (3.921, 0.098, 1.359), 0.032)
-            for k in [-1, 0, 1]:
-                if i == 1:
-                    croissant(k * 1.189, y + 0.239, 0.137, k)
-                else:
-                    for j in [-1, 1]:
-                        x = k * 1.229 + j * 0.284
-                        turned(
-                            (x, y + 0.111, 0.156),
-                            [
-                                (0, 0, None),
-                                (0.169, 0, maple),
-                                (0.217, 0.163, honey),
-                                (0.231, 0.216, "a45830"),
-                                (0.192, 0.291, "9e4d2d"),
-                                (0.083, 0.322, "ac5f34"),
-                                (0, 0.325, "b96738"),
-                            ],
-                            9,
-                        )
-                        ell(cream, (x, y + 0.453, 0.18), (0.126, 0.055, 0.099), 7, 3)
-        box(jade, (0, 1.456, 0), (4.189, 0.207, 1.515), 0.067)
-        box(gold, (0, 1.413, 0.731), (4.157, 0.074, 0.081))
-        for x in [-1.108, 1.108]:
-            box(enamel, (x, 0.184, 0.776), (0.881, 0.278, 0.055), 0.027)
-            box(cream, (x, 0.202, 0.803), (0.698, 0.035, 0.023))
-            box(cream, (x, 0.132, 0.803), (0.495, 0.027, 0.023))
-
-
-def espresso(x):
-    with transform((x, 1.986, 1.264)):
-        # Coral stove enamel, chromed basket handles and two group heads.
-        box(ink, (0, 0.107, -0.061), (3.64, 0.202, 1.455), 0.084)
-        box(coral, (0, 0.787, -0.411), (3.623, 1.388, 0.831), 0.147)
-        box("acccbf", (0, 0.617, 0.018), (3.25, 0.806, 0.097), 0.039)
-        for s in [-1, 1]:
-            box(cherry, (s * 1.657, 0.626, 0.131), (0.302, 1.099, 0.792), 0.095)
-            box(coral, (s * 1.656, 0.627, 0.504), (0.298, 1.04, 0.216), 0.096)
-        box("60878b", (0, 0.178, 0.479), (3.398, 0.163, 1.013), 0.052)
-        box(gold, (0, 0.189, 0.973), (3.393, 0.047, 0.036))
-        for j in range(-9, 10):
-            box(deep, (j * 0.149, 0.263, 0.51), (0.064, 0.017, 0.794))
-        for s in [-1, 1]:
-            with transform((s * 0.676, 0, 0.421)):
-                turned(
-                    zero,
-                    [
-                        (0, 0.733, None),
-                        (0.057, 0.733, ink),
-                        (0.061, 0.807, bronze),
-                        (0.183, 0.842, gold),
-                        (0.202, 0.936, brass),
-                        (0.242, 0.968, deep),
-                        (0.252, 1.071, ink),
-                        (0, 1.084, deep),
-                    ],
-                    12,
-                )
-                post(ink, (0, 0.902, 0), (s * 0.473, 0.892, 0.471), 0.051, 0.076, 8)
-                post(teak, (s * 0.287, 0.894, 0.286), (s * 0.546, 0.891, 0.548), 0.076, 0.095, 8)
-                cup(0, 0.276, 0, milk, True)
-        box(coral, (0, 1.286, 0), (3.782, 0.522, 1.423), 0.166)
-        box(gold, (0, 1.163, 0.711), (3.417, 0.058, 0.031))
-        box(brass, (0, 1.552, -0.016), (3.566, 0.091, 1.275), 0.04)
-        box(walnut, (0, 1.584, -0.016), (3.378, 0.051, 1.102))
-        post(brass, (0, 1.304, 0.679), (0, 1.304, 0.826), 0.263, n=16)
-        post(milk, (0, 1.304, 0.819), (0, 1.304, 0.848), 0.205, n=16)
-        box(brick, (0.038, 1.342, 0.855), (0.037, 0.188, 0.021), rot=(0, 0, -0.681))
-        for s in [-1, 1]:
-            for j, color in enumerate([light, sea, brick]):
-                x = s * (0.86 + j * 0.224)
-                post(color, (x, 1.352, 0.686), (x, 1.352, 0.747), 0.069, n=8)
-            for j in range(2):
-                cup(s * (0.419 + 0.714 * j), 1.602, -0.187, [cream, sea][j])
-
-
-def grinder(x):
-    with transform((x, 1.982, 1.394)):
-        turned(
-            zero,
-            [
-                (0, 0, None),
-                (0.516, 0, deep),
-                (0.531, 0.091, enamel),
-                (0.453, 0.132, brass),
-                (0.387, 0.152, bronze),
-                (0.361, 0.715, jade),
-                (0.481, 0.87, enamel),
-                (0.462, 1.01, deep),
-                (0.257, 1.084, brass),
-                (0.296, 1.138, gold),
-                (0.439, 1.345, "704034"),
-                (0.469, 1.624, "81492f"),
-                (0.498, 1.694, deep),
-                (0.478, 1.761, brass),
-                (0.13, 1.823, enamel),
-                (0.128, 1.879, brass),
-                (0, 1.879, gold),
-            ],
-            16,
-        )
-        box(bronze, (0, 0.811, 0.393), (0.497, 0.217, 0.529), 0.048)
-        box(ink, (0, 0.731, 0.546), (0.336, 0.256, 0.307), 0.057)
-        for j in range(2):
-            for i in range(5):
-                with transform(rot=(0, (i - 2) * 0.483 + 0.197 * j, 0)):
-                    ell("4f2b26", (0, 1.408 + 0.158 * j, 0.443), (0.083, 0.057, 0.026), 6, 3, (0, 0, 0.5))
-
-
-def plant(x, y, z, scale=1):
-    # Folded blades with a raised midrib and a drooping outer tip.
-    with transform((x, y, z), scale=(scale,) * 3):
-        turned(
-            zero,
-            [
-                (0, 0, None),
-                (0.291, 0, bronze),
-                (0.341, 0.042, maple),
-                (0.393, 0.449, coral),
-                (0.415, 0.493, gold),
-                (0.432, 0.584, cream),
-                (0.335, 0.598, brass),
-                (0.311, 0.544, teak),
-                (0, 0.544, walnut),
-            ],
-            12,
-        )
-        for j in range(13):
-            length = 0.593 + 0.228 * sin(j)
-            height = 0.764 + j * 0.077
-            with transform(rot=(0, j * 2.406, 0)):
-                vs, fs, color = [], [], ["318555", "599f56", "80bd63", "39ae79"][j % 4]
-                for k, w in enumerate([0.016, 0.062, 0.153, 0.127, 0.013]):
-                    t = k / 4
-                    for d in [-1, 0, 1]:
-                        vs.append(
-                            (
-                                d * w,
-                                0.519 + t * height - t**3 * 0.522 + (0.039 if not d else 0),
-                                0.069 + t * length,
-                            )
-                        )
-                        a = len(vs) - 1
-                        if k and d > -1:
-                            fs.append((a - 4, a - 3, a, a - 1))
-                mesh([color, "54ab5e"] * 4, vs, fs, True)
-
-
-def wall_planter(x):
-    # Slim half-pot suspended in the side alcove, including trailing sprigs.
-    with transform((x, 0, 0.161), scale=(1, 1, 0.298)):
-        for s in (-1, 1):
-            post(brass, (0, 5.831, -0.211), (s * 0.381, 4.281, 0.074), 0.027, n=6)
-        plant(0, 3.973, 0, 0.947)
-        for j in range(3):
-            t = j - 1
-            strand = [
-                (t * 0.241 + 0.048 * cos(k + j), 4.403 - k * 0.167, 0.422 + 0.017 * sin(k))
-                for k in range(8 + 2 * j)
-            ]
-            tube("268859", strand, 0.026, 5)
-            for k, (px, y, z) in enumerate(strand):
-                d = -1 if k % 2 else 1
-                ell(
-                    ["66af57", "399963", "89c964"][k % 3],
-                    (px + d * 0.071, y - 0.065, z),
-                    (0.081, 0.148, 0.072),
-                    6,
-                    3,
-                    (0, 0, d * 0.723),
-                )
-
-
-def shelves(side):
-    with transform((12.142 * side, 0, 0)):
-        box(teak, (0, 4.668, 0.129), (3.246, 4.081, 0.274), 0.058)
-        box(deep, (0, 4.668, 0.267), (3.043, 3.893, 0.064))
-        for s in [-1, 1]:
-            box(maple, (1.49 * s, 4.56, 0.493), (0.134, 3.762, 0.84), 0.033)
-        for i in range(4):
-            y = 2.912 + i * 1.188
-            box(maple, (0, y, 0.644), (3.267, 0.151, 1.207), 0.049)
-            box(brass, (0, y - 0.014, 1.24), (3.186, 0.059, 0.048))
-            if i > 2:
-                break
-            if i == (1 if side < 0 else 2):
-                plant(-0.659, y + 0.073, 0.758, 0.661)
-                for j in range(2):
-                    cup(0.208, y + 0.073 + 0.248 * j, 0.793, cream)
-                    cup(0.841, y + 0.073 + 0.248 * j, 0.781, sea)
-            else:
-                for j, c in enumerate([honey, coral, sea, cream]):
-                    with transform(((j - 1.5) * 0.647, y + 0.073, 0.724)):
-                        h = 0.74 + 0.113 * cos(j * 1.893 + side + i)
-                        turned(
-                            zero,
-                            [
-                                (0, 0, None),
-                                (0.237, 0, c),
-                                (0.266, 0.057, c),
-                                (0.267, h - 0.217, c),
-                                (0.214, h - 0.169, c),
-                                (0.251, h - 0.113, brass),
-                                (0.254, h - 0.051, maple),
-                                (0.087, h - 0.022, honey),
-                                (0.076, h + 0.059, brass),
-                                (0, h + 0.059, brass),
-                            ],
-                            10,
-                        )
-                        box(teak, (0, (h - 0.193) / 2, 0.249), (0.282, 0.281, 0.042))
-                        box(cream, (0, (h - 0.193) / 2, 0.273), (0.181, 0.178, 0.028), rot=(0, 0, pi / 4))
-
-
-def bell(x, y, z):
-    turned(
-        (x, y, z),
-        [
-            (0, 0, None),
-            (0.425, 0, teak),
-            (0.45, 0.058, maple),
-            (0.423, 0.123, walnut),
-            (0.314, 0.129, deep),
-            (0.337, 0.181, bronze),
-            (0.356, 0.224, brass),
-            (0.333, 0.351, brass),
-            (0.258, 0.449, gold),
-            (0.154, 0.502, brass),
-            (0.072, 0.508, bronze),
-            (0.072, 0.634, bronze),
-            (0.145, 0.651, brass),
-            (0.141, 0.687, gold),
-            (0, 0.699, brass),
-        ],
-        14,
-    )
-
-
-def bar():
-    asset("MayBar")
-    with transform((0, 0, -14.5)):
-        wall(0, 46)
-        for s in [-1, 1]:
-            with transform((s * 17.551, 0, 0)):
-                window(s + 3)
-            pilaster(s * 22.631)
-            pilaster(s * 20.646, True)
-            wall_planter(s * 21.606)
-            pilaster(s * 14.139)
-            chalkboard(s)
-            shelves(s)
-            for x in [4.313, 10.397]:
-                pendant(s * x)
-            plant(s * 12.962, 1.984, 1.841, 1.017)
-        counter()
-        sign()
-        espresso(-7.519)
-        grinder(-4.841)
-        pastry_case(7.374)
-        cake(3.639, 1.984, 1.634)
-        cake(10.886, 1.984, 1.699, True)
-        # Service point with a brass bell, saucers and cups.
-        box(deep, (-1.491, 2.026, 1.471), (3.638, 0.095, 1.324), 0.043)
-        box(enamel, (-1.491, 2.074, 1.471), (3.564, 0.018, 1.242))
-        for j in range(3):
-            x = -2.578 + 1.041 * j
-            turned(
-                (x, 2.081, 1.449),
-                [
-                    (0, 0, None),
-                    (0.212, 0.012, brass),
-                    (0.415, 0.069, gold),
-                    (0.421, 0.107, cream),
-                    (0.323, 0.096, milk),
-                    (0.213, 0.061, milk),
-                    (0, 0.061, cream),
-                ],
-                14,
-            )
-            cup(x, 2.142, 1.449, [cream, coral, sea][j], True)
-        bell(1.616, 1.983, 1.994)
-
-
-def roof():
-    asset("MayCeiling")
-    # Recessed cream soffits between solid oak beams with a brass fillet.
-    box(cream, (0, 7.58, 0.5), (46.4, 0.2, 30.4))
-    for x in (-22.81, -11, 0, 11, 22.81):
-        for h, w, c in [(7.402, 0.745, honey), (7.271, 0.54, teak), (7.165, 0.31, walnut)]:
-            box(c, (x, h, 0.5), (w, 0.161, 30), 0.034)
-    for z in (-14.312, -10.25, 0.75, 11.75, 15.31):
-        box(maple, (0, 7.388, z), (46, 0.225, 0.553), 0.061)
-        box(walnut, (0, 7.229, z), (46, 0.205, 0.39), 0.042)
-        box(brass, (0, 7.123, z), (46, 0.064, 0.086), 0.024)
-
-    asset("MayPendant")
-    # Fluted emerald shades, opaline diffusers and scalloped brass trim.
-    turned((0, 5.165, 0), [
-        (0, 0, None), (0.471, 0.056, light), (0.728, 0.213, opal),
-        (0.911, 0.282, cream), (1.238, 0.192, cream), (1.319, 0.156, gold),
-        (1.366, 0.234, bronze), (1.326, 0.306, brass), (1.263, 0.353, deep),
-        (1.192, 0.506, enamel), (1.014, 0.751, jade), (0.798, 0.915, enamel),
-        (0.474, 1.014, enamel), (0.379, 1.063, gold), (0.348, 1.133, brass),
-        (0.207, 1.175, bronze), (0.13, 1.318, brass), (0.061, 1.334, gold),
-        (0.048, 2.149, walnut), (0.236, 2.174, bronze), (0.272, 2.31, brass),
-        (0, 2.352, brass)
-    ], 32)
-    for i in range(16):
-        a = i * tau / 16
-        tube(brass, [(r * sin(a), 5.165 + h, r * cos(a)) for r, h in [
-            (1.335, 0.26), (1.206, 0.51), (1.027, 0.761), (0.807, 0.931), (0.385, 1.076)
-        ]], 0.017, 5)
-
-
-def assemble():
-    """Link the same furniture geometry throughout the editable Blender room."""
-    objects = bpy.context.scene.objects
-    for obj in objects:
-        obj.location = zero
-    objects["MayLeafL"].location = (-1.8, -15.5, 0)
-    objects["MayLeafR"].location = (1.8, -15.5, 0)
-
-    def place(name, x, z, yaw, first):
-        obj = objects[name]
-        if not first:
-            obj = obj.copy()
-            bpy.context.collection.objects.link(obj)
-        obj.location = (x, -z, 0)
-        obj.rotation_euler.z = yaw
-
-    for i, x in enumerate(table_x):
-        for j, z in enumerate(table_z):
-            first = i == 0 and j == 0
-            place("MayTable", x, z, 0, first)
-            place("MayPendant", x, z, 0, first)
-            for k in range(6):
-                a = k * tau / 6
-                place("MayChair", x + 3.42 * sin(a), z + 3.42 * cos(a), pi + a, first and not k)
-    for area in bpy.context.screen.areas:
-        if area.type == "VIEW_3D":
-            view = area.spaces.active.region_3d
-            view.view_location = (0, -0.5, 1.4)
-            view.view_distance = 40
-            view.view_rotation = Euler((0.816, 0, -0.132), "XYZ").to_quaternion()
-
-
 def interior_mesh(name, parts, far):
     # Interior geometry is independent of the distant town map.
     if far:
@@ -1264,7 +490,7 @@ def interior_mesh(name, parts, far):
                     face.flip()
         start = end
     assert start == len(geo.polygons), name
-    if name == "MayTable":
+    if name.endswith("Table"):
         # Interpolate the nap of the baize across shared corners. The outer
         # edge darkens gently under its piping without a texture lookup.
         pigment = geo.color_attributes["Pigment"].data
@@ -1273,28 +499,507 @@ def interior_mesh(name, parts, far):
             r = hypot(p.x, p.y)
             if abs(p.z - 1.65) < 0.0001 and r <= 1.966:
                 t = (r / 1.966) ** 2
-                pigment[i].color_srgb = ((198 - 17 * t) / 255, (63 - 16 * t) / 255, (85 - 12 * t) / 255, 1)
+                pigment[i].color_srgb = tuple(
+                    (k - 19 * t) / 255 for k in ((26, 143, 122) if name.startswith("May") else (136, 28, 65))
+                ) + (1,)
     geo.update()
     return obj
 
 
-def build():
-    floor()
-    roof()
-    bar()
-    side_walls()
+# Two separately streamed stage sets, with a shared footprint and seat pivots.
+def asset(name):
+    kit.asset(name.replace("May", "Vip") if vip else name)
+
+
+def suit(x, y, z, r, which, tone):
+    with transform((x, y, z), scale=(r, r, r)):
+        if which == 0:
+            extrude(tone, [(0, 1), (0.71, 0), (0, -1), (-0.71, 0)], 0, 0.056)
+        elif which == 3:
+            for px, py in [(0, 0.5), (-0.48, -0.16), (0.48, -0.16)]:
+                ell(tone, (px, py, 0), (0.51, 0.51, 0.071), 12, 6)
+        else:
+            s = 1 if which == 1 else -1
+            path = [
+                (sin(a) ** 3, s * (13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a)) / 16)
+                for a in (tau * i / 40 for i in range(40))
+            ]
+            extrude(tone, path, 0, 0.086)
+        if which > 1:
+            extrude(
+                tone,
+                [(-0.13, -0.11), (-0.18, -0.73), (-0.42, -1), (0.42, -1), (0.18, -0.73), (0.13, -0.11)],
+                0.01,
+                0.064,
+            )
+
+
+def crest(x, y, z, r):
+    with transform((x, y, z), scale=(r, r, r)):
+        for j in range(-2, 3):
+            a = -j * 0.48
+            with transform(rot=(0, 0, a)):
+                extrude(
+                    brass,
+                    [(-0.11, 0.15), (-0.18, 0.73), (0, 1.25 - 0.12 * abs(j)), (0.18, 0.73), (0.11, 0.15)],
+                    0,
+                    0.09,
+                )
+                extrude(gold, [(0, 0.28), (-0.13, 0.72), (0, 1.14 - 0.12 * abs(j))], 0.052, 0.032)
+                ell(light, (0, 1.32 - 0.12 * abs(j), 0), (0.067, 0.067, 0.067), 8, 5)
+        box(brass, (0, 0.14, 0.094), (1.13, 0.16, 0.2), 0.056)
+        suit(0, 0.32, 0.24, 0.296, 0, coral)
+
+
+def beacon(x, y, z, w, h, color):
+    for side in [-1, 1]:
+        n = round(w / 0.333)
+        for k in range(n + 1):
+            ell(color, ((k / n - 0.5) * w + x, y + side * h / 2, z), (0.069, 0.069, 0.063), 8, 5)
+        n = round(h / 0.34)
+        for k in range(1, n):
+            ell(color, (x + side * w / 2, y + (k / n - 0.5) * h, z), (0.067, 0.067, 0.061), 8, 5)
+
+
+def facade():
+    # Open vestibule for the animated pair of street doors.
+    kit.asset("Palace")
+    box(ink, (0, 4.59, -0.42), (8.74, 9.18, 5.98), 0.16)
+    for s in (-1, 1):
+        box(cherry, (s * 2.65, 2.05, 2.85), (3.42, 4.1, 1.05), 0.09)
+    box(ink, (0, 6.32, 2.87), (8.73, 5.07, 1.09), 0.122)
+    box(deep, (0, 1.91, 2.58), (2.21, 3.82, 0.04))
+    for i in range(4):
+        with transform(rot=(0, i * pi / 2, 0)):
+            w, depth = (4.36, 3.41) if not i % 2 else (3.41, 4.36)
+            with transform((0, 0, depth)):
+                for y, b, h, d, c in [
+                    (4.47, 0.08, 0.23, 0.26, brass),
+                    (4.71, 0.12, 0.24, 0.33, deep),
+                    (8.54, 0.04, 0.12, 0.27, brass),
+                    (8.76, 0.092, 0.29, 0.35, cherry),
+                    (9, 0.12, 0.16, 0.42, gold),
+                ]:
+                    box(c, (0, y, 0), (2 * (w + b), h, d), 0.046)
+                for x in [-w + 0.25, w - 0.25]:
+                    box(teak, (x, 4.35, 0), (0.51, 8.7, 0.38), 0.09)
+                    for dx in [-0.11, 0.11]:
+                        box(gold, (x + dx, 4.61, 0.197), (0.043, 7.92, 0.053))
+                    for y in [0.29, 4.16, 5.05, 8.32]:
+                        box(brass, (x, y, 0.08), (0.66, 0.33, 0.46), 0.062)
+                for j in range(3):
+                    x = (j - 1) * (w - 0.56) * 0.638
+                    for floor in range(2):
+                        if floor == 0 and not i and j == 1:
+                            continue
+                        with transform((x, 4.31 * floor, 0), scale=((w - 0.61) / 3.72, 1, 1)):
+                            for c, r, z in [
+                                (brass, 1.02, 0.036),
+                                (deep, 0.93, 0.085),
+                                ("345879", 0.819, 0.125),
+                            ]:
+                                box(c, (0, 1.958, z), (2 * r, 2.33, 0.107))
+                                extrude(c, fan(0, 3.11, r, r * 0.91, 16), z, 0.091)
+                            for k in [-1, 0, 1]:
+                                box(brass, (0.417 * k, 1.983, 0.19), (0.044, 2.22, 0.044))
+                                post(
+                                    gold, (0, 3.03, 0.19), (0.61 * k, 3.84 - 0.276 * abs(k), 0.19), 0.024, n=6
+                                )
+                            for y in [1.13, 3.054]:
+                                box(brass, (0, y, 0.206), (1.86, 0.096, 0.082))
+                            box(gold, (0, 0.781, 0.1), (2.18, 0.113, 0.357), 0.034)
+                            suit(0, 2.14, 0.234, 0.47, (i + j + floor) % 4, opal)
+                            if floor:
+                                for k in range(-4, 5):
+                                    post(brass, (k * 0.22, 0.786, 0.296), (k * 0.22, 1.48, 0.296), 0.024, n=6)
+                                box(brass, (0, 1.498, 0.293), (2.12, 0.091, 0.1), 0.04)
+    for s in [-1, 1]:
+        box(brass, (s * 1.002, 1.75, 3.439), (0.214, 3.5, 0.215), 0.057)
+        box(light, (s * 0.977, 1.743, 3.557), (0.059, 3.36, 0.057))
+        for j in range(4):
+            box(bronze, (s * (0.46 + j * 0.197), 9.38, 0), (0.16, 1.3 - j * 0.23, 4.22), 0.05)
+    # Stepped crown, aces and illuminated theatre marquee.
+    for w, y, h in [(6.25, 9.29, 0.32), (4.95, 9.54, 0.22), (3.2, 9.79, 0.31)]:
+        box(deep, (0, y, 2.73), (w, h, 1.39), 0.079)
+        box(brass, (0, y + h / 2, 2.73), (w, 0.068, 1.44), 0.027)
+    crest(0, 9.824, 3.1, 1.39)
+    for j in [-1, 0, 1]:
+        with transform((0.94 * j, 7.319 - 0.182 * abs(j), 3.837 - 0.121 * abs(j)), (0, 0, -j * 0.398)):
+            for c, w, h, z in [(brass, 1.72, 2.44, 0), (milk, 1.575, 2.301, 0.047)]:
+                box(c, (0, 0, z), (w, h, 0.108), 0.051)
+            suit(0, 0, 0.127, 0.571, 2 if j == 0 else (0 if j < 0 else 1), ink if not j else cherry)
+            typeface("A", (-0.532, 0.851, 0.132), 0.287, ink if not j else cherry)
+    for w, h, z, c in [
+        (8.08, 2.023, 3.79, teak),
+        (7.87, 1.89, 3.977, brass),
+        (7.698, 1.776, 4.092, cherry),
+        (7.211, 1.31, 4.163, brick),
+    ]:
+        box(c, (0, 4.994, z), (w, h, 0.337), 0.127)
+    beacon(0, 4.994, 4.349, 7.43, 1.536, light)
+    typeface("CASINO", (0, 4.994, 4.393), 1.046, opal, thickness=0.066, spacing=1.15)
+    for s in [-1, 1]:
+        starburst(s * 3.09, 4.994, 4.384, 0.292, light)
+    box(brass, (0, 3.848, 3.75), (5.48, 0.23, 2.161), 0.1)
+    box(cherry, (0, 3.68, 3.75), (5.22, 0.208, 2.077), 0.077)
+    for k in range(-7, 8):
+        ell(opal, (k * 0.326, 3.559, 4.701), (0.076, 0.078, 0.076), 8, 4)
+    box(brick, (0, 0.024, 4.169), (2.27, 0.051, 1.794), 0.02)
+    for s in [-1, 1]:
+        box(gold, (s * 1.018, 0.056, 4.172), (0.06, 0.022, 1.79))
+
+
+def window(i):
+    # Recessed proscenium with a miniature city panorama upstairs.
+    for color, w, h, z in [
+        (walnut, 5.41, 4.54, 0.038),
+        (brass, 5.22, 4.38, 0.071),
+        (ink, 5.072, 4.202, 0.128),
+    ]:
+        box(color, (0, 4.047, z), (w, h, 0.083), 0.037)
+    if vip:
+        rng = Random(i + 47)
+        for j in range(13):
+            x = (j - 6) * 0.377
+            h = rng.uniform(0.61, 2.56)
+            box(rng.choice(["343061", "345879", "2e4263"]), (x, 2.013 + h / 2, 0.196), (0.359, h, 0.028))
+            for k in range(1, int(h / 0.226)):
+                if rng.random() < 0.67:
+                    box(opal, (x, 2.026 + 0.212 * k, 0.219), (0.109, 0.054, 0.024))
+            if j % 2:
+                starburst(x, rng.uniform(4.65, 5.87), 0.23, 0.099, gold)
+        for j in [-1, 1]:
+            box(brass, (j * 0.94, 4.043, 0.257), (0.055, 4.15, 0.05))
+    else:
+        with transform((0, 4, 0.217), (0, 0, (-1) ** i * 0.199)):
+            box(cream, (0, 0, 0), (1.883, 2.727, 0.101), 0.041)
+            suit(0, 0, 0.08, 0.646, i % 4, brick if i % 4 < 2 else ink)
+            typeface("A", (-0.618, 0.968, 0.082), 0.338, brick if i % 4 < 2 else ink)
+    for s in [-1, 1]:
+        with transform((0, -0.632, 0.024), scale=(1, 1.248, 1)):
+            drape(s)
+    for k in range(3):
+        tube(
+            gold,
+            [
+                (x * 0.25, 5.96 - 0.227 * cos(x * pi / 10) - 0.13 * k, 0.489 - 0.043 * k)
+                for x in range(-10, 11)
+            ],
+            0.037,
+            6,
+        )
+    box(honey, (0, 1.964, 0.231), (5.289, 0.094, 0.617), 0.032)
+
+
+def fan_vase():
+    # Hand-cut, folded metal leaves above a fluted enamel amphora.
+    turned(
+        (0, 0, 0),
+        [
+            (0, 0, None),
+            (0.468, 0, walnut),
+            (0.473, 0.141, brass),
+            (0.362, 0.228, gold),
+            (0.286, 0.367, deep),
+            (0.51, 0.894, enamel),
+            (0.391, 1.35, jade),
+            (0.272, 1.47, brass),
+            (0.249, 1.625, teak),
+            (0.343, 1.683, gold),
+            (0, 1.702, bronze),
+        ],
+        18,
+    )
+    for j in range(12):
+        with transform(rot=(0, j * tau / 12, 0)):
+            tube(brass, [(0, 0.315, 0.316), (0, 0.891, 0.495), (0, 1.33, 0.388)], 0.018, 5)
+    for k in range(13):
+        with transform(rot=(0, k * 2.4, 0)):
+            pts = []
+            faces = []
+            tones = []
+            for i in range(10):
+                v = i / 9
+                w = 0.198 * sin(pi * v) ** 0.8 + 0.003
+                y = 1.57 + (1.47 + 0.116 * k) * v - 0.703 * v**3
+                z = 0.118 + (0.917 - 0.049 * k) * v**1.9
+                pts.extend([(-w, y, z), (0, y + 0.063, z + 0.359 * w), (w, y, z)])
+                if i:
+                    a = i * 3
+                    faces.extend([(a - 3, a - 2, a + 1, a), (a - 2, a - 1, a + 2, a + 1)])
+                    tones.extend([brass if k % 3 == 0 else jade, gold if k % 3 == 0 else "50b59b"])
+            mesh(tones, pts, faces, True)
+            tube(honey, [(0, 1.712, 0.151), pts[13], pts[-2]], 0.014, 5)
+
+
+def lobby():
+    asset("MayBar")
+    with transform((0, 0, -14.5)):
+        wall(0, 46)
+        for s in [-1, 1]:
+            for x in [3.16, 9.82, 16.5, 22.57]:
+                pilaster(s * x, True)
+            for j, x in enumerate([6.46, 13.12, 19.54]):
+                with transform((s * x, 0, 0)):
+                    window(j + s)
+            if vip:
+                for px in [2.88, 18.75]:
+                    with transform((s * px, 0, 1.38)):
+                        fan_vase()
+            # Cabinet of multicoloured poker chips, or a champagne tower with gold flutes.
+            with transform((s * 8.64, 0, 1.55)):
+                for y, w, h, c in [
+                    (0.14, 10.44, 0.28, walnut),
+                    (0.319, 10.51, 0.088, brass),
+                    (0.989, 10.34, 1.35, deep),
+                    (1.653, 10.45, 0.09, brass),
+                    (1.761, 10.65, 0.17, walnut),
+                    (1.863, 10.56, 0.056, honey),
+                ]:
+                    box(c, (0, y, 0), (w, h, 1.39), 0.037)
+                for j in range(-4, 5):
+                    box(brass, (j * 1.125, 1, 0.706), (1.063, 1.07, 0.057), 0.022)
+                    box(enamel, (j * 1.125, 1, 0.746), (0.964, 0.979, 0.052), 0.023)
+                    suit(j * 1.125, 1, 0.797, 0.302, j % 4, gold)
+                if vip:
+                    for j in range(4):
+                        for k in range(4 - j):
+                            turned(
+                                ((k - (3 - j) * 0.5) * 0.51, 1.9 + j * 0.592, 0),
+                                [
+                                    (0, 0, None),
+                                    (0.15, 0.019, brass),
+                                    (0.02, 0.062, gold),
+                                    (0.024, 0.302, gold),
+                                    (0.178, 0.391, brass),
+                                    (0.244, 0.544, honey),
+                                    (0.248, 0.588, gold),
+                                    (0.214, 0.589, bronze),
+                                    (0, 0.56, bronze),
+                                ],
+                                10,
+                            )
+                else:
+                    for k in range(-5, 6):
+                        for j in range(2 + (k * 7) % 5):
+                            c = [cherry, jade, "3a609e", ink][k % 4]
+                            turned(
+                                (0.586 * k, 1.9 + j * 0.119, 0.025),
+                                [
+                                    (0, 0, None),
+                                    (0.241, 0.004, c),
+                                    (0.258, 0.044, c),
+                                    (0.258, 0.068, milk),
+                                    (0.258, 0.108, c),
+                                    (0, 0.119, c),
+                                ],
+                                12,
+                            )
+        # Working lift, brass chevrons and illuminated floor plaque.
+        for w, h, c, d in [(5.426, 5.42, teak, 0.38), (4.97, 5.1, brass, 0.55), (4.69, 4.96, ink, 0.642)]:
+            box(c, (0, h / 2, d / 2), (w, h, d), 0.096)
+        for s in [-1, 1]:
+            box(teak, (s * 2.494, 2.226, 0.592), (0.293, 0.887, 0.214), 0.048)
+            ell(light, (s * 2.493, 2.32, 0.7), (0.081, 0.081, 0.037), 10, 5)
+        for s in [-1, 1]:
+            box(brass, (s * 1.89, 2.22, 0.666), (0.035, 4.364, 0.037))
+            box(light, (s * 1.745, 2.22, 0.663), (0.071, 4.298, 0.036))
+        with transform((0, 2.41, 0.69)):
+            crest(0, 0, 0, 0.77)
+        box(gold, (0, 0.12, 1.213), (4.77, 0.096, 1.33), 0.037)
+        box(teak, (0, 0.169, 1.214), (4.49, 0.012, 1.22))
+        typeface("VIP" if not vip else "CASINO", (0, 4.763, 0.784), 0.327, light, spacing=1.23)
+        typeface("ROYAL CLUB" if vip else "CASINO", (0, 6.17, 0.439), 0.706, opal, spacing=1.1)
+        for s in [-1, 1]:
+            starburst(s * (4.312 if vip else 2.824), 6.197, 0.524, 0.296, light)
+    for s, name in [(-1, "MayLiftL"), (1, "MayLiftR")]:
+        asset(name)
+        with transform((0, 0, -14.5)):
+            box(bronze, (s * 1.034, 2.267, 0.938), (2.047, 4.496, 0.101), 0.036)
+            for i in range(9):
+                box(brass, (s * (0.164 + i * 0.218), 2.269, 1.02), (0.079, 4.267, 0.056))
+            for i in range(4):
+                post(gold, (0, 1.09 + i * 0.425, 1.051), (s * 1.97, 2.837 + i * 0.425, 1.051), 0.038, n=6)
+            suit(s * 0.591, 2.599, 1.09, 0.327, 0, opal)
+    for s, name in [(-1, "MayLeft"), (1, "MayRight")]:
+        asset(name)
+        with transform((23 * s, 0, 0.5), (0, -s * pi / 2, 0)):
+            wall(0, 30)
+            for j in range(-2, 3):
+                with transform((j * 6, 0, 0)):
+                    window(j)
+            for j in [-9, -3, 3, 9]:
+                pilaster(j, True)
     entrance()
-    table()
-    chair()
+
+
+def floor():
+    asset("MayFloor")
+    box(ink, (0, -0.167, 0.5), (46, 0.29, 30))
+    rng = Random(83)
+    for j in range(15):
+        for k in range(23):
+            x, z = 2 * k - 22, 2 * j - 13.5
+            c = (
+                rng.choice(["f4e3ce", "e3ceb4", "f9edd7"])
+                if vip
+                else rng.choice(["813149", "76233f", "792647"])
+            )
+            box(c, (x, -0.043, z), (1.99, 0.092, 1.99))
+            if k and j:
+                box(brass, (x - 1, 0.006, z - 1), (0.324, 0.009, 0.324), rot=(0, pi / 4, 0))
+                box(deep, (x - 1, 0.013, z - 1), (0.251, 0.008, 0.251), rot=(0, pi / 4, 0))
+    for a in [0, pi / 2]:
+        with transform((0, 0, 0.75), (0, a, 0)):
+            length = 46 if a else 31
+            box(deep, (0, 0.011 if a else 0.012, 0), (2.533, 0.01, length))
+            for s in [-1, 1]:
+                for x, w, c in [(1.267, 0.055, brass), (1.089, 0.039, gold), (0.997, 0.02, brass)]:
+                    box(c, (s * x, 0.02, 0), (w, 0.006, length))
+                for i in range(2, int(length / 2)):
+                    box(gold, (s * 0.721, 0.021, i), (0.221, 0.006, 0.221), rot=(0, pi / 4, 0))
+                    box(gold, (s * 0.721, 0.021, -i), (0.221, 0.006, 0.221), rot=(0, pi / 4, 0))
+    with transform((0, 0.022, 0.75), (-pi / 2, 0, 0)):
+        for i in range(12):
+            with transform(rot=(0, 0, i * tau / 12)):
+                starburst(0, 1.13, 0, 0.144, gold)
+        suit(0, 0, 0.022, 0.694, 2, gold)
+    asset("MayCeiling")
+    box(ink, (0, 7.628, 0.5), (46.1, 0.29, 30.1))
+    for x in table_x:
+        for z in table_z:
+            for w, y, c in [
+                (10.94, 7.41, teak),
+                (10.67, 7.352, brass),
+                (10.56, 7.302, enamel),
+                (9.79, 7.24, deep),
+            ]:
+                box(c, (x, y, z), (w, 0.07, w))
+            for j in [-1, 1]:
+                box(brass, (x, 7.311, z + j * 5.5), (11, 0.216, 0.154))
+    asset("MayPendant")
+    post(brass, (0, 5.12, 0), (0, 7.37, 0), 0.071)
+    if vip:
+        # Three diminishing rings of faceted glass, suspended on scalloped chains.
+        for k, (r, y, n) in enumerate([(1.69, 6.547, 30), (1.13, 6.004, 22), (0.639, 5.466, 13)]):
+            turned(
+                (0, y, 0),
+                [
+                    (0, 0, None),
+                    (r - 0.04, 0, opal),
+                    (r, 0.049, brass),
+                    (r, 0.146, gold),
+                    (r - 0.071, 0.207, brass),
+                    (0, 0.21, brass),
+                ],
+                36,
+            )
+            for i in range(n):
+                a = i * tau / n
+                h = 0.566 + 0.204 * cos(5 * a)
+                turned(
+                    (0.932 * r * sin(a), y, 0.932 * r * cos(a)),
+                    [
+                        (0, 0, None),
+                        (0.042, -0.104, brass),
+                        (0.116, -0.192, opal),
+                        (0.093, -h * 0.736, "fff9ee"),
+                        (0, -h, light if i % 2 else "93dde8"),
+                    ],
+                    6,
+                )
+        for i in range(6):
+            with transform(rot=(0, i * pi / 3, 0)):
+                tube(
+                    brass,
+                    [(r, 7.26 - 0.643 * sin(r * 0.984), 0) for r in [0.061, 0.38, 0.72, 1, 1.22, 1.63]],
+                    0.034,
+                    6,
+                )
+        ell(opal, (0, 4.806, 0), (0.244, 0.332, 0.244), 12, 8)
+    else:
+        for k in range(3):
+            r = 1.396 - k * 0.289
+            turned(
+                (0, 5.577 + k * 0.27, 0),
+                [
+                    (0, 0, None),
+                    (r - 0.11, 0.056, opal),
+                    (r, 0.111, brass),
+                    (r, 0.166, gold),
+                    (r - 0.17, 0.334, cherry),
+                    (0, 0.382, brick),
+                ],
+                32,
+            )
+        for j in range(12):
+            a = tau * j / 12
+            ell(light, (1.246 * sin(a), 5.621, 1.246 * cos(a)), (0.104, 0.131, 0.104), 8, 5)
+
+
+def assemble():
+    objs = bpy.context.scene.objects
+    for o in objs:
+        o.location = (0, 0, 8 if o.name.startswith("Vip") else 0)
+    objs["Palace"].location = (31, 0, 0)
+    for prefix, h in [("May", 0), ("Vip", 8)]:
+
+        def place(name, x, z, a=0, first=True):
+            o = objs[prefix + name]
+            if not first:
+                o = o.copy()
+                bpy.context.collection.objects.link(o)
+            o.location = (x, -z, h)
+            o.rotation_euler.z = a
+
+        place("LeafL", -1.8, 15.5)
+        place("LeafR", 1.8, 15.5)
+        for x in table_x:
+            for z in table_z:
+                first = x == table_x[0] and z == table_z[0]
+                for name in ["Table", "Pendant"]:
+                    place(name, x, z, 0, first)
+                for j in range(6):
+                    a = j * tau / 6
+                    place("Chair", x + 3.42 * sin(a), z + 3.42 * cos(a), pi + a, first and j == 0)
+    for area in bpy.context.screen.areas:
+        if area.type == "VIEW_3D":
+            view = area.spaces.active.region_3d
+            view.view_location = (0, -0.5, 6)
+            view.view_distance = 51
+            view.view_rotation = Euler((1.069, 0, -0.294), "XYZ").to_quaternion()
 
 
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    build()
-    pack.save(
-        models,
-        interior_mesh,
-        binary_path="public/cafe.bin",
-        blend_path="models/Cafe.blend",
-        setup=assemble,
-    )
+    ink, teal_base, walnut, teak, maple = "1b1935", "391733", "35162a", "682b38", "b26a49"
+    deep, enamel, jade, plaster = "132a42", "294363", "476079", "882341"
+    brick, cherry, coral, blush = "69132e", "ac183f", "e1344a", "ff8163"
+    facade()
+    for vip in (False, True):
+        if vip:
+            deep, enamel, jade, plaster = "102536", "114449", "197268", "172340"
+            brick, cherry, coral, blush = "380f32", "6a1233", "8d1942", "c84265"
+            walnut, teak, maple = "17182c", "341c37", "9d623a"
+        floor()
+        lobby()
+        table()
+        chair()
+    path = "public/cafe.bin"
+    pack.save(models, interior_mesh, binary_path=path, blend_path="models/Cafe.blend", setup=assemble)
+    # Keep the street asset small and fetch interiors only when visiting.
+    with gzip.open(path, "rb") as f:
+        header = json.loads(f.read(struct.unpack("<I", f.read(4))[0]))
+        data = f.read()
+    street = header.pop("Palace")
+    assert street[2] == 0
+    cut = min(v[2] for v in header.values())
+    for v in header.values():
+        v[2] -= cut
+    for target, info, block in [
+        ("public/palace.bin", {"Palace": street}, data[:cut]),
+        (path, header, data[cut:]),
+    ]:
+        buf = json.dumps(info).encode()
+        with open(target, "wb") as f:
+            f.write(gzip.compress(struct.pack("<I", len(buf)) + buf + block, 7, mtime=0))

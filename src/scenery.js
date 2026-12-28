@@ -10,25 +10,15 @@ import { danceDuration, danceFade } from './dance.js'
 // Corner splits preserve hard edges, texture seams and baked Blender AO.
 // Decode once, then share these buffers across all copies in town.
 export async function loadTown() {
-  const response = await fetch('./bay.bin?v=marquee1')
-  if (!response.ok) throw new Error('Vịnh Bông ' + response.status)
-  const library = decodeTown(new Uint8Array(await response.arrayBuffer()))
-  // Keep the arched transom and jambs of the original shop. In the street
-  // mesh only, remove its fixed panel to fit the swinging glass doors.
-  const door = library.Cafe,
-    position = door.attributes.position,
-    kept = []
-  const inside = (i) =>
-    Math.abs(position.getX(i)) < 0.98 && position.getZ(i) > 3.28 && position.getY(i) < 3.76
-  const index = door.index.array
-  for (let i = 0; i < index.length; i += 3) {
-    const a = index[i],
-      b = index[i + 1],
-      c = index[i + 2]
-    if (!inside(a) || !inside(b) || !inside(c)) kept.push(a, b, c)
-  }
-  door.setIndex(kept)
-  return library
+  const [town, casino] = await Promise.all(
+    ['./bay.bin?v=marquee1', './palace.bin?v=royal1'].map(async (url) => {
+      const response = await fetch(url)
+      if (!response.ok) throw new Error('Vịnh Bông ' + response.status)
+      return decodeTown(new Uint8Array(await response.arrayBuffer()))
+    })
+  )
+  town.Cafe = town.Cafe_LOD = casino.Palace
+  return town
 }
 export function decodeTown(raw) {
   const bytes = raw[0] === 31 ? gunzipSync(raw) : raw

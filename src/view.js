@@ -1,3 +1,4 @@
+import { campScene } from './camp/scene.js'
 import { cafeScene } from './cafe/scene.js'
 import { dressingRoom } from './studio.js'
 import { loadBike } from './riders.js'
@@ -6,7 +7,7 @@ import { steerKart } from './motion.js'
 import { footfalls } from './footfalls.js'
 import * as T from 'three'
 import { framePosition } from './display.js'
-import { renderScale, setHorizon, fishingFrame, fishingSpot } from './framing.js'
+import { renderScale, setHorizon } from './framing.js'
 import { createPort } from './port.js'
 import { clamp, lanePoint } from './rules.js'
 import { fx } from './effects.js'
@@ -28,8 +29,7 @@ export async function createView(canvas) {
   scene.background = new T.Color(0x58dff7)
   scene.fog = new T.Fog(0x96eaff)
   const perspective = new T.PerspectiveCamera(31, 1, 0.3, 200)
-  const parallel = new T.OrthographicCamera(-1, 1, 1, -1, 0.3, 200)
-  let camera = perspective
+  const camera = perspective
   const sky = new T.HemisphereLight(0xfaf5ff, 0xffc69f, 1.66)
   const sun = new T.DirectionalLight(0xfff1d6, 2.08)
   sun.position.set(-13, 23, 9)
@@ -70,7 +70,6 @@ export async function createView(canvas) {
   let trackX = 0,
     trackZ = 0,
     lastMatch,
-    dockOffset = 0,
     previewing = false
   const radar = document.getElementById('radar')
   let width, height, scale
@@ -94,7 +93,7 @@ export async function createView(canvas) {
   art.children[0].castShadow = false
   const cache = []
   const modelFor = (id) => (cache[id] ??= actor(crew, art, id))
-  let studio, cafe
+  let studio, cafe, camp
   const format = { colorSpace: T.SRGBColorSpace, samples: 2 }
   const buffer = new T.WebGLRenderTarget(576, 576, format)
   const thumbnail = new T.WebGLRenderTarget(320, 320, format)
@@ -154,6 +153,9 @@ export async function createView(canvas) {
     samples = 0,
     tier = 0
   return {
+    camp() {
+      return (camp ??= campScene(renderer, crew, () => resize(budgets[tier])))
+    },
     cafe() {
       cafe ??= cafeScene(renderer, crew, () => resize(budgets[tier])).catch((e) => {
         cafe = null
@@ -188,7 +190,7 @@ export async function createView(canvas) {
     preview,
     bikePreview,
     burst(e) {
-      effects.burst(fishingSpot(e, dockOffset))
+      effects.burst(e)
     },
     reset: effects.reset,
     draw(game, t, dt, lobby, order, tags) {
@@ -200,8 +202,7 @@ export async function createView(canvas) {
         stage = createStage(scene, game)
       }
       const race = id === 'run',
-        kart = id === 'kart',
-        fish = id === 'fish'
+        kart = id === 'kart'
       const ratio = perspective.aspect,
         single = players === 1
       const target = framePosition(fs[0].out ? game.alive[0] || fs[0] : fs[0])
@@ -238,10 +239,7 @@ export async function createView(canvas) {
         x *= 0.87
         follow *= 0.81
       }
-      dockOffset = 0
-      if (fish) {
-        ;({ x, follow, focus, tilt, span, high, offset: dockOffset } = fishingFrame(ratio, lobby))
-      } else if (lobby) {
+      if (lobby) {
         // Keep the four starting positions framed on narrow phones.
         const widthAtStart = race ? 11.7 : kart ? 13.8 : game.rules.team ? 13.55 : 12.65
         span = T.MathUtils.lerp(span, widthAtStart, portrait)
@@ -265,34 +263,25 @@ export async function createView(canvas) {
       trackZ += (follow - trackZ) * k
       const frameHeight = Math.max(high, span / ratio),
         range = Math.max(29.4, frameHeight * 1.68)
-      camera = dockOffset ? parallel : perspective
-      if (dockOffset) {
-        parallel.top = frameHeight / 2
-        parallel.bottom = -parallel.top
-        parallel.right = parallel.top * ratio
-        parallel.left = -parallel.right
-      } else {
-        perspective.fov = T.MathUtils.radToDeg(2 * Math.atan(frameHeight / (2 * range)))
-      }
+      perspective.fov = T.MathUtils.radToDeg(2 * Math.atan(frameHeight / (2 * range)))
       setHorizon(scene.fog, range, 24, 60)
       camera.far = Math.max(200, range + 100)
       camera.position.set(trackX, focus + range * Math.sin(tilt), trackZ + range * Math.cos(tilt))
       camera.lookAt(trackX, focus, trackZ)
       camera.updateProjectionMatrix()
-      radar.hidden = !(single && !lobby && portrait > 0.25 && !fish)
+      radar.hidden = !(single && !lobby && portrait > 0.25)
       if (!radar.hidden) miniMap(radar, game)
       effects.update(dt, camera)
       camera.updateMatrixWorld()
       sun.position.z = 9 + follow
       sun.target.position.z = follow
-      sea.root.visible = fish || race || id === 'raft'
+      sea.root.visible = race || id === 'raft'
       if (sea.root.visible) sea.update(t, race ? follow : 0, race)
-      sea.uniforms.deck.value.set(game.w * game.radius, race ? 50 : fish ? 2.52 : game.d * game.radius)
-      sea.uniforms.dockOffset.value = dockOffset
-      stage.update(game, t, dockOffset)
+      sea.uniforms.deck.value.set(game.w * game.radius, race ? 50 : game.d * game.radius)
+      stage.update(game, t)
       const actors = pick(order)
       fs.forEach((player, i) => {
-        const f = fishingSpot(player, dockOffset)
+        const f = player
         const idAnimal = order[i],
           m = actors[i],
           tag = tags[i]
@@ -301,14 +290,10 @@ export async function createView(canvas) {
           tag.hidden = true
           return
         }
-        const size = kart ? 0.539 : race ? 0.876 : fish ? 1.078 : lobby ? 1.074 : 0.939
+        const size = kart ? 0.539 : race ? 0.876 : lobby ? 1.074 : 0.939
         m.pose(f, t, dt, lobby)
         m.root.scale.setScalar(size)
         if (race && lobby) m.root.rotation.y = -0.14
-        if (fish) {
-          m.root.rotation.y = 0
-          stage.animateRod(i, m, f, t)
-        }
         if (kart) {
           m.root.position.y = 0.33
           m.root.rotation.y = f.a
@@ -320,12 +305,6 @@ export async function createView(canvas) {
         const isBomb = id === 'bomb' && game.bomb === i
         let label = i < players ? (players > 1 ? 'P' + (i + 1) : 'BẠN') : ''
         if (isBomb) label = (label ? label + ' · ' : '') + Math.ceil(game.clock) + 's'
-        if (fish && !lobby) {
-          const a = { bite: '!', miss: 'Hụt!', caught: '+' + f.award, idle: '', wait: f.rare ? '★' : '…' }[
-            f.hook
-          ]
-          label = [label, a, f.points + ''].filter(Boolean).join(' · ')
-        }
         if (f.shield) label = [label, '✚ ' + Math.ceil(f.shield) + 's'].filter(Boolean).join(' · ')
         if (f.draft && i < players) label = label + ' · Nạp nhanh'
         if (f.infected) label = label ? '☣ ' + label : '☣'
@@ -345,7 +324,7 @@ export async function createView(canvas) {
         } else tag.hidden = true
       })
 
-      footprints(actors, t, !lobby && !fish && !kart)
+      footprints(actors, t, !lobby && !kart)
       renderer.render(scene, camera)
     },
   }

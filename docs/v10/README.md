@@ -82,7 +82,7 @@ Cây và nhà vẫn ở nguyên chỗ kể cả khi đứng khuất. Hai ảnh b
 | --- | --- |
 | ![Cây ở trước máy](behindTree.jpg) | ![Xoay quanh nhân vật](clearTree.jpg) |
 
-Chín nhà trò chơi nằm dọc mép nam, hai bên [Đu quay hoa](park.jpg). Năm cửa tiệm, gồm cả [Cà phê Mây](food.jpg), quay mặt vào quảng trường từ phía đông. [Vòng quay Vịnh Bông](wheel.jpg) ở mép tây. Qua sông để đến [sân khấu Vỏ Sò](show.jpg) bên bờ biển phía bắc. Phần đất nhô ra phía đông bắc đã trở thành mặt nước.
+Chín nhà trò chơi nằm dọc mép nam, hai bên [Đu quay hoa](park.jpg). Năm địa điểm, gồm cả [Casino Vịnh Bông](CAFE.md), quay mặt vào quảng trường từ phía đông. [Vòng quay Vịnh Bông](wheel.jpg) ở mép tây. Qua sông để đến [sân khấu Vỏ Sò](show.jpg) bên bờ biển phía bắc. Phần đất nhô ra phía đông bắc đã trở thành mặt nước.
 
 ## Xe máy hai chỗ
 
@@ -138,7 +138,7 @@ Dọc lan can có tám ghế ở bờ nam và sáu ghế ở bờ bắc. Đi và
 | 5 | [Chuyền bom](forge.jpg) | Bom viền đinh tán và ngòi nổ tóe lửa |
 | 6 | [Lây nhiễm](lab.jpg) | Huy hiệu dạ quang và bình thí nghiệm |
 | 7 | [Đua xe](car.jpg) | Lốp có rãnh, vành năm chấu và cờ ca rô |
-| 8 | [Câu cá](port-tall.jpg) | Cá vàng vây xòe, cần câu và giỏ cá |
+| 8 | [Câu cá · Trại Hồ Thông](CAMP.md) | Cá vàng vây xòe, cần câu và giỏ cá |
 | 9 | [Giữ tiệc](cake.jpg) | Bánh kem nhiều tầng, anh đào và hai thú đội vương miện |
 
 | Câu cá lúc lên đèn | Vượt sóng ban ngày |
@@ -220,7 +220,7 @@ blender -b -t 4 --python-exit-code 1 -P models/sh.py -- studio /tmp/SH
 ## Kết quả kiểm thử
 
 - `tests/combo.test.js` kiểm tra bốn lần chạm, giữ nút, mất nhịp, hướng đá, ngắt đòn, góc lộn của thân và tiếp đất. Có kiểm tra các nhịp nhấc chân đôi, thứ tự hai tay và hai kiểu chân của 11 thú. Chromium với màn hình cảm ứng mô phỏng đã thử nút **Nhảy múa** và chuỗi đòn. Đã xem các tư thế ở 390 × 844 và 844 × 390. Chưa thử bản này trên iPhone thật.
-- Cả 122 bài kiểm thử tự động đã qua. Bộ kiểm thử bao gồm đổi thú theo vòng, đổi chỗ trong đội, thử đồ, tạo dáng, vị trí đài và tách màu biển hiệu khỏi đèn LED. `tests/lagoon.test.js` kiểm tra chuyển động Cốm, gốc đuôi và khoảng hở với yên trên cả hai xe, tầm sương, hướng câu và các điểm rơi của nước. Các bài trong `tests/portraits.test.js` đo mặt cắt thân và đầu của từng thú trên dữ liệu đã xuất cho game, so chiều ngang với chiều cao từ cổ tới đỉnh đầu, kiểm tra độ đầy của trán và độ tròn của gọng kính. Bộ kiểm thử còn kiểm tra mặc và tháo trang phục, chiều dài xương tay và tỷ lệ chi của cả mười một thú khi bơi, va chạm mép nước, độ tắt dần của sóng, đổi đội hình, trang phục và chỗ ngồi Dream II.
+- Cả 145 bài kiểm thử tự động đã qua. Bộ kiểm thử bao gồm đổi thú theo vòng, đổi chỗ trong đội, thử đồ, tạo dáng, vị trí đài và tách màu biển hiệu khỏi đèn LED. `tests/lagoon.test.js` kiểm tra chuyển động Cốm, gốc đuôi và khoảng hở với yên trên cả hai xe, tầm sương, hướng câu và các điểm rơi của nước. Các bài trong `tests/portraits.test.js` đo mặt cắt thân và đầu của từng thú trên dữ liệu đã xuất cho game, so chiều ngang với chiều cao từ cổ tới đỉnh đầu, kiểm tra độ đầy của trán và độ tròn của gọng kính. Bộ kiểm thử còn kiểm tra mặc và tháo trang phục, chiều dài xương tay và tỷ lệ chi của cả mười một thú khi bơi, va chạm mép nước, độ tắt dần của sóng, đổi đội hình, trang phục và chỗ ngồi Dream II.
 - `node tools/check-water.mjs` quét vùng bơi trên lưới 3 × 4 m. Cả 1.706 điểm nước đã về được mặt đất hợp lệ trong 30 giây mô phỏng mỗi điểm ở bước 1/90 giây.
 - Đã thử lưu bộ Jet Jet, gọi cả Dream II và SH 150i, bơi và tự lên bờ qua trình duyệt. Có kiểm tra ba góc lái xe, lối qua các vị trí vừa dọn trống, đường đi giữa 18 điểm, chín nhà, ra vào cửa hai chiều, xoay camera, va chạm và hiển thị khi nhân vật bị che.
 - Đã kiểm tra 12 cặp lái và ngồi sau với hai kiểu chân, đánh lái hết sang hai bên khi tiến và lùi, kích thước nhân vật, chiều dài tay, hướng bàn chân, vị trí bàn tay, độ nghiêng, ba cầu, lùi khỏi vật cản và trở lại trạng thái đi bộ. Chromium đã thử chọn bạn, đi một mình, tăng ga, phanh, lùi, rẽ và xuống xe.

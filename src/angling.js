@@ -1,6 +1,8 @@
+import { tackle } from './camp/tackle.js'
+import { liveFish } from './camp/aquarium.js'
 import * as T from 'three'
 import { group, oval, cyl, batch, ring, red, white, navy, sun } from './art.js'
-import { bar, disc, bead, brass, ink } from './craft.js'
+import { disc, bead } from './craft.js'
 import { reach } from './limbs.js'
 import { clamp, lerp } from './rules.js'
 const { sin, cos, PI } = Math
@@ -76,40 +78,13 @@ function mixer() {
     },
   }
 }
-export function rod(parent, i) {
+export function rod(parent, i, model = 0) {
   const root = group(parent),
-    grip = group(root),
-    hardware = group(grip)
+    grip = group(root)
   grip.name = 'Rod grip'
   grip.matrixAutoUpdate = false
-  bar(hardware, 0x98522e, [0, 0, -0.579], [0, 0, 0.443], 0.086, 0.068, 12)
-  for (let j = 0; j < 12; j++) {
-    const z = -0.47 + j * 0.071
-    bar(hardware, j % 3 ? 0xe7994c : 0xffc580, [0, 0, z], [0, 0, z + 0.054], 0.088, 0.088, 10)
-  }
-  for (let z of [-0.596, -0.322, 0.23, 0.367])
-    bar(hardware, ink, [0, 0, z], [0, 0, z + 0.077], 0.102, 0.102, 12)
-  bar(hardware, ink, [0, 0, 0.24], [0, -0.241, 0.052], 0.052, 0.043)
-  for (let k = -1; k <= 1; k++)
-    bar(hardware, brass, [0.124 * k, -0.263, 0.066], [0.165 * k, -0.263, 0.066], 0.187, 0.187, 16)
-  bar(hardware, 0x04679b, [-0.127, -0.263, 0.066], [0.127, -0.263, 0.066], 0.146, 0.146, 16)
-  batch(hardware)
-  const crank = group(grip, 0, -0.263, 0.066)
-  crank.name = 'Reel crank'
-  bar(crank, navy, [0.166, 0, 0], [0.239, 0, 0], 0.054)
-  bar(crank, brass, [0.239, 0, 0], [0.239, 0, -0.139], 0.031)
-  bar(crank, navy, [0.237, 0, -0.139], [0.487, 0, -0.139], 0.064)
-  batch(crank)
-  const blank = [],
-    eyes = [],
-    line = []
-  for (let n = 0; n < 11; n++) {
-    const r = 0.054 - 0.003 * n
-    blank.push(cyl(grip, n % 4 === 0 ? 0xf5682f : ink, 0, 0, 0, r - 0.003, 1, r, 7))
-    if (n % 2 === 0) eyes.push(ring(grip, brass, 0, 0, 0, 0.052, 0.012))
-    line.push(cyl(root, white, 0, 0, 0, 0.012, 1, 0.012, 5))
-  }
-  eyes.at(-1).name = 'Rod tip'
+  const { blank, eyes, crank } = tackle(grip, model)
+  const line = Array.from({ length: 11 }, () => cyl(root, white, 0, 0, 0, 0.012, 1, 0.012, 5))
   const float = group(root)
   float.name = 'Fishing float'
   oval(float, red, 0, 0, 0, 0.176, 0.229, 0.176)
@@ -123,23 +98,7 @@ export function rod(parent, i) {
     return p
   })
   const drops = Array.from({ length: 9 }, () => bead(root, white, 0, 0, 0, 0.052, 0.119, 0.052))
-  const prize = [0x13cfeb, 0xffb31b].map((c) => {
-    const fish = group(root)
-    oval(fish, c, 0, -0.409, 0, 0.26, 0.487, 0.206)
-    disc(fish, 0xfe7022, 0, -0.987, 0, 0.039, 0.296, 0.255, 5).scale.z = 0.37
-    oval(fish, white, 0.121, -0.383, 0.091, 0.145, 0.316, 0.113)
-    for (let s of [-1, 1]) {
-      bead(fish, white, s * 0.137, -0.234, 0.14, 0.076)
-      bead(fish, navy, s * 0.144, -0.231, 0.192, 0.046)
-      bead(fish, white, s * 0.13, -0.221, 0.228, 0.014)
-      for (let k = 0; k < 3; k++)
-        bead(fish, 0xffffbe, s * 0.094, -0.433 - k * 0.104, 0.19 - k * 0.009, 0.026, 0.038, 0.015)
-      bead(fish, 0xff7d26, s * 0.239, -0.514, 0, 0.098, 0.189, 0.09).rotation.z = s * 0.554
-    }
-    ring(fish, 0xff9433, 0, -0.034, 0.057, 0.067, 0.02).rotation.x = -1.046
-    batch(fish)
-    return fish
-  })
+  const prizes = new Map()
   const pose = mixer()
   const resting = v(),
     lastFloat = v()
@@ -165,7 +124,8 @@ export function rod(parent, i) {
     const free = !!f.session
     const a = f.hook === 'wait' && free ? Math.max(0, f.hookTime - 0.39) : f.hookTime,
       casting = f.hook === 'wait',
-      bite = f.hook === 'bite',
+      fighting = f.hook === 'fight',
+      bite = f.hook === 'bite' || fighting,
       caught = f.hook === 'caught',
       reel = caught || f.hook === 'miss'
     const elapsed = lastTime === undefined ? 0 : t - lastTime
@@ -195,12 +155,18 @@ export function rod(parent, i) {
     const rest = reel ? ease(a / 0.55) : 0
     wind = casting ? ease(a / 0.26) * (1 - ease((a - 0.26) / 0.32)) : reel ? previousWind * (1 - rest) : 0
     follow = casting ? ease((a - 0.26) / 0.32) : bite ? 1 : reel ? previousFollow * (1 - rest) : 0
-    const windup = wind * (1 - retract),
+    const windup = (f.charge ?? wind) * (1 - retract),
       release = follow * (1 - retract)
     const flick = casting ? Math.exp(-((a - 0.55) ** 2) / 0.009) : 0
     const pull = reel ? ease(a / 0.26) * (1 - ease((a - 0.42) / 0.42)) * (1 - retract) : 0
     const nibble = bite ? ease(a / 0.116) * (1 - retract) : 0
-    const tensile = bite ? nibble * (0.26 + 0.082 * sin(27 * a)) : caught ? 0.24 * (1 - ease(a / 0.77)) : 0
+    const tensile = fighting
+      ? 0.18 + 0.49 * f.strain + 0.078 * f.pull
+      : bite
+        ? nibble * (0.26 + 0.082 * sin(27 * a))
+        : caught
+          ? 0.24 * (1 - ease(a / 0.77))
+          : 0
     const steps = Math.ceil(Math.min(0.12, elapsed) * 120)
     for (let k = 0; k < steps; k++) {
       const h = Math.min(0.12, elapsed) / steps
@@ -224,6 +190,7 @@ export function rod(parent, i) {
     let theta = reel
       ? lerp(previousLift, t0 + lift, rest) + 0.588 * pull
       : lerp(angle, lift + 0.085 + 0.067 * cos(a * 19), nibble)
+    if (fighting) theta = lift + 0.29 + 0.548 * f.strain + 0.104 * f.pull
     theta = lerp(theta - 0.317 * tension, 1.03, retract)
     previousAngle = theta
     const gripPos = v(
@@ -258,8 +225,8 @@ export function rod(parent, i) {
     if (sight > 0) aimBlank(root, actor.parts['Arm-1'].parent, gripPos, water, theta, sight, q)
     const palm = reach(actor, -1, gripPos, q)
     crank.rotation.x =
-      (reel ? (1 - rest) * previousCrank + ease(a / 0.81) * 4 * PI : casting ? release * PI * 2 : 0) +
-      retract * 2 * PI
+      (reel ? previousCrank + ease(a / 0.81) * 4 * PI : casting ? release * PI * 2 : 0) + retract * 2 * PI
+    if (fighting) crank.rotation.x = f.crank
     const handle = v(0.424, 0, -0.139)
       .applyQuaternion(crank.quaternion)
       .add(crank.position)
@@ -326,11 +293,21 @@ export function rod(parent, i) {
           water.z + cos(k * 2.4) * 2 * splash
         )
     })
-    prize.forEach((p, j) => {
-      p.visible = caught && j === Number(f.rare)
-      p.position.copy(position)
-      p.rotation.set(0.28 * sin(17 * a), 0.37 * sin(24 * a), sin(26 * a) * 0.585)
-      p.scale.setScalar((1 - retract) * (j ? 1.21 : 1) * (1 - ease((a - 0.682) / 0.158)))
-    })
+    for (const m of prizes.values()) m.visible = false
+    if (caught) {
+      const id = f.fishId ?? (f.rare ? 6 : 0)
+      if (!prizes.has(id)) {
+        const m = liveFish(id)
+        root.add(m)
+        prizes.set(id, m)
+      }
+      const m = prizes.get(id)
+      const scale = (0.68 + (f.rare ? 0.26 : 0)) * (1 - retract) * (1 - ease((a - 0.726) / 0.205))
+      m.visible = true
+      m.userData.swim.value = t * 14
+      m.scale.setScalar(scale)
+      m.rotation.set(0.28 * sin(17 * a), 0.37 * sin(7 * a), -PI / 2 + sin(12 * a) * 0.33)
+      m.position.copy(position).add(v(1.1 * scale, 0, 0).applyQuaternion(m.quaternion))
+    }
   }
 }

@@ -35,14 +35,33 @@ function architecture(scene, library) {
         outgoingLight *= mix(vec3(.78,.75,.78),vec3(1.28,1.13,1.),max(pool*.8,counter));
         outgoingLight += diffuseColor.rgb*vec3(.59,.69,.88)*windows;
         outgoingLight += vec3(.84,.64,.28)*lamp;
+        // Gilt catches tight highlights as the camera turns. Low-contrast
+        // veining and pools of reflected pendant light on the ivory tiles.
+        float gilded = smoothstep(.22,.61,diffuseColor.r-diffuseColor.b)*smoothstep(.17,.47,diffuseColor.g);
+        vec3 V=normalize(cameraPosition-roomPos);
+        outgoingLight += gilded*vec3(.86,.59,.25)*pow(max(0.,dot(normalize(vec3(.23,.76,.58)),normal)),9.);
+        if(roomPos.y<.006 && diffuseColor.g>.4){
+          vec2 p=roomPos.xz;
+          float vein=abs(sin(dot(p,vec2(1.,.7))+.4*sin(3.*p.y)+.06*sin(17.*p.x)+.05*sin(22.*p.y)));
+          outgoingLight *= .964+.036*smoothstep(.0,.13,vein);
+          vec2 R=p-5.8*V.xz/max(.04,V.y);
+          vec2 ray=mod(R-vec2(0.,.75),11.)-5.5;
+          float l=length(ray);
+          float beads=pow(.5+.5*cos(26.*atan(ray.y,ray.x)),3.);
+          float tier=exp(-abs(l-1.61)*5.)+.67*exp(-abs(l-.86)*7.);
+          outgoingLight+=vec3(.32,.222,.121)*(exp(-l*.86)+tier*(.28+.72*beads));
+          outgoingLight+=.096*vec3(1.,.74,.38)*pow(1.-V.y,3.);
+        }
         #include <opaque_fragment>
       `
       )
   }
+  const parts = new Map()
   function part(key, x = 0, z = 0) {
     const mesh = new T.Mesh(library['May' + key], mat)
     mesh.position.set(x, 0, z)
     mesh.receiveShadow = true
+    parts.set(mesh, key)
     scene.add(mesh)
     return mesh
   }
@@ -52,6 +71,8 @@ function architecture(scene, library) {
     front = part('Front')
   const l = part('LeafL', -1.8, 15.5),
     r = part('LeafR', 1.8, 15.5)
+  const liftL = part('LiftL'),
+    liftR = part('LiftR')
   part('Floor')
   // Continue the parquet below the camera cutaway. At a corner the player
   // looks through two walls at once. No edge of the room should open on sky.
@@ -60,7 +81,7 @@ function architecture(scene, library) {
   extension.scale.set(1.68, 1, 1.8)
   const ceiling = part('Ceiling')
   ceiling.material = mat.clone()
-  ceiling.material.side = T.FrontSide
+  ceiling.material.side = T.DoubleSide
   const lamps = layout.map(({ x, z }) => part('Pendant', x, z))
   const temp = new T.Object3D()
   function copies(key, points) {
@@ -72,6 +93,7 @@ function architecture(scene, library) {
       mesh.setMatrixAt(i, temp.matrix)
     })
     mesh.castShadow = mesh.receiveShadow = true
+    parts.set(mesh, key)
     scene.add(mesh)
   }
   copies('Table', layout)
@@ -84,18 +106,35 @@ function architecture(scene, library) {
   key.castShadow = true
   key.shadow.mapSize.setScalar(1536)
   Object.assign(key.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, far: 58 })
-  key.shadow.bias = -0.00033
+  key.shadow.bias = -0.00021
   key.shadow.normalBias = 0.024
   const rim = new T.DirectionalLight(0xffe5c5, 1.24)
   rim.position.set(3, 4, -7)
   scene.add(key, rim, new T.HemisphereLight(0xfffcf3, 0xffcfbc, 1.77))
-  return (pos, door, center) => {
+  let level = 1
+  return (pos, door, center, floor) => {
+    if (level !== floor) {
+      level = floor
+      const vip = floor === 2
+      for (const [m, key] of parts) {
+        m.geometry = library[(vip ? 'Vip' : 'May') + key]
+        if (m.isInstancedMesh) m.computeBoundingSphere()
+      }
+      key.color.setHex(vip ? 0xffe6cd : 0xffeccf)
+      rim.color.setHex(vip ? 0xbbcdff : 0xffe5c5)
+      scene.fog.color.setHex(vip ? 0x77608d : 0xffccbb)
+    }
     ceiling.visible = pos.y < 7.06
     lamps.forEach((lamp, i) => {
       // Hide overhead fixtures in the near field of the orbit camera.
-      lamp.visible = dist(layout[i], center) > 7.2 && dist(pos, layout[i]) > 9
+      lamp.visible = dist(layout[i], center) > 4.4 && dist(pos, layout[i]) > 8.3
     })
-    bar.visible = pos.z > -11.5
+    bar.visible = liftL.visible = liftR.visible = pos.z > -11.5
+    const open =
+      T.MathUtils.smoothstep(-center.z, 8.22, 10.49) *
+      (1 - T.MathUtils.smoothstep(Math.abs(center.x), 0.75, 2.34))
+    liftL.position.x = -1.92 * open
+    liftR.position.x = -liftL.position.x
     left.visible = pos.x > -22.35
     right.visible = pos.x < 22.35
     front.visible = l.visible = r.visible = pos.z < 14.9
@@ -173,13 +212,13 @@ function tabletop(scene, shop, { x, z }) {
 }
 
 export async function cafeScene(renderer, crew, resize) {
-  const r = await fetch('./cafe.bin?v=may1')
-  if (!r.ok) throw Error('Không tải được quán')
+  const r = await fetch('./cafe.bin?v=royal2')
+  if (!r.ok) throw Error('Không tải được Casino')
   const library = decodeTown(new Uint8Array(await r.arrayBuffer()))
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(53, 1, 0.08, 87)
-  scene.background = new T.Color(0xffe6be)
-  scene.fog = new T.FogExp2(0xffdfb6, 0.013)
+  scene.background = new T.Color(0x241729)
+  scene.fog = new T.FogExp2(0xffcfad, 0.009)
   const walls = architecture(scene, library),
     shop = printShop()
   const surfaces = layout.map((p) => tabletop(scene, shop, p))
@@ -218,6 +257,7 @@ export async function cafeScene(renderer, crew, resize) {
     ready = false
   function render({
     me,
+    floor,
     state,
     idx,
     watch,
@@ -285,9 +325,9 @@ export async function cafeScene(renderer, crew, resize) {
       localHand = self.fan
       camera.fov = clamp((2 * Math.atan(0.665 / aspect) * 180) / PI, 91, 119)
     } else {
-      const radius = watching ? 5.75 : chooser ? 1.08 : 8.45
+      const radius = watching ? 5.75 : chooser ? 1.08 : 9.1
       const yaw = chooser ? 0 : angle
-      const height = watching ? 11.95 : chooser ? 8.03 : 8.61 + tilt * 4
+      const height = watching ? 11.95 : chooser ? 8.03 : 5.54 + tilt * 3.25
       const k = ready ? 1 - exp(-dt * 12) : 1
       const width = watching ? 9.55 : chooser ? 5.04 : 10.48
       const distance = Math.hypot(radius, height - (chooser ? 1.65 : 1.1))
@@ -295,7 +335,7 @@ export async function cafeScene(renderer, crew, resize) {
       eye.set(center.x + radius * sin(yaw), height, center.z + radius * cos(yaw))
       aim.set(
         center.x,
-        watching ? 1.22 : chooser ? 1.65 : 1.46 + portrait * 0.61,
+        watching ? 1.22 : chooser ? 1.65 : 2.21 + portrait * 0.097,
         center.z - (chooser ? 0.16 : 0)
       )
       camera.position.lerp(eye, k)
@@ -308,7 +348,7 @@ export async function cafeScene(renderer, crew, resize) {
     camera.fov += 4.2 * clamp(1 - (clock - switched) / 0.26, 0, 1) ** 3
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    walls(camera.position, door, center)
+    walls(camera.position, door, center, floor)
     surfaces.forEach(({ render, menu }, i) => {
       const t = state?.tables[i]
       const { x, z } = layout[i]

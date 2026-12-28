@@ -265,7 +265,7 @@ export function createPort(renderer, crew, library, bikes) {
     // the prompt and can sit over a hat on short landscape screens.
     markers.forEach((label, i) => {
       const p = places[i],
-        top = project(p.x, p.h, p.z)
+        top = project(p.x, p.id === 'Cafe' ? 11.54 : p.h, p.z)
       label.hidden =
         overview ||
         !!activity ||
@@ -288,11 +288,11 @@ export function createPort(renderer, crew, library, bikes) {
         label.style.transform =
           'translate(-50%,-100%) translate(' + top.x.toFixed(2) + 'px,' + top.y.toFixed(2) + 'px)'
     })
-    const coffee = project(cafeEntrance.doorX, 2.12, cafeEntrance.z)
+    const marquee = project(cafeEntrance.doorX, 4.55, cafeEntrance.z)
     const range = Math.hypot(hero.x - cafeEntrance.x, hero.z - cafeEntrance.z)
     positions[cafePad] =
-      !overview && !activity && !coffee.behind && range < 27 && camera.position.x < cafeEntrance.doorX
-        ? { ...coffee, w: Math.max(24, (innerHeight * 2.15) / (distance + range)), id: cafePad }
+      !overview && !activity && !marquee.behind && range < 27 && camera.position.x < cafeEntrance.doorX
+        ? { ...marquee, w: Math.max(24, (innerHeight * 2.15) / (distance + range)), id: cafePad }
         : null
     pads.forEach((p, i) => {
       const label = labels[i]

@@ -17,7 +17,7 @@ window.advance=(seconds,render=false)=>{
   if(gl.isContextLost()||gl.getError())throw Error('WebGL')
   return {
     dance:plaza.hero.dance?.age||0,chain:plaza.hero.chain,flip:plaza.hero.flip?.flight||0,
-    swim:plaza.swim?.state,order:order,active:inPlaza,angle:plaza.viewAngle,tilt:plaza.pitch,x:plaza.hero.x,z:plaza.hero.z,
+    swim:plaza.swim?.state,order:order,active:inPlaza&&!area,angle:plaza.viewAngle,tilt:plaza.pitch,x:plaza.hero.x,z:plaza.hero.z,
     queue:plaza.route.length,door:plaza.door?.exit,progress:plaza.progress,game:index,
     line:plaza.fishing?.hook,wait:plaza.fishing?.wait,caught:plaza.catchCount,
     day:plaza.dayMode,winter:plaza.winter,bike:plaza.bike,yaw:plaza.hero.a
@@ -258,7 +258,11 @@ with sync_playwright() as pw:
             if not state["active"]:
                 break
         assert not state["active"] and state["game"] == i, state
-        tap("#toPlaza")
+        if i == 7:
+            assert page.locator('#campCast').is_visible()
+            tap('#camp [data-act="back"]')
+        else:
+            tap("#toPlaza")
         state = step(2.25)
         assert state.get("door") is None and state["active"] and state["progress"] == 0, state
         print("Entered and returned from", i, flush=True)

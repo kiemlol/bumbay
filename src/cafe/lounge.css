@@ -642,3 +642,52 @@
     justify-content: center;
   }
 }
+
+#may .mayBrand {
+  background: linear-gradient(120deg, #43142e, #8b203c);
+  border-color: #ffdf93;
+}
+#may.vip .mayBrand {
+  background: linear-gradient(120deg, #151636, #154249);
+}
+#mayLift {
+  position: absolute;
+  top: max(78px, calc(env(safe-area-inset-top) + 70px));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 0.36em;
+  background: linear-gradient(140deg, #fff3b4, #efae43);
+  color: #421e36;
+  padding: 0.56em 1em;
+  border: 2px solid #fff4b9;
+  border-radius: 30px;
+  box-shadow: 0 3px 0 #713632;
+  z-index: 3;
+}
+#mayCurtain {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: repeating-linear-gradient(90deg, #190f29, #38122c 8%, #190f29 12%);
+  color: #ffdf94;
+  z-index: 20;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.37s;
+  font: 900 clamp(22px, 5vmin, 46px) Nunito;
+  letter-spacing: 0.12em;
+}
+.riding #mayCurtain {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (max-width: 400px) {
+  #may .mayBrand {
+    font-size: 12px;
+  }
+  #may .mayBrand > span {
+    display: none;
+  }
+}

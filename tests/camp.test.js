@@ -1,0 +1,140 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  Angler,
+  bank,
+  walkable,
+  shore,
+  zone,
+  journal,
+  weather,
+  shoal,
+  target,
+  rods,
+  species,
+  wet,
+  retrieve,
+  openWater,
+} from '../src/camp/lake.js'
+import { carve } from '../src/camp/aquarium.js'
+const dt = 1 / 90
+const player = { x: 0, z: -6 }
+function cast(dice = 0.9) {
+  const line = new Angler(() => dice)
+  line.down(player)
+  while (line.time < 1.33) line.tick(dt)
+  line.up(player, weather(145))
+  assert.equal(line.state, 'wait')
+  return line
+}
+function bite(l) {
+  for (let i = 0; i < 700 && l.state === 'wait'; i++) l.tick(dt)
+  assert.equal(l.state, 'bite')
+  l.down(player)
+  assert.equal(l.state, 'fight')
+}
+test('Camp has continuous paths to the end of the pier, sand, lily pads and rocks', () => {
+  for (let z = 9; z > -7.44; z -= 0.1) assert(walkable(0, z))
+  assert(!walkable(0, -7.6))
+  const sites = [
+    { x: 5, z: shore(5) + 1 },
+    { x: -13, z: shore(-13) + 1 },
+    { x: 14, z: shore(14) + 1 },
+    player,
+  ]
+  sites.forEach((p, i) => {
+    assert(bank(p) && walkable(p.x, p.z))
+    const m = target(p, Math.PI, i === 3 ? 1 : 0.14, rods[0])
+    assert(wet(m.x, m.z))
+    assert.equal(m.area, i)
+  })
+  assert(!target({ x: 4, z: 1 }, Math.PI * 1.45, 0.14, rods[0]))
+  assert(!walkable(4.7, 5.8))
+})
+test('The float clears both jetty widths and the rock garden during a fight', () => {
+  assert(!bank({ x: 0, z: 3.6 }))
+  assert(!target({ x: -19.5, z: -4 }, Math.PI, 1, rods[2]))
+  for (const z of [2.59, 0, -3.8, -6, -7.5]) {
+    for (const power of [0, 0.5, 1]) {
+      const p = { x: 0, z }
+      const mark = target(p, Math.PI, power, rods[0])
+      assert(mark)
+      for (let t = 0; t < 1; t += 0.01) {
+        const bob = retrieve(p, mark, t, Math.sin(10 * t))
+        assert(openWater(bob.x, bob.z))
+      }
+    }
+  }
+})
+test('Each species can bite and land with every rod, including the legendary fish', () => {
+  for (const rod of rods) {
+    const reached = new Set()
+    for (const [x, z] of [
+      [5, -4],
+      [-12, -5],
+      [12, -5],
+      [0, -14],
+    ]) {
+      for (let i = 0; i < 1000; i++) {
+        const result = shoal(x, z, weather(177), rod, () => i / 1000)
+        assert(result.fish.areas.includes(zone(x, z)))
+        reached.add(result.fish.id)
+      }
+    }
+    assert.equal(reached.size, 10)
+    for (const fish of species) {
+      const l = cast(0.97)
+      l.prize.fish = fish
+      l.rod = rod
+      bite(l)
+      for (let i = 0; i < 3000 && l.state === 'fight'; i++) {
+        if (l.strain > 0.685) l.up()
+        if (l.strain < 0.32) l.down(player)
+        l.tick(dt)
+      }
+      assert.equal(l.state, 'caught', rod.name + fish.name)
+      for (let i = 0; i < 100; i++) l.tick(dt)
+      assert.equal(l.state, 'show')
+      l.cancel()
+      for (let i = 0; i < 55; i++) l.tick(dt)
+      assert.equal(l.state, 'roam')
+    }
+  }
+})
+test('A missed strike, early hook, slack and break are distinct failures', () => {
+  for (const failure of ['nhả mồi', 'sớm', 'chùng', 'Đứt']) {
+    const l = cast(0.999)
+    if (failure === 'chùng' || failure === 'Đứt') {
+      bite(l)
+      if (failure === 'chùng') l.up()
+    }
+    if (failure === 'sớm') {
+      while (l.time < 2) l.tick(dt)
+      l.down(player)
+    }
+    for (let i = 0; i < 1200 && l.state !== 'miss'; i++) l.tick(dt)
+    assert.equal(l.state, 'miss')
+    assert(l.note.toLowerCase().includes(failure.toLowerCase()), l.note)
+  }
+})
+test('Rod, counts and largest catch persist. Storage failures are safe.', () => {
+  let value
+  const store = { setItem: (k, v) => (value = v), getItem: () => value }
+  const a = journal(store)
+  a.equip(3)
+  assert(a.land({ fish: species[5], cm: 45, kg: 1.7 }))
+  assert(!a.land({ fish: species[5], cm: 30, kg: 0.76 }))
+  const { book } = journal(store)
+  assert.deepEqual(book.fish[5], { count: 2, cm: 45, kg: 1.7 })
+  assert.equal(book.rod, 3)
+  assert.doesNotThrow(() => journal().equip(2))
+})
+test('All ten model surfaces, eyes, rays and scales batch to one indexed geometry each', () => {
+  for (const { id } of species) {
+    const m = carve(id)
+    for (const a of Object.values(m.attributes)) assert(a.array.every(Number.isFinite))
+    assert(m.index.count > 20000 && m.attributes.position.count < 35000)
+    assert(m.boundingSphere.radius < 2.1)
+    m.dispose()
+  }
+})

@@ -74,9 +74,9 @@ export const modes = [
     id: 'fish',
     name: 'Câu cá',
     icon: 'fish',
-    time: 50,
-    goal: 'Bấm J thả câu. Khi thấy dấu ! hãy bấm J thật nhanh!',
-    tips: 'Đợi cá cắn rồi giật cần trước khi dấu ! biến mất. Giật sớm sẽ làm cá chạy mất. Cá vàng được 2 điểm nếu giật trong 0,35 giây đầu. Ai nhiều điểm nhất sẽ thắng.',
+    free: true,
+    goal: 'Chọn chỗ dọc bờ hồ, giữ để ném mồi rồi nhả.',
+    tips: 'Khi cá cắn, giữ để thu dây và nhả khi quá căng. Tìm đủ mười loài trong Sổ cá.',
   },
   {
     id: 'crabs',
@@ -102,7 +102,7 @@ export const arenas = {
   bomb: { name: 'Lò rèn núi lửa', size: [10.25, 6.9] },
   infect: { name: 'Trạm cách ly', size: [10.8, 7.25] },
   kart: { name: 'Đường đua Neon', size: [13.25, 10] },
-  fish: { name: 'Hồ lá phong', size: [10.4, 4.5] },
+  fish: { name: 'Trại Hồ Thông', size: [23.6, 15] },
   crabs: { name: 'Đảo bánh kem', size: [9.45, 6.45] },
 }
 export const specials = {
@@ -241,6 +241,7 @@ export class Match {
   constructor(index = 0, players = 1, level = 1) {
     this.index = index
     this.rules = modes[index]
+    if (this.rules.free) throw new Error('Trại Hồ Thông dùng chế độ tự do')
     this.id = this.rules.id
     this.players = players
     this.level = level
@@ -259,11 +260,6 @@ export class Match {
     this.lock = 0.85
     this.fighters = Array.from({ length: 4 }, (_, i) => {
       let [x, z, a] = this.rules.team ? team[i] : lobby[i]
-      if (this.id === 'fish') {
-        x = -5.55 + i * 3.7
-        z = 1.11
-        a = 0
-      }
       if (this.id === 'run') {
         x = -3.75 + i * 2.5
         z = 2.5
@@ -293,11 +289,6 @@ export class Match {
         boost: 0,
         oil: 0,
         turbo: 1,
-        hookTime: 0,
-        rare: false,
-        award: 1,
-        hook: 'idle',
-        wait: 0.24 + i * 0.26,
       }
     })
     this.ball = { ...fresh(0, 0), rx: 0, rz: 0 }
@@ -354,10 +345,6 @@ export class Match {
     for (const f of this.fighters) {
       if (f.out) continue
       const bot = f.i >= this.players
-      if (this.id === 'fish') {
-        this.fish(f, inputs[f.i] || {}, bot)
-        continue
-      }
       if (this.id === 'kart') {
         this.drive(f, inputs[f.i] || {}, bot)
         continue
@@ -366,7 +353,7 @@ export class Match {
       this.move(f, keys, bot)
       if (!f.out) this.special(f)
     }
-    if (this.id !== 'kart' && this.id !== 'fish') {
+    if (this.id !== 'kart') {
       this.lock -= dt
       this.collide()
       for (const f of this.alive) if (f.held) this.carry(f)
@@ -397,12 +384,6 @@ export class Match {
           safe.length ? safe.map((f) => f.i) : [3],
           safe.length ? safe.length + ' thú thoát lây nhiễm' : 'Cả trạm đã nhiễm bệnh'
         )
-    } else if (this.id === 'fish' && over) {
-      const best = Math.max(...alive.map((f) => f.points))
-      this.finish(
-        best ? alive.filter((f) => f.points === best).map((f) => f.i) : [],
-        best ? 'Kỷ lục lượt này • ' + best + ' điểm' : 'Chưa câu được cá'
-      )
     } else if (this.id === 'crabs') {
       if (this.health <= 0) this.finish([], 'Đàn cua đã ăn hết bánh!')
       else if ((this.spawned === 30 && !this.crabs.length) || over)
@@ -1185,41 +1166,6 @@ export class Match {
         const s = f.lane === g.lane ? Math.sign(f.i - g.i) : Math.sign(f.lane - g.lane)
         f.lane = clamp(f.lane + s * dt * 1.93, -1.49, 1.49)
       }
-  }
-  fish(f, k, bot) {
-    f.wait -= dt
-    f.hookTime += dt
-    const last = f.hook
-    const tap = bot
-      ? (f.wait <= 0.37 && f.hook === 'bite' && f.biteAI) || (f.hook === 'idle' && f.wait <= 0)
-      : k.tap
-    if (f.hook === 'wait' && f.wait <= 0) {
-      f.hook = 'bite'
-      f.wait = 0.94
-      f.biteAI = random() < [0.35, 0.64, 0.85][this.level]
-      this.emit('bite', f)
-    } else if (f.hook === 'idle' && tap) {
-      f.hook = 'wait'
-      f.rare = random() < 0.3
-      f.wait = 1.32 + random() * 2.26
-      this.emit('jump', f)
-    } else if ((f.hook === 'bite' && (tap || f.wait <= 0)) || (f.hook === 'wait' && tap)) {
-      if (f.hook === 'bite' && tap) {
-        f.award = f.rare && f.wait >= 0.59 ? 2 : 1
-        f.points += f.award
-        f.hook = 'caught'
-        this.emit('goal', f)
-      } else {
-        f.hook = 'miss'
-        this.emit('miss', f)
-      }
-      f.wait = 0.84
-    } else if ((f.hook === 'caught' || f.hook === 'miss') && f.wait <= 0) {
-      f.hook = 'idle'
-      f.wait = random() * 0.72
-    }
-    if (last !== f.hook) f.hookTime = 0
-    f.hold = f.hook === 'idle' ? 0.2 : 0.72
   }
   defend() {
     if (this.spawned < 30 && this.t >= this.spawnAt) {

@@ -1,5 +1,4 @@
 import { swing } from './motion.js'
-import { rod } from './angling.js'
 import { venue } from './venues.js'
 import * as T from 'three'
 import { piers, hurdles, sliders, gates, lanePoint, tau } from './rules.js'
@@ -238,7 +237,7 @@ export function createStage(scene, game) {
   const root = group(scene),
     { id, w, d } = game
   const decor = venue(root, game)
-  let base, ball, ballShadow, gems, crabs, bomb, cars, barriers, rods, mallet
+  let base, ball, ballShadow, gems, crabs, bomb, cars, barriers, mallet
   const badges = []
   if (id === 'soccer' || id === 'gems') {
     teamField(root, id === 'soccer', w * 2, d * 2)
@@ -257,9 +256,7 @@ export function createStage(scene, game) {
   } else {
     if (id === 'raft') base = decor.base
     if (id === 'raft') mallet = hammer(root)
-    if (id === 'fish') {
-      rods = game.fighters.map((f) => rod(root, f.i))
-    } else if (id === 'bomb') {
+    if (id === 'bomb') {
       bomb = group(root)
       oval(bomb, navy, 0, 0, 0, 0.51, 0.51, 0.51, 24)
       cyl(bomb, 0x736675, 0, 0.45, 0, 0.16, 0.18)
@@ -316,11 +313,8 @@ export function createStage(scene, game) {
         'YXZ'
       )
     },
-    animateRod(i, actor, f, t) {
-      rods?.[i](actor, f, t)
-    },
-    update(m, t, dockOffset) {
-      decor.update(m, t, dockOffset)
+    update(m, t) {
+      decor.update(m, t)
       if (base) base.scale.set(m.radius, 1, m.radius)
       const fs = m.fighters
       badges.forEach((o, i) => {

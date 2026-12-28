@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { localCafe } from '../server/local.js'
 
 const files = await readdir('dist')
-assert(files.includes('cafe.bin') && files.includes('index.html'))
+assert(['cafe.bin', 'palace.bin', 'index.html'].every((file) => files.includes(file)))
 await mkdir('dist/client')
 for (const file of files) {
   if (file !== 'BumpBay.html') await rename('dist/' + file, 'dist/client/' + file)
@@ -24,13 +24,38 @@ await cp('drizzle', 'dist/drizzle', { recursive: true })
 const js = await readFile('dist/server/index.js', 'utf8')
 const worker = (await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'))).default
 const api = 'http://localhost/api/cafe'
-const reply = await worker.fetch(
-  new Request(api, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token: 'a'.repeat(48), pose: {}, type: 'sync' }),
-  }),
-  { DB: localCafe() }
-)
-assert.equal((await reply.json()).tables.length, 8)
-console.log('Verified the worker and local café schema')
+const env = { DB: localCafe() }
+async function post(floor, type) {
+  const reply = await worker.fetch(
+    new Request(api, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        token: String(floor).repeat(48),
+        floor,
+        pose: { pet: floor },
+        type,
+        table: 0,
+        stake: 10,
+        game: floor === 2 ? 'xi' : 'tien',
+      }),
+    }),
+    env
+  )
+  assert.equal(reply.status, 200)
+  const room = await reply.json()
+  assert.equal(room.tables.length, 8)
+  assert.equal(room.visitors.length, 1)
+  assert(!room.error, room.error)
+  return room.tables[0]
+}
+for (const floor of [1, 2]) {
+  assert.equal(await post(floor, 'sync'), null)
+  await post(floor, 'sit')
+  await post(floor, 'create')
+  await post(floor, 'bot')
+  await post(floor, 'start')
+}
+assert.equal((await post(1, 'sync')).game, 'tien')
+assert.equal((await post(2, 'sync')).game, 'xi')
+console.log('Verified the worker and separate casino floors with the local schema')

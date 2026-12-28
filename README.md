@@ -1,12 +1,13 @@
 # Bump Bay · Thị trấn Vịnh Bông
 
-[Chơi V10 riêng tư](https://bump-bay-v10-vinh-bong.j2mc-3675.chatgpt.site) · [Hướng dẫn, ảnh và kiểm thử](docs/v10/README.md) · [Tiêu chuẩn thiết kế model 3D](AGENTS.md)
+[Chơi V10 riêng tư](https://bump-bay-winter.j2mc-3675.chatgpt.site) · [Hướng dẫn, ảnh và kiểm thử](docs/v10/README.md) · [Tiêu chuẩn thiết kế model 3D](AGENTS.md)
 
 Bản thử nghiệm Giáng sinh bên Sông Ngân nằm trên nhánh `feature/v10-bay-town`. Nhánh `main` vẫn chạy V9 ở `b69bbbb`. Đường dẫn V10 yêu cầu đăng nhập tài khoản ChatGPT chủ sở hữu.
 
-![Cá vàng trên mái nhà Câu cá](docs/v10/anglers.jpg)
+![Sảnh VIP tầng 2 của Casino Vịnh Bông](docs/v10/vip.jpg)
 
-- **[Cà phê Mây](docs/v10/CAFE.md)** · Mở **Khám phá → Cà phê Mây**, đến một trong tám bàn và bấm **Vào bàn**. Chọn UNO, Tiến lên hoặc Xì dách ngay trên mặt nỉ. Có thể đứng xem, tham gia bàn đang chơi hoặc thêm bạn máy.
+- **[Casino Vịnh Bông](docs/v10/CAFE.md)** · Chọn **Khám phá → Casino Vịnh Bông**. Chơi UNO, Tiến lên hoặc Xì dách ở sảnh thường hoặc chọn **Lên VIP**. Mỗi tầng có tám bàn độc lập. Chỉ dùng xu ảo trong bàn.
+- **[Trại Hồ Thông](docs/v10/CAMP.md)** · Chọn **Bản đồ → Câu cá**. Đi tự do ven hồ, chọn cần, ngắm và ném, giật khi cá cắn, giữ hoặc nhả để điều chỉnh sức căng. Sưu tầm 10 loài cá ở bốn vùng nước.
 - **[Đấm liên hoàn và nhảy múa](docs/v10/README.md#đấm-liên-hoàn-và-nhảy-múa)** · Chạm **Đấm** bốn lần liền hoặc giữ nút để bật lên đá rồi lộn ngược. Chọn **Nhảy múa** ở sảnh hoặc nhấn **N**. Có thể biểu diễn trên Sân khấu Vỏ Sò.
 - **[Phố Hội](docs/v10/README.md#chín-nhà-trò-chơi)** · Chín nhà có biển chữ nổi, đèn LED, tượng thú và phù hiệu riêng. Đứng yên hai giây trên thảm để vào chơi. [Đài Cá Voi](docs/v10/whale-square.jpg) nằm trước lối giữa Đu quay hoa và nhà Sinh tồn.
 
@@ -16,7 +17,7 @@ Bản thử nghiệm Giáng sinh bên Sông Ngân nằm trên nhánh `feature/v1
 - **Góc nhìn** · Kéo ngang để xoay, kéo dọc để thay đổi độ cao. Nhấn R trên bàn phím để đặt lại. Cây, nhà và đồ vật vẫn hiện khi che thú. Đổi góc để nhìn quanh vật chắn.
 - **[Bờ sông](docs/v10/arch.jpg)** · Hai cầu cong nối đôi bờ Sông Ngân. Đi dọc lối giữa lan can và hàng ghế để ngồi ngắm sông. [Xem toàn cảnh](docs/v10/overview.jpg).
 - **Bản đồ** · Chạm nút hoặc nhấn M, chọn một trong chín nhà trò chơi rồi đứng yên trước cửa hai giây. Nhấn **Về sảnh** để bước ra. Chạm bản đồ để đi bộ hoặc chọn **Toàn cảnh** để nhìn cả vịnh.
-- **Câu cá** · Đến bờ sông, bờ biển, đài phun hoặc lên cầu. Bấm **Câu cá**, đợi báo cá cắn rồi bấm **Giật!**. Phím C thực hiện cả hai thao tác. Chọn **Cất cần** hoặc di chuyển để thu dây.
+- **Câu nhanh ở thị trấn** · Đến bờ sông, bờ biển, đài phun hoặc lên cầu. Bấm **Câu cá**, đợi báo cá cắn rồi bấm **Giật!**. Phím C thực hiện cả hai thao tác. Chọn **Cất cần** hoặc di chuyển để thu dây.
 - **Cài đặt** · Chọn mùa đông hoặc trời ấm. Ánh sáng tự động chạy hết một ngày trong tám phút chơi. Có thể giữ cố định ban ngày, chiều hoặc đêm.
 - **Khám phá** · Chọn nhanh 18 điểm, trong đó có hai ghế đại diện cho 14 ghế ven sông. Lên vòng quay, biểu diễn, ăn bánh, đi thuyền hoặc qua cầu sang đảo. Đến gần thú khác rồi chạm **Chào** hoặc nhấn E để nghe gợi ý.
 

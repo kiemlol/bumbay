@@ -339,7 +339,7 @@ export function act(room, me, cmd, now) {
   if (cmd.type === 'join' || cmd.type === 'sit') {
     if (t) fail('Bạn đang ngồi ở bàn ' + (i + 1))
     const j = integer(cmd.table, -1, 7)
-    if (j < 0) fail('Chọn một bàn trong quán')
+    if (j < 0) fail('Chọn một bàn trong Casino')
     if (cmd.type === 'sit') {
       if (room[j]) fail('Bàn này vừa có người ngồi')
       room[j] = {

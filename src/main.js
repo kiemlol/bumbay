@@ -10,6 +10,7 @@ import './selection.css'
 import { PetSelection, bindLineup } from './selection.js'
 import { clothes, emptySet, applySet, catalog, swatches } from './wardrobe.js'
 import { drawChart, directory, chartPoint } from './chart.js'
+import { openCamp } from './camp/camp.js'
 import { openCafe } from './cafe/lounge.js'
 import { cafePad, cafePlace, district } from './town.js'
 import { Plaza, pads, places } from './plaza.js'
@@ -66,7 +67,6 @@ import {
   Binoculars,
   Palmtree,
   Sailboat,
-  Coffee,
   Croissant,
   IceCreamCone,
   Heart,
@@ -130,7 +130,6 @@ const icons = {
   Binoculars,
   Palmtree,
   Sailboat,
-  Coffee,
   Croissant,
   IceCreamCone,
   Heart,
@@ -152,7 +151,7 @@ let audio = true,
   view,
   portraits
 const plaza = new Plaza()
-let cafe,
+let area,
   inPlaza = false,
   returnPad = -1,
   plazaDirty = true
@@ -310,7 +309,7 @@ function gallery() {
               'Đuổi bắt',
               'Sinh tồn',
               'Tốc độ',
-              'Thư giãn',
+              'Trại Hồ Thông',
               'Hợp tác',
             ][i] +
             '</span></button>'
@@ -887,7 +886,6 @@ function settings() {
 }
 function buttons() {
   const id = game.id
-  if (id === 'fish') return [['J', ',', 'Thả / giật cần']]
   if (id === 'kart')
     return [
       ['W S', '↑ ↓', 'Ga / phanh'],
@@ -934,7 +932,7 @@ function help() {
     touch
       ? s
           .replace(/\bK\b/g, rule.id === 'gems' ? 'Nhặt' : 'Ôm')
-          .replace(/\bJ\b/g, { kart: 'Ga +', soccer: 'Sút', fish: 'Câu' }[rule.id] || 'Đấm')
+          .replace(/\bJ\b/g, { kart: 'Ga +', soccer: 'Sút' }[rule.id] || 'Đấm')
       : s
   modal(
     'help',
@@ -960,7 +958,7 @@ function help() {
         )
         .join('') +
       '</div>' +
-      (touch && !['kart', 'fish'].includes(game.id)
+      (touch && game.id !== 'kart'
         ? '<p>Kéo nhẹ để đi. Kéo sát viền cần đến khi hiện hai mũi tên để chạy nhanh. Thu cần vào để giảm tốc.</p>'
         : '') +
       (!playing ? '<button id="browse" class="sub small">Chọn chế độ khác</button>' : '')
@@ -1012,9 +1010,6 @@ function result() {
       '</div><h3>' +
       caption +
       '</h3>' +
-      (game.id === 'fish'
-        ? '<p>' + game.fighters.map((f) => nick[order[f.i]] + ' ' + f.points).join(' · ') + '</p>'
-        : '') +
       again +
       '<button class="yellow small" id="browse">Đổi chế độ</button>',
     false
@@ -1090,6 +1085,21 @@ function home(i = index) {
   portUI(false)
   index = (i + modes.length) % modes.length
   returnPad = index
+  if (modes[index].id === 'fish') {
+    close()
+    physics.clear()
+    portUI(true)
+    acc = 0
+    document.body.classList.remove('playing')
+    for (const name of ['mobile', 'stick', 'up']) $(name).hidden = false
+    $('up').innerHTML = icon('arrow-big-up') + '<span>Nhảy</span>'
+    refresh()
+    area = openCamp(view, order[0], () => {
+      area = null
+      enterPlaza(returnPad)
+    })
+    return
+  }
   $('toPlaza').hidden = false
   $('up').textContent = 'Nhảy'
   $('modes').hidden = $('play').hidden = false
@@ -1140,12 +1150,12 @@ function start() {
   const id = game.id
   $('mobile').hidden = !touch
   $('controls').hidden = touch
-  $('stick').hidden = id === 'fish'
+  $('stick').hidden = false
   $('carry').hidden = !['raft', 'gems'].includes(id)
-  $('up').hidden = $('rush').hidden = ['kart', 'fish'].includes(id)
+  $('up').hidden = $('rush').hidden = id === 'kart'
   $('strike').hidden = ['run', 'infect', 'bomb'].includes(id)
   $('strike').removeAttribute('title')
-  $('strike').textContent = { fish: 'Câu', soccer: 'Sút', kart: 'Ga +' }[id] || 'Đấm'
+  $('strike').textContent = { soccer: 'Sút', kart: 'Ga +' }[id] || 'Đấm'
   $('carry').textContent = id === 'gems' ? 'Nhặt' : 'Ôm'
   $('controls').innerHTML = Array.from(
     { length: players },
@@ -1192,11 +1202,7 @@ function board() {
       (p.turbo >= 1 ? '⚡' : Math.floor(p.turbo * 100) + '%')
     stat = players === 1 ? 'Vòng ' + meter(f) : 'P1 ' + meter(f) + '   P2 ' + meter(m.fighters[1])
   } else if (id === 'crabs') stat = 'Đợt ' + m.wave + '/3 · ♥ ' + Math.max(0, m.health)
-  else if (id === 'fish') {
-    stat = 'Điểm · ' + f.points
-    if (touch)
-      title($('strike'), { idle: 'Thả', bite: 'Giật!', wait: 'Đợi…', caught: 'Được!', miss: 'Hụt!' }[f.hook])
-  } else stat = m.alive.length + '/4 còn lại'
+  else stat = m.alive.length + '/4 còn lại'
   if (!m.result && m.fighters.slice(0, players).every((f) => f.out)) stat = 'Đang xem · ' + stat
   title($('stat'), stat)
 }
@@ -1233,7 +1239,7 @@ document.querySelectorAll('.portal').forEach((el, i) => (el.onclick = () => choo
 let swipe
 $('hud').addEventListener('pointerdown', (e) => {
   if (
-    cafe ||
+    area ||
     !inPlaza ||
     panel ||
     plaza.overview ||
@@ -1274,7 +1280,7 @@ $('hud').addEventListener('pointermove', (e) => {
 })
 $('hud').addEventListener('click', (e) => {
   if (
-    cafe ||
+    area ||
     !inPlaza ||
     plaza.overview ||
     plaza.door ||
@@ -1303,7 +1309,7 @@ initControls(
   () => (panel || plaza.overview ? 0 : inPlaza ? 1 : playing ? players : 0),
   (key) => {
     if (!view) return false
-    if (cafe) return cafe.key(key)
+    if (area) return area.key(key)
     if (plaza.overview) {
       if (key === 'Escape' || key === 'KeyM') overview(false)
       return true
@@ -1381,7 +1387,7 @@ initControls(
     }
     return false
   },
-  () => inPlaza || (playing && game.id !== 'fish' && game.id !== 'kart')
+  () => inPlaza || (playing && game.id !== 'kart')
 )
 window.addEventListener('blur', () => {
   motor(null)
@@ -1397,8 +1403,8 @@ function frame(time) {
   prev = time
   if (!panel) t += delta
   motor(inPlaza && !panel && document.hasFocus() ? plaza.bike : null)
-  if (cafe) {
-    cafe.step(readInputs(1)[0], t, delta)
+  if (area) {
+    area.step(readInputs(1)[0], t, delta)
     requestAnimationFrame(frame)
     return
   }
@@ -1433,14 +1439,18 @@ function frame(time) {
           $('world').animate?.([{ opacity: 0.52 }, { opacity: 1 }], { duration: 255, easing: 'ease-out' })
           if (next === cafePad) {
             physics.clear()
-            cafe = openCafe(view, order[0], clothes[order[0]], () => {
-              cafe = null
+            area = openCafe(view, order[0], clothes[order[0]], () => {
+              area = null
               enterPlaza(cafePad)
             })
             requestAnimationFrame(frame)
             return
           }
           home(next)
+          if (area) {
+            requestAnimationFrame(frame)
+            return
+          }
           break
         }
       }

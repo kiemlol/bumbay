@@ -250,8 +250,8 @@ export class PhysicsWorld {
     })
   }
   step(game, order, h = dt, classic = true) {
-    // Kart and fishing already have moving seat and pole reference frames.
-    if (game.id === 'kart' || game.id === 'fish') {
+    // The driver follows the moving kart seat.
+    if (game.id === 'kart') {
       if (this.world) this.clear()
       return
     }

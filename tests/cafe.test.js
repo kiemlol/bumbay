@@ -34,7 +34,7 @@ test('Glass doors use the existing countdown, side entrance and street exit', ()
   assert(plaza.hero.x < 63)
   assert.equal(plaza.near, -1)
 })
-test('Eight tables have clear routes back to the door and a halo for two passing players', () => {
+test('Both casino floors have complete fixtures and eight clear routes to the exit and elevator', () => {
   const lib = decodeTown(readFileSync('public/cafe.bin'))
   for (const key of [
     'Floor',
@@ -43,17 +43,25 @@ test('Eight tables have clear routes back to the door and a halo for two passing
     'Left',
     'Right',
     'Front',
+    'LiftL',
+    'LiftR',
     'LeafL',
     'LeafR',
     'Bar',
     'Chair',
     'Table',
   ]) {
-    const g = lib['May' + key]
-    assert(g.index.count > 120)
-    assert(g.attributes.uv && g.attributes.fixture)
+    for (const name of ['May' + key, 'Vip' + key]) {
+      const g = lib[name]
+      assert(g.index.count > 120, name)
+      assert(g.attributes.uv && g.attributes.fixture, name)
+    }
   }
   assert.equal(layout.length, 8)
+  const palace = decodeTown(readFileSync('public/palace.bin')).Palace
+  assert(palace.attributes.fixture.array.some((v) => v === 1))
+  assert(lib.VipPendant.index.count > lib.MayPendant.index.count)
+  const lift = { x: 0, z: -10.89 }
   const exit = { x: 0, z: 12.5 }
   for (const p of layout) {
     for (const q of layout) if (p !== q) assert(dist(p, q) >= 11)
@@ -62,6 +70,10 @@ test('Eight tables have clear routes back to the door and a halo for two passing
     assert(dist(visit.at(-1), p) < 5.46)
     for (const q of [...visit, ...route(visit.at(-1), exit)]) assert.deepEqual(collide({ ...q }), q)
     assert.deepEqual(route(visit.at(-1), exit).at(-1), exit)
+    const toLift = route(visit.at(-1), lift)
+    assert.deepEqual(toLift.at(-1), lift)
+    for (const q of toLift) assert.deepEqual(collide({ ...q }), q)
+    assert(dist(route(lift, p, true).at(-1), p) < 5.46)
   }
 })
 test('A seat reserves one specific table. No matching, game changes or starts by a guest', () => {
@@ -274,4 +286,29 @@ test('Reverse-direction multiple skip cards still land on a real seat', () => {
   t.hue = 0
   act(room, a, { type: 'play', cards: [23, 24, 50, 51, 77, 78], stamp: t.stamp }, 5)
   assert.equal(t.turn, b.id)
+})
+
+test('Two floors isolate visitors, seats, commands, bots and cards at the same table index', async () => {
+  const db = localCafe()
+  const send = (n, floor, type, game = 'xi') =>
+    handle(
+      db,
+      { token: String(n).padStart(48, '0'), pose: { pet: n }, floor, type, table: 0, game, stake: 10 },
+      1000
+    )
+  await send(1, 1, 'sit')
+  await send(1, 1, 'create')
+  await send(1, 1, 'bot')
+  await send(1, 1, 'start')
+  const vip = await send(2, 2, 'sync')
+  assert.equal(vip.tables[0], null)
+  assert.equal(vip.visitors.length, 1)
+  await send(2, 2, 'sit')
+  assert.equal((await send(2, 2, 'create', 'tien')).tables[0].game, 'tien')
+  const common = await send(1, 1, 'sync')
+  assert.equal(common.visitors.length, 1)
+  assert.equal(common.tables[0].game, 'xi')
+  assert.equal(common.tables[0].seats.length, 2)
+  await send(1, 1, 'quit')
+  assert.equal((await send(3, 2, 'sync')).tables[0].game, 'tien')
 })

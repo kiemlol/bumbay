@@ -1,6 +1,6 @@
 import { act, atTable, snapshot, tables, tick, visitor } from './room.js'
 
-export function connect(pose, receive, status) {
+export function connect(pose, receive, status, floor = 1) {
   const token = Array.from(crypto.getRandomValues(new Uint8Array(24)), (n) =>
     n.toString(16).padStart(2, '0')
   ).join('')
@@ -28,7 +28,7 @@ export function connect(pose, receive, status) {
     return {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...cmd, token, pose }),
+      body: JSON.stringify({ ...cmd, token, pose, floor }),
     }
   }
   let lastMove = 0
@@ -73,7 +73,7 @@ export function connect(pose, receive, status) {
       if (!closed && version === sequence) {
         status('Đang nối lại…', cmd)
         delay = 1400
-        console.warn('Cà phê Mây', e)
+        console.warn('Casino', e)
       }
     } finally {
       if (version === sequence) {

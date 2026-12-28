@@ -4,7 +4,6 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { readFileSync } from 'node:fs'
 import { rod } from '../src/angling.js'
-import { fishingFrame, fishingSpot } from '../src/framing.js'
 test('Both paws stay attached to the grip and crank for a full cast and retrieve, on each Blender rig', async () => {
   const bytes = readFileSync(new URL('../public/crew.glb', import.meta.url))
   const { scene } = await new GLTFLoader().parseAsync(
@@ -23,11 +22,11 @@ test('Both paws stay attached to the grip and crank for a full cast and retrieve
     root.add(pivot)
     pivot.add(body)
     const spot = { x: -5.55 + i * 3.7, z: 1.11 }
-    const portrait = fishingSpot(spot, fishingFrame(390 / 844, false).offset)
+    const portrait = { x: spot.x + 3.7, z: spot.z - 6.3 }
     const float = () =>
       root.getObjectByName('Fishing float').getWorldPosition(new T.Vector3()).sub(pivot.position)
     pivot.scale.setScalar(1.078)
-    const animate = rod(root, i)
+    const animate = rod(root, i, i)
     const grip = root.getObjectByName('Rod grip'),
       crank = root.getObjectByName('Reel crank')
     let t = 0

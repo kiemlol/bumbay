@@ -309,7 +309,7 @@ function seal(g) {
   }
   g.rotate(-0.11)
   type(g, 'CÀ PHÊ', 0, -60, 34, '#ffd990')
-  type(g, 'MÂY', 0, 18, 100, '#ffe5a1')
+  type(g, 'CASINO', 0, 18, 72, '#ffe5a1')
   for (let j = -1; j <= 1; j++) star(g, 45 * j, 85, j ? 10 : 17, '#ffcf7e')
 }
 function arrows(g) {

@@ -20,7 +20,6 @@ const surface = `
 varying vec2 pos;
 uniform float t;
 uniform vec2 deck;
-uniform float dockOffset;
 uniform vec2 scroll;
 float hash(vec2 p){
  vec3 p3=fract(p.xyx*.1031);
@@ -42,11 +41,11 @@ void main(){
  float f=noise(uv*vec2(1.5,3.2)+vec2(t*.11,t*.29)+n*.8);
  float r=noise(uv*vec2(1.1,4.3)-vec2(t*.11,t*.23)+f*.68);
  float v=.57*f+.43*r;
- float shore=pos.y-dockOffset*(2.*smoothstep(-2.5,2.5,pos.y)-1.);
+ float shore=pos.y;
  float deep=clamp(.26+(n-.5)*.78+shore*.032+(v-.5)*.21,0.,1.);
  vec3 c=mix(vec3(.04,.67,.89),vec3(.08,.885,.87),deep);
  c=mix(c,vec3(.43,.975,.875),smoothstep(.76,1.26,deep+v*.18));
- float dist=sdBox(vec2(pos.x,abs(pos.y)-dockOffset),deck);
+ float dist=sdBox(vec2(pos.x,abs(pos.y)),deck);
  c=mix(c,vec3(.02,.345,.535),.56*(1.-smoothstep(-.5,1.3,dist))+.17*(1.-smoothstep(.2,2.2,dist)));
  float bright=smoothstep(.64,.67,v)*.075+smoothstep(.745,.767,v)*.30+smoothstep(.83,.84,v)*.48;
  c=mix(c,vec3(.34,.82,.96),1.-smoothstep(-54.,-20.,shore));
@@ -194,7 +193,6 @@ export function ocean(scene) {
   const uniforms = {
     t: { value: 0 },
     deck: { value: new T.Vector2(6.8, 4.14) },
-    dockOffset: { value: 0 },
     scroll: { value: new T.Vector2() },
   }
   const plane = new T.Mesh(

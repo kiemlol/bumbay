@@ -90,187 +90,6 @@ function pipe(g, x, z, w, h, c) {
     8
   )
 }
-function waterGarden(parent, w) {
-  const root = group(parent),
-    g = group(root),
-    scenic = group(root)
-  block(g, 0x673931, 0, -0.342, -1.89, 2 * w, 0.394, 8.44)
-  for (let j = 0; j < 15; j++) {
-    const z = 2.218 - 0.57 * j
-    for (let a of both) {
-      block(
-        g,
-        [0xe8a663, 0xffcd85, 0xf6bd7b, 0xe4a25d][(j + (a > 0 ? 1 : 0)) % 4],
-        (a * w) / 2,
-        -0.14,
-        z,
-        w - 0.025,
-        0.28,
-        0.554
-      )
-      for (let x of [a * 0.26, a * (w - 0.27)]) disc(g, 0x9d6040, x, 0.003, z, 0.049, 0.012, 0.049, 7)
-    }
-  }
-  for (let k = 0; k < 160; k++) {
-    const x = (rnd() - 0.5) * (2 * w - 1)
-    block(
-      g,
-      k % 2 ? 0xc98859 : 0xffd298,
-      x,
-      0.002,
-      2.218 - 0.57 * (k % 15) + rnd() * 0.419 - 0.217,
-      0.13 + rnd() * 1.92,
-      0.002,
-      0.013
-    )
-  }
-  for (let i = -3; i <= 3; i++) {
-    const x = i * 3.26
-    disc(g, tea, x, 0.015, -3.74, 0.227, 1.877)
-    disc(g, brass, x, 0.867, -3.74, 0.273, 0.193)
-    if (i !== 3) {
-      for (let a of [0, 0.43])
-        tube(
-          g,
-          lacquer,
-          [
-            [x, 0.8 - a, -3.74],
-            [x + 1.63, 0.537 - a, -3.74],
-            [x + 3.26, 0.8 - a, -3.74],
-          ],
-          0.074
-        )
-    }
-    if (i % 2) lantern(g, x, 1.67, -3.74, 1.16)
-  }
-  for (const s of both) {
-    for (const z of [2.21, -2.34]) {
-      disc(g, tea, w * s, -0.289, z, 0.352, 1.64)
-      for (let i = 0; i < 3; i++) disc(g, brass, w * s, 0.146 + i * 0.08, z, 0.371, 0.066)
-    }
-    for (let j = 0; j < 2; j++) {
-      const p = group(g, s * (8.24 + 0.82 * j), 0, 0.23 - 0.45 * j)
-      disc(p, timber, 0, 0.387, 0, 0.47, 0.774, 0.368)
-      for (let h of [0.09, 0.64]) disc(p, ink, 0, h, 0, 0.393 + 0.121 * h, 0.08)
-      disc(p, 0x39818c, 0, 0.78, 0, 0.389, 0.014)
-    }
-  }
-  batch(g)
-  const second = g.clone()
-  parent.add(second)
-  gate(root, 1, -20).scale.setScalar(1.15)
-  const tree = blossomTree(true)
-  const maples = group(root)
-  for (const s of both) {
-    const sapling = tree.clone()
-    sapling.position.set(3.52 * s - 0.4, 0.14, -11.86 + 0.37 * s)
-    sapling.scale.setScalar(0.55 + 0.036 * s)
-    maples.add(sapling)
-  }
-  for (let j = 0; j < 9; j++) {
-    const x = j * 5.38 - 21.52,
-      z = -14.8 - 2 * cos(j * 1.83)
-    bead(scenic, j % 2 ? 0x879b65 : 0x7baa6d, x, -0.71, z, 5.97, 1.69, 3.24)
-    if (j === 4) continue
-    const copy = tree.clone()
-    root.add(copy)
-    copy.position.set(x, 0.21, z)
-    copy.scale.setScalar(0.937 + 0.15 * sin(j))
-    for (let i = 0; i < 21; i++) {
-      let h = rnd() * 2.62
-      const a = group(scenic, x + 2.87 * rnd(), -0.71, z + 2.7 * rnd())
-      a.rotation.z = 0.64 * cos(i)
-      disc(a, i % 2 ? 0x80aa35 : 0xc1c953, 0, h / 2, 0, 0.02, h, 0.086, 5)
-    }
-  }
-  const lilies = group(parent)
-  for (let j = 0; j < 72; j++) {
-    const x = (j % 2 ? 1 : -1) * (8.72 + rnd() * 7),
-      z = (rnd() - 0.5) * 15 + 1
-    const p = group(scenic, x, -0.68, z)
-    disc(p, 0x56a85b, 0, 0.01, 0, 0.38, 0.036, 0.385, 10)
-    if (j % 3 === 0) {
-      for (let k = 0; k < 7; k++)
-        bead(p, pink, 0.107 * sin(k * 0.897), 0.153, 0.107 * cos(k * 0.897), 0.083, 0.15, 0.091)
-      bead(p, sun, 0, 0.189, 0, 0.102)
-    }
-    if (j < 4) {
-      const copy = p.clone()
-      const [left, depth] = [
-        [-4.38, -2.26],
-        [-4.97, -1.73],
-        [3.15, -3.38],
-        [3.88, -2.89],
-      ][j]
-      copy.position.set(left, -0.68, depth)
-      lilies.add(copy)
-    }
-  }
-  batch(lilies)
-  for (let i = -20; i <= 20; i++)
-    bead(
-      scenic,
-      i % 2 ? 0x565774 : 0x857587,
-      i * 1.13,
-      -0.753,
-      -11 + sin(i * 0.44),
-      1.42,
-      1.04 + rnd() * 0.936,
-      1.69
-    )
-  for (let i = -10; i <= 10; i++) {
-    const x = 1.34 * i
-    const p = group(scenic, x, 0.134 + 0.16 * cos(i * 3.2), -9.65 + sin(i * 0.72))
-    for (let j = 0; j < 5; j++) {
-      const q = group(p, j * 0.274, 0, rnd() * 0.439)
-      q.rotation.z = 0.421 * sin(j + i)
-      disc(q, 0x659744, 0, 0.432, 0, 0.015, 1.172, 0.056, 5)
-      bead(q, 0xdc8552, 0, 1.03, 0, 0.089, 0.243, 0.089)
-    }
-    bead(p, 0x7ba45a, 0, 0, -0.23, 0.865, 0.426, 0.627)
-    bead(p, 0xaac75c, 0.41, 0.129, -0.21, 0.76, 0.439, 0.634)
-  }
-  const pails = group(root)
-  for (let s of both) {
-    const h = group(pails, 7.349 * s, 0.047, -0.56)
-    disc(h, tea, 0, 0.417, 0, 0.556, 0.73, 0.39)
-    for (let k = 0; k < 5; k++)
-      disc(h, k % 2 ? 0xd8984d : 0xffc378, 0, 0.156 + k * 0.131, 0, 0.427 + 0.029 * k, 0.103)
-    disc(h, 0x4cc5d6, 0, 0.787, 0, 0.494, 0.02)
-    tube(
-      h,
-      ink,
-      [
-        [-0.513, 0.74, 0],
-        [-0.399, 1.318, 0],
-        [0, 1.466, 0],
-        [0.399, 1.318, 0],
-        [0.513, 0.74, 0],
-      ],
-      0.043
-    )
-  }
-  for (const pail of pails.children) batch(pail)
-  const frontPails = pails.clone()
-  parent.add(frontPails)
-  batch(scenic)
-  const fall = petals(root, 110)
-  let previousOffset
-  return (m, t, dockOffset = 0) => {
-    fall(t, 0, 12)
-    if (dockOffset === previousOffset) return
-    previousOffset = dockOffset
-    root.position.z = -dockOffset
-    second.visible = maples.visible = lilies.visible = dockOffset > 0
-    second.position.z = dockOffset
-    frontPails.visible = second.visible
-    frontPails.position.z = dockOffset
-    for (const [i, s] of both.entries()) {
-      const x = dockOffset ? 3.84 * s - 0.4 : 7.349 * s
-      pails.children[i].position.x = frontPails.children[i].position.x = x
-    }
-  }
-}
 function dohyo(root, w, d) {
   const base = group(root)
   const g = group(base)
@@ -389,7 +208,6 @@ export function venue(root, game) {
   let update = () => {}
   if (id === 'raft') return dohyo(root, w, d)
   const set = {
-    fish: waterGarden,
     soccer: stadium,
     gems: mine,
     run: aquaPark,
@@ -402,8 +220,8 @@ export function venue(root, game) {
   frontage(root, id, w, d)
   const powers = powerPads(root, game)
   return {
-    update(m, t, dockOffset) {
-      update(m, t, dockOffset)
+    update(m, t) {
+      update(m, t)
       powers(m, t)
     },
   }
@@ -1058,7 +876,7 @@ function powerPads(root, m) {
 }
 // Foreground details extend beyond the four walls when the phone camera pans.
 function frontage(root, id, w, d) {
-  if (['run', 'fish', 'bomb', 'raft'].includes(id)) return
+  if (['run', 'bomb', 'raft'].includes(id)) return
   const g = group(root)
   if (id === 'soccer') {
     for (let i = 0; i < 7; i++) {

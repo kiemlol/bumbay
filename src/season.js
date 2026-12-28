@@ -205,7 +205,7 @@ export function hallDoors(scene) {
     const panels = [-1, 1].map((s) => {
       const g = group(root)
       const accent = [
-        0xbf3151, 0x0da586, 0x9151c8, 0x078cd5, 0xe45526, 0x39c668, 0xef442a, 0x14adc9, 0xf16a92, 0x087d70,
+        0xbf3151, 0x0da586, 0x9151c8, 0x078cd5, 0xe45526, 0x39c668, 0xef442a, 0x14adc9, 0xf16a92, 0x9f183f,
       ][i]
       const gold = 0xffcf60
       box(g, 0x101f38, 0, 2.08, 0, 1.938, 4.17, 0.16, 0.044)

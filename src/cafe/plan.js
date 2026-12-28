@@ -16,7 +16,8 @@ const obstacles = layout.flatMap((p, i) => [
 ])
 export function collide(p) {
   p.x = Math.min(21.86, Math.max(-21.86, p.x))
-  p.z = Math.min(14.34, Math.max(-11.02, p.z))
+  // The last two metres form the doorway. Keep the walkable aisle clear of the window displays.
+  p.z = Math.min(Math.abs(p.x) > 1.61 ? 13.09 : 14.34, Math.max(-11.02, p.z))
   for (const q of obstacles) {
     const dx = p.x - q.x,
       dz = p.z - q.z

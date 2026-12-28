@@ -93,18 +93,9 @@ test('kart race requires driving three laps, with boosts', () => {
   assert(p.progress >= tau * 3)
   assert.deepEqual(m.result.winners, [0])
 })
-test('fishing requires separate taps, early tap misses, bite scores', () => {
-  const m = new Match(7, 4),
-    p = m.fighters[0]
-  m.step([{ tap: true }])
-  m.step([{ tap: true }])
-  assert.equal(p.hook, 'miss')
-  for (let n = 0; n < 100; n++) m.step()
-  m.step([{ tap: true }])
-  for (let n = 0; n < 360 && p.hook !== 'bite'; n++) m.step()
-  assert.equal(p.hook, 'bite')
-  m.step([{ tap: true }])
-  assert.equal(p.points, p.rare ? 2 : 1)
+test('Fishing opens the free camp instead of constructing a timed match', () => {
+  assert(modes[7].free)
+  assert.throws(() => new Match(7), /tự do/)
 })
 test('co-op can repel a crab and lose a slice to a different crab', () => {
   const m = new Match(8, 4),
@@ -117,8 +108,9 @@ test('co-op can repel a crab and lose a slice to a different crab', () => {
   assert.equal(m.crabs.length, 0)
   assert.equal(m.health, 5)
 })
-test('bots can finish every mode with finite coordinates', () => {
+test('bots can finish every competitive mode with finite coordinates', () => {
   for (const idx of modes.keys()) {
+    if (modes[idx].free) continue
     const m = new Match(idx, 0)
     for (let i = 0; i < 9000 && !m.result; i++) m.step()
     assert(m.result, m.id)
@@ -154,11 +146,11 @@ test('inflatable hammer improves knockback and expires', () => {
   for (let i = 0; i < 570; i++) m.step()
   assert(!p.hammer)
 })
-test('All nine venues have different dimensions and active mechanics', () => {
-  const games = modes.map((m, i) => new Match(i, 4))
-  assert.equal(new Set(games.map((g) => g.w + ',' + g.d)).size, 9)
+test('All eight competitive venues have different dimensions and active mechanics', () => {
+  const games = modes.flatMap((m, i) => (m.free ? [] : [new Match(i, 4)]))
+  assert.equal(new Set(games.map((g) => g.w + ',' + g.d)).size, 8)
   for (let m of games) assert(m.w * m.d > 36, m.id)
-  const [raft, soccer, gems, run, bomb, lab, kart, fish, sweet] = games
+  const [raft, soccer, gems, run, bomb, lab, kart, sweet] = games
   const trigger = (m) => {
     const f = m.fighters[0]
     Object.assign(f, { x: m.pads[0].x, z: m.pads[0].z })
@@ -189,9 +181,6 @@ test('All nine venues have different dimensions and active mechanics', () => {
   racer.turbo = 0
   kart.step()
   assert(racer.draft && racer.turbo > dt / 3)
-  Object.assign(fish.fighters[0], { hook: 'bite', rare: true, wait: 0.8 })
-  fish.step([{ tap: true }])
-  assert.equal(fish.fighters[0].points, 2)
 })
 test('A jump clears the magma vent and shield protection expires', () => {
   const hot = new Match(4, 4)

@@ -18,6 +18,7 @@
     "rig": "blender -b -t 4 --python-exit-code 1 -P models/rig.py",
     "models:rest": "blender -b -t 4 --python-exit-code 1 -P models/fighters.py",
     "worker": "npm run build && node tools/worker.mjs",
+    "models:camp": "node models/camp.mjs",
     "models:cafe": "blender -b -t 3 --python-exit-code 1 -P models/town/cafe.py"
   },
   "dependencies": {

@@ -1,6 +1,7 @@
 import {
   createElement,
-  Coffee,
+  Crown,
+  ArrowUpDown,
   LogOut,
   Armchair,
   HelpCircle,
@@ -72,7 +73,7 @@ export function openCafe(view, pet, outfit, exit) {
   const root = document.createElement('div')
   root.id = 'may'
   root.innerHTML =
-    '<div id="mayTags"></div><div id="mayGames"></div><div id="mayTop"></div><div id="mayNote"></div><div id="mayStatus"></div><div id="mayBottom"></div><div id="maySheet" hidden></div>'
+    '<button id="mayLift" data-may="lift" hidden></button><div id="mayCurtain"></div><div id="mayTags"></div><div id="mayGames"></div><div id="mayTop"></div><div id="mayNote"></div><div id="mayStatus"></div><div id="mayBottom"></div><div id="maySheet" hidden></div>'
   document.body.append(root)
   const get = (id) => root.querySelector('#may' + id)
   const top = get('Top'),
@@ -191,14 +192,69 @@ export function openCafe(view, pet, outfit, exit) {
     if (error) tell(error)
     return !error
   }
-  const channel = connect(me, receive, (msg, failed) => {
-    if (failed && pending.length) {
+  let floor = 1,
+    riding = 0,
+    toLift = false
+  function joinFloor() {
+    return connect(
+      me,
+      receive,
+      (msg, failed) => {
+        if (failed && pending.length) {
+          pending.length = 0
+          reconcile()
+        }
+        if (!loading) status.textContent = msg
+        else initialStatus = msg
+      },
+      floor
+    )
+  }
+  let channel = joinFloor()
+  function lift() {
+    if (
+      closed ||
+      leaving ||
+      entry < 1 ||
+      idx >= 0 ||
+      watch >= 0 ||
+      modal ||
+      riding ||
+      !state ||
+      pending.length
+    )
+      return
+    clearInput()
+    destination = -1
+    walking = route(me, { x: 0, z: -10.89 })
+    toLift = !!walking.length
+    angle = tilt = 0
+    draw()
+  }
+  function elevator(dt) {
+    const last = riding
+    riding += dt
+    if (last < 0.57 && riding >= 0.57) {
+      channel.close()
+      floor = 3 - floor
+      root.classList.toggle('vip', floor === 2)
+      near = -1
+      state = confirmed = undefined
       pending.length = 0
-      reconcile()
+      labels.forEach((el) => (el.hidden = true))
+      me.a = 0
+      angle = Math.PI
+      scene.reset()
+      channel = joinFloor()
+      sound('go')
     }
-    if (!loading) status.textContent = msg
-    else initialStatus = msg
-  })
+    if (riding >= 1.22) {
+      riding = 0
+      root.classList.remove('riding')
+      clearInput()
+      draw()
+    }
+  }
   view
     .cafe()
     .then((s) => {
@@ -214,7 +270,7 @@ export function openCafe(view, pet, outfit, exit) {
       status.textContent = 'Không tải được nội thất'
       setTimeout(finish, 1500)
     })
-  status.textContent = 'Đang mở cửa Cà phê Mây…'
+  status.textContent = 'Đang mở cửa Casino Vịnh Bông…'
   function finish() {
     if (closed) return
     closed = true
@@ -225,6 +281,7 @@ export function openCafe(view, pet, outfit, exit) {
   }
   function visit(i) {
     if (!state || idx >= 0 || i < 0 || leaving || entry < 1) return
+    toLift = false
     const t = state.tables[i]
     if (dist(me, layout[i]) > 5.48) {
       walking = route(me, layout[i], true)
@@ -249,6 +306,7 @@ export function openCafe(view, pet, outfit, exit) {
       if (table().phase === 'play' && !seat().wait) show('confirm')
       else command('leave')
     } else {
+      toLift = false
       clearInput()
       leaving = true
       destination = -1
@@ -332,6 +390,8 @@ export function openCafe(view, pet, outfit, exit) {
     else command('play', { cards: selected })
   }
   function action(key) {
+    if (riding) return
+    if (key === 'lift') return lift()
     const [type, n] = key.split('-')
     const t = table()
     switch (type) {
@@ -422,6 +482,7 @@ export function openCafe(view, pet, outfit, exit) {
       entry < 1 ||
       modal ||
       leaving ||
+      riding ||
       e.target.closest('button') ||
       table()?.phase === 'choose' ||
       drag
@@ -454,7 +515,9 @@ export function openCafe(view, pet, outfit, exit) {
       const p = scene.hit(e.clientX, e.clientY)
       if (p?.i != null) visit(p.i)
       else if (p) {
-        if (Math.abs(p.x) < 2 && p.z >= 13) askExit()
+        toLift = false
+        if (Math.abs(p.x) < 2.7 && p.z < -9.5) lift()
+        else if (Math.abs(p.x) < 2 && p.z >= 13) askExit()
         else {
           destination = -1
           walking = route(me, p)
@@ -467,7 +530,11 @@ export function openCafe(view, pet, outfit, exit) {
     drag = null
   })
   function key(code) {
-    if (loading) return true
+    if (loading || riding) return true
+    if (code === 'KeyV') {
+      lift()
+      return true
+    }
     if (code === 'Escape') {
       if (modal) show()
       else if (!leaving) askExit()
@@ -494,7 +561,7 @@ export function openCafe(view, pet, outfit, exit) {
         '</div><p>Bạn có 500 xu ảo khi ngồi vào bàn. Xu chỉ dùng tại bàn này và không quy đổi ra tiền.</p>' +
         btn('create', 'Mở bàn · ' + stake + ' xu', 'gold wide')
     } else if (modal === 'list') {
-      heading = 'Tám bàn Cà phê Mây'
+      heading = floor === 1 ? 'Tầng 1 · Sảnh thường' : 'Tầng 2 · Phòng VIP'
       body =
         '<div class="mayList">' +
         state.tables
@@ -542,7 +609,7 @@ export function openCafe(view, pet, outfit, exit) {
         btn('leave', 'Rời bàn') +
         '</div>'
     } else if (modal === 'help') {
-      heading = t?.game ? 'Cách chơi ' + title(t) : 'Trong quán Mây'
+      heading = t?.game ? 'Cách chơi ' + title(t) : 'Trong Casino'
       body =
         '<p>' +
         (hints[t?.game] ||
@@ -652,7 +719,7 @@ export function openCafe(view, pet, outfit, exit) {
         ? 'Xem bàn ' + (watch + 1)
         : t
           ? 'Bàn ' + (idx + 1) + (t.game ? ' · ' + title(t) : '')
-          : 'Cà phê Mây'
+          : 'Casino Vịnh Bông'
     const subhead =
       watch >= 0
         ? badge(state.tables[watch])
@@ -660,11 +727,13 @@ export function openCafe(view, pet, outfit, exit) {
           ? t.stake + ' xu · ' + t.seats.length + '/' + cap(t) + ' người'
           : t
             ? 'Chọn trò trên mặt bàn'
-            : 'Thị trấn Vịnh Bông'
+            : floor === 1
+              ? 'Tầng 1 · Sảnh thường'
+              : 'Tầng 2 · Phòng VIP'
     setHTML(
       top,
       '<div class="mayBrand">' +
-        icon(Coffee) +
+        icon(Crown) +
         '<div>' +
         intro +
         '<small>' +
@@ -676,7 +745,7 @@ export function openCafe(view, pet, outfit, exit) {
         round('help', 'Cách chơi', HelpCircle) +
         round(
           'exit',
-          watch >= 0 ? 'Dừng xem' : t ? 'Đứng dậy' : 'Ra khỏi quán',
+          watch >= 0 ? 'Dừng xem' : t ? 'Đứng dậy' : 'Ra phố',
           watch >= 0 ? X : t ? LogOut : DoorOpen
         ) +
         '</div>'
@@ -804,10 +873,17 @@ export function openCafe(view, pet, outfit, exit) {
       const bet = sheet.querySelector('.mayBet')
       if (!bet.querySelector('canvas')) bet.prepend(scene.image(game))
     }
+    get('Lift').hidden = controlled
+    get('Lift').innerHTML =
+      icon(ArrowUpDown) + (toLift ? 'Đến thang máy…' : floor === 1 ? 'Lên VIP' : 'Xuống tầng 1')
     top.hidden = leaving
   }
   function step(input, time, dt) {
     if (!scene) return
+    if (riding) {
+      elevator(dt)
+      return
+    }
     const t = table()
     if (idx < 0 && watch < 0 && !modal) {
       const old = { x: me.x, z: me.z }
@@ -823,6 +899,10 @@ export function openCafe(view, pet, outfit, exit) {
         let x = input.x * Math.cos(angle) + input.z * Math.sin(angle),
           z = input.z * Math.cos(angle) - input.x * Math.sin(angle)
         if (!leaving && (input.x || input.z || input.jump)) {
+          if (toLift) {
+            toLift = false
+            draw()
+          }
           walking = []
           destination = -1
         }
@@ -867,6 +947,13 @@ export function openCafe(view, pet, outfit, exit) {
         if (near !== nearest(me)) {
           near = nearest(me)
           draw()
+        }
+        if (!leaving && !walking.length && Math.abs(me.x) < 1.25 && me.z < -10.68 && (toLift || z < 0)) {
+          toLift = false
+          riding = 0.001
+          get('Curtain').textContent = floor === 1 ? '♛   2   ·   VIP' : '♠   1   ·   CASINO'
+          root.classList.add('riding')
+          clearInput()
         }
         if (!leaving && me.z > 14 && Math.abs(me.x) < 1.2) askExit()
       }
@@ -913,6 +1000,7 @@ export function openCafe(view, pet, outfit, exit) {
     visible.clear()
     scene.render({
       me,
+      floor,
       state,
       idx,
       watch,

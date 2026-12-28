@@ -231,8 +231,9 @@ test('Pose samples interpolate rigid transforms. Contacts deform, decay and do n
   assert(peak > 0.1 && peak < 1)
   clothes[3] = emptySet()
 })
-test('All nine modes survive repeated world changes, with finite positions for all four dressed actors', () => {
+test('All eight timed modes survive repeated world changes, with finite positions for all four dressed actors', () => {
   for (let id = 0; id < modes.length; id++) {
+    if (modes[id].free) continue
     const g = new Match(id, 4)
     for (let i = 0; i < 4; i++) clothes[i] = { wear: [1 + i, 1 + i, 1 + i, 1 + i], colors: [2, 1, 3, 7] }
     for (let j = 0; j < 125; j++) {
@@ -258,7 +259,7 @@ test('All nine modes survive repeated world changes, with finite positions for a
               b.matrixWorld.elements.every(Number.isFinite),
               [g.id, j, f.i, b.name, ...b.matrixWorld.elements].join(',')
             )
-          assert.equal(!!f.physical, !['kart', 'fish'].includes(g.id))
+          assert.equal(!!f.physical, g.id !== 'kart')
         }
     }
   }

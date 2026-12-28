@@ -1,7 +1,7 @@
 import { act, snapshot, tables, tick, visitor } from '../src/cafe/room.js'
 
 const lease = 45000
-const list = 'SELECT * FROM cafe WHERE id = ? OR touched >= ?'
+const list = 'SELECT * FROM cafe WHERE id = ? OR (touched >= ? AND id GLOB ?)'
 const renew =
   'INSERT INTO cafe(id, touched, data) VALUES(?, ?, ?) ON CONFLICT(id) DO UPDATE SET touched=excluded.touched, data=excluded.data'
 const initial = 'INSERT OR IGNORE INTO cafe(id, touched, data) VALUES(?, ?, ?)'
@@ -12,23 +12,30 @@ const update = 'UPDATE cafe SET touched=?,data=?,revision=revision+1 WHERE id=? 
 export async function handle(db, body, now = Date.now()) {
   if (!/^[a-f0-9]{48}$/.test(body?.token) || !body?.pose || typeof body?.type !== 'string') return null
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body.token))
-  const id = Array.from(new Uint8Array(hash, 0, 16), (v) => v.toString(16).padStart(2, '0')).join('')
+  const vip = body.floor === 2
+  const roomId = vip ? 'vip' : 'room'
+  const id =
+    (vip ? 'v-' : '') +
+    Array.from(new Uint8Array(hash, 0, 16), (v) => v.toString(16).padStart(2, '0')).join('')
   const me = visitor(id, body.pose)
   const stmt = (sql, ...args) => db.prepare(sql).bind(...args)
   let requested = true
   for (let attempt = 0; attempt < 6; attempt++) {
-    const rows = (await stmt(list, 'room', now - lease).all()).results
-    const saved = rows.find((r) => r.id === 'room')
+    const rows = (await stmt(list, roomId, now - lease, vip ? 'v-*' : '[0-9a-f]*').all()).results
+    const saved = rows.find((r) => r.id === roomId)
     const prev = rows.find((r) => r.id === id)
-    const live = rows.filter((r) => r.id !== 'room' && r.id !== id).map((r) => JSON.parse(r.data))
+    const live = rows.filter((r) => r.id !== roomId && r.id !== id).map((r) => JSON.parse(r.data))
     const changes = []
     if (body.type !== 'quit') {
-      if (!prev && live.length >= 64) return { error: 'Quán đã đủ khách' }
+      if (!prev && live.length >= 64) return { error: 'Tầng này đã đủ khách' }
       live.push(me)
       const data = JSON.stringify(me)
       if (requested && (!prev || prev.data !== data || now - prev.touched >= 8000)) {
         changes.push(stmt(renew, id, now, data))
-        if (!prev) changes.push(stmt('DELETE FROM cafe WHERE id <> ? AND touched < ?', 'room', now - lease))
+        if (!prev)
+          changes.push(
+            stmt('DELETE FROM cafe WHERE id NOT IN (?,?) AND touched < ?', 'room', 'vip', now - lease)
+          )
       }
     } else if (requested) changes.push(stmt('DELETE FROM cafe WHERE id = ?', id))
     const room = saved ? JSON.parse(saved.data) : tables()
@@ -42,7 +49,7 @@ export async function handle(db, body, now = Date.now()) {
     const data = JSON.stringify(room)
     const changed = saved ? saved.data !== data : room.some(Boolean)
     if (changed)
-      changes.push(saved ? stmt(update, now, data, 'room', saved.revision) : stmt(initial, 'room', now, data))
+      changes.push(saved ? stmt(update, now, data, roomId, saved.revision) : stmt(initial, roomId, now, data))
     if (changes.length) {
       const result = await db.batch(changes)
       requested = false

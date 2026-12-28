@@ -1,8 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Fog, MathUtils } from 'three'
-import { fishingFrame, fishingSpot, renderScale, setHorizon } from '../src/framing.js'
-import { Match } from '../src/rules.js'
+import { renderScale, setHorizon } from '../src/framing.js'
 
 const phones = [
   [320, 568],
@@ -42,32 +41,4 @@ test('Moving the camera back preserves the colour of the playing area and the fa
       assert.equal(haze(clear + fade + 1), 1)
     }
   }
-})
-
-test('All four anglers, pins and floats fit on portrait screens without changing the actual match', () => {
-  const m = new Match(7, 2)
-  const original = structuredClone(m.fighters)
-  for (const [w, h] of [...phones, [768, 1024]]) {
-    for (const lobby of [true, false]) {
-      const { x, follow, tilt, focus, high, span, offset } = fishingFrame(w / h, lobby)
-      assert.ok(offset > 0)
-      const px = (a) => (0.5 + (a - x) / span) * w
-      const py = (z, y) => (0.5 + (Math.sin(tilt) * (z - follow) - Math.cos(tilt) * (y - focus)) / high) * h
-      const seats = m.fighters.map((f) => fishingSpot(f, offset))
-      assert.equal(new Set(seats.map((f) => f.z)).size, 2)
-      assert.equal(new Set(seats.map((f) => [f.x, f.z].join(','))).size, 4)
-      for (const f of seats) {
-        assert.ok(px(f.x - 1.48) > 0 && px(f.x + 1.1) < w)
-        assert.ok(py(f.z, 4.3) > h * (lobby ? 0.24 : 0.14))
-        assert.ok(py(f.z, 0) < h * 0.78)
-        if (!lobby) assert.ok(py(f.z + 5.71, -0.9) < h * 0.94)
-      }
-      if (!lobby) assert.ok(py(seats[0].z + 5.71, -0.9) < py(seats[2].z, 4.3) - 16)
-      const regular = fishingFrame(h / w, lobby)
-      assert.equal(regular.offset, 0)
-      for (const f of m.fighters) assert.equal(fishingSpot(f, regular.offset), f)
-      if (w === 390) assert.ok(py(seats[0].z, 0) - py(seats[0].z, 3.4 * 1.078) >= 130)
-    }
-  }
-  assert.deepEqual(m.fighters, original)
 })

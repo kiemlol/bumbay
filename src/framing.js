@@ -25,28 +25,3 @@ export function plazaFrame(aspect) {
   const mobile = Math.min(1, Math.max(0, (1.39 - aspect) * 1.19))
   return { mobile, distance: 14.47 + mobile * 2.48, fov: 55 + mobile * 11 }
 }
-
-// With a tall viewport, distribute the four fixed fishing spots across
-// two piers. Parallel projection keeps both pairs at the same scale.
-export function fishingFrame(ratio, lobby) {
-  const tilt = 0.395
-  if (ratio >= 1) return { tilt, span: 17.67, high: 10.51, x: 0, focus: 1.23, follow: 1.84, offset: 0 }
-  const high = Math.max(lobby ? 21.25 : 19.55, (lobby ? 9.6 : 9.15) / ratio)
-  const gap = Math.min(high, 23) * (lobby ? 0.3 : 0.39)
-  return {
-    tilt,
-    span: high * ratio,
-    high,
-    x: -0.4,
-    focus: (high * (lobby ? 0.094 : 0.053)) / Math.cos(tilt),
-    follow: 1.11,
-    offset: gap / (2 * Math.sin(tilt)),
-  }
-}
-
-// Display coordinates only. Keep the match state, inputs and scores intact.
-export function fishingSpot(f, offset) {
-  if (!offset) return f
-  const row = f.x < 0 ? -1 : 1
-  return { ...f, x: f.x - row * 3.7, z: f.z + row * offset }
-}

@@ -55,3 +55,49 @@ test('Both paws stay attached to the grip and crank for a full cast and retrieve
     }
   }
 })
+
+test('Camp backswing is reversible with the meter and keeps the grip in the palm', async () => {
+  const bytes = readFileSync(new URL('../public/crew.glb', import.meta.url))
+  const { scene } = await new GLTFLoader().parseAsync(
+    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    ''
+  )
+  const root = new T.Group(),
+    pivot = new T.Group(),
+    body = scene.getObjectByName('Corgi'),
+    parts = {}
+  body.traverse((m) => {
+    if (!m.isMesh) parts[m.name.replace(/00[123]$/, '')] = m
+  })
+  body.position.set(0, 0, 0)
+  root.add(pivot)
+  pivot.add(body)
+  const animate = rod(root, 0)
+  const f = {
+    camp: true,
+    session: {},
+    hook: 'idle',
+    hookTime: 1,
+    age: 1,
+    x: 0,
+    z: 0,
+    angle: 0,
+    depth: -0.423,
+  }
+  const grip = root.getObjectByName('Rod grip')
+  function sample(power) {
+    pivot.position.set(0, 0, 0)
+    animate({ pivot, parts }, { ...f, charge: power }, 1)
+    root.updateMatrixWorld(true)
+    const hand = parts['Paw-1'].getWorldPosition(new T.Vector3())
+    assert(hand.distanceTo(grip.getWorldPosition(new T.Vector3())) < 0.0001)
+    return [hand, grip.localToWorld(new T.Vector3(0, 0, 3))]
+  }
+  const start = sample(0),
+    middle = sample(0.5),
+    back = sample(1),
+    returning = sample(0.5)
+  assert(back[0].z < start[0].z - 0.65 && back[1].z < -1)
+  assert(middle[1].z < start[1].z && middle[1].z > back[1].z)
+  for (let i = 0; i < 2; i++) assert(middle[i].distanceTo(returning[i]) < 0.001)
+})

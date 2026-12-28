@@ -14,6 +14,7 @@ import {
   Footprints,
   TentTree,
   X,
+  Waves,
 } from 'lucide'
 import {
   Angler,
@@ -24,7 +25,11 @@ import {
   species,
   grades,
   gradeInks,
-  walkable,
+  passable,
+  pier,
+  depth,
+  approach,
+  islands,
   journal,
   weather,
   target,
@@ -58,7 +63,7 @@ export function openCamp(view, pet, exit) {
   document.body.classList.remove('passage')
   clearInput()
   const p = new Plaza().hero
-  Object.assign(p, { x: 0, z: 8.22, a: PI })
+  Object.assign(p, { x: 0, z: 8.22, a: PI, swim: 0, phase: 0, pace: 0 })
   const l = new Angler()
   l.rod = rods[book.rod]
   const state = {
@@ -109,6 +114,7 @@ export function openCamp(view, pet, exit) {
     meter = find('#castMeter'),
     card = find('#campCard'),
     panel = find('#campBook')
+  const jump = document.getElementById('up')
   const get = (k) => find('[data-act="' + k + '"]')
   const update = (e, v) => {
     if (e.textContent !== v) e.textContent = v
@@ -148,9 +154,9 @@ export function openCamp(view, pet, exit) {
     if (type === 'help') {
       panel.innerHTML = `<section class="campHelp"><button data-act="close" aria-label="Đóng">${icon(X)}</button>
       <h2>Câu cá ở Hồ Thông</h2>
-      <p><b>1. Chọn chỗ.</b> Đi bằng cần ảo hoặc WASD. Vuốt để xoay góc nhìn. Bên trái là bãi đá, bên phải có đầm sen. Muốn câu ở lòng hồ, hãy đi ra đầu cầu gỗ và ném xa.</p>
-      <p><b>2. Ném mồi.</b> Giữ nút câu hoặc J để lấy đà, rê ngang hoặc dùng A và D để ngắm. Nhả khi vòng vàng tới vùng muốn câu.</p>
-      <p><b>3. Giật và thu dây.</b> Khi phao chìm và hiện dấu !, giữ nút câu. Nhả khi kim vào vùng vàng, rồi giữ lại. Dây đứt nếu quá căng, cá tuột nếu chùng quá lâu.</p>
+      <p><b>1. Chọn chỗ.</b> Đi bằng cần ảo hoặc WASD. Vuốt để xoay góc nhìn. Đi xuống nước để bơi ra đảo, giữ nút bơi hoặc phím cách để tăng tốc. Lên bờ hoặc đứng trên cầu gỗ rồi quay mặt về chỗ muốn thả mồi.</p>
+      <p><b>2. Ném mồi.</b> Giữ nút câu hoặc J để lấy đà, rê ngang hoặc dùng A và D để ngắm. Nhả khi vòng vàng tới chỗ muốn câu. Vòng đỏ báo vướng bờ hoặc đá. Vuốt ngoài nút câu để xem xung quanh.</p>
+      <p><b>3. Giật và thu dây.</b> Khi phao chìm và hiện dấu !, giữ nút câu. Cá có thể kéo phao ra xa và giật ngang. Nhả khi kim vào vùng vàng, rồi giữ lại khi cá dịu xuống. Dây đứt nếu quá căng, cá tuột nếu chùng quá lâu.</p>
       <p><b>4. Tìm cá quý.</b> Xem Sổ cá để biết nơi sống, giờ và thời tiết thuận lợi. Mỗi ngày ở hồ dài 3 phút. Kỷ lục được lưu trên trình duyệt này.</p>
       <button data-act="close" class="sunny">Đã hiểu</button></section>`
       return
@@ -195,19 +201,21 @@ export function openCamp(view, pet, exit) {
     } else menu(act, act === 'rod' ? l.rod.id : 0)
   }
   function press() {
-    if (state.modal || !p.on) return
+    if (state.modal) return
     if (l.state === 'show') {
-      cancel()
+      l.again()
+      drag = null
       return
     }
     if (l.state === 'roam' && (auto || !bank(p))) {
-      auto = !auto
+      auto = auto ? false : approach(p)
       return
     }
+    if (!p.on) return
     l.down(p)
   }
   function release() {
-    if (l.state === 'aim') l.loaded = l.time > 0.36
+    if (l.state === 'aim') p.a = l.angle
     l.up(p, state.climate)
     finger = undefined
   }
@@ -221,7 +229,7 @@ export function openCamp(view, pet, exit) {
   }
   go.onpointermove = (e) => {
     if (finger === e.pointerId && l.state === 'aim')
-      l.angle = PI - max(-1.34, min(1.34, (e.clientX - Number(go.dataset.start)) * 0.009))
+      l.angle = l.heading - max(-1.34, min(1.34, (e.clientX - Number(go.dataset.start)) * 0.009))
   }
   go.onpointerup = (e) => {
     if (e.pointerId === finger) release()
@@ -233,7 +241,7 @@ export function openCamp(view, pet, exit) {
   }
   window.addEventListener('blur', release)
   root.onpointerdown = (e) => {
-    if (e.target.closest('button,section')) return
+    if (drag || e.target.closest('button,section')) return
     drag = {
       id: e.pointerId,
       x: e.clientX,
@@ -241,6 +249,7 @@ export function openCamp(view, pet, exit) {
       yaw: state.orbit,
       pitch: state.pitch,
       spin: state.spin,
+      close: state.closeOrbit || 0,
     }
     root.setPointerCapture(e.pointerId)
   }
@@ -248,13 +257,14 @@ export function openCamp(view, pet, exit) {
     if (drag?.id !== e.pointerId) return
     const x = ((e.clientX - drag.x) * 4.38) / innerWidth
     if (state.modal) state.spin = drag.spin + x
-    else if (l.state === 'roam') {
+    else if (l.state === 'show') state.closeOrbit = drag.close - x
+    else {
       state.orbit = drag.yaw - x
       state.pitch = min(5, max(-2.55, drag.pitch + ((e.clientY - drag.y) * 8) / innerHeight))
     }
   }
-  root.onlostpointercapture = () => {
-    drag = null
+  root.onlostpointercapture = root.onpointercancel = (e) => {
+    if (e.pointerId === drag?.id) drag = null
   }
   function key(code) {
     if (code === 'Escape') {
@@ -281,10 +291,15 @@ export function openCamp(view, pet, exit) {
       fight = h === 'fight',
       show = h === 'show'
     conditions()
-    const id = h + near + auto + (l.held ? 'hold' : '')
+    const id = h + near + !!auto + (p.swim > 0.2) + (l.held ? 'hold' : '')
     if (last !== id) {
       last = id
       root.dataset.stage = h
+      const jumpLabel = jump?.querySelector('span')
+      if (jumpLabel) {
+        update(jumpLabel, p.swim > 0.2 ? 'Bơi nhanh' : 'Nhảy')
+        jump.setAttribute('aria-label', jumpLabel.textContent)
+      }
       document.body.classList.toggle('campLock', !free)
       find('.campTools').hidden = get('help').hidden = !free
       update(find('#campCount'), 'Sổ cá ' + Object.keys(book.fish).length + '/10')
@@ -292,16 +307,20 @@ export function openCamp(view, pet, exit) {
       meter.hidden = !aim && !fight
       find('#retrieve').hidden = !fight
       info.hidden = show || h === 'stow' || aim || fight
-      go.disabled = ['stow', 'miss', 'caught'].includes(h)
+      go.disabled = ['stow', 'miss', 'caught', 'ground'].includes(h)
       go.innerHTML =
-        icon(!near && free ? Footprints : show ? Check : FishingRod) +
+        icon(!near && free ? (p.swim > 0.2 ? Waves : Footprints) : show ? Check : FishingRod) +
         (!near && free
           ? auto
             ? 'Dừng lại'
             : 'Tới bờ'
           : fight && l.held
             ? 'Đang thu'
-            : labels[states.indexOf(h)] || 'Đang thu…')
+            : h === 'ready'
+              ? 'Giữ để ném'
+              : h === 'ground'
+                ? 'Đang ném…'
+                : labels[states.indexOf(h)] || 'Đang thu…')
       card.hidden = !show
       if (show) {
         const { fish } = l.prize
@@ -318,11 +337,23 @@ export function openCamp(view, pet, exit) {
           '</b>'
       }
     }
-    if (free)
+    if (free || h === 'ready') {
+      const island = islands.find(([x, z, w]) => hypot(p.x - x, p.z - z) < w + 1.2)
       update(
         info,
-        near ? 'Giữ để ném · Rê ngang để ngắm' : auto ? 'Đang ra bờ hồ…' : 'Chọn chỗ dọc bờ hoặc trên cầu gỗ'
+        auto
+          ? 'Đang tới bờ…'
+          : near
+            ? island
+              ? island[4] + ' · Giữ để ném'
+              : 'Giữ để ném · Rê ngang để ngắm'
+            : p.swim > 0.2
+              ? 'Bơi lên bờ hoặc ra đảo để câu'
+              : island
+                ? island[4] + ' · Tiến ra mép nước'
+                : 'Ra cầu gỗ hoặc bơi đến các đảo'
       )
+    }
     if (aim || fight) {
       const mark = aim ? target(p, l.angle, l.power, l.rod) : l.mark
       const k = fight ? l.strain : l.power
@@ -333,14 +364,24 @@ export function openCamp(view, pet, exit) {
           ? mark
             ? biomes[mark.area] + ' · ' + mark.span.toFixed(1) + ' m'
             : 'Vướng bờ hoặc đá · Đổi hướng'
-          : (warn ? 'Nhả tay!' : l.slack ? 'Thu ngay!' : l.pull > 0.29 ? 'Cá đang vùng' : 'Giữ để thu') +
+          : (warn
+              ? 'Nhả tay!'
+              : l.slack
+                ? 'Thu ngay!'
+                : l.pull > 0.57
+                  ? 'Cá đang vùng!'
+                  : l.held
+                    ? 'Đang thu'
+                    : 'Giữ để thu') +
               ' · ' +
-              pct(l.progress)
+              hypot(l.bob.span, l.bob.side).toFixed(1) +
+              ' m'
       )
       find('#strain b').style.left = pct(k)
       find('#retrieve b').style.width = pct(l.progress)
       meter.classList.toggle('danger', fight && (warn || l.slack > 0))
-    } else if (h === 'wait')
+    } else if (h === 'ground') update(info, 'Mồi đang bay…')
+    else if (h === 'wait')
       update(info, l.time < 1.43 ? 'Đang thả mồi' : biomes[l.mark.area] + ' · Chờ phao chìm')
     else if (h === 'bite') update(info, '!  Cá cắn câu')
     else if (h === 'miss') update(info, l.note)
@@ -352,37 +393,43 @@ export function openCamp(view, pet, exit) {
     let x = k.x * cos(state.orbit) + k.z * sin(state.orbit),
       z = k.z * cos(state.orbit) - k.x * sin(state.orbit)
     if (auto) {
-      if (Math.abs(p.x) < 1.45 ? p.z <= -5.98 : bank(p)) {
+      const dx = auto.x - p.x,
+        dz = auto.z - p.z
+      const dist = hypot(dx, dz)
+      if (dist < 0.14) {
+        p.a = auto.a
+        p.vx = p.vz = x = z = 0
         auto = false
-        x = z = 0
       } else {
-        x = 0
-        z = -1
+        x = dx / max(1, dist)
+        z = dz / max(1, dist)
       }
     }
     if (!free) {
       x = z = p.vx = p.vz = 0
-      if (l.state === 'aim') l.angle = max(PI - 1.35, min(PI + 1.35, l.angle - dt * k.x * 1.62))
+      if (l.state === 'aim') l.angle = max(l.heading - 1.35, min(l.heading + 1.35, l.angle - dt * k.x * 1.62))
     }
     const u = hypot(x, z),
-      speed = (k.sprint || k.dash ? 9.25 : 6.37) / max(1, u)
+      speed =
+        ((k.sprint || k.dash || (p.swim > 0.2 && k.jump) ? 9.25 : 6.37) * (1 - 0.36 * p.swim)) / max(1, u)
     const f = 1 - Math.exp(-dt * 16)
     p.vx += (x * speed - p.vx) * f
     p.vz += (z * speed - p.vz) * f
     const ox = p.x,
       oz = p.z
-    if (walkable(ox + p.vx * dt, oz)) p.x += p.vx * dt
-    if (walkable(p.x, oz + p.vz * dt)) p.z += p.vz * dt
-    else if (auto) {
-      // Steer round the canvas and the firepit along the near side.
-      let dx = ox < 0 ? 1 : -1
-      if (walkable(ox + dx * dt * speed, oz)) p.x += dx * dt * speed
-      else auto = false
-    }
+    if (passable(ox + p.vx * dt, oz)) p.x += p.vx * dt
+    if (passable(p.x, oz + p.vz * dt)) p.z += p.vz * dt
+    if (auto && p.x === ox && p.z === oz) auto = false
     p.sprinting = k.sprint || k.dash
-    const a = free ? (u > 0.032 ? Math.atan2(x, z) : p.a) : l.state === 'show' ? state.orbit : l.angle
-    const turn = l.state === 'show' ? 1 - Math.exp(-dt * 7.5) : f
-    p.a += Math.atan2(sin(a - p.a), cos(a - p.a)) * turn
+    const turn = free && u > 0.032 ? Math.atan2(x, z) - p.a : 0
+    p.a = free ? p.a + Math.atan2(sin(turn), cos(turn)) * f : l.angle
+    const d = pier(p.x, p.z) ? -1 : depth(p.x, p.z)
+    const water = max(0, min(1, d / 0.94))
+    const blend = p.y > 0.05 ? 0 : water
+    p.swim += (blend - p.swim) * f
+    if (p.swim < 0.002) p.swim = 0
+    p.pace += (min(1, hypot(p.x - ox, p.z - oz) / (dt * 4)) - p.pace) * f
+    p.phase += dt * (2.65 + p.pace * (k.jump ? 6.39 : 4))
     if (k.jump && free && p.on && !p.cool) {
       p.vy = 7.2
       p.on = false
@@ -391,11 +438,11 @@ export function openCamp(view, pet, exit) {
     }
     p.cool = max(0, (p.cool || 0) - dt)
     p.vy -= dt * 21
-    p.y = max(0, p.y + p.vy * dt)
-    if (p.y === 0) {
-      p.on = true
-      p.vy = 0
-    }
+    const surface =
+      -0.139 * max(0, min(1, (d + 0.18) / 0.18)) + p.swim * (-1.934 + 0.063 * sin(state.clock * 3.5))
+    p.y = max(surface, p.y + p.vy * dt)
+    p.on = water === 0 && p.swim < 0.04 && p.y <= 0
+    if (p.y <= surface) p.vy = 0
     gait(p, p.x - ox, p.z - oz, dt, 1.092)
   }
   function step(input, t, elapsed) {
@@ -414,6 +461,10 @@ export function openCamp(view, pet, exit) {
         l.tick(dt)
         carry -= dt
         if (h !== l.state) {
+          if (l.state === 'show') {
+            state.closeOrbit = 0
+            drag = null
+          }
           if (l.state === 'bite') sound('bite')
           if (l.state === 'miss') sound('miss')
           if (l.state === 'caught') {

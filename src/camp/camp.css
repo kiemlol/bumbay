@@ -334,3 +334,24 @@
     min-height: 9.32em;
   }
 }
+
+#camp[data-stage='ground'] #castInfo,
+#camp[data-stage='miss'] #castInfo {
+  background: #843332;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  #camp[data-stage='aim'] #castMeter {
+    top: calc(var(--top) + 4.74em);
+    bottom: auto;
+  }
+}
+
+@media (max-height: 490px) and (min-aspect-ratio: 1/1) {
+  #camp[data-stage='roam'] #castInfo,
+  #camp #castMeter,
+  #camp #castInfo {
+    max-width: min(42%, calc(100% - 23em));
+    font-size: 0.9em;
+  }
+}

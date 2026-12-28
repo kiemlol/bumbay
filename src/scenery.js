@@ -10,15 +10,15 @@ import { danceDuration, danceFade } from './dance.js'
 // Corner splits preserve hard edges, texture seams and baked Blender AO.
 // Decode once, then share these buffers across all copies in town.
 export async function loadTown() {
-  const [town, casino] = await Promise.all(
-    ['./bay.bin?v=marquee1', './palace.bin?v=royal1'].map(async (url) => {
+  const [town, casino, lake] = await Promise.all(
+    ['./bay.bin?v=marquee1', './palace.bin?v=royal1', './lake.bin?v=islets1'].map(async (url) => {
       const response = await fetch(url)
       if (!response.ok) throw new Error('Vịnh Bông ' + response.status)
       return decodeTown(new Uint8Array(await response.arrayBuffer()))
     })
   )
   town.Cafe = town.Cafe_LOD = casino.Palace
-  return town
+  return Object.assign(town, lake)
 }
 export function decodeTown(raw) {
   const bytes = raw[0] === 31 ? gunzipSync(raw) : raw

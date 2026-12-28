@@ -154,7 +154,7 @@ export async function createView(canvas) {
     tier = 0
   return {
     camp() {
-      return (camp ??= campScene(renderer, crew, () => resize(budgets[tier])))
+      return (camp ??= campScene(renderer, crew, () => resize(budgets[tier]), library))
     },
     cafe() {
       cafe ??= cafeScene(renderer, crew, () => resize(budgets[tier])).catch((e) => {

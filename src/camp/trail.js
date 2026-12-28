@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { group, box, oval, batch, cyl, tube, ring, mat } from '../art.js'
 import { bar, bead } from '../craft.js'
-import { shore, tents, reef } from './lake.js'
+import { shore, tents, reef, docks, depth } from './lake.js'
+import { terrain, landmarks } from './islets.js'
 const { sin, cos, PI } = Math
 const tau = PI * 2
 const sand = 0xffd58d,
@@ -92,7 +93,7 @@ function pine(far = false) {
     const pal = [0x104e50, 0x146053, 0x1e7661, 0x369267, 0x5bb968]
     fabric(
       g,
-      far ? 22 : 40,
+      far ? 15 : 40,
       far ? 2 : 5,
       (u, v) => {
         const a = u * tau + i,
@@ -101,22 +102,34 @@ function pine(far = false) {
       },
       (u, v) => new T.Color(pal[i]).multiplyScalar((0.64 + 0.4 * v) * (0.94 + 0.157 * sin(u * 58.5)))
     )
-    cyl(g, 0x174940, 0, 1.71 + i * 1.06, 0, r * 0.689, 0.39, r * 0.492, 10)
+    if (!far) cyl(g, 0x174940, 0, 1.71 + i * 1.06, 0, r * 0.689, 0.39, r * 0.492, 10)
   }
   return batch(g).children[0]
 }
 function repeated(scene, obj, poses, shadow = true) {
   const m = new T.InstancedMesh(obj.geometry, obj.material, poses.length),
     o = new T.Object3D()
-  poses.forEach(([x, y, z, s, a = 0], i) => {
+  obj.geometry.computeBoundingSphere()
+  const instances = poses.map(([x, y, z, s, a = 0]) => {
     o.position.set(x, y, z)
     o.rotation.y = a
     o.scale.setScalar(s)
     o.updateMatrix()
-    m.setMatrixAt(i, o.matrix)
+    return { matrix: o.matrix.clone(), sphere: obj.geometry.boundingSphere.clone().applyMatrix4(o.matrix) }
   })
   scene.add(m)
+  m.frustumCulled = false
+  m.instanceMatrix.setUsage(T.DynamicDrawUsage)
   m.castShadow = m.receiveShadow = shadow
+  return (frustum, eye) => {
+    m.count = 0
+    for (const { matrix, sphere } of instances) {
+      if (!frustum.intersectsSphere(sphere) && !(shadow && sphere.center.distanceToSquared(eye) < 100))
+        continue
+      m.setMatrixAt(m.count++, matrix)
+    }
+    m.instanceMatrix.needsUpdate = true
+  }
 }
 function lake(scene) {
   const uniforms = {
@@ -124,20 +137,22 @@ function lake(scene) {
     glow: { value: 1 },
     surge: { value: 0 },
     mist: { value: new T.Color() },
+    bearing: { value: 0 },
+    swimmer: { value: new T.Vector4() },
     floatAt: { value: new T.Vector2() },
   }
   const shader = new T.ShaderMaterial({
     uniforms,
     vertexShader: `
-      varying vec3 W;
-      uniform float time;
-      void main(){W=(modelMatrix*vec4(position,1.)).xyz;
+      varying vec3 W; varying float depth;
+      attribute float toBank; uniform float time;
+      void main(){depth=toBank; W=(modelMatrix*vec4(position,1.)).xyz;
         W.y+=.023*sin(W.x*1.21+time*2.4)+.018*cos(W.z*1.42+time*1.7);
         gl_Position=projectionMatrix*viewMatrix*vec4(W,1.);}`,
     fragmentShader: `
-      varying vec3 W;
+      varying vec3 W; varying float depth;
       uniform vec3 mist;
-      uniform vec2 floatAt;
+      uniform vec2 floatAt; uniform vec4 swimmer; uniform float bearing;
       uniform float glow,time,surge;
       float hash(vec2 p){return fract(sin(dot(p,vec2(47.2,67.49)))*4153.216);}
       float noise(vec2 p){vec2 f=fract(p); f=f*f*(3.-2.*f);vec2 i=floor(p);
@@ -149,20 +164,41 @@ function lake(scene) {
         float wake=sin(14.*rip-t*6.)*exp(-rip*1.36);
         float sw=noise(p*vec2(.93,3.)+vec2(t*.43,t*.46))+.1*wake;
         float fine=noise(p*vec2(1.4,5.1)+vec2(-t*.2,t*.62));
-        float depth=1.9*cos(.19*p.x)-.01*p.x*p.x+.48*sin(.54*p.x)-p.y;
-        vec3 c=mix(vec3(.083,.805,.64),vec3(.013,.28,.49),smoothstep(0.,15.,depth));
-        float band=abs(depth+.09+.09*sin(2.*p.x+t)+.21*sw);
+        vec3 view=normalize(cameraPosition-W);
+        float fresnel=pow(1.-max(.01,view.y),3.);
+        vec2 q=p-swimmer.xy;
+        float radius=length(q);
+        float stroke=dot(q,vec2(sin(swimmer.w),cos(swimmer.w)));
+        float foam=sin(13.*radius+stroke*3.-t*7.+fine)*exp(-radius*.94)*swimmer.z;
+        vec3 c=mix(vec3(.083,.805,.64),vec3(.013,.28,.49),smoothstep(0.,7.1,depth));
+        float band=abs(depth-.32+.15*sin(2.*p.x+t)+.26*sw);
+        c=mix(c,mist,min(.74,fresnel+.033+sw*.067));
+        c=mix(vec3(.78,.76,.48),c,smoothstep(-.26,.87,depth));
+        c+=vec3(.09,.15,.12)*(1.-smoothstep(.01,.075,abs(sw-fine)))*(1.-smoothstep(.33,2.24,depth));
+        c+=vec3(.74,.91,.97)*max(0.,foam)*1.36;
+        c+=vec3(1.,.9,.67)*pow(max(0.,dot(reflect(-view,normalize(vec3((sw-.5)*.42,1.,(fine-.5)*.45))),normalize(vec3(.4,.71,-.5)))),91.)*.65;
         float gleam=smoothstep(.79,.94,sw*.55+fine*.45);
         c+=vec3(.08,.18,.154)*(sw+fine-.91)+vec3(.52,.58,.49)*gleam;
         c+=.34*(1.-smoothstep(.02,.11,band))+.52*wake;
         if(rip<2.8 && surge>0.){
-          float a=t*2.4+.27*sin(5.*t);
+          float a=-bearing+.17*sin(6.*t);
           vec2 fish=mat2(cos(a),sin(a),-sin(a),cos(a))*(p-floatAt);
-          fish.y-=.42+.12*sin(7.*fish.x-9.*t);
+          fish.x-=.36; fish.y-=.12*sin(7.*fish.x-9.*t);
           float body=1.-smoothstep(.72,1.22,length(fish*vec2(1.43,4.)));
           float tail=1.-smoothstep(.11,.32,length((fish+vec2(.7,0.))*vec2(1.4,1.)));
           c*=1.-.63*max(body,tail)*surge;
           c+=.28*surge*max(0.,sin(17.*rip-9.*t))*exp(-rip*.93);
+        }
+        // Broken reflections of the three landmarks in the wave field.
+        vec2 ray=normalize(view.xz+vec2(.0001));
+        for(int j=0;j<3;j++){
+          vec2 delta=p-(j==0?vec2(-12.8,-21.1):j==1?vec2(13.8,-17.9):vec2(3.6,-30.4));
+          float h=dot(delta,ray)*view.y/max(.01,length(view.xz));
+          float across=dot(delta,vec2(-ray.y,ray.x))+(sw+fine-1.)*.86;
+          float r=length(vec2(across,h-3.73)*vec2(j==2?.75:.39,.51));
+          vec3 reflected=j==0?vec3(.6,.255,.04):j==1?vec3(.91,.4,.48):vec3(.14,.27,.23);
+          c=mix(c,reflected,(.34+.3*fresnel)*(1.-smoothstep(.76,1.15,r)));
+          if(j==2)c+=vec3(.72,.41,.053)*max(0.,1.-length(vec2(across*1.4,h-2.7)))*fine;
         }
         c*=glow;
         c=mix(c,mist,smoothstep(25.,67.,D)*.72);
@@ -170,13 +206,22 @@ function lake(scene) {
         #include <colorspace_fragment>
       }`,
   })
-  const m = new T.Mesh(new T.PlaneGeometry(160, 104, 136, 92), shader)
+  const surface = new T.PlaneGeometry(69, 48, 164, 114)
+  const pos = surface.attributes.position
+  surface.setAttribute(
+    'toBank',
+    new T.BufferAttribute(
+      Float32Array.from({ length: pos.count }, (_, i) => depth(pos.getX(i), -pos.getY(i) - 20)),
+      1
+    )
+  )
+  const m = new T.Mesh(surface, shader)
   m.rotation.x = -PI / 2
-  m.position.set(0, -0.48, -33)
+  m.position.set(0, -0.48, -20)
   scene.add(m)
   return uniforms
 }
-export function trail(scene) {
+export function trail(scene, library) {
   let seed = 183
   const rand = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
   const lights = []
@@ -186,20 +231,22 @@ export function trail(scene) {
     timber = group(scene)
   for (let i = 0; i < 96; i++) {
     const x = (rand() - 0.5) * 92
-    trees.push([x, -0.3, 29 + rand() * 13, 0.89 + rand() * 1.41, i])
-    trees.push([x, -0.42, -33 - rand() * 8, 0.53 + rand() * 1.31, i])
-    if (i < 41)
-      trees.push([(i % 2 ? 1 : -1) * (34 + rand() * 8), -0.7, -4 + rand() * 24, 0.77 + rand() * 0.97, i])
+    trees.push([x, -0.3, 19 + rand() * 16, 0.89 + rand() * 1.41, i])
+    trees.push([x, -0.42, -48 - rand() * 8, 0.53 + rand() * 1.31, i])
+    if (i < 74)
+      trees.push([(i % 2 ? 1 : -1) * (38 + rand() * 8), -0.34, -48 + rand() * 72, 0.77 + rand() * 0.97, i])
   }
   for (let s of [-1, 1])
     for (let i = 0; i < 3; i++)
-      trees.push([s * (11.8 + i * 6), -0.31, 12 + rand() * 4, 0.85 + rand() * 0.22, i])
-  repeated(scene, pine(true), trees.slice(0, -6), false)
-  repeated(scene, pine(), trees.slice(-6))
+      trees.push([s * (11.8 + i * 6), -0.31, 17 + rand() * 3, 0.85 + rand() * 0.22, i])
+  const drawPines = repeated(scene, pine(true), trees.slice(0, -6), false)
+  const drawNear = repeated(scene, pine(), trees.slice(-6))
+  const frustum = new T.Frustum(),
+    projection = new T.Matrix4()
   for (let i = 0; i < 30; i++) {
     const a = (tau * i) / 30,
       x = 64 * cos(a),
-      z = 60 * sin(a),
+      z = -14 + 64 * sin(a),
       h = 13 + rand() * 13
     const r = 7 + 10 * rand()
     fabric(
@@ -215,26 +262,32 @@ export function trail(scene) {
     )
   }
   for (let i = -12; i <= 12; i++) {
-    oval(bg, 0x578467, 3.56 * i, -1, -35 - rand() * 4, 7, 2 + rand() * 1.58, 6, 10)
+    oval(bg, 0x578467, 3.56 * i, -1, -53 - rand() * 4, 7, 2 + rand() * 1.58, 6, 10)
     if (i % 2 === 0)
       for (let k = -2; k <= 2; k++)
-        oval(bg, 0xfff5da, 4 * i + k * 1.849, 10 + sin(i) * 4, -40, 3.8, 1.65 - 0.38 * Math.abs(k), 1.6, 10)
+        oval(bg, 0xfff5da, 4 * i + k * 1.849, 10 + sin(i) * 4, -55, 3.8, 1.65 - 0.38 * Math.abs(k), 1.6, 10)
   }
   // A stepped basalt ledge. The height profile continues into the water,
   // so the cascade and its moss beds read as part of the island.
   for (let i = 0; i < 34; i++) {
     const x = -5 + (i - 17) * 1.62
     const h = 0.51 + rand() * 1.55
-    oval(bg, i % 2 ? 0x6b9895 : 0x567486, x, -0.55, -31 - rand() * 1.67, 2.415, h + 0.32, 2.66, 8)
+    oval(bg, i % 2 ? 0x6b9895 : 0x567486, x, -0.55, -48 - rand() * 1.67, 2.415, h + 0.32, 2.66, 8)
   }
-  const falls = group(scene)
+  const foam = new T.InstancedMesh(
+    new T.SphereGeometry(1, 7, 5),
+    new T.MeshLambertMaterial({ color: 0xe1ffff }),
+    106
+  )
+  const foamPose = new T.Object3D()
+  scene.add(foam)
   for (let i = -4; i <= 4; i++) {
     const h = 4.46 - Math.abs(i) * 0.59 + rand()
     const x = i * 2.1 - 5
     for (let k = 0; k < 4; k++) {
       const r = 1.67 - k * 0.118,
         y = h * (0.12 + k * 0.258) - 0.39,
-        z = -28.364 - k * 0.34
+        z = -41.864 - k * 0.34
       const m = cyl(bg, [0x39526c, 0x536883, 0x627783, 0x61817c][k], x, y, z, r, h * 0.365, r * 1.156, 7)
       m.rotation.y = i * 0.34
       if (k === 3) {
@@ -251,7 +304,7 @@ export function trail(scene) {
           k % 2 ? 0x69a249 : 0x457f50,
           x + rand() * 1.7,
           0.203,
-          -26.58 + rand() * 0.36,
+          -40.08 + rand() * 0.36,
           0.65,
           0.97,
           0.76,
@@ -268,7 +321,7 @@ export function trail(scene) {
     (u, v) => [
       -5 + (u - 0.5) * (3.77 + 1.66 * v),
       5.89 - 6.48 * v * v,
-      -29 + 3.38 * (1 - Math.exp(-9 * v)) + v * v + 0.13 * sin(u * 49),
+      -42.5 + 3.38 * (1 - Math.exp(-9 * v)) + v * v + 0.13 * sin(u * 49),
     ],
     0xffffff
   )
@@ -289,45 +342,92 @@ export function trail(scene) {
       #include <colorspace_fragment>
     }`,
   })
-  for (let i = 0; i < 106; i++)
-    bead(falls, 0xe1ffff, -5 + rand() * 5.91 - 2.95, 0, -25.13 + rand() * 1.83, 0.092 + rand() * 0.24)
+  const spray = Array.from({ length: 106 }, () => [
+    -5 + rand() * 5.91 - 2.95,
+    -38.63 + rand() * 1.83,
+    0.092 + rand() * 0.24,
+  ])
   for (let j = 0; j < 3; j++) {
-    const foam = ring(bg, 0xa7f6ed, -5, -0.411, -24.71, 2.698 + j * 0.406, 0.037)
+    const foam = ring(bg, 0xa7f6ed, -5, -0.411, -38.21, 2.698 + j * 0.406, 0.037)
     foam.rotation.x = PI / 2
     foam.scale.y = 0.56
   }
   batch(bg)
   bg.children[0].castShadow = false
-  fabric(
-    land,
-    230,
-    14,
-    (u, v) => {
-      const x = 110 * (u - 0.5),
-        h = shore(x),
-        j = Math.round(v * 14)
-      return [
-        x,
-        j === 0 ? -1.1 : j === 1 ? -0.33 : j === 2 ? -0.064 : 0,
-        h + (j < 3 ? [-0.8, -0.194, 0][j] : (j - 3) * 5.88),
-      ]
-    },
-    (u, v) =>
-      new T.Color(v < 0.12 ? 0xcf9155 : v < 0.27 ? 0xffde9a : v < 0.35 ? 0xb4d462 : 0x89bc54).multiplyScalar(
-        0.91 + 0.09 * rand()
-      )
-  )
-  for (let i = 0; i < 48; i++) {
-    const x = rand() * 48 - 24,
-      z = shore(x) + 0.075 + rand() * 0.607
-    if (Math.abs(x) > 2.1)
-      oval(land, i % 2 ? 0xe3ad72 : 0xb99272, x, -0.016, z, 0.074 + 0.163 * rand(), 0.066, 0.117, 7)
+  terrain(scene, rand)
+  const foliage = landmarks(scene, library, lights, rand)
+  for (let i = 0; i < 5300; i++) {
+    const x = rand() * 66 - 33,
+      z = rand() * 45 - 42,
+      d = depth(x, z)
+    if (Math.abs(d) > 0.32 || Math.abs(x) < 2.1) continue
+    const size = rand() * 0.21 + 0.056
+    oval(land, i % 2 ? 0xe3ad72 : 0x9c8678, x, -0.46 - d, z, size, size * 0.57, size * 0.86, 7)
   }
+  const pebbles = [],
+    rocks = []
+  // Glacial outcrops on the far shore, with small fans of shingle, ferns and
+  // rushes in the sheltered coves. Leave the promenades and pier tips open.
+  for (let i = 0; i < 7000; i++) {
+    const x = rand() * 68 - 34,
+      z = rand() * 46 - 43,
+      d = depth(x, z)
+    if (d > -0.2 || d < -2.46 || Math.abs(x) < 2.84 || z > 0) continue
+    if (i % 4 === 1) pebbles.push([x, -0.014, z, 0.61 + rand() * 0.76, rand() * tau])
+    if (z < -9 && sin(x * 1.46 + z * 0.45) > 0.27 && d > -0.92 && i % 3 === 0) {
+      for (let j = 0; j < 4; j++) {
+        const y = 0.19 + rand() * 0.45
+        bar(
+          land,
+          j % 2 ? 0xb5b936 : 0x62912b,
+          [x, 0, z],
+          [x + 0.33 * cos(j * 2.4), y, z + 0.32 * sin(j * 2.4)],
+          0.056,
+          0.004,
+          4
+        )
+      }
+    }
+  }
+  for (let i = 0; i < 70; i++) {
+    const x = (i % 2 ? 1 : -1) * (37.8 + rand() * 2.6)
+    rocks.push([x, -0.31, -43 + rand() * 53, 0.5 + rand() * 0.94, rand() * tau])
+    if (i % 2 === 0)
+      rocks.push([rand() * 60 - 30, -0.39, -46.7 - rand() * 0.83, 0.56 + rand() * 0.57, rand() * tau])
+  }
+  const drawShore = repeated(scene, new T.Mesh(library.Pebbles, mat), pebbles, false)
+  const drawStones = repeated(scene, new T.Mesh(library.Reef, mat), rocks, false)
+  const screens = []
   for (let j = 0; j < 4; j++) {
     const [x, z] = tents[j],
-      g = group(land, x, 0, z)
+      g = group(scene, x, 0, z)
     g.rotation.y = x > 0 ? -2.37 : 2.207
     pitch(g, [0xe8592e, 0x249f97, 0xe2a12d, 0x427ab0][j])
+    batch(g)
+    screens.push(g)
+  }
+  for (const [x, z, a] of docks) {
+    const g = group(timber, x, 0, z)
+    g.rotation.y = a
+    for (let j = 0; j < 20; j++) {
+      const d = -4.275 + j * 0.45
+      box(g, [0xc68153, 0xdb985d, 0xe6a564][j % 3], 0, -0.064, d, 2.72, 0.168, 0.444, 0.025)
+      for (const s of [-1, 1]) {
+        cyl(g, ink, s * 1.08, 0.024, d, 0.027, 0.012, 0.029, 7)
+        oval(g, 0xaf7143, s * rand() * 0.85, 0.022, d + 0.08 * rand(), 0.32 * rand(), 0.003, 0.014, 6)
+      }
+    }
+    for (const s of [-1, 1]) {
+      box(g, wood, s * 1.12, -0.23, 0, 0.29, 0.26, 8.94, 0.035)
+      for (const d of [-4.2, 3.8]) {
+        const u = s * 1.26
+        cyl(g, wood, u, -0.22, d, 0.147, 1.62, 0.192, 10)
+        for (let j = 0; j < 3; j++) ring(g, rope, u, 0.25 + j * 0.071, d, 0.16, 0.034).rotation.x = PI / 2
+        cyl(g, cream, u, 0.59, d, 0.16, 0.038, 0.16, 12)
+        lantern(g, u, 0.91, d)
+        lights.push(x + u * cos(a) + d * sin(a), 0.9, z + d * cos(a) - u * sin(a))
+      }
+    }
   }
   // Wooden pier with dowelled cross boards, rope lashings and mooring rings.
   for (let j = 0; j < 23; j++) {
@@ -427,7 +527,30 @@ export function trail(scene) {
     )
   )
   batch(timber)
-  for (const [x, z, h] of reef) oval(land, 0x5f7874, x, -1.063, z, 1.41, h, 1.16, 9)
+  for (const [x, z, h] of reef) {
+    const m = new T.Mesh(library.Reef.clone(), mat)
+    m.scale.set(0.54, h * 0.41, 0.48)
+    m.position.set(x, -0.666, z)
+    m.rotation.y = x * 0.67
+    // Match the normalized colours from the asset kit to the landscape batch.
+    const rgb = m.geometry.attributes.color
+    m.geometry.setAttribute(
+      'normal',
+      new T.Float32BufferAttribute(
+        Float32Array.from(m.geometry.attributes.normal.array, (v) => v / 127),
+        3
+      )
+    )
+    m.geometry.setAttribute(
+      'color',
+      new T.Float32BufferAttribute(
+        Float32Array.from(rgb.array, (v) => v / 255),
+        3
+      )
+    )
+    m.geometry.deleteAttribute('fixture')
+    land.add(m)
+  }
   for (let j = 0; j < 36; j++) {
     const g = group(land, 10 + rand() * 11, -0.41, -7 - rand() * 3)
     cyl(g, 0x54a949, 0, 0, 0, 0.431, 0.042, 0.391, 11)
@@ -453,7 +576,7 @@ export function trail(scene) {
   bead(grass, 0xffc842, 0, 0.875, 0, 0.094)
   for (let j = 0; j < 5; j++)
     bead(grass, cream, 0.117 * cos((j * tau) / 5), 0.866, 0.113 * sin((j * tau) / 5), 0.083)
-  repeated(
+  const drawGrass = repeated(
     scene,
     batch(grass).children[0],
     Array.from({ length: 235 }, (_, i) => {
@@ -474,13 +597,16 @@ export function trail(scene) {
   batch(land)
   const surface = mat.clone()
   surface.side = T.DoubleSide
+  for (const g of screens) g.children[0].material = surface
   land.children[0].material = bg.children[0].material = surface
   const water = lake(scene)
   const key = new T.DirectionalLight(0xffefcf, 2.33)
-  key.position.set(13, 26, -12)
+  key.position.set(13, 30, -27)
+  key.target.position.set(0, 0, -15)
+  scene.add(key.target)
   key.shadow.mapSize.setScalar(1536)
   key.castShadow = true
-  Object.assign(key.shadow.camera, { left: -29, right: 29, top: 29, bottom: -29, far: 82 })
+  Object.assign(key.shadow.camera, { left: -44, right: 44, top: 44, bottom: -44, far: 82 })
   key.shadow.bias = -0.00041
   key.shadow.normalBias = 0.026
   const fill = new T.HemisphereLight(0xfffaff, 0xffdbb2, 1.62)
@@ -513,7 +639,29 @@ export function trail(scene) {
   scene.fog = new T.Fog(0xafdeef, 24, 68)
   scene.background = scene.fog.color
   let lastTime = -10
-  return (time, climate, mark, dt, surge) => {
+  return (time, climate, mark, dt, surge, hero, view, bearing) => {
+    const camera = view.position
+    frustum.setFromProjectionMatrix(
+      projection.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse)
+    )
+    drawPines(frustum, camera)
+    drawNear(frustum, camera)
+    drawGrass(frustum, camera)
+    drawStones(frustum, camera)
+    drawShore(frustum, camera)
+    water.swimmer.value.set(hero.x, hero.z, hero.swim, hero.a)
+    water.bearing.value = bearing || 0
+    mist.position.x = hero.x
+    mist.position.z = hero.z
+    foliage(hero, camera, intensity.value, time, halos.attributes.position)
+    const vx = camera.x - hero.x,
+      vz = camera.z - hero.z
+    for (const m of screens) {
+      const dx = m.position.x - hero.x,
+        dz = m.position.z - hero.z
+      const k = (vx * dx + vz * dz) / (vx * vx + vz * vz + 0.001)
+      m.visible = !(k > 0 && k < 1.34 && Math.hypot(dx - vx * k, dz - vz * k) < 3.64 && camera.y * k < 4)
+    }
     const { period, sky } = climate
     const rate = Math.abs(time - lastTime) > 5 ? 1 : 1 - Math.exp(-dt * 0.93)
     lastTime = time
@@ -530,9 +678,13 @@ export function trail(scene) {
     scene.fog.far += ((sky === 2 ? 52 : 72) - scene.fog.far) * rate
     mist.visible = sky === 1
     mist.position.y = -((time * 9) % 5)
-    falls.children.forEach((m, i) => {
-      m.position.y = -0.421 + 0.34 * Math.pow(0.5 + 0.5 * cos(time * 5 + i * 4.3), 3)
+    spray.forEach(([x, z, r], i) => {
+      foamPose.position.set(x, -0.421 + 0.34 * (0.5 + 0.5 * cos(time * 5 + i * 4.3)) ** 3, z)
+      foamPose.scale.setScalar(r)
+      foamPose.updateMatrix()
+      foam.setMatrixAt(i, foamPose.matrix)
     })
+    foam.instanceMatrix.needsUpdate = true
     glow.intensity = 21 + sin(time * 7.2) * 3
     sparks.children.forEach((m, i) => {
       const t = (time * (i % 3 ? 0.936 : 0.613) + i * 0.207) % 1

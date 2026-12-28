@@ -153,11 +153,16 @@ export function rod(parent, i, model = 0) {
       lastHook = f.hook
     }
     const rest = reel ? ease(a / 0.55) : 0
-    wind = casting ? ease(a / 0.26) * (1 - ease((a - 0.26) / 0.32)) : reel ? previousWind * (1 - rest) : 0
+    wind =
+      f.charge ??
+      (casting ? ease(a / 0.26) * (1 - ease((a - 0.26) / 0.32)) : reel ? previousWind * (1 - rest) : 0)
     follow = casting ? ease((a - 0.26) / 0.32) : bite ? 1 : reel ? previousFollow * (1 - rest) : 0
-    const windup = (f.charge ?? wind) * (1 - retract),
+    const windup = wind * (1 - retract),
       release = follow * (1 - retract)
     const flick = casting ? Math.exp(-((a - 0.55) ** 2) / 0.009) : 0
+    // In camp the backswing is a horizontal shoulder sweep. Wind down
+    // along exactly the same arc if the power meter reverses.
+    const sweep = f.camp ? windup : 0
     const pull = reel ? ease(a / 0.26) * (1 - ease((a - 0.42) / 0.42)) * (1 - retract) : 0
     const nibble = bite ? ease(a / 0.116) * (1 - retract) : 0
     const tensile = fighting
@@ -184,9 +189,14 @@ export function rod(parent, i, model = 0) {
       actor.parts.Waist.rotation.set(-0.24 * tension, -0.057 * windup + 0.051 * release, 0.057 * flick)
     actor.pivot.position.z += 0.041 * flick - 0.066 * pull
     const t0 = 0.76 + 0.025 * sin(3 * t + i)
-    const nearPool = f.depth > 0 ? 1 - ease(((f.span ?? 6) - 3.32) / 1.65) : 0
+    const nearPool = !f.dry && f.depth > 0 ? 1 - ease(((f.span ?? 6) - 3.32) / 1.65) : 0
     const lift = (f.raised ? 0.24 : free ? 0.139 : 0) + nearPool * 0.81
-    const angle = t0 + lift + 1.28 * windup - 0.521 * release - 0.199 * flick
+    const angle =
+      t0 +
+      lift +
+      (f.camp ? -0.74 * sweep + 0.126 * sin(PI * sweep) : 1.28 * windup) -
+      0.521 * release -
+      0.199 * flick
     let theta = reel
       ? lerp(previousLift, t0 + lift, rest) + 0.588 * pull
       : lerp(angle, lift + 0.085 + 0.067 * cos(a * 19), nibble)
@@ -198,15 +208,20 @@ export function rod(parent, i, model = 0) {
       1.29 + 0.168 * pull + 0.371 * windup - 0.095 * release,
       0.777 - 0.238 * windup + 0.038 * release
     )
+    if (f.camp) {
+      gripPos.x -= 0.21 * sin(PI * sweep)
+      gripPos.y -= 0.436 * sweep
+      gripPos.z -= 0.6 * sweep
+    }
     const side = casting ? 1 - ease(a / 0.26) : reel ? ease(a / 0.64) : bite ? 0 : 1
     const q = new T.Quaternion().setFromEuler(
-      new T.Euler(-theta, -0.17 - 0.205 * side, 0.155 * windup + 0.331 * pull, 'ZXY')
+      new T.Euler(-theta, -0.17 - 0.205 * side - 1.48 * sweep, 0.155 * windup + 0.331 * pull, 'ZXY')
     )
     actor.pivot.rotation.x = tension + 0.08 * release - 0.18 * windup - 0.148 * pull
-    actor.pivot.rotation.y = 0.133 * windup - 0.101 * release
+    actor.pivot.rotation.y = 0.133 * windup - 0.101 * release - 0.66 * sweep + (f.camp ? 0.135 * flick : 0)
     actor.parts.Face.rotation.set(
       0.069 - tension * 0.58 + 0.109 * release - 0.145 * pull,
-      -0.187,
+      -0.187 + 0.45 * sweep,
       0.038 * sin(4 * t)
     )
     root.position.set(f.x, 0, f.z ?? 1.11)
@@ -232,6 +247,8 @@ export function rod(parent, i, model = 0) {
       .add(crank.position)
       .applyQuaternion(q)
       .add(gripPos)
+    // Let go of the crank for the long sweep and re-grip at the wrist snap.
+    if (f.camp) handle.lerp(v(0.66, 1.18, 0.51), ease(sweep / 0.52))
     reach(actor, 1, handle)
     if (weight < 1) pose.blend(weight)
     palm.updateWorldMatrix(true, false)
@@ -255,6 +272,10 @@ export function rod(parent, i, model = 0) {
     tip.applyMatrix4(grip.matrix)
     resting.copy(tip).add(v(0.066 * sin(t * 2.5), -1.262 * deployed, 0.137 * cos(t * 2.7)))
     const airborne = casting ? clamp((a - 0.41) / 0.642, 0, 1) : 0
+    if (f.camp && windup > 0) {
+      resting.y = Math.max(0.19, resting.y + 0.84 * windup)
+      resting.x -= 0.39 * windup
+    }
     const position = float.position.copy(resting)
     if (casting) {
       position.lerp(water, airborne)
@@ -267,33 +288,49 @@ export function rod(parent, i, model = 0) {
       position.y += 3.91 * r * (1 - r)
     }
     position.lerp(resting, retract)
-    float.rotation.z = bite ? 0.51 * sin(a * 23) : 0.15 * cos(t * 4)
+    float.rotation.z =
+      fighting && f.camp
+        ? -0.49 * Math.tanh(f.side) + 0.24 * f.pull * sin(a * 17)
+        : bite
+          ? 0.51 * sin(a * 23)
+          : 0.15 * cos(t * 4)
     float.scale.setScalar(deployed * (f.rare && (casting || bite) ? 1.27 : 1))
     float.visible = !caught
     let prev = tip
     for (let j = 0; j < line.length; j++) {
       const k = (j + 1) / line.length,
         pt = tip.clone().lerp(position, k)
-      pt.y -= (bite || reel ? 0.044 : casting ? 0.82 : 0.196) * k * (1 - k)
+      pt.y -=
+        (f.camp && fighting
+          ? 0.44 * (1 - f.strain) ** 2 + 0.013
+          : bite || reel
+            ? 0.044
+            : casting
+              ? 0.82
+              : 0.196) *
+        k *
+        (1 - k)
       join(line[j], prev, pt)
       prev = pt
     }
     ripples.forEach((p, k) => {
-      p.visible = !close && ((casting && airborne === 1) || bite)
+      p.visible = !f.dry && !close && ((casting && airborne === 1) || bite)
       p.position.set(water.x, (f.depth ?? -0.654) - 0.025, water.z)
       p.scale.setScalar(0.147 + ((t * (bite ? 2.62 : 0.87) + k * 0.5) % 1) * (bite ? 1.55 : 1.02))
     })
     const splash = casting ? a - 1.038 : bite ? a % 0.49 : reel ? a : -1
+    const kick = f.camp && fighting ? 0.37 + 0.91 * f.pull : 1
     drops.forEach((p, k) => {
-      p.visible = !close && splash >= 0 && splash < 0.452
+      p.visible = !f.dry && !close && splash >= 0 && splash < 0.452
       if (p.visible)
         p.position.set(
-          water.x + sin(k * 2.4) * 2 * splash,
-          (f.depth ?? -0.654) - 0.052 + sin(7 * splash) * (0.35 + 0.26 * cos(k)),
-          water.z + cos(k * 2.4) * 2 * splash
+          water.x + sin(k * 2.4) * 2 * splash * kick,
+          (f.depth ?? -0.654) - 0.052 + sin(7 * splash) * (0.35 + 0.26 * cos(k)) * kick,
+          water.z + cos(k * 2.4) * 2 * splash * kick
         )
     })
     for (const m of prizes.values()) m.visible = false
+    if (caught && f.camp) return root.localToWorld(position.clone())
     if (caught) {
       const id = f.fishId ?? (f.rare ? 6 : 0)
       if (!prizes.has(id)) {

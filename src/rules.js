@@ -75,8 +75,8 @@ export const modes = [
     name: 'Câu cá',
     icon: 'fish',
     free: true,
-    goal: 'Chọn chỗ dọc bờ hồ, giữ để ném mồi rồi nhả.',
-    tips: 'Khi cá cắn, giữ để thu dây và nhả khi quá căng. Tìm đủ mười loài trong Sổ cá.',
+    goal: 'Đứng ở bờ, trên cầu gỗ hoặc bơi ra đảo để câu.',
+    tips: 'Quay mặt ra hồ, giữ để lấy đà rồi nhả. Khi cá cắn, giữ để thu dây và nhả khi kim vào vùng vàng.',
   },
   {
     id: 'crabs',
@@ -102,7 +102,7 @@ export const arenas = {
   bomb: { name: 'Lò rèn núi lửa', size: [10.25, 6.9] },
   infect: { name: 'Trạm cách ly', size: [10.8, 7.25] },
   kart: { name: 'Đường đua Neon', size: [13.25, 10] },
-  fish: { name: 'Trại Hồ Thông', size: [23.6, 15] },
+  fish: { name: 'Trại Hồ Thông', size: [36, 30] },
   crabs: { name: 'Đảo bánh kem', size: [9.45, 6.45] },
 }
 export const specials = {

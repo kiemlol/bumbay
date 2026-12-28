@@ -1,30 +1,5 @@
-// The same shoreline drives the mesh, the walkable region and the cast test.
-export const shore = (x) => 1.9 * Math.cos(0.19 * x) - 0.01 * x * x + 0.48 * Math.sin(0.54 * x)
-export const pier = (x, z) => z >= -7.5 && z <= 2.8 && Math.abs(x) <= (z < -4.7 ? 2.65 : 1.44)
-export const wet = (x, z) => z < shore(x) && !pier(x, z)
-// Shared above-water silhouettes for the rock garden and line of sight.
-export const reef = Array.from({ length: 16 }, (_, j) => [
-  -19.5 + Math.cos(j * 2.4) * 3.86,
-  -10.45 + Math.sin(j * 2.4) * 1.65,
-  0.89 + 1.25 * (0.5 + 0.5 * Math.cos(j * 7.86)),
-])
-export const openWater = (x, z) =>
-  wet(x, z) && !reef.some(([a, b]) => Math.abs(x - a) < 1.56 && Math.abs(z - b) < 1.29)
-export const tents = [
-  [-10, 7, 3.28],
-  [10, 6, 3.35],
-  [-18, 1, 3.19],
-  [17, 2, 2.9],
-]
-export const campsites = [...tents, [4.7, 5.8, 1.72], [-4.6, 7, 1.4], [-8, 12, 1.05], [8.8, 12, 1.37]]
-export function walkable(x, z) {
-  return (
-    Math.abs(x) <= 23.6 &&
-    z <= 15 &&
-    (z >= shore(x) + 0.22 || pier(x, z)) &&
-    !campsites.some(([a, b, r]) => (x - a) ** 2 + (z - b) ** 2 < r * r)
-  )
-}
+import { pier, wet, openWater, bank } from './geography.js'
+export * from './geography.js'
 export const biomes = ['Bờ cát', 'Bãi đá', 'Đầm sen', 'Lòng hồ']
 export const grades = ['Thường', 'Ít gặp', 'Hiếm', 'Siêu hiếm', 'Huyền thoại']
 export const periods = ['Bình minh', 'Ban ngày', 'Hoàng hôn', 'Đêm']
@@ -63,6 +38,8 @@ export function weather(seconds) {
   return { period: Math.floor(seconds / 45) % 4, sky: Math.floor(seconds / 67) % 3 }
 }
 export function zone(x, z) {
+  if (z < -35 && x < 0) return 1
+  if (x > 9 && z <= -13.4 && z >= -23) return 2
   if (z <= -13.4) return 3
   if (x < -7.4) return 1
   if (x > 7.4) return 2
@@ -85,41 +62,62 @@ export function shoal(x, z, conditions, rod, random) {
   const cm = Math.round(fish.min + size * (fish.max - fish.min))
   return { fish, cm, kg: +((fish.fat * cm ** 3) / 100000).toFixed(2), area, size }
 }
-export function target(p, angle, power, rod) {
-  const near = pier(p.x, p.z) || Math.abs(p.x) < 1.45 ? Math.max(3.25, p.z + 8.02) : 3.25
-  const span = Math.min(rod.range, near + (rod.range - near) * power)
-  const x = p.x + Math.sin(angle) * span,
-    z = p.z + Math.cos(angle) * span
-  if (!openWater(x, z) || !openWater(x, z + 0.24)) return null
-  // Walk the line from the outer edge. Never drag a fish over a board or reef.
+// A short cast must clear the end of the pier *in the chosen direction*.
+export function toss(p, angle, power, rod) {
   const dx = Math.sin(angle),
     dz = Math.cos(angle)
-  let landing = 3.49,
-    overWater = false
-  for (let d = 0.25; d <= span; d += 0.18) {
-    const u = p.x + dx * d,
-      v = p.z + dz * d
-    if (!wet(u, v)) {
-      if (overWater || (pier(u, v) && !pier(p.x, p.z))) return null
-      landing = d + 0.58
-    } else {
-      overWater = true
-      if (!openWater(u, v)) return null
+  let near = 3.25
+  if (pier(p.x, p.z)) {
+    for (let d = 0.1; d < rod.range; d += 0.1) {
+      if (!pier(p.x + dx * d, p.z + dz * d)) break
+      near = Math.max(near, d + 0.56)
     }
   }
-  return { x, z, span, angle, landing: Math.min(span, Math.max(3.49, landing)), area: zone(x, z) }
+  const span = Math.min(rod.range, near + (rod.range - near) * power)
+  return { x: p.x + dx * span, z: p.z + dz * span, span, angle }
 }
-export const bank = (p) => (Math.abs(p.x) < 1.45 ? p.z <= 2.61 : p.z < shore(p.x) + 2.25 || pier(p.x, p.z))
-export function retrieve(p, mark, progress, sway) {
-  const { angle, landing } = mark
-  const span = mark.span + (landing - mark.span) * progress
+export function target(p, angle, power, rod) {
+  const { x, z, span } = toss(p, angle, power, rod)
+  // Use a corridor wider than half the sampling step. A centre ray can
+  // otherwise miss the corner of a pier and trap the hook on retrieval.
+  const clearance = 0.125
+  if (!openWater(x, z, clearance)) return null
   const dx = Math.sin(angle),
     dz = Math.cos(angle)
-  const x = p.x + dx * span,
+  let landing = 2.56,
+    overWater = false
+  for (let d = 0.1; d <= span; d += 0.1) {
+    const u = p.x + dx * d,
+      v = p.z + dz * d
+    if (!wet(u, v, clearance)) {
+      if (overWater || (pier(u, v) && !pier(p.x, p.z))) return null
+      landing = Math.max(2.56, d + 0.58)
+    } else {
+      overWater = true
+      if (!openWater(u, v, clearance)) return null
+    }
+  }
+  return { x, z, span, angle, landing: Math.min(span, landing), area: zone(x, z) }
+}
+function alongLine(p, angle, span, side) {
+  const dx = Math.sin(angle),
+    dz = Math.cos(angle)
+  let x = p.x + dx * span,
     z = p.z + dz * span
-  let side = sway * (1 - progress)
-  while (Math.abs(side) > 0.006 && !openWater(x + dz * side, z - dx * side)) side *= 0.5
-  return { span, side, x: x + dz * side, z: z - dx * side }
+  if (!openWater(x, z)) return null
+  const n = Math.max(1, Math.ceil(Math.abs(side) / 0.14))
+  for (let i = 1; i <= n; i++) {
+    const u = x + (dz * side) / n,
+      v = z - (dx * side) / n
+    if (!openWater(u, v)) return { span, side: (side * (i - 1)) / n, x, z }
+    x = u
+    z = v
+  }
+  return { span, side, x, z }
+}
+export function retrieve(p, mark, progress, sway) {
+  const span = mark.span + (mark.landing - mark.span) * progress
+  return alongLine(p, mark.angle, span, sway * (1 - progress))
 }
 const cap = (n) => Math.max(0, Math.min(n, 1))
 export class Angler {
@@ -136,18 +134,26 @@ export class Angler {
     this.time = 0
   }
   down(p) {
-    if (this.state === 'roam' && bank(p)) {
+    if ((this.state === 'roam' || this.state === 'ready') && bank(p)) {
+      if (this.state === 'roam') {
+        this.age = 0
+        this.session = {}
+      }
       this.set('aim')
-      this.age = 0
-      this.power = 0
-      this.angle = Math.PI
-      this.session = {}
+      this.mark = this.prize = this.bob = null
+      this.power = this.pull = this.strain = 0
+      this.angle = this.heading = p.a ?? Math.PI
       this.note = ''
     } else if (this.state === 'wait' && this.time > 1.43) this.lose('Giật sớm quá')
     else if (this.state === 'bite') {
       this.set('fight')
       this.strain = 0.16
       this.progress = 0
+      this.origin = { x: p.x, z: p.z }
+      this.bob = { ...this.mark, side: 0 }
+      this.distance = this.mark.span
+      this.sideSpeed = this.speed = 0
+      this.bearing = 0
       this.held = true
       this.slack = 0
       this.crank = 0
@@ -158,13 +164,20 @@ export class Angler {
     if (this.state !== 'aim') return
     this.mark = target(p, this.angle, this.power, this.rod)
     if (!this.mark) {
-      this.lose('Hãy nhắm ra vùng nước trống')
+      this.mark = toss(p, this.angle, this.power, this.rod)
+      this.set('ground')
       return
     }
     this.prize = shoal(this.mark.x, this.mark.z, conditions, this.rod, this.random)
     this.wait = 2.92 + this.random() * 3.32
     this.seed = this.random() * Math.PI * 2
     this.set('wait')
+  }
+  again() {
+    if (this.state !== 'show' && this.state !== 'miss') return
+    this.mark = this.bob = this.prize = null
+    this.pull = this.power = this.strain = 0
+    this.set('ready')
   }
   lose(msg) {
     this.held = false
@@ -178,31 +191,59 @@ export class Angler {
       this.mark = null
     } else if (this.state !== 'roam' && this.state !== 'stow') this.set('stow')
   }
+  fight(dt, force) {
+    const { mark, origin, rod, held, time: t, seed } = this
+    const wave = t * (2.93 + 0.56 * force) + seed
+    const surge = Math.max(0, Math.sin(wave)) ** 3
+    const fatigue = 1 - 0.53 * cap((t - 4) / 14)
+    // The same impulse pulls the hook away, bows the tip and loads the reel.
+    const previousPull = this.pull
+    this.pull = (0.17 + 0.2 * force + (0.78 + 0.38 * force) * surge) * fatigue
+    // Ease the first impact so a touch player can react to the warning.
+    const tension = held ? (0.24 + 0.125 * force) * rod.load + 0.45 * this.pull : -0.94 + 0.77 * this.pull
+    const jerk = Math.max(0, this.pull - previousPull) * (held ? 0.069 : 0.128)
+    this.strain = cap(this.strain + tension * dt + jerk)
+    this.slack = this.strain < 0.025 ? this.slack + dt : 0
+    if (held) this.crank += dt * 9.56 * rod.speed
+    // Reserve enough line for short casts too. A fish can take line past
+    // the original splash point. Progress measures net line brought in.
+    const length = Math.max(4.1, mark.span - mark.landing)
+    const wind = held ? (rod.speed * length) / (2.54 + force * 1.96 + mark.span * 0.043) : 0
+    const run = length * (0.127 + 0.075 * force) * this.pull * (held ? 0.38 : 1)
+    this.speed += (run - wind - this.speed) * (1 - Math.exp(-dt * 10))
+    const d = Math.min(mark.span + 4.3, Math.max(mark.span - length, this.distance + this.speed * dt))
+    const progress = cap((mark.span - d) / length)
+    const span = mark.span + Math.max(0, d - mark.span) - progress * (mark.span - mark.landing)
+    const room = cap((d - mark.span + length) / 2)
+    const sweep = (1.85 + 1.6 * this.pull) * Math.sin(wave * 0.59 + 0.38 * Math.sin(wave)) * room
+    this.sideSpeed += (sweep - this.sideSpeed) * (1 - Math.exp(-dt * 6.4))
+    let side = (this.bob.side + this.sideSpeed * dt) * Math.exp(-dt * 0.64)
+    side = Math.sign(side) * Math.min(Math.abs(side), room * 2.88)
+
+    // Keep both the fish and the path back to the original retrieve line in
+    // open water. Slide along a bank and let the sideways impulse dissipate.
+    const next = alongLine(origin, mark.angle, span, side)
+    if (next) {
+      this.distance = d
+      if (Math.hypot(next.x - this.bob.x, next.z - this.bob.z) > 0.001)
+        this.bearing = Math.atan2(next.z - this.bob.z, next.x - this.bob.x)
+      this.bob = next
+    } else this.speed = 0
+    this.progress =
+      this.distance <= mark.span - length + 0.00001 ? 1 : cap((mark.span - this.distance) / length)
+  }
   tick(dt) {
     this.age += dt
     this.time += dt
     const t = this.time
     if (this.state === 'aim') this.power = 0.5 - 0.5 * Math.cos(2.25 * t)
+    if (this.state === 'ground' && t > 0.82) this.lose('Mồi vướng bờ hoặc đá · Đang thu dây')
     if (this.state === 'wait' && t > this.wait) this.set('bite')
     else if (this.state === 'bite' && t > 1.68 - 0.092 * this.prize.fish.grade) this.lose('Cá đã nhả mồi')
     else if (this.state === 'fight') {
       const { fish, size } = this.prize
       const force = fish.grade * 0.145 + size * 0.19
-      // Surges travel through the line even while the player lets go.
-      const burst = Math.max(0, Math.sin(t * (2.76 + force) + this.seed)) ** 3
-      this.pull = burst * (0.37 + force * 0.59)
-      this.strain = cap(
-        this.strain + dt * ((this.held ? (0.36 + force * 0.23) * this.rod.load : -0.77) + this.pull)
-      )
-      this.slack = this.strain < 0.02 ? this.slack + dt : 0
-      if (this.held) this.crank += dt * 9.56 * this.rod.speed
-      this.progress = cap(
-        this.progress +
-          dt *
-            (this.held
-              ? (this.rod.speed * (1 - 0.31 * this.pull)) / (2.75 + force * 3.78 + this.mark.span * 0.062)
-              : -0.037 * (1 + this.pull))
-      )
+      this.fight(dt, force)
       if (this.strain >= 1) this.lose('Đứt dây! Nhả tay khi kim tới màu vàng')
       else if (this.slack > 0.94) this.lose('Chùng dây quá lâu, cá đã tuột')
       else if (this.progress >= 1) {
@@ -210,7 +251,7 @@ export class Angler {
         this.held = false
       }
     } else if (this.state === 'caught' && t > 0.94) this.set('show')
-    else if (this.state === 'miss' && t > 1.6) this.cancel()
+    else if (this.state === 'miss' && t > 1.6) this.again()
     else if (this.state === 'stow' && t > 0.58) {
       this.set('roam')
       this.mark = null

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { localCafe } from '../server/local.js'
 
 const files = await readdir('dist')
-assert(['cafe.bin', 'palace.bin', 'index.html'].every((file) => files.includes(file)))
+assert(['cafe.bin', 'palace.bin', 'lake.bin', 'index.html'].every((file) => files.includes(file)))
 await mkdir('dist/client')
 for (const file of files) {
   if (file !== 'BumpBay.html') await rename('dist/' + file, 'dist/client/' + file)

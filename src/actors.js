@@ -23,6 +23,14 @@ export const names = [
   'Elephant',
 ]
 export const nick = ['Bơ', 'Mây', 'Mè', 'Bắp', 'Mướp', 'Vằn', 'Quế', 'Khói', 'Hạt Dẻ', 'Đậu']
+// Local offsets to show the embroidery. Short tails and the tiger's
+// outboard curl already clear it. Leave the inertial motion intact.
+const hem = {
+  Corgi: [-0.965, -0.23, -0.17],
+  Chirp: [-0.516, 0, 0],
+  Calico: [-0.72, -0.08, -0.18],
+  Firefox: [-0.28, -0.096, -0.187],
+}
 export const style = { legs: 0 }
 export const plazaSize = (companion) => (companion ? 0.94 : 1.118)
 const bill = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.59 })
@@ -35,8 +43,8 @@ export async function friends(bytes) {
 }
 export async function loadCrew() {
   const [crew, added] = await Promise.all([
-    new GLTFLoader().loadAsync('./crew.glb?v=kinetic7'),
-    fetch('./friends.bin?v=jet1')
+    new GLTFLoader().loadAsync('./crew.glb?v=portraits1'),
+    fetch('./friends.bin?v=portraits1')
       .then((r) => r.arrayBuffer())
       .then((b) => friends(new Uint8Array(b))),
   ])
@@ -179,12 +187,12 @@ export function actor(crew, scene, id) {
       }
       animate(this, f, t, dt, yaw, lean, lobby)
       if (f.physical?.id === id) f.physical.pose(this)
-      // Let long tails hang lower with the back print, preserving the
-      // rig's normal lateral motion and sway.
-      if (id >= 4 && id <= 6 && (set || clothes[id]).wear[1] === 5) {
-        parts.Tail.rotation.x -= id === 6 ? 0.77 : 0.69
-        parts.Tail.rotation.y += 0.26
-      }
+      const tuck = hem[names[id]]
+      if (tuck && (set || clothes[id]).wear[1] === 5) {
+        parts.Tail.rotation.x += tuck[0]
+        parts.Tail.rotation.y += tuck[1]
+        parts.Tail.rotation.z = tuck[2]
+      } else parts.Tail.rotation.z = 0
       for (let sh of [shoe, shade]) {
         sh.visible = y > -0.15 && (sh === shade || f.on !== false)
         sh.position.set(root.position.x, sh === shoe ? 0.015 : 0.013, root.position.z)

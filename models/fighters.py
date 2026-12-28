@@ -1,10 +1,12 @@
 """Build the Bump Bay plush crew, bind rigid parts and bake vertex occlusion.
 Coordinates below are game coordinates: +Y is up, +Z is facing the camera.
-Run via npm run models (Blender 4.3+).
+Run via npm run models:portraits (Blender 4.3+).
 """
 
 import math
+from functools import lru_cache
 import os
+import sys
 
 import bpy
 from mathutils import Vector, Euler, Quaternion
@@ -13,12 +15,15 @@ from math import sin, cos, pi, sqrt
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 folder = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, folder)
+from breeds import PORTRAITS
 
 
 def vec(p):
     return Vector((p[0], -p[2], p[1]))
 
 
+@lru_cache(None)
 def col(h):
     return [((int(h[i : i + 2], 16) / 255 + 0.055) / 1.055) ** 2.4 for i in (0, 2, 4)]
 
@@ -165,7 +170,7 @@ def spot(x, y, rx, ry):
     return math.exp(-((x / rx) ** 2 + (y / ry) ** 2) * 1.38)
 
 
-def loft(profile, emit, paint, segments=72, divisions=4):
+def loft(profile, emit, paint, segments=72, divisions=4, lining=None):
     # A closed latitude grid with a single vertex at each pole. Sample a
     # cubic spline through the cross sections, interpolating all axes at once.
     rows = []
@@ -188,10 +193,11 @@ def loft(profile, emit, paint, segments=72, divisions=4):
     for j, row in enumerate(rows):
         ring = []
         for k in range(1 if j == 0 or j == len(rows) - 1 else segments):
-            p = emit(row, 2 * pi * k / segments)
+            angle = 2 * pi * k / segments
+            p = emit(row, angle)
             ring.append(len(points))
             points.append(vec(p))
-            shades.append(paint(*p))
+            shades.append(lining(row, angle) if lining else paint(*p))
         if j:
             for k in range(segments):
                 a, b = prev[k % len(prev)], prev[(k + 1) % len(prev)]
@@ -206,32 +212,22 @@ def loft(profile, emit, paint, segments=72, divisions=4):
 # and muzzle coordinates are kept in head space, independent of proportions.
 HINGE = 1.723
 FACE_Y = 1.37
-SY = 0.957
-CROWN = [
-    (1.399, 0.613, 0.551, 0.007),
-    (1.484, 0.681, 0.646, 0.017),
-    (1.573, 0.764, 0.698, 0.021),
-    (1.68, 0.84, 0.738, 0.021),
-    (1.799, 0.883, 0.761, 0.009),
-    (1.905, 0.897, 0.768, 0),
-    (2.024, 0.884, 0.752, -0.008),
-    (2.183, 0.819, 0.698, -0.015),
-    (2.334, 0.704, 0.602, -0.021),
-    (2.456, 0.553, 0.462, -0.026),
-    (2.551, 0.35, 0.287, -0.034),
-    (2.599, 0.155, 0.127, -0.037),
-    (2.611, 0, 0, -0.038),
-]
 
 
 def snout(x, y, animal):
     dog, bunny, duck, bear = animal
-    muzzle = spot(x, y - 1.793, 0.421, 0.268)
-    jowl = spot(abs(x) - 0.165, y - 1.766, 0.239, 0.185)
-    cheek = spot(abs(x) - 0.522, y - 1.799, 0.228, 0.149)
-    orbit = spot(abs(x) - 0.388, y - 1.975, 0.132, 0.149)
-    length = 0.197 if dog else 0.116 if bear else 0.089 if bunny else 0.038
-    return muzzle * length + (0.028 if duck else 0.052) * jowl + 0.039 * cheek - 0.026 * orbit
+    length, width, fullness, height = portrait.muzzle
+    ex, ey = portrait.eyes[:2]
+    muzzle = spot(x, y - height, width, 0.258 if dog or bear else 0.223)
+    jowl = spot(abs(x) - 0.165, y - 1.766, 0.202, 0.166)
+    cheek = spot(abs(x) - 0.522, y - height, 0.238, 0.148)
+    orbit = spot(abs(x) - ex, y - ey, 0.132, 0.149)
+    return (
+        muzzle * length
+        + (0.022 if duck else 0.088 if root.name in ("Tiger", "Calico") else 0.052) * jowl
+        + fullness * cheek
+        - 0.023 * orbit
+    )
 
 
 def front(x, y, animal):
@@ -249,7 +245,7 @@ def front(x, y, animal):
             lo = t
         else:
             hi = t
-    return z + r * max(0, 1 - abs(x / w) ** 2.08) ** (1 / 2.08) + snout(x, y, animal)
+    return z + r * max(0, 1 - abs(x / w) ** power) ** (1 / power) + snout(x, y, animal)
 
 
 # Keep the new animals in their own editable collection. Each painter
@@ -263,7 +259,22 @@ friends = [
     ("Elephant", "8dc8df", "c1e8ed", "8dc8df"),
 ]
 new_names = {row[0] for row in friends}
-paintbox = {k: col(k) for k in ["fff4de","ff9938","442b33","392f3c","f7ca7a","753c2a","a4dfef","fffdf7","e68e4c","ff8e86"]}
+paintbox = {
+    k: col(k)
+    for k in [
+        "fff4de",
+        "ff9938",
+        "442b33",
+        "392f3c",
+        "f7ca7a",
+        "753c2a",
+        "a4dfef",
+        "fffdf7",
+        "e68e4c",
+        "ff8e86",
+    ]
+}
+
 
 def markings(name, current, u, y, d, front, rough):
     x = abs(u)
@@ -286,41 +297,172 @@ def markings(name, current, u, y, d, front, rough):
         dye("ff9938", ramp(-0.18, -0.39, d) * ellipse(0.48, 1.92, 0.33, 0.35))
         dye("fffdf7", muzzle * front)
     if name == "Tiger":
-        dye("fff4de", max(muzzle, ellipse(0.38, 2.14, 0.176, 0.074)) * front)
+        dye("fff4de", max(muzzle, ellipse(0.415, 2.07, 0.207, 0.092)) * front)
         for i in range(3):
             length = 0.44 if i == 0 else 0.32
             x0 = 0.22 * i + 0.13 * (y - 2.55)
             dye(
                 "442b33",
                 ramp(0.085, 0.024, abs(x - x0) + rough + 0.16 * (2.36 - y))
-                * ramp(2.58 - length, 2.69 - length, y),
+                * ramp(2.58 - length, 2.69 - length, y)
+                * ramp(-0.42, 0.15, d),
             )
         for i in range(3):
             edge = y - (1.74 + i * 0.168 + 0.21 * (x - 0.62) + 0.036 * sin(x * 7))
             dye(
-                "442b33", ramp(0.085, 0.028, abs(edge) + rough) * ramp(0.52, 0.72, x) * ramp(-0.48, -0.1, d)
+                "442b33",
+                ramp(0.085, 0.028, abs(edge) + rough) * ramp(0.52, 0.72, x) * ramp(-0.48, -0.1, d),
             )
-        dye("442b33", ramp(-0.16, -0.55, d) * ramp(0.66, 0.89, cos(27 * x + 3 * y)))
+        # Broad, tapering nape chevrons. No high-frequency banding
+        # when the head is small on the game camera.
+        for level in (1.79, 2.086):
+            edge = abs(y - level - 0.224 * x)
+            dye("442b33", ramp(-0.13, -0.462, d) * ramp(0.115, 0.047, edge + 0.07 * x + rough))
     if name == "Firefox":
-        cheek = max(muzzle, ellipse(0.53, 1.77, 0.35, 0.174), ellipse(0.42, 2.185, 0.18, 0.086))
+        cheek = max(muzzle, ellipse(0.606, 1.717, 0.414, 0.183))
         dye("fff4de", cheek * front)
         dye(
             "753c2a",
             front
-            * ramp(0.09, 0.025, abs(x - 0.36 - 0.45 * (1.98 - y)))
+            * ramp(0.131, 0.047, abs(x - 0.47 - 0.58 * (1.98 - y)))
             * ramp(2.03, 1.916, y)
             * ramp(1.58, 1.79, y),
         )
     if name == "Koala":
-        dye("fffdf7", front * 0.87 * max(ellipse(0, 1.77, 0.35, 0.162), ellipse(0.4, 2.128, 0.115, 0.04)))
+        dye("fffdf7", front * 0.87 * ellipse(0, 1.747, 0.34, 0.164))
     if name == "Fawn":
         dye("fff4de", front * max(muzzle, ellipse(0.389, 2.15, 0.138, 0.054)))
-        for px, py in [(0.16, 2.28), (0.075, 2.39), (0.66, 1.91), (0.72, 1.84), (0.59, 1.83)]:
-            dye("fffdf7", ellipse(px, py, 0.052, 0.048) * front)
+        dye("fff4de", front * ramp(0.081, 0.022, x) * ramp(2.305, 2.031, y) * ramp(1.759, 1.982, y))
+        dye(
+            "753c2a",
+            ramp(0.16, -0.43, d) * ramp(0.294, 0.066, x + rough + 0.062 * cos(14 * y)) * 0.74,
+        )
     if name == "Elephant":
         dye("a4dfef", 0.86 * muzzle * front)
     dye("ff8e86", front * 0.59 * ellipse(0.55, 1.80, 0.124, 0.067))
     return current
+
+
+def expression(name, at):
+    # Thin embroidered patches follow the sculpt, including the steep
+    # sides of the muzzle. This avoids detached lips in the profile view.
+    def arc(l, r, h, bend, thick, ink="4c2630", tilt=0):
+        path = []
+        for j in range(19):
+            t = j / 18
+            x = l + (r - l) * t
+            y = h - bend * sin(t * pi) + tilt * (t - 0.5)
+            path.append((x, y, at(x, y) + 0.01))
+        line(path, thick, ink, 8)
+
+    def patch(cx, cy, w, h, ink, relief=0.011, smile=0):
+        def point(row, t):
+            r, d = row
+            x = r * sin(t)
+            y = cy - r * h * cos(t) + smile * x * x
+            x = cx + x * w
+            return x, y, at(x, y) + d
+
+        loft(
+            [(0, -0.02), (1, relief * 0.5), (0.81, relief), (0, relief + 0.004)],
+            point,
+            lambda x, y, z: col(ink),
+            segments=26,
+            divisions=2,
+        )
+
+    if name in ("Corgi", "Firefox"):
+        dog = name == "Corgi"
+        w = 0.197 if dog else 0.147
+        patch(0, 1.718, w, 0.071, "4e2130", 0.019, 0.041)
+        arc(-w, w, 1.778, 0.044, 0.017)
+        if not dog:
+            patch(0, 1.691, 0.096, 0.034, "ff8585", 0.039, 0.009)
+    elif name == "Mochi":
+        patch(0, 1.722, 0.097, 0.066, "a73e5e")
+        for s in [-1, 1]:
+            ball(
+                (s * 0.036, 1.723, at(0.036, 1.723) + 0.028),
+                (0.034, 0.049, 0.026),
+                white,
+                e=0.58,
+                n=16,
+            )
+            arc(min(0, s * 0.109), max(0, s * 0.109), 1.781, 0.027, 0.012)
+            for x, y in [(0.444, 1.761), (0.512, 1.795), (0.577, 1.76)]:
+                patch(s * x, y, 0.022, 0.018, "fff0db")
+    elif name == "Panda":
+        patch(0, 1.692, 0.082, 0.069, "402233", 0.016)
+        patch(0, 1.669, 0.056, 0.027, "f4868a", 0.03, 0.006)
+        arc(-0.127, 0.127, 1.747, 0.024, 0.012)
+    elif name == "Koala":
+        arc(-0.144, 0.121, 1.721, 0.037, 0.014, "4b3442", 0.013)
+    elif name == "Fawn":
+        arc(-0.126, 0.154, 1.759, 0.047, 0.012, "603425", 0.025)
+        for s in (-1, 1):
+            for x, y, r in [
+                (0.055, 2.383, 0.035),
+                (0.13, 2.283, 0.041),
+                (0.619, 1.87, 0.032),
+                (0.688, 1.816, 0.028),
+                (0.555, 1.802, 0.022),
+            ]:
+                patch(s * x, y, r, r * 0.99, "fff4db")
+    else:
+        tiger = name == "Tiger"
+        line([(0, v, at(0, v) + 0.01) for v in (1.747, 1.782, 1.815)], 0.012, "573039")
+        if tiger:
+            patch(0, 1.714, 0.191, 0.065, "4d2436", 0.021, 0.037)
+            patch(0, 1.683, 0.098, 0.031, "ff8d98", 0.041)
+        for s in (-1, 1):
+            w = 0.203 if tiger else 0.139 if s < 0 else 0.169
+            arc(min(0, w * s), max(0, w * s), 1.762, 0.031, 0.015, tilt=s * 0.028)
+            if tiger:
+                ball(
+                    (0.148 * s, 1.702, at(0.148, 1.704) + 0.039),
+                    (0.039, 0.058, 0.037),
+                    W,
+                    t=-0.426,
+                    n=18,
+                )
+            for j in range(3):
+                x = 0.214 + 0.044 * j
+                y = 1.816 - 0.029 * (j % 2)
+                dot(s * x, y, at(x, y) + 0.004, 0.013, "925454")
+                sy = 1.729 + 0.051 * j
+                line(
+                    [
+                        (
+                            s * (0.484 + 0.046 * k),
+                            sy + 0.009 * (j - 1) * k - 0.00056 * k * k,
+                            at(0.484, sy) + 0.003 - 0.003 * k * k,
+                        )
+                        for k in range(10 if tiger else 12)
+                    ],
+                    0.009 if tiger else 0.008,
+                    "61343a",
+                    7,
+                )
+
+
+def eyebrows(name, at):
+    ex, ey = portrait.eyes[:2]
+    for s in (-1, 1):
+        if name in ("Tiger", "Koala", "Corgi", "Elephant", "Firefox"):
+            brow, width, thick, dy, angle = {
+                "Tiger": ("442b33", 0.157, 0.038, 0.161, 0.329),
+                "Koala": ("f8f1ff", 0.097, 0.035, 0.164, -0.19),
+                "Corgi": (W, 0.112, 0.043, 0.203, -0.22),
+                "Elephant": ("5082ab", 0.089, 0.022, 0.196, -0.33),
+                "Firefox": ("fff2d6", 0.15, 0.06, 0.207, -0.205),
+            }[name]
+            path = []
+            for j in range(-6, 7):
+                k = j / 6
+                x = ex + k * width
+                y = ey + dy + angle * k * width - 0.033 * k * k
+                path.append((s * x, y, at(x, y) + 0.002))
+            line(path, thick, brow, 9)
 
 
 def special_face(head, name, at):
@@ -330,30 +472,35 @@ def special_face(head, name, at):
         # A curved, upturned trunk with a scalloped tip and paired nostrils.
         def trunk(row, t):
             y, z, r, angle = row
-            return -r * sin(t), y + r * cos(t) * sin(angle), z + r * cos(t) * cos(angle)
+            return (
+                0.166 * ramp(0.936, 1.337, z) - r * sin(t),
+                y + r * cos(t) * sin(angle),
+                z + r * cos(t) * cos(angle),
+            )
 
         loft(
             [
-                (2.065, 0.71, 0, 0),
-                (1.944, 0.782, 0.163, 0),
-                (1.797, 0.858, 0.15, 0.22),
-                (1.634, 0.886, 0.126, 0.32),
-                (1.543, 0.963, 0.114, 1.0),
-                (1.524, 1.073, 0.113, 1.71),
-                (1.571, 1.156, 0.13, 2.11),
-                (1.595, 1.174, 0, 2.11),
+                (2.168, 0.663, 0, 0),
+                (2.001, 0.761, 0.197, 0.121),
+                (1.843, 0.85, 0.181, 0.309),
+                (1.65, 0.911, 0.152, 0.284),
+                (1.483, 0.982, 0.137, 0.72),
+                (1.406, 1.115, 0.118, 1.452),
+                (1.446, 1.241, 0.12, 2.177),
+                (1.567, 1.326, 0.137, 2.654),
+                (1.599, 1.347, 0, 2.654),
             ],
             trunk,
             lambda x, y, z: mix(col("79accd"), col("b9ebf1"), ramp(0.87, 1.18, z)),
             32,
         )
         for s in (-1, 1):
-            ball((0.056 * s, 1.59, 1.189), (0.031, 0.019, 0.021), "355270", (-0.74, 0, 0))
-            ball((0.195 * s, 1.713, 0.835), (0.059, 0.114, 0.064), W, (0.62, 0, -0.17 * s), t=-0.34)
+            ball((0.165 + 0.056 * s, 1.599, 1.362), (0.034, 0.021, 0.025), "355270", (-0.74, 0, 0))
+            ball((0.222 * s, 1.685, 0.853), (0.063, 0.16, 0.066), W, (0.62, 0, -0.17 * s), t=-0.34)
         for j in range(3):
             line(
                 [
-                    (k * 0.042, 1.893 - j * 0.066 + 0.009 * k * k, 0.98 + 0.02 * j - 0.011 * k * k)
+                    (k * 0.045, 1.916 - j * 0.077 + 0.009 * k * k, 1.019 + 0.015 * j - 0.007 * k * k)
                     for k in range(-2, 3)
                 ],
                 0.008,
@@ -386,44 +533,127 @@ def special_face(head, name, at):
         "e7b2ac",
         n=14,
     )
-    line([(0, v, at(0, v) + 0.007) for v in (1.747, 1.782, 1.823)], 0.012, "573039")
-    for s in (-1, 1):
-        path = []
-        for j in range(13):
-            k = j / 12
-            x = s * k * 0.148
-            sy = 1.753 - 0.032 * sin(k * pi) + 0.023 * k
-            path.append((x, sy, at(x, sy) + 0.007))
-        line(path, 0.014, "52303b")
-        if name in ("Calico", "Tiger"):
-            for j in range(3):
-                x = 0.191 + 0.041 * j
-                sy = 1.803 - 0.027 * (j % 2)
-                dot(s * x, sy, at(x, sy) + 0.004, 0.012, "975854")
-                sy = 1.735 + 0.048 * j
-                line(
-                    [
-                        (
-                            s * (0.46 + 0.038 * k),
-                            sy + 0.008 * (j - 1) * k,
-                            at(0.46, sy) + 0.018 - 0.003 * k * k,
-                        )
-                        for k in range(11)
-                    ],
-                    0.009,
-                    "693f39",
-                    7,
-                )
+    expression(name, at)
+
+
+def folded_ear(s, rows, outer, inset):
+    # A continuous swept rim. Angle is the tilt of the local tangent in
+    # the face plane; the last rows can curl down under their own weight.
+    def shape(row, t):
+        x, y, z, w, d, a = row
+        u = sin(t) * w
+        v = cos(t)
+        hollow = max(v, 0) ** 9
+        return s * x + cos(a) * u, y - s * sin(a) * u, z + d * (v - 0.413 * hollow) + s * 0.18 * u
+
+    def lining(row, t):
+        x, y, z, w, d, a = row
+        inside = ramp(0.672, 0.879, cos(t)) * ramp(0.072, 0.173, w) * ramp(2.358, 2.567, y)
+        return mix(col(outer), col(inset), inside)
+
+    loft(rows, shape, None, 40, 4, lining)
+
+
+def long_ear(name, s):
+    if name == "Mochi":
+        rows = (
+            [
+                (0.336, 2.212, -0.17, 0, 0, 0),
+                (0.366, 2.446, -0.124, 0.168, 0.126, 0.13),
+                (0.412, 2.758, -0.12, 0.201, 0.172, 0.158),
+                (0.459, 3.047, -0.134, 0.225, 0.18, 0.18),
+                (0.526, 3.271, -0.158, 0.186, 0.154, 0.386),
+                (0.585, 3.372, -0.17, 0.118, 0.105, 0.533),
+                (0.63, 3.428, -0.19, 0, 0, 0.558),
+            ]
+            if s < 0
+            else [
+                (0.371, 2.203, -0.133, 0, 0, 0.17),
+                (0.454, 2.436, -0.087, 0.161, 0.131, 0.37),
+                (0.59, 2.681, -0.022, 0.197, 0.152, 0.68),
+                (0.78, 2.835, 0.057, 0.194, 0.16, 1.19),
+                (0.977, 2.826, 0.135, 0.174, 0.158, 1.961),
+                (1.099, 2.688, 0.211, 0.166, 0.144, 2.644),
+                (1.129, 2.544, 0.246, 0.117, 0.111, 3.029),
+                (1.127, 2.481, 0.264, 0, 0, 3.145),
+            ]
+        )
+        folded_ear(s, rows, cotton, "ec658a")
+    else:
+        rows = [
+            (0.443, 2.139, -0.126, 0, 0, 0.105),
+            (0.561, 2.363, -0.122, 0.321, 0.208, 0.257),
+            (0.644, 2.582, -0.09, 0.321, 0.189, 0.311),
+            (0.748, 2.837, -0.082, 0.221, 0.14, 0.207),
+            (0.779, 2.96, -0.079, 0.114, 0.083, 0.15),
+            (0.784, 2.999, -0.067, 0, 0, 0.093),
+        ]
+        if s > 0:
+            rows[3:] = [
+                (0.747, 2.769, 0.015, 0.228, 0.158, 0.554),
+                (0.824, 2.844, 0.112, 0.155, 0.114, 1.017),
+                (0.923, 2.849, 0.242, 0.082, 0.077, 1.779),
+                (0.98, 2.827, 0.291, 0, 0, 1.905),
+            ]
+        folded_ear(s, rows, orange, "de7167")
+
+
+def fan_ear(s):
+    # A dipped rim with a small notch between the wide temple and lobe.
+    rows = [
+        (0.934, 1.382, 0),
+        (0.969, 1.446, 0.221),
+        (0.985, 1.613, 0.305),
+        (1.026, 1.751, 0.317),
+        (1.031, 1.835, 0.296),
+        (1.054, 2.063, 0.46),
+        (1.063, 2.284, 0.501),
+        (1.027, 2.483, 0.434),
+        (1.018, 2.612, 0.252),
+        (0.984, 2.664, 0),
+    ]
+
+    def shape(row, t):
+        x, y, w = row
+        u = sin(t)
+        height = cos(t)
+        z = (
+            -0.139
+            + 0.382 * w * height
+            - 0.038 * max(0, height) ** 6
+            + 0.183 * u * s
+            + 0.133 * (2.22 - y) ** 2
+        )
+        return s * x + w * u, y, z
+
+    def lining(row, t):
+        x, y, w = row
+        blush = ramp(0.615, 0.822, cos(t)) * ramp(0.199, 0.343, w)
+        rim = mix(col("578ab4"), col("96d0ec"), ramp(1.55, 2.52, y))
+        return mix(rim, mix(col("de8a9e"), col("ffced5"), ramp(1.521, 2.384, y)), blush)
+
+    loft(rows, shape, None, 40, 4, lining)
 
 
 def special_ear(name, body, s):
+    if name == "Elephant":
+        fan_ear(s)
+        return
     outer, inner, x, y, w, h, tilt, taper = {
-        "Calico": ("f39538" if s < 0 else "463845", "fa9b9f", 0.573, 2.455, 0.341, 0.396, -0.449, 0.55),
-        "Tiger": (fur, "ffb48c", 0.643, 2.442, 0.294, 0.292, -0.157, 0.05),
-        "Firefox": (W, "663443", 0.625, 2.434, 0.329, 0.347, -0.509, 0.431),
-        "Koala": ("939ab8", "f6c2ce", 0.816, 2.29, 0.398, 0.407, -0.2, 0.06),
-        "Fawn": (body, "ffe3bc", 0.743, 2.303, 0.242, 0.407, -1.186, 0.27),
-        "Elephant": ("76acd1", "fab8c9", 0.867, 2.042, 0.395, 0.546, -0.21, -0.11),
+        "Calico": (
+            "f39538" if s < 0 else "463845",
+            "fa9b9f",
+            0.66,
+            2.429,
+            0.322,
+            0.487,
+            -0.483,
+            0.59,
+        ),
+        "Tiger": (fur, "ffb48c", 0.707, 2.408, 0.334, 0.321, -0.157, 0.05),
+        "Firefox": (W, "663443", 0.726, 2.385, 0.358, 0.435, -0.63, 0.373),
+        "Koala": ("939ab8", "f6c2ce", 0.927, 2.239, 0.478, 0.488, -0.2, 0.06),
+        "Fawn": (body, "ffe3bc", 0.837, 2.33, 0.237, 0.547, -1.118, 0.445),
     }[name]
     rot = (-0.144, 0.29 * s, tilt * s)
     ball((s * x, y, -0.095), (w, h, 0.216), outer, rot, e=0.86, t=taper, n=36)
@@ -437,13 +667,15 @@ def special_ear(name, body, s):
         n=26,
     )
     if name == "Koala":
-        for i in range(11):
-            a = i * 0.416 - 0.625
+        for i in range(15):
+            a = i * 0.314 - 0.865
+            tuft = 0.366 + 0.024 * sin(i * 3.42)
             ball(
-                (s * (x + 0.307 * sin(a)), y + 0.31 * cos(a), 0.04),
-                (0.099, 0.124, 0.088),
-                "e3e0f0",
-                (0, 0, -s * a),
+                (s * (x + tuft * sin(a)), y + tuft * cos(a), 0.036 + 0.051 * sin(a)),
+                (0.119, 0.151 + 0.034 * sin(i * 2.6), 0.105),
+                "ede8fb" if i % 3 else "d4d3ef",
+                (0.23, s * 0.15, -s * (a + 0.151)),
+                t=0.32,
                 n=14,
             )
     if name == "Fawn":
@@ -457,53 +689,248 @@ def special_ear(name, body, s):
         ball((s * x, y, -0.258), (0.137, 0.121, 0.064), W, n=14)
 
 
-def special_tail(name, body):
-    if name in ("Fawn", "Koala"):
-        ball((0, 0.835, -0.651), (0.206, 0.275, 0.212), W, (0.53, 0, 0), t=0.31, n=28)
-    elif name == "Elephant":
-        line([(0, 0.81, -0.614), (0.128, 0.595, -0.77), (0.297, 0.512, -0.756)], 0.042, body)
-        ball((0.334, 0.476, -0.791), (0.09, 0.105, 0.078), "5382a7")
-    else:
-        radius = 0.229 if name == "Firefox" else 0.121
+def plume(path, colors, size=24):
+    # Parallel transport around the spine. The tip can turn in all three
+    # dimensions without a seam through the rings or a hard mitre.
+    rows = []
+    axis = Vector((1, 0, 0))
+    length = 0
+    prev = None
+    for i, (x, y, z, r) in enumerate(path):
+        p = Vector((x, y, z))
+        before = Vector(path[max(0, i - 1)][:3])
+        after = Vector(path[min(i + 1, len(path) - 1)][:3])
+        tangent = ((p - before).normalized() + (after - p).normalized()).normalized()
+        axis = (axis - tangent * axis.dot(tangent)).normalized()
+        normal = axis.cross(tangent)
+        if prev is not None:
+            length += (p - prev).length
+        rows.append((x, y, z, r, *axis, *normal, length))
+        prev = p
 
-        def sweep(row, t):
-            angle, r = row
-            return (
-                -r * sin(t) + 0.34 * sin(angle * 0.85),
-                0.971 - (0.32 + r * cos(t)) * cos(angle),
-                -0.514 - (0.555 + r * cos(t)) * sin(angle),
-            )
+    def shape(row, t):
+        center = Vector(row[:3])
+        a, b = Vector(row[4:7]), Vector(row[7:10])
+        return tuple(center + row[3] * (a * sin(t) + b * cos(t)))
 
-        dark = "4d3035" if name != "Calico" else "463644"
+    def pigment(row, t):
+        progress = row[-1] / length
+        color = col(colors[0][1])
+        for threshold, tone in colors[1:]:
+            color = mix(color, col(tone), ramp(threshold - 0.026, threshold + 0.026, progress))
+        return color
 
-        def shade(x, y, z):
-            if name == "Calico":
-                return mix(col("efa34e"), col(dark), ramp(1, 1.09, y))
-            return mix(
-                col("ff9f4b" if name == "Tiger" else "ffb364"),
-                col(dark if name == "Tiger" else "ac422b"),
-                ramp(-0.45, 0.44, cos(y * 22 + (z + 0.79) * 4)),
-            )
+    loft(rows, shape, None, size, 6, pigment)
 
-        loft(
+
+def tail(name, body):
+    if name == "Corgi":
+        plume(
             [
-                (a, r * radius)
-                for a, r in [
-                    (-0.14, 0),
-                    (0.1, 0.72),
-                    (0.63, 0.89),
-                    (1.18, 1),
-                    (1.81, 1.1),
-                    (2.33, 1.07),
-                    (2.73, 0.91),
-                    (2.93, 0.57),
-                    (3.02, 0),
-                ]
+                (0, 0.682, -0.39, 0),
+                (0, 0.71, -0.625, 0.188),
+                (0.044, 0.79, -0.881, 0.239),
+                (0.166, 0.964, -1.014, 0.26),
+                (0.254, 1.201, -0.957, 0.224),
+                (0.217, 1.366, -0.839, 0.16),
+                (0.034, 1.432, -0.789, 0.083),
+                (-0.046, 1.427, -0.788, 0),
             ],
-            sweep,
-            shade,
+            [(0, body), (0.6, W)],
+        )
+    elif name == "Mochi":
+        ball((0, 0.719, -0.648), (0.305, 0.31, 0.312), "fff6ef", n=36)
+        for j in range(7):
+            a = j * 2 * pi / 7
+            ball(
+                (0.171 * sin(a), 0.719 + 0.167 * cos(a), -0.752),
+                (0.132, 0.141, 0.128),
+                "fff6ef",
+                n=14,
+            )
+    elif name == "Panda":
+        ball((0, 0.704, -0.712), (0.197, 0.194, 0.202), body, n=28)
+    elif name == "Chirp":
+        for s in (-1, 1, 0):
+            plume(
+                [
+                    (0, 0.689, -0.521, 0),
+                    (0.093 * s, 0.766, -0.697, 0.152),
+                    (0.191 * s, 0.894, -0.839, 0.161),
+                    (0.256 * s, 1.006 + 0.106 * (not s), -0.963, 0.117),
+                    (0.299 * s, 1.158 + 0.155 * (not s), -1.024, 0),
+                ],
+                [(0, "ffc15b"), (0.513, "ffe293"), (0.79, "fff3cf")],
+                18,
+            )
+    elif name == "Calico":
+        plume(
+            [
+                (0, 0.643, -0.402, 0),
+                (0.029, 0.71, -0.626, 0.103),
+                (0.185, 0.807, -0.83, 0.128),
+                (0.43, 1.117, -0.872, 0.119),
+                (0.556, 1.463, -0.823, 0.126),
+                (0.592, 1.628, -0.84, 0.121),
+                (0.548, 1.739, -0.842, 0.092),
+                (0.477, 1.774, -0.844, 0),
+            ],
+            [
+                (0, "ff9943"),
+                (0.373, "42313e"),
+                (0.481, "ff9943"),
+                (0.59, "44333f"),
+                (0.839, "fff3db"),
+            ],
+        )
+    elif name == "Tiger":
+        plume(
+            [
+                (0, 0.794, -0.423, 0),
+                (-0.11, 0.703, -0.652, 0.141),
+                (-0.27, 0.618, -0.83, 0.157),
+                (-0.541, 0.557, -0.976, 0.14),
+                (-0.834, 0.621, -1.012, 0.139),
+                (-1.032, 0.818, -1.018, 0.142),
+                (-1.047, 1.011, -1.008, 0.148),
+                (-1, 1.139, -1, 0.098),
+                (-0.967, 1.174, -0.993, 0),
+            ],
+            [
+                (0, body),
+                (0.244, fur),
+                (0.319, body),
+                (0.451, fur),
+                (0.541, body),
+                (0.662, fur),
+                (0.733, body),
+                (0.845, fur),
+            ],
+        )
+    elif name == "Firefox":
+        plume(
+            [
+                (0, 0.761, -0.342, 0),
+                (0.003, 0.698, -0.655, 0.158),
+                (0.195, 0.622, -0.948, 0.235),
+                (0.475, 0.702, -1.104, 0.312),
+                (0.732, 0.911, -1.149, 0.342),
+                (0.913, 1.21, -1.129, 0.317),
+                (0.947, 1.484, -1.054, 0.248),
+                (0.889, 1.64, -0.991, 0.152),
+                (0.813, 1.703, -0.968, 0),
+            ],
+            [
+                (0, "963025"),
+                (0.226, "ffb75f"),
+                (0.348, "bc4125"),
+                (0.464, "ffb75f"),
+                (0.575, "c04722"),
+                (0.679, "ffbd68"),
+                (0.791, "b33c29"),
+                (0.89, "ffdc94"),
+            ],
             32,
         )
+    elif name == "Fawn":
+        ball((0, 0.908, -0.593), (0.16, 0.314, 0.161), body, (-0.57, 0, 0), t=0.444, n=24)
+        ball((0, 0.877, -0.673), (0.122, 0.239, 0.123), "ffeed1", (-0.57, 0, 0), t=0.42, n=22)
+    elif name == "Koala":
+        ball((0, 0.719, -0.656), (0.164, 0.132, 0.161), "b3b7ce", n=24)
+    else:
+        plume(
+            [
+                (0, 0.857, -0.531, 0),
+                (0.01, 0.799, -0.738, 0.052),
+                (-0.018, 0.613, -0.803, 0.046),
+                (-0.123, 0.443, -0.78, 0.039),
+                (-0.275, 0.406, -0.765, 0),
+            ],
+            [(0, body)],
+            12,
+        )
+        for j in (-1, 0, 1):
+            ball(
+                (-0.243, 0.36, -0.762 + 0.043 * j),
+                (0.064, 0.14 - 0.017 * abs(j), 0.047),
+                "4d779f",
+                (-j * 0.376, 0, -0.683),
+                t=-0.39,
+                n=14,
+            )
+
+
+def body_pattern(name, coat, u, h, z, noise):
+    # Large value groups carry recognition at gameplay distance. Keep the
+    # markings baked into the skin so they follow the belly and neck.
+    x = abs(u)
+    back = ramp(0.04, -0.35, z)
+    front = ramp(0.1, 0.35, z)
+
+    def patch(a, b, w, d):
+        return ramp(1.22, 0.73, ((u - a) / w) ** 2 + ((h - b) / d) ** 2 + noise)
+
+    def dye(tone, coverage):
+        nonlocal coat
+        coat = mix(coat, col(tone), coverage)
+
+    if name == "Corgi":
+        # Sable saddle with a cream broken collar.
+        dye("d65723", back * ramp(0.47, 0.63, h) * ramp(1.4, 1.14, h + 0.15 * cos(6 * x)))
+        dye("fff4d7", ramp(1.1, 1.195, h - 0.26 * x + 0.08 * cos(6 * u) + noise) * back)
+        dye("fff4d7", front * ramp(0.95, 1.1, h + 0.19 * cos(4 * x)))
+    elif name == "Mochi":
+        dye("ff7ba3", 0.74 * back * ramp(1.46, 0.7, h))
+        dye("ffcad0", front * ramp(0.34, 0.49, h) * ramp(0.93, 0.76, h))
+        dye("fff2ed", front * ramp(0.404, 0.309, x + 0.11 * cos(4 * h)) * ramp(0.29, 0.556, h))
+    elif name == "Panda":
+        dye("282337", ramp(1.024, 1.116, h - 0.24 * z + 0.098 * cos(5 * u)) * ramp(1.84, 1.665, h))
+    elif name == "Chirp":
+        dye("ffbf53", 0.8 * back * ramp(1.58, 0.961, h))
+        dye("fff9df", front * ramp(0.96, 1.04, h - 0.087 * cos(14 * u)))
+        for i in (-1, 0, 1):
+            dye("ffdc91", back * patch(0.245 * i, 1.19 + 0.086 * abs(i), 0.112, 0.149))
+    elif name == "Calico":
+        dye("ff9538", back * patch(0.27, 1.284, 0.47, 0.43))
+        dye("483643", back * patch(-0.286, 0.831, 0.34, 0.394))
+        dye("ffac4e", back * patch(-0.41, 1.408, 0.166, 0.135))
+        dye("493539", back * patch(0.389, 0.553, 0.195, 0.207))
+        dye("fffefa", front * ramp(0.459, 0.16, x - 0.16 * cos(8 * h)))
+    elif name == "Tiger":
+        dye("fff2db", front * ramp(0.471, 0.357, x + 0.083 * cos(5 * h)))
+        for j in range(3):
+            edge = h - (0.598 + 0.337 * j - 0.116 * cos(6 * x + j * 0.77))
+            dye("442531", ramp(0.131, 0.048, abs(edge) + noise + 0.088 * x) * ramp(0.19, -0.372, z))
+        for j in (-1, 1):
+            dye(
+                "522735",
+                ramp(0.08, 0.04, abs(h - 0.879 - 0.23 * j - 0.32 * abs(u))) * ramp(0.435, 0.64, x),
+            )
+    elif name == "Firefox":
+        dye("4a2731", ramp(-0.16, 0.131, z + 0.15 * cos(4 * h)))
+        dye("592935", back * ramp(1.28, 1.434, h - 0.209 * cos(7 * x)))
+        dye("ee793d", back * ramp(0.43, 0.96, h) * ramp(1.43, 1.183, h))
+    elif name == "Koala":
+        dye("8185a9", 0.7 * back)
+        dye("fff4ec", front * ramp(0.79, 0.92, h - 0.231 * cos(4 * x)) * ramp(0.581, 0.438, x))
+        dye("dddff6", back * ramp(0.61, 0.398, h + 0.091 * cos(15 * x)))
+    elif name == "Fawn":
+        dye("a45932", back * 0.8 * ramp(0.265, 0.075, x))
+        for j in (-1, 1):
+            for a, b, r in [
+                (0.24, 1.383, 0.077),
+                (0.411, 1.242, 0.066),
+                (0.182, 1.091, 0.091),
+                (0.36, 0.944, 0.069),
+                (0.225, 0.761, 0.081),
+                (0.447, 0.653, 0.064),
+            ]:
+                dye("fff0c4", back * patch(j * a, b, r, r * 1.014))
+        dye("fff2cd", front * ramp(0.44, 0.263, x - 0.094 * cos(7 * h)))
+    elif name == "Elephant":
+        dye("639ec7", 0.58 * back * ramp(1.52, 0.51, h))
+        dye("baeff3", front * ramp(0.53, 0.424, x + 0.071 * cos(6 * h)) * ramp(0.312, 0.65, h))
+    return coat
 
 
 def make_coat(animal, body, sx, sz):
@@ -529,11 +956,15 @@ def make_coat(animal, body, sx, sz):
         h, w, r, z = row
         # Allocate more columns to the front markings than to the plain
         # back. This keeps the stripe and the eye masks soft in close-ups.
-        t -= 0.526 * sin(t)
-        stock = spot(h - 0.974, 0, 0.47, 1)
-        w *= 1 + stock * (0.063 if bear else -0.027 if bunny else 0)
-        x = w * pw(sin(t), 2 / 2.08)
-        depth = z + r * pw(cos(t), 2 / 2.08)
+        t -= 0.37 * sin(t)
+        hip, shoulder, belly, chest = portrait.cut
+        t1 = ramp(0.68, 1.465, h)
+        blend = ramp(1.734, 1.575, h)
+        w *= 1 + blend * (hip + t1 * (shoulder - hip) - 1)
+        r *= 1 + blend * (belly + t1 * (chest - belly) - 1)
+        exponent = 2.06 + (power - 2.06) * ramp(1.56, 1.9, h)
+        x = w * pw(sin(t), 2 / exponent)
+        depth = z + r * pw(cos(t), 2 / exponent)
         y = (h - HINGE) / SY + FACE_Y
         depth += sz * snout(x / sx, y, animal) * ramp(0.07, 0.6, cos(t)) * ramp(1.347, 1.639, y)
         return x, h, depth
@@ -557,9 +988,11 @@ def make_coat(animal, body, sx, sz):
             bib = ramp(1.126, 1.238, h - 0.124 * depth) * ramp(1.834, 1.641, h + 0.051 * depth)
             c = mix(c, dark, bib)
             c = mix(c, dark, 0.8 * ramp(0.61, 0.25, h))
-        else:
+        elif root.name != "Elephant":
             bib = (u / 0.514) ** 2 + ((h - 1.065) / 0.879) ** 2
             c = mix(c, cream, front * ramp(1.312, 0.712, bib - 0.16 * depth + fibre))
+        if h < 1.84:
+            c = body_pattern(root.name, c, u, h, depth, fibre)
         if chin:
             mask = 0
             coat_face = mix(coat, shade, 0.113 * ramp(1.88, 2.61, y))
@@ -569,18 +1002,19 @@ def make_coat(animal, body, sx, sz):
                 )
                 dip = 1.887 - 0.193 * x + 0.042 * sin(7 * x) + fibre
                 mask = max(ramp(dip + 0.06, dip - 0.057, y), stripe)
-                brow = ((x - 0.421) / 0.113) ** 2 + ((y - 2.178 + 0.206 * (x - 0.421)) / 0.065) ** 2
-                mask = max(mask, ramp(1.552, 0.297, brow) * 0.84)
+
             if bunny:
                 mask = 0.91 * ramp(1.3, 0.55, (x / 0.462) ** 2 + ((y - 1.758) / 0.208) ** 2)
-                mask = max(mask, 0.7 * ramp(0.115, 0.046, x) * ramp(2.161, 1.811, y))
+                mask = max(
+                    mask, 0.7 * ramp(0.115, 0.046, x) * ramp(2.161, 1.811, y) * ramp(1.626, 1.743, y)
+                )
             if duck:
                 mask = ramp(1.973, 1.726, y - 0.053 * sin(6 * x))
             coat_face = mix(coat_face, light, mask * front)
             if bear:
                 dx = x - 0.417
-                dy = y - 1.95 + 0.605 * dx
-                patch = (dx / 0.211) ** 2 + (dy / 0.252) ** 2
+                dy = y - 1.92 + 0.43 * dx
+                patch = (dx / 0.241) ** 2 + (dy / 0.256) ** 2
                 coat_face = mix(coat_face, dark, front * ramp(1.408, 0.642, patch + fibre))
             coat_face = mix(
                 coat_face,
@@ -590,10 +1024,10 @@ def make_coat(animal, body, sx, sz):
                 * (0.581 if bunny else 0.123 if bear else 0.37),
             )
             if root.name in new_names:
-                coat_face = markings(root.name,coat_face,u/sx,y,depth,front,fibre)
+                coat_face = markings(root.name, coat_face, u / sx, y, depth, front, fibre)
             c = mix(c, coat_face, chin)
         # Ambient occlusion under chin, across the arm seams and in the eye sockets.
-        eye = 0.26 * spot(x - 0.384, y - 1.981, 0.139, 0.145) * front
+        eye = 0.26 * spot(x - portrait.eyes[0], y - portrait.eyes[1], 0.139, 0.145) * front
         neck = 0.335 * spot(h - 1.658, depth - 0.395, 0.239, 0.613)
         pit = 0.332 * spot(abs(u) - 0.585, h - 1.145, 0.219, 0.646) * spot(depth, 0, 0.405, 1)
         base = 0.194 * spot(h - 0.317, 0, 0.247, 1)
@@ -609,7 +1043,8 @@ def features(head, animal):
         return front(x, y, animal)
 
     if root.name in new_names:
-        special_face(head,root.name,at)
+        special_face(head, root.name, at)
+        eyebrows(root.name, at)
     elif not duck:
         w, h, d = (
             (0.151, 0.103, 0.099) if dog else (0.123, 0.084, 0.084) if bear else (0.085, 0.063, 0.053)
@@ -641,20 +1076,16 @@ def features(head, animal):
                     (0, s * 0.36, s * 0.35),
                     n=12,
                 )
-            path = []
-            for i in range(12):
-                k = i / 11
-                x = s * (0.165 if dog else 0.128) * k
-                sy = 1.759 - 0.028 * sin(pi * k) + 0.022 * k
-                path.append((x, sy, at(x, sy) + 0.006))
-            line(path, 0.014 if bunny else 0.016, "492637")
             if dog:
-                for x, sy in [(0.213, 1.834), (0.262, 1.798), (0.224, 1.765)]:
-                    dot(s * x, sy, at(x, sy), 0.0135, "995e4c", 10)
-        line([(0, h, at(0, h) + 0.005) for h in (1.761, 1.782, 1.809)], 0.014, "452132")
+                for x, sy in [(0.219, 1.841), (0.27, 1.798), (0.257, 1.749)]:
+                    dot(s * x, sy, at(x, sy) + 0.008, 0.014, "995e4c", 10)
+        expression(root.name, at)
         if dog:
-            bone("Tongue", (0, 1.756, 0.981), head)
-            ball((0, 1.716, at(0, 1.734) + 0.011), (0.068, 0.067, 0.033), "ff767c", (0.19, 0, 0), n=24)
+            eyebrows(root.name, at)
+            z = at(0, 1.716)
+            bone("Tongue", (0, 1.749, z), head)
+            ball((0, 1.671, z + 0.029), (0.093, 0.101, 0.042), "fd7484", (0.216, 0, 0), n=26)
+            line([(0, 1.711, z + 0.078), (0, 1.656, z + 0.065)], 0.009, "ca485b", 7)
         if bunny:
             bone("Tuft", (0, 2.526, 0.171), head)
             for i in range(3):
@@ -676,59 +1107,137 @@ def features(head, animal):
                 z,
             )
 
-        ball((0, 1.811, 0.876), (0.355, 0.129, 0.308), "ffb32b", (0.064, 0, 0), n=38, warp=bill)
+        ball((0, 1.811, 0.931), (0.413, 0.135, 0.357), "ffb32b", (0.064, 0, 0), n=38, warp=bill)
         for s in [-1, 1]:
-            ball((s * 0.109, 1.913, 1.001), (0.026, 0.011, 0.037), "af5118", (0.32, s * 0.08, 0), n=16)
+            ball((s * 0.127, 1.92, 1.048), (0.026, 0.011, 0.037), "af5118", (0.32, s * 0.08, 0), n=16)
         bone("BillLower", (0, 1.776, 0.751), head)
-        ball((0, 1.728, 0.865), (0.312, 0.097, 0.277), "fa8c23", (0.035, 0, 0), n=30, warp=bill)
-        ball((0, 1.754, 0.908), (0.332, 0.041, 0.277), "a94417", (0.035, 0, 0), n=30, warp=bill)
+        ball((0, 1.725, 0.92), (0.37, 0.098, 0.326), "fa8c23", (0.035, 0, 0), n=30, warp=bill)
+        ball((0, 1.753, 0.962), (0.387, 0.04, 0.321), "a94417", (0.035, 0, 0), n=30, warp=bill)
         bone("Tuft", (0, 2.52, -0.06), head)
         for j in [-1, 0, 1]:
             ball(
-                (j * 0.074, 2.607, -0.06),
-                (0.08, 0.189 - 0.045 * abs(j), 0.11),
+                (j * 0.107, 2.669, -0.127),
+                (0.104, 0.289 - 0.063 * abs(j), 0.133),
                 "e59935" if not j else "ffbe65",
-                (-0.52, 0, -j * 0.56),
+                (-0.733, 0.17, -j * 0.474 + 0.115),
                 t=0.17,
                 n=22,
             )
-    # Glass button eyes sit in shallow sockets. Keep both highlights inside
-    # the lens so the outline stays smooth when viewed from the side.
-    ey = 1.976
-    ex = 0.387 if not duck else 0.404
+    name = root.name
+    ex, ey, rx, ry, tilt, iris = portrait.eyes
     ez = at(ex, ey)
+    head["optical"] = [ex, ey - FACE_Y, max(ez + 0.14, at(0, ey + 0.074) + 0.056)]
+    head["hatFit"] = [CROWN[8][1] / 0.704, CROWN[8][2] / 0.602]
+
+    if name in ("Panda", "Fawn", "Elephant", "Koala", "Tiger"):
+        tone, rise, lean, count = {
+            "Panda": (W, 0.149, 0.49, 2),
+            "Fawn": ("ae5c36", 0.182, -0.58, 3),
+            "Elephant": ("578fbf", 0.204, 0.64, 3),
+            "Koala": ("bcc3e4", 0.115, -0.408, 3),
+            "Tiger": ("e6792e", 0.116, 0.513, 3),
+        }[name]
+        bone("Tuft", (0, 2.519, 0.008), head)
+        for j in range(count):
+            i = j - (count - 1) * 0.5
+            ball(
+                (0.102 * i, 2.585, 0.026 + 0.032 * i),
+                (0.094, rise * (1.29 - 0.22 * abs(i)), 0.113),
+                tone,
+                (-0.369, i * 0.128, lean - 0.236 * i),
+                t=0.38,
+                n=18,
+            )
+
+    # Concentric rings of an inset glass eye. The back follows the cheek,
+    # then the rim, a coloured lower iris and pupil rise out of the fur.
+    # Bake the gradients into the same mesh as the blink highlights.
     bone("Eyes", (0, ey, ez), head)
-    for s in [-1, 1]:
-        r = 0.086 if not bear else 0.091
-        ball(
-            (s * ex, ey, ez + 0.008),
-            (r, r * 1.142, 0.059),
-            "201820" if not bear else "100f17",
-            (-0.043, s * 0.405, 0),
-            n=30,
-        )
-        dot(s * ex - 0.014, ey + 0.029, ez + 0.062 + s * 0.006, 0.019, shine, n=12)
-        dot(s * ex + 0.022, ey - 0.029, ez + 0.061 - s * 0.008, 0.008, "e1c1ac", n=10)
+    ink = col("211923" if not bear else "150f1b")
+    pupil = col("171019")
+    for s in (-1, 1):
+        jade = col("e59838" if name == "Calico" and s < 0 else iris)
+
+        def lid(u, v):
+            if name in ("Calico", "Tiger"):
+                v *= 1 - 0.27 * u * u
+            if name in ("Tiger", "Koala") and v > 0:
+                v *= 0.8 if name == "Tiger" else 0.79
+            return ex + u * rx, ey + ry * (v + u * tilt)
+
+        # A shallow tangent plane keeps reflections round across the socket.
+        slope = (at(ex + 0.055, ey) - at(ex - 0.055, ey)) / 0.11
+        rise = (at(ex, ey + 0.055) - at(ex, ey - 0.055)) / 0.11
+
+        def lens(u, v, d):
+            x, y = lid(u, v)
+            return (s * x, y, ez + slope * (x - ex) + rise * (y - ey) + d)
+
+        arcs = [
+            (0, -0.035),
+            (1.015, 0.003),
+            (1, 0.028),
+            (0.923, 0.048),
+            (0.84, 0.061),
+            (0.742, 0.068),
+            (0.64, 0.073),
+            (0.42, 0.078),
+            (0, 0.082),
+        ]
+        points, shades, faces = [], [], []
+        count = 28
+        for j, (r, d) in enumerate(arcs):
+            for k in range(count):
+                a = 2 * pi * k / count
+                u, v = r * sin(a) * s, -r * cos(a)
+                if j >= 5:
+                    v += 0.075
+                points.append(vec(lens(u, v, d)))
+                glow = ramp(0.59, -0.82, v)
+                shades.append(
+                    mix(ink, jade, (0.09 + 0.91 * glow) * (0.45 if j == 3 else 1))
+                    if 3 <= j <= 5
+                    else ink
+                    if j < 3
+                    else pupil
+                )
+                if j:
+                    h = (j - 1) * count + k
+                    t = (j - 1) * count + (k + 1) % count
+                    faces.append((h, t, t + count, h + count))
+        add(points, faces, ink)
+        colors[-len(points) :] = shades
+        glint = min(rx, ry)
+        dot(*lens(-0.234 * s, 0.335, 0.081), glint * 0.26, shine, n=14)
+        dot(*lens(0.271 * s, -0.294, 0.078), glint * 0.106, "fff4dc", n=10)
+        if name in ("Mochi", "Calico", "Fawn", "Tiger", "Koala"):
+            wing = 0.043 if name == "Koala" else 0.38
+            top = [lens(sin(i * 0.17), cos(i * 0.17), 0.038) for i in range(-6, 9)]
+            top.append(lens(1.02 + wing, 0.37 + wing * 0.64, 0.024))
+            line(top, 0.017 if name != "Tiger" else 0.024, "382233", 8)
+            if name in ("Mochi", "Fawn"):
+                line([top[-5], lens(0.974, 1.22, 0.025)], 0.013, "432536", 7)
     bone("Lids", (0, ey, ez), head)
     for s in [-1, 1]:
         path = []
         for j in range(-6, 7):
-            x = ex + j * 0.014
-            y = ey + 0.021 - 0.031 * (j / 6) ** 2
-            path.append((s * x, y, at(x, y) + 0.01))
-        line(path, 0.017, "331f29" if not bear else "968386", n=8)
+            x = ex + j * rx / 6
+            y = ey + 0.021 - 0.036 * (j / 6) ** 2 + tilt * rx * j / 6
+            path.append((s * x, y, at(x, y) + 0.013))
+        line(path, 0.018, "331f29" if not bear else "b99383", n=8)
 
 
 def make(species, offset, body, leg_color, arm_color):
-    global root, verts, tris, colors, part
+    global root, verts, tris, colors, part, portrait, CROWN, SY, power
     verts = []
     root = empty(species, (0, 0, 0))
     dog, bunny, duck, bear = [species == s for s in ("Corgi", "Mochi", "Chirp", "Panda")]
     animal = (dog, bunny, duck, bear)
-    sx, sz = (
-        (0.889, 0.922) if bear else (0.86, 0.916) if dog else (0.827, 0.913) if duck else (0.835, 0.913)
-    )
-    bone("Tummy", (0, 1.05, 0))
+    portrait = PORTRAITS[species]
+    sx, sz, SY, power = portrait.head
+    CROWN = portrait.crown()
+    torso = bone("Tummy", (0, 1.05, 0))
+    torso["tailoring"] = list(portrait.cut)
     make_coat(animal, body, sx, sz)
     for s in [-1, 1]:
         x = s * (0.617 if bear else 0.593)
@@ -767,16 +1276,19 @@ def make(species, offset, body, leg_color, arm_color):
             (1.26, 0.006),
         ]
         for j, (length, radius) in enumerate(rings):
+            upper, hand = portrait.arms
+            radius *= upper + (hand - upper) * ramp(0.39, 0.94, length)
+            wing = spot(length - 0.72, 0, 0.324, 1) if duck else 0
             for k in range(20):
                 a = k * pi / 10
-                dx = 1.063 * radius * cos(a)
-                dz = radius * sin(a) * (1.16 if duck else 1.055)
+                dx = (1.063 - 0.195 * wing) * radius * cos(a)
+                dz = radius * sin(a) * (1.055 + 0.559 * wing)
                 pts.append(
                     vec(
                         (
                             x + dx + s * 0.079 * sin(pi * max(0, length) / 1.26),
                             1.514 - length,
-                            dz + 0.016 * length,
+                            dz + 0.016 * length - 0.098 * wing,
                         )
                     )
                 )
@@ -786,11 +1298,24 @@ def make(species, offset, body, leg_color, arm_color):
                     faces.append((a0, a1, a1 + 20, a0 + 20))
         add(pts, faces, arm_color)
         for j, (length, radius) in enumerate(rings):
-            if species=="Tiger" and (.17<length<.28 or .53<length<.66):
-                for k in range(j*20,(j+1)*20): colors[k]=fur
-            if species=="Calico" and .26<length<.88:
-                for k in range(j*20,(j+1)*20): colors[k]=orange if s<0 else fur
-            if (dog or species in ("Tiger","Fawn")) and length >= 0.8:
+            if species in ("Mochi", "Koala", "Chirp"):
+                light = {"Mochi": "fff4f3", "Koala": "dbdaf2", "Chirp": "fff5cf"}[species]
+                for k in range(20):
+                    border = 0.904 if bunny else 0.835 if duck else 1.034
+                    edge = length - 0.061 * cos(pi * k * 0.4)
+                    if edge > border:
+                        colors[j * 20 + k] = light
+                    elif duck and edge > 0.657:
+                        colors[j * 20 + k] = "ffce78"
+            if species == "Tiger" and (0.17 < length < 0.28 or 0.53 < length < 0.66):
+                for k in range(j * 20, (j + 1) * 20):
+                    colors[k] = fur
+            if species == "Calico" and (0.19 if s < 0 else 0.56) < length < (
+                0.783 if s < 0 else 0.94
+            ):
+                for k in range(j * 20, (j + 1) * 20):
+                    colors[k] = orange if s < 0 else fur
+            if (dog or species in ("Tiger", "Fawn")) and length >= 0.8:
                 for k in range(j * 20, (j + 1) * 20):
                     colors[k] = "ffc57b" if length < 0.87 else "ffe4ad" if length < 0.94 else W
         # Subtle inner-arm occlusion and a warmer paw, painted around each
@@ -803,6 +1328,15 @@ def make(species, offset, body, leg_color, arm_color):
                 )
                 i = j * 20 + k
                 colors[i] = tuple(x * (1 - darkness) for x in col(colors[i]))
+        if species == "Elephant":
+            for j in (-1, 0, 1):
+                ball(
+                    (x + s * 0.046 + 0.134 * j, 0.367, 0.221 - 0.039 * j * j),
+                    (0.059, 0.075, 0.04),
+                    "bbe3eb",
+                    (-0.48, 0.42 * j, 0),
+                    n=14,
+                )
         lower = bone("Elbow" + str(s), (x, 0.994, 0), top)
         bone("Paw" + str(s), (x, 0.508, 0), lower)
         # Two alternative skins, both rigidly bound to the same single hip.
@@ -839,83 +1373,16 @@ def make(species, offset, body, leg_color, arm_color):
         flush("Puff")
         verts, tris, colors = [], [], []
     bone("Tail", (0, 0.767, -0.496))
-    if species in new_names:
-        special_tail(species,body)
-    elif dog:
-        # Loft a single curled plume, fading to cream at its tip.
-        def ring(profile, t):
-            a, r = profile
-            return (
-                -r * sin(t),
-                0.973 - (0.28 + r * cos(t)) * cos(a),
-                -0.442 - (0.372 + r * cos(t)) * sin(a),
-            )
-
-        def tail_paint(x, y, z):
-            return mix(col(body), col(W), ramp(1.08, 1.219, y))
-
-        loft(
-            [
-                (-0.33, 0),
-                (0.076, 0.155),
-                (0.72, 0.218),
-                (1.4, 0.235),
-                (2.15, 0.217),
-                (2.68, 0.161),
-                (3.05, 0),
-            ],
-            ring,
-            tail_paint,
-            segments=32,
-        )
-    else:
-        if duck:
-            ball((0, 0.836, -0.655), (0.239, 0.196, 0.269), "ffe7b5", (0.37, 0, 0), t=0.06, n=28)
-        else:
-            ball((0, 0.806, -0.617), (0.249, 0.254, 0.249), W if bunny else body, n=30)
+    tail(species, body)
     head = bone("Face", (0, FACE_Y, 0))
     features(head, animal)
     for s in [-1, 1]:
         ear = bone("Ear" + str(s), (0.483 * s, 2.296, -0.038), head)
         if species in new_names:
-            special_ear(species,body,s)
-        if dog:
-            ball(
-                (s * 0.574, 2.445, -0.088),
-                (0.324, 0.48, 0.231),
-                orange,
-                (-0.15, 0, s * -0.316),
-                e=0.87,
-                t=0.346,
-                n=34,
-            )
-            ball(
-                (s * 0.606, 2.497, 0.074),
-                (0.201, 0.324, 0.091),
-                "ed907f",
-                (-0.158, 0, s * -0.316),
-                e=0.86,
-                t=0.33,
-                n=22,
-            )
+            special_ear(species, body, s)
+        if dog or bunny:
+            long_ear(species, s)
         if bunny:
-            ball(
-                (s * 0.454, 2.717, -0.147),
-                (0.25, 0.64, 0.21),
-                cotton,
-                (-0.26, s * 0.09, s * -0.237),
-                e=0.89,
-                t=-0.077,
-                n=34,
-            )
-            ball(
-                (s * 0.468, 2.753, -0.004),
-                (0.136, 0.486, 0.08),
-                "ed7894",
-                (-0.26, s * 0.09, s * -0.237),
-                t=-0.093,
-                n=22,
-            )
             if s == -1:
                 bone("Bow", (-0.533, 2.521, 0.301), ear)
                 for k in (-1, 1):
@@ -931,14 +1398,14 @@ def make(species, offset, body, leg_color, arm_color):
                 dot(-0.533, 2.521, 0.386, 0.083, "6bf8bf")
         if bear:
             ball(
-                (s * 0.653, 2.416, -0.091),
+                (s * 0.714, 2.417, -0.091),
                 (0.317, 0.306, 0.207),
                 fur,
                 (0, s * 0.31, 0),
                 n=34,
             )
             ball(
-                (s * 0.673, 2.434, 0.033),
+                (s * 0.74, 2.434, 0.033),
                 (0.196, 0.189, 0.096),
                 "775866",
                 (0, s * 0.31, 0),
@@ -959,10 +1426,10 @@ for i in range(22):
     w = sqrt((i + 0.5) / 22)
     rays.append(Vector((w * cos(a), w * sin(a), sqrt(1 - w * w))))
 bake = "FAST" not in os.environ
-extra = os.environ.get("BAY_FRIENDS")=="1"
+extra = os.environ.get("BAY_FRIENDS") == "1"
 if extra:
-    for j,(kind,body,leg,arm) in enumerate(friends):
-        make(kind, (j-2.5)*2.59,body,leg,arm)
+    for j, (kind, body, leg, arm) in enumerate(friends):
+        make(kind, (j - 2.5) * 2.59, body, leg, arm)
 else:
     make("Corgi", -3.75, orange, W, orange)
     make("Mochi", -1.25, cotton, W, cotton)
@@ -972,6 +1439,7 @@ bpy.context.preferences.filepaths.save_version = 0
 bpy.ops.export_scene.gltf(
     filepath=folder + ("/FriendsRest.glb" if extra else "/rest.glb"),
     export_format="GLB",
+    export_extras=True,
     export_materials="NONE",
     export_vertex_color="ACTIVE",
     export_active_vertex_color_when_no_material=True,
@@ -1009,4 +1477,6 @@ for area in bpy.context.screen.areas:
     region.view_location = (0, 0, 1.55)
     region.view_distance = 11.72 if extra else 7.35
     region.view_rotation = Quaternion((1, 0, 0), math.radians(83))
-bpy.ops.wm.save_as_mainfile(filepath=folder + ("/FriendsRest.blend" if extra else "/Crew.blend"), compress=True)
+bpy.ops.wm.save_as_mainfile(
+    filepath=folder + ("/FriendsRest.blend" if extra else "/Crew.blend"), compress=True
+)

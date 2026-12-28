@@ -16,7 +16,19 @@ Kéo cần để bơi, kéo ra vành ngoài để tăng tốc. **Bứt tốc** h
 
 Chọn **Lên bờ** hoặc nhấn **B** để tìm bờ trống. Nếu đang ở xa, thú tự bơi tới gần rồi bật lên. Kéo cần hoặc chọn **Dừng lại** để hủy. Chọn một điểm khám phá hay nhà trò chơi khi đang bơi sẽ đưa thú lên bờ trước khi đi tiếp.
 
-## Thú mới và Jet Jet
+## Mười gương mặt Vịnh Bông
+
+[So sánh từng nhân vật với bản trước](https://bump-bay-winter.j2mc-3675.chatgpt.site/so-sanh/) · [Nhìn từ phía sau](tails.jpg)
+
+![Tạo hình của cả mười thú trong game](portraits.jpg)
+
+Mỗi thú có mặt cắt thân, khuôn đầu, mõm và đôi mắt riêng. Nhìn từ phía sau, bạn có thể nhận ra Mây nhờ một tai gập, Mướp nhờ các đốm lưng bất đối xứng, Vằn nhờ đuôi cong ngang và Quế nhờ đuôi xù khoang lớn. Thú giữ nguyên tên, vị trí trong đội hình, hai kiểu chân và mã lưu trang phục.
+
+Để chỉnh hình, mở `models/BayRig.blend` cho Bơ, Mây, Mè, Bắp hoặc `models/Friends.blend` cho sáu thú còn lại. Hai tệp GLB cùng tên chứa bộ xương và các hoạt ảnh. Trò chơi đọc `public/crew.glb` và `public/friends.bin` với trọng số và điểm gắn phụ kiện đã xuất.
+
+`models/breeds.py` lưu số đo từng loài. `models/fighters.py` dựng hình và tô màu theo đỉnh, còn `models/rig.py` gắn xương và xuất tệp. Chạy `npm run models:portraits` với Blender 4.3 để tạo lại cả hai nhóm từ mã. Lưu riêng những file Blender đã chỉnh bằng tay vì lệnh này ghi lại các tệp đầu ra.
+
+### Tủ đồ và Jet Jet
 
 | Chọn thú | Quế mặc bộ Jet Jet | Chữ sau lưng |
 | --- | --- | --- |
@@ -152,7 +164,7 @@ blender -b -t 4 --python-exit-code 1 -P models/sh.py -- studio /tmp/SH
 
 ## Kết quả kiểm thử
 
-- 100 bài kiểm thử tự động đã qua. Bộ kiểm thử kiểm tra thêm chiều dài xương tay và tỷ lệ chi của cả mười thú khi bơi, va chạm mép nước, độ tắt dần của sóng, đổi đội hình, trang phục và chỗ ngồi Dream II.
+- 102 bài kiểm thử tự động đã qua. Hai bài mới đo trực tiếp sự khác biệt giữa các mặt cắt thân và đầu của cả mười thú, thử các nhóm trang phục và kiểm tra tháo đồ. Bộ kiểm thử kiểm tra thêm chiều dài xương tay và tỷ lệ chi của cả mười thú khi bơi, va chạm mép nước, độ tắt dần của sóng, đổi đội hình, trang phục và chỗ ngồi Dream II.
 - `node tools/check-water.mjs` quét vùng bơi trên lưới 3 × 4 m. Cả 1.706 điểm nước đã về được mặt đất hợp lệ trong 30 giây mô phỏng mỗi điểm ở bước 1/90 giây.
 - Đã thử lưu bộ Jet Jet, gọi cả Dream II và SH 150i, bơi và tự lên bờ qua trình duyệt. Có kiểm tra ba góc lái xe, lối qua các vị trí vừa dọn trống, đường đi giữa 18 điểm, chín nhà, ra vào cửa hai chiều, xoay camera, va chạm và hiển thị khi nhân vật bị che.
 - Đã kiểm tra 12 cặp lái và ngồi sau với hai kiểu chân, đánh lái hết sang hai bên khi tiến và lùi, kích thước nhân vật, chiều dài tay, hướng bàn chân, vị trí bàn tay, độ nghiêng, ba cầu, lùi khỏi vật cản và trở lại trạng thái đi bộ. Chromium đã thử chọn bạn, đi một mình, tăng ga, phanh, lùi, rẽ và xuống xe.

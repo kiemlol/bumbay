@@ -1,4 +1,4 @@
-"""Blender 4.3+. Add controls and soft skin to the frozen v5 design.
+"""Blender 4.3+. Bind the authored rest surfaces and export the plush rig.
 Run via npm run rig. Pass BAP_ONLY=1 for a pilot containing just Chirp.
 """
 

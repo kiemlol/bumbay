@@ -14,7 +14,7 @@ const order = [3, 0, 1, 2],
   w = new T.Vector3()
 const load = async (file) =>
   new GLTFLoader().parseAsync(Uint8Array.from(readFileSync(new URL(file, import.meta.url))).buffer, '')
-test('Original vertex, colour, normal and index arrays are unchanged. Weights are normalized on all web skins', async () => {
+test('Rigging preserves the authored vertex, colour, normal and index arrays. Weights are normalized on all web skins', async () => {
   const old = (await load('../models/rest.glb')).scene
   const fresh = (await load('../public/crew.glb')).scene
   let count = 0,
@@ -36,7 +36,12 @@ test('Original vertex, colour, normal and index arrays are unchanged. Weights ar
       for (let k = 0; k < 4; k++) assert(ix.getComponent(i, k) < n.userData.plushBones.length)
     }
   })
-  assert.equal(count, 55)
+  assert.equal(count, 56) // The panda now has its own skinned cowlick.
+  assert(
+    fresh
+      .getObjectByName('Panda')
+      .children.some((n) => n.name.startsWith('Face') && n.children.some((k) => k.name.startsWith('Tuft')))
+  )
   assert(skins >= 30)
 })
 test('Portable GLB contains four skinned armatures and 12 independently playable actions for each', async () => {

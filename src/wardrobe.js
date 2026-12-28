@@ -323,10 +323,10 @@ function scarf(g, h, c) {
   for (let j = -2; j <= 2; j++) bead(tip, c, j * 0.048, -0.455, 0, 0.024, 0.067, 0.026)
 }
 function glasses(g, h, c, id) {
-  const y = 0.615,
-    z = id === 0 ? 0.847 : 0.82
+  const [x, y, z] = g.parent.userData.optical ?? [0.386, 0.615, id === 0 ? 0.847 : 0.82]
+  const bridge = x - 0.211
   for (let s of [-1, 1]) {
-    const p = group(g, 0.386 * s, y, z)
+    const p = group(g, x * s, y, z)
     p.rotation.y = s * 0.224
     if (h === 1 || h === 3) {
       ring(p, c, 0, 0, 0, 0.266, 0.029).scale.y = h === 3 ? 0.788 : 1
@@ -345,7 +345,7 @@ function glasses(g, h, c, id) {
       g,
       c,
       [
-        [s * 0.611, y, z - 0.04],
+        [s * (x + 0.236), y, z - 0.04],
         [s * 0.834, y, 0.539],
         [s * 0.849, y, 0.088],
       ],
@@ -356,12 +356,46 @@ function glasses(g, h, c, id) {
     g,
     c,
     [
-      [-0.164, y + 0.02, z + 0.039],
+      [-bridge, y + 0.02, z + 0.039],
       [0, y + 0.109, z + 0.064],
-      [0.164, y + 0.02, z + 0.039],
+      [bridge, y + 0.02, z + 0.039],
     ],
     0.029
   )
+}
+// Fit the complete cut (including piping, emblems and the Jet Jet UVs)
+// once, before skinning. Same smooth hip-to-shoulder curve as in Blender.
+function tailor(geometry, cut) {
+  if (!cut) return
+  const [hip, shoulder, belly, chest] = cut
+  const { position, normal } = geometry.attributes
+  const n = new T.Vector3()
+  const smooth = T.MathUtils.smoothstep
+  const gradient = (h, a, b) => (h <= a || h >= b ? 0 : (6 * (h - a) * (b - h)) / (b - a) ** 3)
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i),
+      h = position.getY(i),
+      z = position.getZ(i)
+    const t = smooth(h, 0.68, 1.465),
+      dt = gradient(h, 0.68, 1.465)
+    const fade = 1 - smooth(h, 1.575, 1.734),
+      df = -gradient(h, 1.575, 1.734)
+    const w = hip - 1 + t * (shoulder - hip),
+      d = belly - 1 + t * (chest - belly)
+    const sx = 1 + fade * w,
+      sz = 1 + fade * d
+    position.setXYZ(i, x * sx, h, z * sz)
+    // Transform normals by the inverse transpose of this nonuniform fit.
+    // Re-averaging would split the shading at the side seam of the shirt.
+    n.fromBufferAttribute(normal, i)
+    n.x /= sx
+    n.z /= sz
+    n.y -=
+      n.x * x * (df * w + fade * dt * (shoulder - hip)) + n.z * z * (df * d + fade * dt * (chest - belly))
+    n.normalize()
+    normal.setXYZ(i, n.x, n.y, n.z)
+  }
+  geometry.computeBoundingSphere()
 }
 export function outfitter(parts, id) {
   let last = null
@@ -371,6 +405,8 @@ export function outfitter(parts, id) {
     group(parts.Tummy, 0, -1.05, 0),
     group(parts.Face),
   ]
+  const [w, d] = parts.Face.userData.hatFit ?? [1, 1]
+  sockets[0].scale.set(w, 1, d)
   const arms = [-1, 1].map((s) => {
     const armMesh = parts['Arm' + s].children.find((m) => m.isMesh)
     const geo = armMesh.geometry
@@ -399,7 +435,10 @@ export function outfitter(parts, id) {
           ;[hat, sweater, scarf, glasses][j](slot, style, color, id)
           batch(slot)
         }
-        if (j === 1 || j === 2) bindGarment(slot, parts)
+        if (j === 1 || j === 2) {
+          tailor(slot.children[0].geometry, parts.Tummy.userData.tailoring)
+          bindGarment(slot, parts)
+        }
       }
       if (j === 1)
         for (const { geo, armMesh, cloth, base, rest } of arms) {

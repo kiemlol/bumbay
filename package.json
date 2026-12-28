@@ -12,10 +12,11 @@
     "models:friends": "BAY_FRIENDS=1 blender -b -t 3 --python-exit-code 1 -P models/fighters.py && BAY_FRIENDS=1 blender -b -t 3 --python-exit-code 1 -P models/rig.py",
     "models:town": "blender -b -t 3 --python-exit-code 1 -P models/town/kit.py -- export",
     "models": "npm run rig",
+    "models:portraits": "npm run models:rest && npm run rig && npm run models:friends",
     "test": "node --test tests/*.test.js",
     "offline": "npm run build && node portable.mjs",
     "rig": "blender -b -t 4 --python-exit-code 1 -P models/rig.py",
-    "models:rest": "blender -b -t 4 -P models/fighters.py"
+    "models:rest": "blender -b -t 4 --python-exit-code 1 -P models/fighters.py"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

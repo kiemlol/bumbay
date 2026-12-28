@@ -407,6 +407,14 @@ export function outfitter(parts, id) {
   ]
   const [w, d] = parts.Face.userData.hatFit ?? [1, 1]
   sockets[0].scale.set(w, 1, d)
+  // Forehead height and cheek width vary independently. Keep the lenses
+  // round in world space by compensating around the eye line.
+  const optics = parts.Face.userData.optical
+  if (optics) {
+    const aspect = parts.Face.scale.x / parts.Face.scale.y
+    sockets[3].scale.y = aspect
+    sockets[3].position.y = optics[1] * (1 - aspect)
+  }
   const arms = [-1, 1].map((s) => {
     const armMesh = parts['Arm' + s].children.find((m) => m.isMesh)
     const geo = armMesh.geometry

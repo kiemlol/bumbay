@@ -43,8 +43,8 @@ export async function friends(bytes) {
 }
 export async function loadCrew() {
   const [crew, added] = await Promise.all([
-    new GLTFLoader().loadAsync('./crew.glb?v=portraits1'),
-    fetch('./friends.bin?v=portraits1')
+    new GLTFLoader().loadAsync('./crew.glb?v=roundheads2'),
+    fetch('./friends.bin?v=roundheads2')
       .then((r) => r.arrayBuffer())
       .then((b) => friends(new Uint8Array(b))),
   ])

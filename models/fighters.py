@@ -176,8 +176,9 @@ def loft(profile, emit, paint, segments=72, divisions=4, lining=None):
     rows = []
     for j in range(len(profile) - 1):
         a, b, c, d = [profile[max(0, min(k, len(profile) - 1))] for k in (j - 1, j, j + 1, j + 2)]
-        for k in range(divisions):
-            t = k / divisions
+        count = divisions[j] if isinstance(divisions, tuple) else divisions
+        for k in range(count):
+            t = k / count
             rows.append(
                 tuple(
                     b
@@ -214,19 +215,35 @@ HINGE = 1.723
 FACE_Y = 1.37
 
 
+def pad(u, v):
+    # Rounded cap with a soft transition into the face. In profile the
+    # lower lip stays full instead of converging to a point at the nose.
+    squared = u * u + v * v
+    k = 1 - squared
+    return sqrt(0.5 * (k + sqrt(k * k + 0.046))) * ramp(2.15, 0.63, squared)
+
+
 def snout(x, y, animal):
     dog, bunny, duck, bear = animal
-    length, width, fullness, height = portrait.muzzle
+    length, width, volume, height = portrait.muzzle
     ex, ey = portrait.eyes[:2]
-    muzzle = spot(x, y - height, width, 0.258 if dog or bear else 0.223)
-    jowl = spot(abs(x) - 0.165, y - 1.766, 0.202, 0.166)
-    cheek = spot(abs(x) - 0.522, y - height, 0.238, 0.148)
-    orbit = spot(abs(x) - ex, y - ey, 0.132, 0.149)
+    side = abs(x)
+    # A rounded wedge for a puppy/deer, twin whisker pads for cats,
+    # and a very shallow joint under the beak of a duckling.
+    h = (y - height) / (0.229 if dog or bear else 0.204)
+    muzzle = pad(x / width, h)
+    bridge = spot(x, y - 1.914, 0.198, 0.213)
+    chin = spot(x, y - 1.618, width * 0.94, 0.141)
+    lip = pad((side - 0.149) / 0.196, (y - 1.732) / 0.152)
+    if duck:
+        lip = chin = bridge = 0
+    cheek = spot(side - 0.49, y - 1.779, 0.235, 0.165)
+    socket = spot(side - ex, y - ey, 0.134, 0.132)
     return (
-        muzzle * length
-        + (0.022 if duck else 0.088 if root.name in ("Tiger", "Calico") else 0.052) * jowl
-        + fullness * cheek
-        - 0.023 * orbit
+        length * (0.834 * muzzle + 0.34 * bridge + 0.377 * chin)
+        + volume * lip
+        + 0.027 * cheek
+        - 0.018 * socket
     )
 
 
@@ -280,7 +297,7 @@ def markings(name, current, u, y, d, front, rough):
     x = abs(u)
 
     def ellipse(a, b, w, h):
-        return ramp(1.22, 0.76, ((x - a) / w) ** 2 + ((y - b) / h) ** 2 + rough)
+        return ramp(1.46, 0.49, ((x - a) / w) ** 2 + ((y - b) / h) ** 2 + rough)
 
     muzzle = max(ellipse(0, 1.78, 0.423, 0.235), ellipse(0.46, 1.68, 0.30, 0.15))
 
@@ -292,54 +309,68 @@ def markings(name, current, u, y, d, front, rough):
         # Asymmetric tortoiseshell bonnet, white blaze and cheek.
         dye(
             "ff9938" if u < 0 else "392f3c",
-            ramp(2.02, 2.145, y + 0.31 * x - 0.19 * cos(6 * x) + rough - 0.10 * sin(6 * d)),
+            ramp(2.02, 2.145, y + 0.254 * x - 0.143 * cos(6 * x) + rough - 0.10 * sin(6 * d)),
+        )
+        dye(
+            "753c2a",
+            0.361
+            * front
+            * ellipse(0.593, 2.355 - 0.45 * (x - 0.58), 0.058, 0.207)
+            * ramp(-0.02, -0.32, u),
         )
         dye("ff9938", ramp(-0.18, -0.39, d) * ellipse(0.48, 1.92, 0.33, 0.35))
         dye("fffdf7", muzzle * front)
     if name == "Tiger":
-        dye("fff4de", max(muzzle, ellipse(0.415, 2.07, 0.207, 0.092)) * front)
+        # White jaw and finger-width stripes that bend along the temples.
+        chin = ramp(1.827, 1.694, y + 0.14 * x)
+        gold = ellipse(0.418, 2.085, 0.23, 0.12)
+        dye("fff4de", max(muzzle, chin, 0.86 * gold) * front)
+        # Stripes grow wider toward the neck, narrowing into curved
+        # points over the bridge of the nose.
+        for offset, tip in [(0, 2.145), (0.229, 2.263), (0.466, 2.215)]:
+            run = ramp(tip, tip + 0.31, y)
+            center = offset * (0.818 + 0.264 * run) + 0.026 * sin(13 * y + offset * 5)
+            band = ramp(0.051 + 0.038 * run, 0.001 + 0.027 * run, abs(x - center) + rough)
+            dye("442b33", band * ramp(tip, tip + 0.122, y) * ramp(-0.295, 0.16, d))
         for i in range(3):
-            length = 0.44 if i == 0 else 0.32
-            x0 = 0.22 * i + 0.13 * (y - 2.55)
-            dye(
-                "442b33",
-                ramp(0.085, 0.024, abs(x - x0) + rough + 0.16 * (2.36 - y))
-                * ramp(2.58 - length, 2.69 - length, y)
-                * ramp(-0.42, 0.15, d),
-            )
-        for i in range(3):
-            edge = y - (1.74 + i * 0.168 + 0.21 * (x - 0.62) + 0.036 * sin(x * 7))
-            dye(
-                "442b33",
-                ramp(0.085, 0.028, abs(edge) + rough) * ramp(0.52, 0.72, x) * ramp(-0.48, -0.1, d),
-            )
-        # Broad, tapering nape chevrons. No high-frequency banding
-        # when the head is small on the game camera.
+            ref = 1.768 + i * 0.187
+            edge = y - ref - 0.133 * (x - 0.58) - 0.064 * sin((d + 0.1) * 5)
+            reach = ramp(0.457 + 0.063 * i, 0.668 + 0.05 * i, x) * ramp(-0.409, -0.12, d)
+            dye("442b33", ramp(0.082, 0.022, abs(edge) + rough) * reach)
         for level in (1.79, 2.086):
             edge = abs(y - level - 0.224 * x)
             dye("442b33", ramp(-0.13, -0.462, d) * ramp(0.115, 0.047, edge + 0.07 * x + rough))
     if name == "Firefox":
-        cheek = max(muzzle, ellipse(0.606, 1.717, 0.414, 0.183))
-        dye("fff4de", cheek * front)
+        # Red panda: caramel eye band, white crescents and the dark
+        # tear line running out and down towards the chin.
+        eye = ellipse(0.439, 1.941, 0.235, 0.159)
+        dye("753c2a", 0.68 * eye * front)
+        cap = ellipse(0.395, 2.137 - 0.201 * (x - 0.386), 0.141, 0.073)
+        edge = ellipse(0.687, 1.824 + 0.49 * (x - 0.57), 0.242, 0.152)
+        chin = ramp(1.78, 1.598, y - 0.087 * x)
+        nose = ellipse(0, 1.747, 0.349, 0.236)
+        dye("fff4de", max(edge, chin, nose, cap) * front)
+        track = abs(x - 0.418 - 0.493 * (1.939 - y)) + rough
         dye(
-            "753c2a",
-            front
-            * ramp(0.131, 0.047, abs(x - 0.47 - 0.58 * (1.98 - y)))
-            * ramp(2.03, 1.916, y)
-            * ramp(1.58, 1.79, y),
+            "753c2a", ramp(0.126, 0.034, track) * ramp(2.01, 1.875, y) * ramp(1.575, 1.726, y) * front
         )
     if name == "Koala":
-        dye("fffdf7", front * 0.87 * ellipse(0, 1.747, 0.34, 0.164))
+        dye("fffdf7", front * 0.83 * ellipse(0, 1.689, 0.341, 0.158))
+        dye("fffdf7", front * 0.45 * spot(x - 0.435, y - 2.063, 0.086, 0.054))
     if name == "Fawn":
-        dye("fff4de", front * max(muzzle, ellipse(0.389, 2.15, 0.138, 0.054)))
-        dye("fff4de", front * ramp(0.081, 0.022, x) * ramp(2.305, 2.031, y) * ramp(1.759, 1.982, y))
+        inner = ellipse(0.214, 1.786, 0.254, 0.165)
+        brow = ellipse(0.442, 2.11 + 0.28 * (x - 0.423), 0.146, 0.063)
+        dye("fff4de", front * max(inner, 0.95 * brow, ramp(1.76, 1.608, y + 0.096 * x)))
+        dye("753c2a", front * ellipse(0.443, 1.96, 0.164, 0.116) * 0.51)
         dye(
             "753c2a",
             ramp(0.16, -0.43, d) * ramp(0.294, 0.066, x + rough + 0.062 * cos(14 * y)) * 0.74,
         )
     if name == "Elephant":
-        dye("a4dfef", 0.86 * muzzle * front)
-    dye("ff8e86", front * 0.59 * ellipse(0.55, 1.80, 0.124, 0.067))
+        dye("a4dfef", 0.85 * muzzle * front)
+        dye("753c2a", 0.198 * front * ellipse(0.487, 2.013 - 0.34 * (x - 0.487), 0.115, 0.042))
+    flush = 0.421 if name in ("Koala", "Calico", "Elephant") else 0.164
+    dye("ff8e86", front * flush * ellipse(0.554, 1.792, 0.138, 0.076))
     return current
 
 
@@ -373,96 +404,58 @@ def expression(name, at):
 
     if name in ("Corgi", "Firefox"):
         dog = name == "Corgi"
-        w = 0.197 if dog else 0.147
-        patch(0, 1.718, w, 0.071, "4e2130", 0.019, 0.041)
-        arc(-w, w, 1.778, 0.044, 0.017)
+        w = 0.187 if dog else 0.137
+        patch(0, 1.689, w, 0.055 if dog else 0.043, "552333", 0.013, 0.039)
+        arc(-w, w, 1.735, 0.032, 0.012)
         if not dog:
-            patch(0, 1.691, 0.096, 0.034, "ff8585", 0.039, 0.009)
+            patch(0, 1.673, 0.077, 0.021, "fc7a7a", 0.025, 0.012)
     elif name == "Mochi":
-        patch(0, 1.722, 0.097, 0.066, "a73e5e")
-        for s in [-1, 1]:
-            ball(
-                (s * 0.036, 1.723, at(0.036, 1.723) + 0.028),
-                (0.034, 0.049, 0.026),
-                white,
-                e=0.58,
-                n=16,
-            )
-            arc(min(0, s * 0.109), max(0, s * 0.109), 1.781, 0.027, 0.012)
-            for x, y in [(0.444, 1.761), (0.512, 1.795), (0.577, 1.76)]:
-                patch(s * x, y, 0.022, 0.018, "fff0db")
+        line([(0, v, at(0, v) + 0.004) for v in (1.73, 1.76, 1.803)], 0.011, "713441", 7)
+        for s in (-1, 1):
+            arc(min(0, s * 0.091), max(0, s * 0.091), 1.737, 0.022, 0.012, "743844", tilt=0.014 * s)
     elif name == "Panda":
-        patch(0, 1.692, 0.082, 0.069, "402233", 0.016)
-        patch(0, 1.669, 0.056, 0.027, "f4868a", 0.03, 0.006)
-        arc(-0.127, 0.127, 1.747, 0.024, 0.012)
+        line([(0, v, at(0, v) + 0.005) for v in (1.712, 1.746, 1.795)], 0.012, "4e292e", 7)
+        arc(-0.137, 0.137, 1.746, 0.039, 0.013, "4e292e", 0.009)
     elif name == "Koala":
-        arc(-0.144, 0.121, 1.721, 0.037, 0.014, "4b3442", 0.013)
+        arc(-0.092, 0.12, 1.71, 0.028, 0.012, "553342", 0.014)
     elif name == "Fawn":
-        arc(-0.126, 0.154, 1.759, 0.047, 0.012, "603425", 0.025)
+        arc(-0.102, 0.114, 1.697, 0.028, 0.011, "603425", 0.016)
         for s in (-1, 1):
             for x, y, r in [
-                (0.055, 2.383, 0.035),
-                (0.13, 2.283, 0.041),
-                (0.619, 1.87, 0.032),
-                (0.688, 1.816, 0.028),
-                (0.555, 1.802, 0.022),
+                (0.062, 2.352, 0.032),
+                (0.148, 2.283, 0.033),
+                (0.576, 1.852, 0.026),
+                (0.62, 1.798, 0.024),
+                (0.514, 1.78, 0.02),
             ]:
-                patch(s * x, y, r, r * 0.99, "fff4db")
+                patch(s * x, y, r, r * 0.91, "fff5df")
     else:
         tiger = name == "Tiger"
-        line([(0, v, at(0, v) + 0.01) for v in (1.747, 1.782, 1.815)], 0.012, "573039")
-        if tiger:
-            patch(0, 1.714, 0.191, 0.065, "4d2436", 0.021, 0.037)
-            patch(0, 1.683, 0.098, 0.031, "ff8d98", 0.041)
+        line([(0, v, at(0, v) + 0.007) for v in (1.733, 1.751, 1.799)], 0.011, "633136", 7)
         for s in (-1, 1):
-            w = 0.203 if tiger else 0.139 if s < 0 else 0.169
-            arc(min(0, w * s), max(0, w * s), 1.762, 0.031, 0.015, tilt=s * 0.028)
-            if tiger:
-                ball(
-                    (0.148 * s, 1.702, at(0.148, 1.704) + 0.039),
-                    (0.039, 0.058, 0.037),
-                    W,
-                    t=-0.426,
-                    n=18,
-                )
+            width = 0.174 if tiger else 0.134
+            arc(min(0, width * s), max(0, width * s), 1.751, 0.026, 0.012, tilt=s * 0.014)
             for j in range(3):
-                x = 0.214 + 0.044 * j
-                y = 1.816 - 0.029 * (j % 2)
-                dot(s * x, y, at(x, y) + 0.004, 0.013, "925454")
-                sy = 1.729 + 0.051 * j
+                x = 0.179 + 0.043 * j
+                y = 1.79 - 0.033 * (j % 2)
+                dot(s * x, y, at(x, y) + 0.004, 0.012, "97564b", 10)
+            for j in range(2 if tiger else 3):
+                sy = 1.714 + 0.049 * j
+                # Whiskers leave the whisker pad, then sweep back in a
+                # shallow arc. Both roots are embedded in the muzzle.
                 line(
                     [
                         (
-                            s * (0.484 + 0.046 * k),
-                            sy + 0.009 * (j - 1) * k - 0.00056 * k * k,
-                            at(0.484, sy) + 0.003 - 0.003 * k * k,
+                            s * (0.337 + 0.049 * k),
+                            sy + 0.011 * (j - 0.73) * k - 0.00046 * k * k,
+                            at(0.337, sy) - 0.055 * (k / 10) - 0.00256 * k * k,
                         )
-                        for k in range(10 if tiger else 12)
+                        for k in range(9 if tiger else 12)
                     ],
-                    0.009 if tiger else 0.008,
-                    "61343a",
+                    0.0065,
+                    "804836" if tiger else "593438",
                     7,
                 )
-
-
-def eyebrows(name, at):
-    ex, ey = portrait.eyes[:2]
-    for s in (-1, 1):
-        if name in ("Tiger", "Koala", "Corgi", "Elephant", "Firefox"):
-            brow, width, thick, dy, angle = {
-                "Tiger": ("442b33", 0.157, 0.038, 0.161, 0.329),
-                "Koala": ("f8f1ff", 0.097, 0.035, 0.164, -0.19),
-                "Corgi": (W, 0.112, 0.043, 0.203, -0.22),
-                "Elephant": ("5082ab", 0.089, 0.022, 0.196, -0.33),
-                "Firefox": ("fff2d6", 0.15, 0.06, 0.207, -0.205),
-            }[name]
-            path = []
-            for j in range(-6, 7):
-                k = j / 6
-                x = ex + k * width
-                y = ey + dy + angle * k * width - 0.033 * k * k
-                path.append((s * x, y, at(x, y) + 0.002))
-            line(path, thick, brow, 9)
 
 
 def special_face(head, name, at):
@@ -508,23 +501,23 @@ def special_face(head, name, at):
                 6,
             )
         return
-    y = 1.858
+    y = 1.786 if name == "Fawn" else 1.806 if name == "Firefox" else 1.822
     r, h, tone = {
         "Calico": (0.085, 0.057, "bb5661"),
-        "Tiger": (0.134, 0.079, "4b2632"),
-        "Firefox": (0.114, 0.078, "281a26"),
-        "Koala": (0.156, 0.189, "342d40"),
-        "Fawn": (0.129, 0.097, "5b3629"),
+        "Tiger": (0.142, 0.07, "61333a"),
+        "Firefox": (0.122, 0.062, "281a26"),
+        "Koala": (0.151, 0.163, "342d40"),
+        "Fawn": (0.123, 0.071, "47272a"),
     }[name]
-    y += 0.089 if name == "Koala" else 0
+    y += 0.086 if name == "Koala" else 0
     z = at(0, y) + 0.026
     bone("Bill", (0, y, z), head)
     ball(
         (0, y, z),
         (r, h, 0.105 if name == "Koala" else 0.082),
         tone,
-        e=0.89,
-        t=0.16 if name == "Koala" else -0.27,
+        e=0.939,
+        t=0.139 if name == "Koala" else -0.323,
         n=32,
     )
     ball(
@@ -548,7 +541,7 @@ def folded_ear(s, rows, outer, inset):
 
     def lining(row, t):
         x, y, z, w, d, a = row
-        inside = ramp(0.672, 0.879, cos(t)) * ramp(0.072, 0.173, w) * ramp(2.358, 2.567, y)
+        inside = ramp(0.678, 0.832, cos(t)) * ramp(0.081, 0.159, w) * ramp(2.29, 2.469, y)
         return mix(col(outer), col(inset), inside)
 
     loft(rows, shape, None, 40, 4, lining)
@@ -556,46 +549,33 @@ def folded_ear(s, rows, outer, inset):
 
 def long_ear(name, s):
     if name == "Mochi":
-        rows = (
-            [
-                (0.336, 2.212, -0.17, 0, 0, 0),
-                (0.366, 2.446, -0.124, 0.168, 0.126, 0.13),
-                (0.412, 2.758, -0.12, 0.201, 0.172, 0.158),
-                (0.459, 3.047, -0.134, 0.225, 0.18, 0.18),
-                (0.526, 3.271, -0.158, 0.186, 0.154, 0.386),
-                (0.585, 3.372, -0.17, 0.118, 0.105, 0.533),
-                (0.63, 3.428, -0.19, 0, 0, 0.558),
-            ]
-            if s < 0
-            else [
-                (0.371, 2.203, -0.133, 0, 0, 0.17),
-                (0.454, 2.436, -0.087, 0.161, 0.131, 0.37),
-                (0.59, 2.681, -0.022, 0.197, 0.152, 0.68),
-                (0.78, 2.835, 0.057, 0.194, 0.16, 1.19),
-                (0.977, 2.826, 0.135, 0.174, 0.158, 1.961),
-                (1.099, 2.688, 0.211, 0.166, 0.144, 2.644),
-                (1.129, 2.544, 0.246, 0.117, 0.111, 3.029),
-                (1.127, 2.481, 0.264, 0, 0, 3.145),
-            ]
-        )
-        folded_ear(s, rows, cotton, "ec658a")
-    else:
+        # The channel in each ear runs almost to the rounded tip.
+        # Only a slight difference in cant between the alert pair.
         rows = [
-            (0.443, 2.139, -0.126, 0, 0, 0.105),
-            (0.561, 2.363, -0.122, 0.321, 0.208, 0.257),
-            (0.644, 2.582, -0.09, 0.321, 0.189, 0.311),
-            (0.748, 2.837, -0.082, 0.221, 0.14, 0.207),
-            (0.779, 2.96, -0.079, 0.114, 0.083, 0.15),
-            (0.784, 2.999, -0.067, 0, 0, 0.093),
+            (0.305, 2.263, -0.17, 0, 0, 0.135),
+            (0.325, 2.446, -0.117, 0.143, 0.124, 0.14),
+            (0.357, 2.645, -0.104, 0.195, 0.153, 0.182),
+            (0.407, 2.827, -0.118, 0.199, 0.148, 0.23),
+            (0.455, 3.005, -0.149, 0.159, 0.118, 0.256),
+            (0.484, 3.101, -0.186, 0.097, 0.076, 0.267),
+            (0.493, 3.143, -0.196, 0, 0, 0.279),
         ]
         if s > 0:
-            rows[3:] = [
-                (0.747, 2.769, 0.015, 0.228, 0.158, 0.554),
-                (0.824, 2.844, 0.112, 0.155, 0.114, 1.017),
-                (0.923, 2.849, 0.242, 0.082, 0.077, 1.779),
-                (0.98, 2.827, 0.291, 0, 0, 1.905),
+            rows = [
+                (x + 0.091 * (y - 2.26), y, -0.014 + z, w, d, a + 0.112) for x, y, z, w, d, a in rows
             ]
-        folded_ear(s, rows, orange, "de7167")
+        folded_ear(s, rows, cotton, "ed839a")
+    else:
+        rows = [
+            (0.439, 2.146, -0.102, 0, 0, 0.247),
+            (0.534, 2.351, -0.085, 0.307, 0.163, 0.41),
+            (0.618, 2.531, -0.066, 0.308, 0.157, 0.383),
+            (0.703, 2.698, -0.058, 0.222, 0.133, 0.35),
+            (0.764, 2.825, -0.07, 0.121, 0.092, 0.327),
+            (0.782, 2.862, -0.081, 0.062, 0.054, 0.32),
+            (0.792, 2.874, -0.083, 0, 0, 0.314),
+        ]
+        folded_ear(s, rows, orange, "ffada1")
 
 
 def fan_ear(s):
@@ -605,7 +585,7 @@ def fan_ear(s):
         (0.969, 1.446, 0.221),
         (0.985, 1.613, 0.305),
         (1.026, 1.751, 0.317),
-        (1.031, 1.835, 0.296),
+        (1.036, 1.849, 0.332),
         (1.054, 2.063, 0.46),
         (1.063, 2.284, 0.501),
         (1.027, 2.483, 0.434),
@@ -621,21 +601,104 @@ def fan_ear(s):
             -0.139
             + 0.382 * w * height
             - 0.038 * max(0, height) ** 6
-            + 0.183 * u * s
+            + 0.231 * u * s * (w / 0.48)
             + 0.133 * (2.22 - y) ** 2
         )
         return s * x + w * u, y, z
 
     def lining(row, t):
         x, y, w = row
-        blush = ramp(0.615, 0.822, cos(t)) * ramp(0.199, 0.343, w)
+        blush = ramp(0.615, 0.822, cos(t)) * ramp(0.141, 0.329, w)
         rim = mix(col("578ab4"), col("96d0ec"), ramp(1.55, 2.52, y))
         return mix(rim, mix(col("de8a9e"), col("ffced5"), ramp(1.521, 2.384, y)), blush)
 
     loft(rows, shape, None, 40, 4, lining)
 
 
+def koala_ear(s):
+    # A single cupped disk of felt with a brushed cream rim. Radius
+    # grows from the rear pole and returns through the hollow to the front.
+    def form(row, t):
+        r, z = row
+        fluff = 0.016 * sin(15 * t + 0.43 * s) + 0.011 * sin(27 * t) + 0.006 * sin(43 * t)
+        radius = r * (1 + fluff * r * r)
+        x = radius * sin(t)
+        y = -radius * cos(t)
+        return 0.91 * s + 0.492 * x - 0.065 * s * y, 2.248 + 0.369 * y, -0.133 + z + 0.062 * x * s
+
+    def lining(row, t):
+        r, z = row
+        if z < 0:
+            return mix(col("8b90ae"), col("b6bbd4"), r * 0.71)
+        rim = ramp(0.973, 0.879, r)
+        inner = ramp(0.752, 0.543, r + 0.048 * sin(17 * t) + 0.028 * sin(32 * t))
+        return mix(mix(col("aab1ce"), col("fff4eb"), rim), col("e298a1"), inner)
+
+    loft(
+        [
+            (0, -0.161),
+            (0.55, -0.145),
+            (0.877, -0.094),
+            (1, 0.014),
+            (0.934, 0.132),
+            (0.769, 0.195),
+            (0.529, 0.168),
+            (0.314, 0.121),
+            (0, 0.118),
+        ],
+        form,
+        None,
+        96,
+        3,
+        lining,
+    )
+
+
+def antler(s):
+    # Velvet antlers curve toward one another. Taper each tine into
+    # a rounded tip, and keep the burr embedded in the skull.
+    def branch(rows):
+        plume(
+            [(x * s, y, z, r) for x, y, z, r in rows],
+            [(0, "73412d"), (0.71, "995635"), (0.922, "d69258")],
+            14,
+        )
+
+    branch(
+        [
+            (0.36, 2.385, -0.104, 0),
+            (0.39, 2.485, -0.131, 0.092),
+            (0.438, 2.63, -0.15, 0.073),
+            (0.508, 2.783, -0.185, 0.062),
+            (0.503, 2.931, -0.218, 0.05),
+            (0.467, 3.01, -0.216, 0.03),
+            (0.455, 3.031, -0.214, 0),
+        ]
+    )
+    branch(
+        [
+            (0.47, 2.727, -0.167, 0),
+            (0.501, 2.766, -0.18, 0.057),
+            (0.617, 2.839, -0.175, 0.049),
+            (0.669, 2.908, -0.169, 0.027),
+            (0.68, 2.933, -0.167, 0),
+        ]
+    )
+    branch(
+        [
+            (0.423, 2.573, -0.151, 0),
+            (0.423, 2.623, -0.148, 0.053),
+            (0.338, 2.711, -0.115, 0.045),
+            (0.307, 2.784, -0.101, 0.025),
+            (0.306, 2.808, -0.1, 0),
+        ]
+    )
+
+
 def special_ear(name, body, s):
+    if name == "Koala":
+        koala_ear(s)
+        return
     if name == "Elephant":
         fan_ear(s)
         return
@@ -643,17 +706,16 @@ def special_ear(name, body, s):
         "Calico": (
             "f39538" if s < 0 else "463845",
             "fa9b9f",
-            0.66,
-            2.429,
-            0.322,
-            0.487,
-            -0.483,
-            0.59,
+            0.592,
+            2.43,
+            0.318,
+            0.362,
+            -0.418,
+            0.583,
         ),
-        "Tiger": (fur, "ffb48c", 0.707, 2.408, 0.334, 0.321, -0.157, 0.05),
-        "Firefox": (W, "663443", 0.726, 2.385, 0.358, 0.435, -0.63, 0.373),
-        "Koala": ("939ab8", "f6c2ce", 0.927, 2.239, 0.478, 0.488, -0.2, 0.06),
-        "Fawn": (body, "ffe3bc", 0.837, 2.33, 0.237, 0.547, -1.118, 0.445),
+        "Tiger": (fur, "ffb48c", 0.689, 2.399, 0.312, 0.249, -0.306, 0.096),
+        "Firefox": (W, "663443", 0.669, 2.412, 0.342, 0.34, -0.478, 0.359),
+        "Fawn": (body, "ffe3bc", 0.811, 2.337, 0.226, 0.504, -1.177, 0.412),
     }[name]
     rot = (-0.144, 0.29 * s, tilt * s)
     ball((s * x, y, -0.095), (w, h, 0.216), outer, rot, e=0.86, t=taper, n=36)
@@ -666,25 +728,8 @@ def special_ear(name, body, s):
         t=taper,
         n=26,
     )
-    if name == "Koala":
-        for i in range(15):
-            a = i * 0.314 - 0.865
-            tuft = 0.366 + 0.024 * sin(i * 3.42)
-            ball(
-                (s * (x + tuft * sin(a)), y + tuft * cos(a), 0.036 + 0.051 * sin(a)),
-                (0.119, 0.151 + 0.034 * sin(i * 2.6), 0.105),
-                "ede8fb" if i % 3 else "d4d3ef",
-                (0.23, s * 0.15, -s * (a + 0.151)),
-                t=0.32,
-                n=14,
-            )
     if name == "Fawn":
-        for path in [
-            [(0.395, 2.49), (0.441, 2.718), (0.517, 2.908), (0.481, 3.086)],
-            [(0.479, 2.828), (0.653, 2.959), (0.715, 3.045)],
-            [(0.422, 2.681), (0.315, 2.824)],
-        ]:
-            line([(s * a, b, -0.158) for a, b in path], 0.075, "835034", 16)
+        antler(s)
     if name == "Tiger":
         ball((s * x, y, -0.258), (0.137, 0.121, 0.064), W, n=14)
 
@@ -947,8 +992,8 @@ def make_coat(animal, body, sx, sz):
         (1.067, 0.697, 0.637, 0.01),
         (1.284, 0.652, 0.577, -0.013),
         (1.478, 0.586, 0.512, -0.027),
-        (1.599, 0.533, 0.469, -0.018),
-        (1.679, 0.513, 0.447, 0.003),
+        (1.599, 0.506, 0.463, -0.018),
+        (1.679, 0.467, 0.43, 0.003),
     ]
     profile += [(HINGE + (y - FACE_Y) * SY, w * sx, r * sz, z * sz + 0.038) for y, w, r, z in CROWN]
 
@@ -956,7 +1001,7 @@ def make_coat(animal, body, sx, sz):
         h, w, r, z = row
         # Allocate more columns to the front markings than to the plain
         # back. This keeps the stripe and the eye masks soft in close-ups.
-        t -= 0.37 * sin(t)
+        t -= (0.353 + 0.159 * ramp(1.38, 2.08, h)) * sin(t)
         hip, shoulder, belly, chest = portrait.cut
         t1 = ramp(0.68, 1.465, h)
         blend = ramp(1.734, 1.575, h)
@@ -997,11 +1042,12 @@ def make_coat(animal, body, sx, sz):
             mask = 0
             coat_face = mix(coat, shade, 0.113 * ramp(1.88, 2.61, y))
             if dog:
-                stripe = ramp(0.043, -0.041, x - 0.091 - 0.23 * (2.23 - y) ** 2 + fibre) * ramp(
-                    2.519, 2.259, y
-                )
+                stripe = ramp(
+                    0.043, -0.041, x - 0.073 - 0.326 * (2.23 - y) ** 2 + 0.023 * sin(y * 11) + fibre
+                ) * ramp(2.519, 2.259, y)
                 dip = 1.887 - 0.193 * x + 0.042 * sin(7 * x) + fibre
-                mask = max(ramp(dip + 0.06, dip - 0.057, y), stripe)
+                brow = ((x - 0.398) / 0.097) ** 2 + ((y - 2.097 + 0.139 * (x - 0.4)) / 0.046) ** 2
+                mask = max(ramp(dip + 0.06, dip - 0.057, y), stripe, 0.86 * ramp(1.82, 0.259, brow))
 
             if bunny:
                 mask = 0.91 * ramp(1.3, 0.55, (x / 0.462) ** 2 + ((y - 1.758) / 0.208) ** 2)
@@ -1012,28 +1058,32 @@ def make_coat(animal, body, sx, sz):
                 mask = ramp(1.973, 1.726, y - 0.053 * sin(6 * x))
             coat_face = mix(coat_face, light, mask * front)
             if bear:
-                dx = x - 0.417
-                dy = y - 1.92 + 0.43 * dx
-                patch = (dx / 0.241) ** 2 + (dy / 0.256) ** 2
+                dx = x - 0.403
+                dy = y - 1.92 + 0.615 * dx
+                patch = (dx / 0.215) ** 2 + (dy / 0.208) ** 2
                 coat_face = mix(coat_face, dark, front * ramp(1.408, 0.642, patch + fibre))
             coat_face = mix(
                 coat_face,
                 flush,
                 front
                 * spot(x - 0.582, y - 1.799, 0.173, 0.101)
-                * (0.581 if bunny else 0.123 if bear else 0.37),
+                * (0.54 if bunny else 0.187 if bear else 0.323),
             )
             if root.name in new_names:
                 coat_face = markings(root.name, coat_face, u / sx, y, depth, front, fibre)
             c = mix(c, coat_face, chin)
         # Ambient occlusion under chin, across the arm seams and in the eye sockets.
-        eye = 0.26 * spot(x - portrait.eyes[0], y - portrait.eyes[1], 0.139, 0.145) * front
-        neck = 0.335 * spot(h - 1.658, depth - 0.395, 0.239, 0.613)
+        eye = 0.307 * spot(x - portrait.eyes[0], y - portrait.eyes[1], 0.139, 0.145) * front
+        neck = 0.406 * spot(h - 1.681, depth - 0.228, 0.225, 0.772)
         pit = 0.332 * spot(abs(u) - 0.585, h - 1.145, 0.219, 0.646) * spot(depth, 0, 0.405, 1)
         base = 0.194 * spot(h - 0.317, 0, 0.247, 1)
         return tuple(a * (1 - eye - neck - pit - base) for a in c)
 
-    loft(profile, point, paint, segments=128, divisions=4)
+    # Concentrate samples at the eyes, lip and forehead. Preserve the
+    # closed surface and use fewer rows around the largely plain belly.
+    rows = (2, 2, 3, 3, 4, 4, 4, 3, 2, 2, 2, 3, 3, 4, 5, 5, 6, 8, 8, 6, 4, 3, 2)
+    assert len(rows) == len(profile) - 1
+    loft(profile, point, paint, segments=136, divisions=rows)
 
 
 def features(head, animal):
@@ -1044,27 +1094,26 @@ def features(head, animal):
 
     if root.name in new_names:
         special_face(head, root.name, at)
-        eyebrows(root.name, at)
     elif not duck:
         w, h, d = (
-            (0.151, 0.103, 0.099) if dog else (0.123, 0.084, 0.084) if bear else (0.085, 0.063, 0.053)
+            (0.149, 0.089, 0.105) if dog else (0.137, 0.075, 0.082) if bear else (0.074, 0.05, 0.044)
         )
-        y = 1.858 if dog else 1.837
+        y = 1.837 if dog else 1.813
         z = at(0, y) + 0.024
         bone("Bill", (0, y, z), head)
         ball(
             (0, y, z),
             (w, h, d),
-            "32232a" if dog or bear else "9f4956",
+            "32232a" if dog or bear else "a0555d",
             (0.017, 0, 0),
-            e=0.821,
-            t=-0.248,
+            e=0.947,
+            t=-0.364,
             n=32,
         )
         ball(
             (-0.026, y + h * 0.48, z + d * 0.843),
             (0.266 * w, 0.087 * h, 0.071 * d),
-            "a68b85" if not bunny else "fca1a0",
+            "785859" if not bunny else "fca1a0",
             n=14,
         )
         for s in [-1, 1]:
@@ -1076,16 +1125,14 @@ def features(head, animal):
                     (0, s * 0.36, s * 0.35),
                     n=12,
                 )
-            if dog:
                 for x, sy in [(0.219, 1.841), (0.27, 1.798), (0.257, 1.749)]:
                     dot(s * x, sy, at(x, sy) + 0.008, 0.014, "995e4c", 10)
         expression(root.name, at)
         if dog:
-            eyebrows(root.name, at)
-            z = at(0, 1.716)
-            bone("Tongue", (0, 1.749, z), head)
-            ball((0, 1.671, z + 0.029), (0.093, 0.101, 0.042), "fd7484", (0.216, 0, 0), n=26)
-            line([(0, 1.711, z + 0.078), (0, 1.656, z + 0.065)], 0.009, "ca485b", 7)
+            z = at(0, 1.676)
+            bone("Tongue", (0, 1.712, z), head)
+            ball((0, 1.643, z + 0.025), (0.079, 0.076, 0.042), "fd7484", (0.216, 0, 0), n=26)
+            line([(0, 1.668, z + 0.068), (0, 1.639, z + 0.065)], 0.009, "ca485b", 7)
         if bunny:
             bone("Tuft", (0, 2.526, 0.171), head)
             for i in range(3):
@@ -1126,7 +1173,10 @@ def features(head, animal):
     name = root.name
     ex, ey, rx, ry, tilt, iris = portrait.eyes
     ez = at(ex, ey)
-    head["optical"] = [ex, ey - FACE_Y, max(ez + 0.14, at(0, ey + 0.074) + 0.056)]
+    # Resolve the lower inside edge as well as the bridge. A nose pad
+    # can otherwise hide the rim on a short, wide muzzle.
+    lens_clearance = max(at(ex - 0.247, ey - 0.069), at(ex - 0.19, ey - 0.142)) + 0.015
+    head["optical"] = [ex, ey - FACE_Y, max(ez + 0.135, at(0, ey + 0.074) + 0.056, lens_clearance)]
     head["hatFit"] = [CROWN[8][1] / 0.704, CROWN[8][2] / 0.602]
 
     if name in ("Panda", "Fawn", "Elephant", "Koala", "Tiger"):
@@ -1160,9 +1210,9 @@ def features(head, animal):
 
         def lid(u, v):
             if name in ("Calico", "Tiger"):
-                v *= 1 - 0.27 * u * u
-            if name in ("Tiger", "Koala") and v > 0:
-                v *= 0.8 if name == "Tiger" else 0.79
+                v *= 1 - 0.147 * u * u
+            if name == "Tiger" and v > 0:
+                v *= 0.951
             return ex + u * rx, ey + ry * (v + u * tilt)
 
         # A shallow tangent plane keeps reflections round across the socket.
@@ -1191,11 +1241,16 @@ def features(head, animal):
                 a = 2 * pi * k / count
                 u, v = r * sin(a) * s, -r * cos(a)
                 if j >= 5:
-                    v += 0.075
+                    v += 0.041
                 points.append(vec(lens(u, v, d)))
                 glow = ramp(0.59, -0.82, v)
                 shades.append(
-                    mix(ink, jade, (0.09 + 0.91 * glow) * (0.45 if j == 3 else 1))
+                    mix(
+                        ink,
+                        jade,
+                        (0.04 + 0.96 * glow)
+                        * (0.16 if j == 3 else 0.88 if name == "Calico" else 0.53),
+                    )
                     if 3 <= j <= 5
                     else ink
                     if j < 3
@@ -1208,15 +1263,15 @@ def features(head, animal):
         add(points, faces, ink)
         colors[-len(points) :] = shades
         glint = min(rx, ry)
-        dot(*lens(-0.234 * s, 0.335, 0.081), glint * 0.26, shine, n=14)
-        dot(*lens(0.271 * s, -0.294, 0.078), glint * 0.106, "fff4dc", n=10)
-        if name in ("Mochi", "Calico", "Fawn", "Tiger", "Koala"):
-            wing = 0.043 if name == "Koala" else 0.38
+        dot(*lens(-0.234 * s, 0.335, 0.081), glint * 0.252, shine, n=14)
+        dot(*lens(0.271 * s, -0.294, 0.078), glint * 0.085, "fff4dc", n=10)
+        if name in ("Calico", "Fawn"):
+            wing = 0.153
             top = [lens(sin(i * 0.17), cos(i * 0.17), 0.038) for i in range(-6, 9)]
             top.append(lens(1.02 + wing, 0.37 + wing * 0.64, 0.024))
-            line(top, 0.017 if name != "Tiger" else 0.024, "382233", 8)
-            if name in ("Mochi", "Fawn"):
-                line([top[-5], lens(0.974, 1.22, 0.025)], 0.013, "432536", 7)
+            line(top, 0.012, "382233", 8)
+            if name == "Fawn":
+                line([top[-5], lens(0.974, 1.07, 0.025)], 0.01, "432536", 7)
     bone("Lids", (0, ey, ez), head)
     for s in [-1, 1]:
         path = []
@@ -1384,30 +1439,30 @@ def make(species, offset, body, leg_color, arm_color):
             long_ear(species, s)
         if bunny:
             if s == -1:
-                bone("Bow", (-0.533, 2.521, 0.301), ear)
+                bone("Bow", (-0.413, 2.535, 0.244), ear)
                 for k in (-1, 1):
                     ball(
-                        (-0.533 + k * 0.144, 2.521 + 0.04 * k, 0.301),
-                        (0.135, 0.149, 0.079),
+                        (-0.413 + k * 0.12, 2.535 + 0.028 * k, 0.244),
+                        (0.118, 0.093, 0.074),
                         mint,
                         (0, 0, 0.25),
                         e=0.68,
                         t=0.08,
                         n=16,
                     )
-                dot(-0.533, 2.521, 0.386, 0.083, "6bf8bf")
+                dot(-0.413, 2.535, 0.309, 0.069, "6bf8bf")
         if bear:
             ball(
-                (s * 0.714, 2.417, -0.091),
-                (0.317, 0.306, 0.207),
+                (s * 0.677, 2.419, -0.121),
+                (0.283, 0.227, 0.197),
                 fur,
                 (0, s * 0.31, 0),
                 n=34,
             )
             ball(
-                (s * 0.74, 2.434, 0.033),
-                (0.196, 0.189, 0.096),
-                "775866",
+                (s * 0.703, 2.422, 0.009),
+                (0.171, 0.137, 0.081),
+                "503845",
                 (0, s * 0.31, 0),
                 n=20,
             )

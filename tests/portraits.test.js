@@ -50,6 +50,33 @@ test('Ten distinct jaw and torso profiles exist in the shipped surfaces, before 
   assert.equal(spacing.size, 10)
 })
 
+test('The skull stays round above the neck, independent of ears, antlers and pose', () => {
+  for (const id of names.keys()) {
+    const {
+      parts: { Tummy, Face },
+    } = actor(scene, new Scene(), id)
+    // Sample the exported surface. Ear widths would skew the result
+    // significantly for a calf or koala.
+    const p = Tummy.children[0].geometry.attributes.position
+    const base = Face.position.y - Tummy.position.y
+    let radius = 0,
+      height = 0
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i) - base
+      if (y < 0) continue
+      height = Math.max(height, y)
+      radius = Math.max(radius, Math.abs(p.getX(i)))
+    }
+    const ratio = (2 * radius) / height
+    assert(ratio > 0.91 && ratio < 1.18, names[id] + ' width/height ' + ratio)
+    // A domed forehead retains volume above the widest part of the cheek.
+    let brow = 0
+    for (let i = 0; i < p.count; i++)
+      if (p.getY(i) - base >= height * 0.697) brow = Math.max(brow, Math.abs(p.getX(i)))
+    assert(brow > radius * 0.774 && brow < radius, names[id] + ' forehead')
+  }
+})
+
 test('All ten fittings follow each face, knit to the same skin and restore the bare animal on removal', () => {
   for (const id of names.keys()) {
     const a = actor(scene, new Scene(), id)
@@ -58,6 +85,9 @@ test('All ten fittings follow each face, knit to the same skin and restore the b
       [shirt, scarf] = Tummy.children.slice(-2)
     const [w, d] = Face.userData.hatFit
     assert(hat.scale.equals(new Vector3(w, 1, d)))
+    assert(Math.abs(lens.scale.y * Face.scale.y - Face.scale.x) < 1e-6)
+    const eyeline = Face.userData.optical[1]
+    assert(Math.abs(lens.position.y + lens.scale.y * eyeline - eyeline) < 1e-6)
     for (let style = 1; style <= 5; style++) {
       const outfit = emptySet()
       outfit.wear = [style, style, Math.min(style, 4), Math.min(style, 4)]

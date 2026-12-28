@@ -12,6 +12,8 @@ export class PoseClock {
     this.a = {}
     this.b = {}
     this.valid = false
+    this.flip = {}
+    this.dance = {}
   }
   capture(f, heading) {
     const a = this.b
@@ -19,6 +21,12 @@ export class PoseClock {
     this.a = a
     this.b = b
     for (const key of velocities) b[key] = f[key] || 0
+    b.punch = f.punch || 0
+    b.hand = f.hand
+    b.flip = f.flip
+    b.flight = f.flip?.flight || 0
+    b.dance = f.dance
+    b.age = f.dance?.age || 0
     b.heading = heading
     b.gait = !!f.steps
     if (f.steps) for (const key of gait) b['g' + key] = f.steps[key] || 0
@@ -29,6 +37,9 @@ export class PoseClock {
     const { a, b, view } = this
     const u = p.alpha
     if (!this.valid || u >= 1 || !b.gait) return p.f
+    view.punch = b.punch && a.hand === b.hand ? lerp(a.punch, b.punch, u) : b.punch
+    view.flip = b.flip && Object.assign(this.flip, b.flip, { flight: lerp(a.flight, b.flight, u) })
+    view.dance = b.dance && Object.assign(this.dance, b.dance, { age: lerp(a.age, b.age, u) })
     view.x = lerp(p.previous.x, p.base.x, u)
     view.y = lerp(p.previous.y, p.base.y, u)
     view.z = lerp(p.previous.z, p.base.z, u)

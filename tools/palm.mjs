@@ -7,7 +7,7 @@ const target = new Vector3(),
   paw = new Vector3(),
   tip = new Vector3(),
   axis = new Vector3()
-for (let i = 0; i <= 121; i++) {
+for (let i = 0; i <= 155; i++) {
   p.step({ tap: [30, 60, 90].includes(i) }, dt)
   const f = p.hero,
     v = p.friends[0],

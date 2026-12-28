@@ -91,6 +91,7 @@ export function cast(plaza) {
       !plaza.bank ||
       !plaza.hero.on ||
       plaza.hero.punch > 0 ||
+      plaza.hero.flip ||
       plaza.door
     )
       return

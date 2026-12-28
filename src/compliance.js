@@ -154,7 +154,7 @@ export class SupportDrive {
       s = f.hand
     // Draw the counterweight back into the guard. On repeated taps it
     // becomes the next striking arm, with its existing angular velocity.
-    const reset = smoothstep(u, 0.38, 0.68) * (1 - smoothstep(u, 0.887, 1))
+    const reset = smoothstep(u, 0.646, 0.827) * (1 - smoothstep(u, 0.887, 1))
     if (reset > 0) {
       const other = p.bodies['Elbow' + -s]
       const target = tmp
@@ -165,7 +165,7 @@ export class SupportDrive {
       impulse.copy(target).sub(other.p).multiplyScalar(17).add(p.vel).sub(other.v).clampLength(0, 9)
       other.rb.applyImpulse(impulse.multiplyScalar(reset * dt * other.mass * 42), true)
     }
-    const pull = smoothstep(u, 0, 0.077) * (1 - smoothstep(u, 0.283, 0.418))
+    const pull = smoothstep(u, 0.208, 0.331) * (1 - smoothstep(u, 0.524, 0.653))
     if (!pull) return
     const chest = p.bodies.Tummy,
       hip = p.bodies.Pelvis
@@ -174,7 +174,7 @@ export class SupportDrive {
     const gain = pull * this.feed * (1 - 0.71 * this.wrist)
     // Generate yaw by driving the loaded side forward. The opposite
     // forearm and hip counterturn; let joint limits and contact stop it.
-    const thrust = smoothstep(u, 0.013, 0.119) * (1 - smoothstep(u, 0.221, 0.315))
+    const thrust = smoothstep(u, 0.159, 0.297) * (1 - smoothstep(u, 0.419, 0.521))
     const torque = s * gain * thrust * p.size * p.size * dt
     chest.rb.applyTorqueImpulse(impulse.set(0, -torque * 66, 0), true)
     hip.rb.applyTorqueImpulse(impulse.set(0, torque * 16, 0), true)

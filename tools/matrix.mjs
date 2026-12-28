@@ -15,7 +15,7 @@ for (const dx of [1.39, 1.58, 1.83, 1.921]) {
       Object.assign(q, { x: dx, z: 0, a: -Math.PI / 2 })
       let hit = false
       const roles = [id, (id + 1) % 4, (id + 2) % 4, (id + 3) % 4]
-      for (let j = 0; j < 25; j++) {
+      for (let j = 0; j < 38; j++) {
         g.step([{ hit: j === 9 }])
         physics.step(g, roles)
         const m = draw(p, id, g.t)

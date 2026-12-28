@@ -1,11 +1,12 @@
 # Bump Bay · Thị trấn Vịnh Bông
 
-[Chơi V10 riêng tư](https://bump-bay-v10-vinh-bong.j2mc-3675.chatgpt.site) · [Hướng dẫn, ảnh và kiểm thử](docs/v10/README.md) · [Tiêu chuẩn thiết kế model 3D](AGENTS.md)
+[Chơi V10 riêng tư](https://bump-bay-winter.j2mc-3675.chatgpt.site) · [Hướng dẫn, ảnh và kiểm thử](docs/v10/README.md) · [Tiêu chuẩn thiết kế model 3D](AGENTS.md)
 
 Bản thử nghiệm Giáng sinh bên Sông Ngân nằm trên nhánh `feature/v10-bay-town`. Nhánh `main` vẫn chạy V9 ở `b69bbbb`. Đường dẫn V10 yêu cầu đăng nhập tài khoản ChatGPT chủ sở hữu.
 
 ![Cá vàng trên mái nhà Câu cá](docs/v10/anglers.jpg)
 
+- **[Đấm liên hoàn và nhảy múa](docs/v10/README.md#đấm-liên-hoàn-và-nhảy-múa)** · Chạm **Đấm** bốn lần liền hoặc giữ nút để bật lên đá rồi lộn ngược. Chọn **Nhảy múa** ở sảnh hoặc nhấn **N**. Có thể biểu diễn trên Sân khấu Vỏ Sò.
 - **[Phố Hội](docs/v10/README.md#chín-nhà-trò-chơi)** · Chín nhà có biển chữ nổi, đèn LED, tượng thú và phù hiệu riêng. Đứng yên hai giây trên thảm để vào chơi. [Đài Cá Voi](docs/v10/whale-square.jpg) nằm trước lối giữa Đu quay hoa và nhà Sinh tồn.
 
 - **[Bơi ở Vịnh Bông](docs/v10/water-entry.jpg)** · Đến sát bờ rồi bấm **Xuống nước** hoặc **B**. Thả cần để nổi, kéo để bơi, nhấn **Bứt tốc** để đạp mạnh. Bấm **Lên bờ** hoặc **B** để bơi về nơi có thể leo lên. Đường nét đứt trên [bản đồ](docs/v10/map-tall.jpg) là giới hạn bơi.

@@ -1,3 +1,15 @@
+import {
+  advanceChain,
+  flipSpeed,
+  inKickArc,
+  interrupt,
+  punchDuration,
+  resetChain,
+  startFlip,
+  stepFlip,
+  wind,
+} from './combo.js'
+import { danceDuration, danceFade } from './dance.js'
 import { launch, returnToLand, swimStep } from './swim.js'
 import { drive, dismount } from './scooter.js'
 import { cast, tickLine, fishingSpot, stow, tickStow } from './waterfront.js'
@@ -19,6 +31,11 @@ const blank = () => ({
   preload: 0,
   stagger: 0,
   punch: 0,
+  chain: 0,
+  pending: 0,
+  chainTime: 0,
+  flip: null,
+  dance: null,
   x: 0,
   z: 5,
   y: 0,
@@ -91,6 +108,41 @@ export class Plaza {
     this.reset()
     beginPassage(this, i, true)
   }
+  canDance() {
+    const f = this.hero
+    return (
+      !this.swim &&
+      !this.bike &&
+      !this.door &&
+      !this.overview &&
+      !this.fishing &&
+      !this.stowing &&
+      !this.exitTime &&
+      !this.route.length &&
+      this.active < 0 &&
+      this.near < 0 &&
+      !f.flip &&
+      !f.punch &&
+      !f.preload &&
+      !f.tumble &&
+      f.on
+    )
+  }
+  dance() {
+    const h = this.hero
+    if (h.dance) {
+      h.dance.stopping = true
+      return
+    }
+    if (!this.canDance()) return
+    this.stop()
+    this.moved = true
+    this.queued = 0
+    this.contact = null
+    interrupt(h)
+    h.a = this.viewAngle
+    h.dance = { age: 0, weight: 0, stopping: false }
+  }
   cast() {
     if (!this.bike) cast(this)
   }
@@ -106,6 +158,7 @@ export class Plaza {
     return this.friends.find((f) => !f.tumble && length(f, this.hero) < 2.97)
   }
   use() {
+    if (this.hero.flip || this.hero.dance) return
     if (this.swim) return returnToLand(this)
     if (this.door) return
     if (this.bike) return this.stop()
@@ -128,6 +181,8 @@ export class Plaza {
   }
   stop() {
     if (this.door) return
+    this.hero.dance = null
+    resetChain(this.hero)
     if (this.bike) dismount(this)
     stow(this)
     const activity = places[this.active]?.id
@@ -156,8 +211,7 @@ export class Plaza {
   visit(i) {
     this.walkTo(pads[i].x, pads[i].z, i)
   }
-  // Playful sparring in the plaza. A single buffered input permits
-  // rapid alternating taps without storing a long queue of later hits.
+  // Keep at most one four-punch sequence, including the swing in progress.
   spar(input, dt) {
     const h = this.hero
     this.time += dt
@@ -172,44 +226,50 @@ export class Plaza {
       this.destination >= 0 ||
       this.exitTime > 0
     if (active) {
-      h.punch = this.queued = 0
+      interrupt(h)
+      this.queued = 0
       this.contact = null
+    }
+    const dance = h.dance
+    if (dance) {
+      dance.age += dt
+      if (input.x || input.z || input.jump || input.hit || input.tap || dance.age >= danceDuration)
+        dance.stopping = true
+      dance.weight = limit(dance.weight + dt * (dance.stopping ? -1 / danceFade : 8), 0, 1)
+      if (!dance.weight) h.dance = null
     }
     if (this.contact) aimPalm(h, this.contact)
     if (!h.punch) h.palm = null
     const before = h.punch
-    h.punch = Math.max(0, h.punch - dt / 0.326)
+    h.punch = Math.max(0, h.punch - dt / punchDuration)
+    if (h.punch < 1e-7) h.punch = 0
+    advanceChain(h, input.tap, dt)
+    if (h.chain === 4 && !h.punch && h.on) {
+      this.queued = 0
+      startFlip(h)
+    }
+    if (h.flip)
+      stepFlip(
+        h,
+        dt,
+        23,
+        () => {
+          this.sound = 'jump'
+        },
+        (move) => {
+          const target = this.friends
+            .filter((f) => inKickArc(h, f, 2.36))
+            .sort((a, b) => length(h, a) - length(h, b))[0]
+          if (!target) return false
+          this.impact(target, true, move.side)
+          return true
+        }
+      )
     if (this.contact && before > 1 - extension && h.punch <= 1 - extension) {
       const f = this.contact
       this.contact = null
       if (Math.hypot(f.x - h.x, f.z - h.z) < 2.34 && h.y < 1.16 && withinSwing(h, h.palm)) {
-        const angle = Math.atan2(f.x - h.x, f.z - h.z)
-        f.impactAngle = angle
-        f.combo = this.time - f.lastHit < 0.56 ? (f.combo % 3) + 1 : 1
-        f.lastHit = this.time
-        f.heavy = f.combo === 3
-        if (f.heavy || f.tumble) topple(f, false, f.heavy ? 0.86 : 0.43)
-        contact(
-          f,
-          'punch',
-          angle,
-          f.heavy ? 6.34 : f.combo === 2 ? 4.29 : 3.29,
-          1.455 + 0.117 * h.hand,
-          h.hand,
-          0.16,
-          h.palm
-        )
-        contact(h, 'recoil', angle + Math.PI, f.heavy ? 1.67 : 1, 1.46, h.hand)
-        f.spin = h.hand * (f.heavy ? 0.23 : 0.128)
-        f.pause = f.heavy ? 0.82 : 0.61
-        const shove = f.heavy ? 2.53 : f.combo === 2 ? 3.27 : 2.58
-        f.vx = Math.sin(angle) * shove
-        f.vz = Math.cos(angle) * shove
-        f.vy = f.heavy ? 4.03 : f.combo === 2 ? 1.85 : 0.92
-        f.on = false
-        f.hit = 1
-        f.stun = 0.241
-        this.sound = 'hit'
+        this.impact(f, false, h.hand, !!(input.hit || input.tap || h.pending))
       }
     }
     let near,
@@ -325,21 +385,55 @@ export class Plaza {
         near = f
       }
     }
-    if (active) return
+    if (active || h.flip || (dance && !dance.stopping)) return
+    if (input.jump || !h.on) resetChain(h)
     this.queued = input.tap ? 0.17 : Math.max(0, this.queued - dt)
-    if ((input.hit || this.queued) && this.time >= this.nextPunch) {
-      this.nextPunch = this.time + 0.309
+    if ((input.hit || this.queued || h.pending) && this.time + 1e-7 >= this.nextPunch) {
+      this.nextPunch = this.time + punchDuration
       this.queued = 0
-      h.hand = -h.hand
-      h.punch = 1
+      wind(h)
+      if (!h.on || input.jump) resetChain(h)
       this.contact = near
       h.palm = null
       aimPalm(h, near)
       if (near) {
         h.a = Math.atan2(near.x - h.x, near.z - h.z)
-        near.pause = Math.max(near.pause, 0.14)
+        near.pause = Math.max(near.pause, 0.31)
       } else this.sound = 'miss'
     }
+  }
+  impact(f, kick, hand, continuing = false) {
+    const h = this.hero
+    const angle = Math.atan2(f.x - h.x, f.z - h.z)
+    f.impactAngle = angle
+    f.combo = this.time - f.lastHit < 0.56 ? (f.combo % 3) + 1 : 1
+    f.lastHit = this.time
+    // In a committed flurry keep the third blow as a stagger so the
+    // airborne finisher can still meet a standing target.
+    const stagger = f.combo === 3 && continuing && h.chain === 3
+    f.heavy = kick || (f.combo === 3 && !stagger)
+    if (f.heavy || f.tumble) topple(f, false, f.heavy ? 0.86 : 0.43)
+    contact(
+      f,
+      kick ? 'kick' : 'punch',
+      angle,
+      kick ? 7.55 : stagger ? 5.13 : f.heavy ? 6.34 : f.combo === 2 ? 4.29 : 3.29,
+      kick ? Math.min(2, h.y - h.ground + 1.055) : 1.455 + 0.117 * hand,
+      hand,
+      kick ? 0.37 : 0.16,
+      kick ? null : h.palm
+    )
+    contact(h, 'recoil', angle + Math.PI, f.heavy ? 1.67 : 1, 1.46, hand)
+    f.spin = hand * (f.heavy ? 0.23 : 0.128)
+    f.pause = f.heavy ? 0.82 : 0.61
+    const shove = kick ? 4.4 : f.heavy ? 2.53 : f.combo === 2 ? 3.27 : 2.58
+    f.vx = Math.sin(angle) * shove
+    f.vz = Math.cos(angle) * shove
+    f.vy = kick ? 5.08 : stagger ? 2.03 : f.heavy ? 4.03 : f.combo === 2 ? 1.85 : 0.92
+    f.on = false
+    f.hit = 1
+    f.stun = 0.241
+    this.sound = 'hit'
   }
   cameraAt(alpha = 1) {
     return [
@@ -404,7 +498,8 @@ export class Plaza {
       const p = places[this.active]
       h.a = p.id === 'bench' ? p.yaw : p.id === 'ride' ? 0 : Math.atan2(-p.offsetX, -p.offset)
       h.run = 0
-      if (this.elapsed > 5.7 && !['ride', 'bench', 'wheel', 'look', 'sail'].includes(p.id)) this.stop()
+      const duration = p.id === 'show' ? danceDuration + danceFade : 5.7
+      if (this.elapsed > duration && !['ride', 'bench', 'wheel', 'look', 'sail'].includes(p.id)) this.stop()
       return -1
     }
     while (this.route.length) {
@@ -435,13 +530,20 @@ export class Plaza {
       : (h.sprinting ? 9 : 6.4) * Math.min(1, d)
     if (d) {
       this.moved = true
-      if (!this.contact && h.punch < 0.56) h.a += angle(Math.atan2(dx, dz) - h.a) * (1 - Math.exp(-dt * 17))
+      if (!this.contact && !h.flip && h.punch < 0.39)
+        h.a += angle(Math.atan2(dx, dz) - h.a) * (1 - Math.exp(-dt * 17))
     }
     const cutting = dx * h.vx + dz * h.vz < -0.35
     const response = !h.on ? 8.37 : cutting ? 10.6 : d ? 13.45 : 13.97
     const accel = this.route.length || this.tour >= 0 ? 1 : 1 - Math.exp(-dt * response)
     h.vx += ((d ? (dx * speed) / d : 0) - h.vx) * accel
     h.vz += ((d ? (dz * speed) / d : 0) - h.vz) * accel
+    if (h.flip) {
+      const forward = flipSpeed(h)
+      h.vx = forward * Math.sin(h.flip.heading)
+      h.vz = forward * Math.cos(h.flip.heading)
+      h.sprinting = false
+    }
     if (Math.abs(h.vx) < 0.006) h.vx = 0
     if (Math.abs(h.vz) < 0.006) h.vz = 0
     const ox = h.x,
@@ -497,6 +599,7 @@ export class Plaza {
     if (h.on) h.y = h.ground
     if (
       input.jump &&
+      !h.flip &&
       h.on &&
       this.bank &&
       d > 0.14 &&
@@ -504,7 +607,7 @@ export class Plaza {
       launch(this)
     )
       return -1
-    if (preload(h, input.jump && h.on, dt)) {
+    if (preload(h, input.jump && h.on && !h.flip, dt)) {
       h.vy = 8.4
       h.on = false
     }
@@ -532,7 +635,15 @@ export class Plaza {
       this.near = near
       this.progress = 0
     }
-    if (near !== -1 && h.on && !h.preload && !h.punch && Math.hypot(h.x - ox, h.z - oz) < dt * 0.42) {
+    if (
+      near !== -1 &&
+      h.on &&
+      !h.preload &&
+      !h.punch &&
+      !h.flip &&
+      !h.dance &&
+      Math.hypot(h.x - ox, h.z - oz) < dt * 0.42
+    ) {
       this.progress = Math.min(1, this.progress + dt / waitAtDoor)
       h.a += angle(Math.PI + pads[near].yaw - h.a) * (1 - Math.exp(-dt * 8))
       if (this.progress >= 1 - 1e-8) beginPassage(this, near, false)

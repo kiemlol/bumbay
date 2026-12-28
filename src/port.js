@@ -240,6 +240,18 @@ export function createPort(renderer, crew, library, bikes) {
       vehicle = vehicles[kind],
       model = bikes[kind]
     for (const v of vehicles) v.place(plaza, air.u.night.value)
+    if (hero.dance && !overview) {
+      const focus =
+        T.MathUtils.smoothstep(hero.dance.age, 0, 0.54) * T.MathUtils.smoothstep(hero.dance.weight, 0, 1)
+      const radius = 7.43 + mobile * 0.51
+      const pitch = 0.124 + plaza.pitch
+      const reach = radius * cos(pitch)
+      camera.position.lerp(
+        vec.set(cx + reach * sin(yaw), hero.ground + 1.69 + radius * sin(pitch), cz + reach * cos(yaw)),
+        focus
+      )
+      camera.rotation.set(T.MathUtils.lerp(camera.rotation.x, -pitch, focus), yaw, 0, 'YXZ')
+    }
     if (plaza.bike) frameBike(camera, plaza, model, walking, delta)
     camera.updateMatrixWorld()
     const subject = vec.set(cx, 1.5, cz).applyMatrix4(camera.matrixWorldInverse)

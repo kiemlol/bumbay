@@ -64,7 +64,7 @@ test('Paw, shoulder, lean and stepping leg swap sides together at contact', () =
   for (const id of names.keys()) {
     const r = rig(id)
     for (const s of [-1, 1]) {
-      r.pose({ hand: s, punch: 0.66 })
+      r.pose({ hand: s, punch: 0.5 })
       assert(r.pivot.rotation.z * s < -0.12)
       assert(r.at('Arm' + s).z > r.at('Arm' + -s).z + 0.3)
       assert(r.at('Paw' + s).z > 1.18)
@@ -113,8 +113,8 @@ test('A rapid burst and a held button alternate cleanly with one recoil per cont
     const target = p.friends[0],
       hands = []
     let hits = 0
-    for (let i = 0; i < 370; i++) {
-      p.step({ hit: held, tap: !held && i % 7 === 0 }, dt)
+    for (let i = 0; i < 278; i++) {
+      p.step({ hit: held, tap: !held && [0, 7, 14, 21].includes(i) }, dt)
       if (p.hero.punch === 1) hands.push(p.hero.hand)
       if (p.sound === 'hit') {
         assert(p.hero.punch <= 0.71)
@@ -125,11 +125,12 @@ test('A rapid burst and a held button alternate cleanly with one recoil per cont
       assert.notEqual(p.sound, 'miss')
       p.sound = null
     }
-    assert(hits >= 13)
-    hands.forEach((s, i) => assert.equal(s, i % 2 ? -1 : 1))
+    assert.equal(hits, 5)
+    assert.deepEqual(hands, [1, -1, 1, -1])
+    assert(p.hero.flip && p.hero.flip.hit && p.hero.on)
     for (let i = 0; i < 150; i++) {
       p.step({}, dt)
-      if (i > 45) assert(!p.hero.punch && p.sound === null)
+      assert(!p.hero.punch && p.sound === null)
       p.sound = null
     }
     assert(target.on && target.y === 0 && !target.hit && !target.stun && !target.pause)
@@ -159,17 +160,18 @@ test('Match attacks respect cooldown, tap buffer, knock direction and recovery',
   Object.assign(b, { x: 0.74, z: 0 })
   match.step([{ tap: true }])
   assert(a.hand === 1 && !b.stun && !b.hit)
-  for (let n = 0; n < 10; n++) {
+  for (let n = 0; n < 22; n++) {
     match.step()
-    assert(!b.hit && !b.vx && a.punch > 0.704)
+    assert(!b.hit && !b.vx && a.punch > 0.503)
   }
   match.step()
-  assert(a.punch <= 0.704 && b.stun > 0 && b.vx > 0 && b.hit > 0)
+  assert(a.punch <= 0.503 && b.stun > 0 && b.vx > 0 && b.hit > 0)
   assert(Math.abs(b.impactAngle - Math.PI / 2) < 0.001)
-  for (let n = 11; n < 37; n++) match.step([{ tap: n === 34 }])
+  for (let n = 23; n < 44; n++) match.step([{ tap: n === 37 }])
   assert.equal(a.hand, 1)
   for (let n = 0; n < 5; n++) match.step()
   assert.equal(a.hand, -1)
+  for (let n = 0; n < 6; n++) match.step()
   assert(!b.stun)
 })
 
@@ -220,7 +222,7 @@ test('Classic keeps its original width and toe spacing with a slightly longer un
       assert(size.z > 0.74 && size.z < 0.85)
       const extension = (r.at('Leg' + s).y - box.min.y) / 0.649
       assert(extension > 1.04 && extension < 1.09)
-      r.pose({ hand: s, punch: 0.66 })
+      r.pose({ hand: s, punch: 0.5 })
       assert(r.center(s).z > r.center(-s).z + 0.19)
       r.pose({})
     }
@@ -271,7 +273,7 @@ test('A retreat dodges a committed punch and a hit interrupts its wind-up', () =
     match.step([{ tap: true }])
     assert(p.windup && !q.hit)
     if (!dodge) match.knock(p, -Math.PI / 2, 1, false)
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 25; i++) {
       match.step([{}, dodge ? { x: 1 } : {}])
       assert(!q.hit)
     }

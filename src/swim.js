@@ -80,7 +80,8 @@ export function launch(g) {
     g.active >= 0 ||
     !h.on ||
     h.tumble ||
-    h.punch
+    h.punch ||
+    h.flip
   )
     return false
   const aim = waterEntry(h, g.bank)

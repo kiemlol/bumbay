@@ -16,6 +16,7 @@ window.advance=(seconds,render=false)=>{
   const gl=$('world').getContext('webgl2')
   if(gl.isContextLost()||gl.getError())throw Error('WebGL')
   return {
+    dance:plaza.hero.dance?.age||0,chain:plaza.hero.chain,flip:plaza.hero.flip?.flight||0,
     swim:plaza.swim?.state,order:order,active:inPlaza,angle:plaza.viewAngle,tilt:plaza.pitch,x:plaza.hero.x,z:plaza.hero.z,
     queue:plaza.route.length,door:plaza.door?.exit,progress:plaza.progress,game:index,
     line:plaza.fishing?.hook,wait:plaza.fishing?.wait,caught:plaza.catchCount,
@@ -59,6 +60,23 @@ with sync_playwright() as pw:
         page.locator(selector).tap()
 
     step(0.04)
+    tap("#dance")
+    assert step(1.25, True)["dance"] > 1.15
+    assert page.locator("#dance").get_attribute("aria-pressed") == "true"
+    page.keyboard.press("n")
+    assert step(0.4)["dance"] == 0
+    for count in range(4):
+        tap("#strike")
+        step(0.18)
+    assert step(1.6, True)["flip"] > 0
+    assert step(1.2)["flip"] == 0
+    for count in range(2):
+        tap("#strike")
+        step(0.51)
+    assert step(0.38)["chain"] == 0
+    page.evaluate("resetPlaza()")
+    step(0.04)
+    print("Dance, stop, four taps, automatic flip and broken rhythm OK", flush=True)
     tap("#festival")
     assert page.locator("[data-go]").count() == 18
     assert "koi" not in page.locator("#dialog").inner_text().lower()

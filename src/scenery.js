@@ -4,7 +4,8 @@ import { gunzipSync } from 'three/addons/libs/fflate.module.js'
 import { moorings, sites, wheel, places, stage, seaLevel } from './town.js'
 import { surfaceAtlas, terrain, bay } from './landscape.js'
 import { group, box, batch, oval, ring, cyl, white } from './art.js'
-import { sit } from './motion.js'
+import { sit, perform } from './motion.js'
+import { danceDuration, danceFade } from './dance.js'
 
 // Corner splits preserve hard edges, texture seams and baked Blender AO.
 // Decode once, then share these buffers across all copies in town.
@@ -411,17 +412,12 @@ export function buildTown(scene, renderer, library, u) {
       rides.pose(m, id)
       snack(m, id, a)
       if (id === 'show') {
-        m.root.position.set(
-          stage.x + 1.28 * Math.sin(a * 2),
-          1.21 + 0.54 * Math.abs(Math.sin(a * 4)),
-          stage.z + 1.98
-        )
-        m.root.rotation.y = Math.sin(a * 2) * 0.53
-        m.root.rotation.z = 0.16 * Math.cos(a * 4)
-        for (const s of [-1, 1]) m.parts['Arm' + s].rotation.z = s * (1.4 + s * 0.9 * Math.sin(a * 4))
-        m.shade.visible = false
+        m.root.position.set(stage.x, 1.21, stage.z + 1.98)
+        m.root.rotation.set(0, 0, 0)
+        perform(m, { age: a, weight: Math.min(1, a * 8, (danceDuration + danceFade - a) / danceFade) })
+        for (const shadow of [m.shade, m.shoe]) shadow.position.set(stage.x, 1.234, stage.z + 1.98)
       }
-      if (id === 'show' || id === 'wheel' || id === 'sail') m.shoe.visible = m.shade.visible = false
+      if (id === 'wheel' || id === 'sail') m.shoe.visible = m.shade.visible = false
     },
   }
 }

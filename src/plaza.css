@@ -1053,3 +1053,35 @@ button.portal.aim {
   font-weight: 900;
   color: #38566d;
 }
+
+.plaza #dance {
+  pointer-events: auto;
+  right: 1.56rem;
+  bottom: 8.13rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  width: 4.86rem;
+  height: 4.86rem;
+  padding: 0 0 .32rem;
+  color: white;
+  background: linear-gradient(#bb9dff, #8252e2);
+  box-shadow: inset 0 -.31rem #5934b4, inset 0 .13rem #eee2ff, 0 .21rem var(--ink);
+  text-shadow: 0 .08rem .09rem #4a2684;
+  font-size: .81rem;
+  white-space: nowrap;
+}
+.plaza #dance svg {
+  width: 2.23rem;
+  height: 2.23rem;
+  color: var(--ink);
+  fill: #fff58d;
+}
+.plaza #dance[aria-pressed='true'] {
+  background: linear-gradient(#38dccc, #058c9f);
+  box-shadow: inset 0 -.31rem #086080, inset 0 .13rem #c3fff2, 0 .21rem var(--ink);
+}
+@media (max-aspect-ratio: 1/1) {
+  .plaza #dance { right: .31rem; bottom: 15.8rem; }
+}

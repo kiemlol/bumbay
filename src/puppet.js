@@ -1,3 +1,4 @@
+import { flipAngle } from './combo.js'
 import { pets } from './pets.js'
 import { deckHeight } from './town.js'
 import * as T from 'three'
@@ -203,6 +204,8 @@ function balanceTorque(b, aim, gain, dt) {
     .clampLength(0, 118)
   b.rb.applyTorqueImpulse(error.multiplyScalar(b.mass * 0.194 * dt * gain), true)
 }
+const turnSpeed = vec(),
+  turnVelocity = vec()
 const residual = vec(),
   invStep = quat(),
   sideAxis = vec(1, 0, 0)
@@ -525,7 +528,9 @@ export class Puppet {
       this.carryAxis.set(-cos(a) * sin(1.321 * u), cos(1.321 * u), sin(a) * sin(1.321 * u))
       this.carryRotation.setFromUnitVectors(up, this.carryAxis).multiply(this.yaw)
     }
-    const punch = !!(f.punch || f.held || f.kick || f.toss)
+    const punch = !!(f.punch || f.held || f.kick || f.toss || f.flip || f.dance)
+    const turnTime = f.flip?.flight || 0
+    const omega = turnTime ? (flipAngle(turnTime) - flipAngle(turnTime - dt)) / dt : 0
     const damp = 1 - (f.reaction?.amount && !fall ? 0.64 : 0.46) * this.loose
     const controller = this.gain * damp
     const righting = fall?.start ? step(rise, 0, 0.423) : standing
@@ -651,6 +656,23 @@ export class Puppet {
           balanceTorque(b, b.worldGoal, posture * controller, dt)
         } else balanceTorque(b, b.worldGoal, righting * damp, dt)
       }
+      if (driven && omega) {
+        // A rotating frame needs tangential velocity. Drive each mass
+        // towards v + omega x r with bounded impulses (no teleports).
+        const axis = turnSpeed.set(omega, 0, 0).applyQuaternion(this.yaw)
+        const along = turnVelocity.copy(b.aim).sub(this.bodies.Tummy.aim)
+        along.crossVectors(axis, along).add(this.vel)
+        const correction = force
+          .copy(b.aim)
+          .sub(b.p)
+          .multiplyScalar(spine ? 220 : 129)
+          .addScaledVector(temp.copy(along).sub(b.v), spine ? 25 : 16)
+          .clampLength(0, 98)
+          .multiplyScalar(dt * b.mass * controller)
+        b.rb.applyImpulse(correction, true)
+        if (spine)
+          b.rb.applyTorqueImpulse(force.copy(axis).multiplyScalar(dt * b.mass * 4.2 * controller), true)
+      }
       if (driven) {
         const lock = leg ? this.feet[name === 'Leg1' ? 1 : 0].weight : 0
         const aiming = arm && (f.grip || f.held || (f.punch && name.endsWith('-1') === f.hand < 0))
@@ -706,7 +728,7 @@ export class Puppet {
       run = f.steps?.weight || f.run || 0
     const angle = m.inertia.phase + (s === 1 ? 0 : PI)
     const g = f.steps
-    const grounded = f.on && !f.by && !f.tumble && !f.kick && !f.punch && !f.stun
+    const grounded = f.on && !f.by && !f.tumble && !f.kick && !f.punch && !f.flip && !f.dance && !f.stun
     // A game piece can still be marked "on" while its solved trunk is
     // recoiling or turned on its side. Unload both feet before the folded
     // body pulls on a pin. Compare matching ticks, not the next target.
@@ -886,12 +908,13 @@ export class Puppet {
     const yaw = this.renderYaw.setFromAxisAngle(up, heading)
     const bodyWorld = desired.slerpQuaternions(root.oldQ, root.q, alpha)
     const attack = f.punch || 0
-    const authority = attack
-      ? 0.805 - 0.595 * step(attack, 0.38, 0.68) * (1 - step(attack, 0.8, 1))
-      : f.held
-        ? 0.42
-        : 0.805
-    const blend = authority + (1 - authority) * hit
+    const show = f.dance?.weight || 0
+    const trick = f.flip ? step(f.flip.age, 0, 0.105) * (1 - step(f.flip.landed, 0, 0.211)) : 0
+    const control = Math.max(trick, show)
+    const stroke = step(1 - attack, 0, 0.16) * (1 - step(1 - attack, 0.75, 1))
+    const authority = attack ? 0.805 - 0.623 * stroke : f.held ? 0.42 : 0.805
+    const posed = authority * (1 - control) + 0.104 * control
+    const blend = posed + (1 - posed) * hit
 
     const prev = tmp.lerpVectors(this.previous, this.base, alpha)
     actor.root?.position.copy(prev)
@@ -930,7 +953,9 @@ export class Puppet {
           : key === 'Face'
             ? 0.86
             : 0.72
-      bone.quaternion.slerp(localQ, fraction + (1 - fraction) * hit)
+      const gesture = Math.max(control, stroke * (arm || key === 'Face' || key === 'Pelvis' ? 0.875 : 0.3))
+      const tracked = fraction * (1 - gesture) + 0.083 * gesture
+      bone.quaternion.slerp(localQ, tracked + (1 - tracked) * hit)
       if (leg) {
         const s = key === 'Leg1' ? 1 : -1
         const state = this.feet[s === 1 ? 1 : 0]

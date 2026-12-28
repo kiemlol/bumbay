@@ -79,6 +79,7 @@ export function mount(g, passenger = 0, kind = 0) {
     passenger > g.friends.length ||
     !h.on ||
     h.tumble ||
+    h.flip ||
     g.swim ||
     g.bike ||
     g.fishing ||

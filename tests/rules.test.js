@@ -112,6 +112,8 @@ test('co-op can repel a crab and lose a slice to a different crab', () => {
   m.spawnAt = 5
   m.crabs.push({ x: p.x, z: p.z, hp: 1, delay: 0, a: 0 }, { x: 0.1, z: 0.2, hp: 1, delay: 0, a: 0 })
   m.step([{ hit: true }])
+  assert.equal(m.crabs.length, 1)
+  for (let i = 0; i < 23; i++) m.step()
   assert.equal(m.crabs.length, 0)
   assert.equal(m.health, 5)
 })
@@ -147,7 +149,7 @@ test('inflatable hammer improves knockback and expires', () => {
   assert(p.hammer)
   m.step([{ hit: true }])
   assert(!q.hit && p.windup.hammer)
-  for (let i = 0; i < 11; i++) m.step()
+  for (let i = 0; i < 23; i++) m.step()
   assert(q.vx > 9 && q.heavy && q.tumble)
   for (let i = 0; i < 570; i++) m.step()
   assert(!p.hammer)

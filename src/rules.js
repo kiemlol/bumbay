@@ -1,3 +1,13 @@
+import {
+  advanceChain,
+  flipSpeed,
+  inKickArc,
+  interrupt,
+  resetChain,
+  startFlip,
+  stepFlip,
+  wind,
+} from './combo.js'
 import { aimPalm, gait, withinSwing } from './balance.js'
 import { contact, preload, hold, extension, punchDuration, topple, stepTumble } from './impact.js'
 // Positions use metres. All modes run on the same fixed 90 Hz simulation clock.
@@ -183,6 +193,10 @@ function fresh(x, z) {
     down: 0,
     hit: 0,
     punch: 0,
+    chain: 0,
+    chainTime: 0,
+    pending: 0,
+    flip: null,
     buffered: 0,
     windup: null,
     contacts: [],
@@ -590,17 +604,33 @@ export class Match {
       f[key] = Math.max(0, f[key] - dt)
     f.hit = Math.max(0, f.hit - dt * 4)
     f.punch = Math.max(0, f.punch - dt / punchDuration)
+    if (f.punch < 1e-7) f.punch = 0
+    if (f.cd < 1e-7) f.cd = 0
     f.toss = Math.max(0, f.toss - dt / 0.376)
     stepTumble(f, dt)
-    if (f.stun || f.by || f.tumble) f.windup = null
+    if (f.stun || f.by || f.tumble || f.held || f.y < 0) interrupt(f)
+    else {
+      advanceChain(f, k.tap, dt)
+      if (f.chain === 4 && !f.punch && f.on) startFlip(f)
+      if (f.flip)
+        stepFlip(
+          f,
+          dt,
+          24,
+          () => this.emit('jump', f),
+          () => this.finishKick(f)
+        )
+      else if (!f.on) resetChain(f)
+    }
     if (f.windup?.target && !f.windup.hammer) aimPalm(f, f.windup.target)
     if (!f.punch) f.palm = null
     if (f.windup && f.punch <= 1 - extension) {
-      this.connect(f, f.windup)
+      if (f.windup.crabs) this.repel(f, false)
+      else this.connect(f, f.windup)
       f.windup = null
     }
     f.kick = Math.max(0, f.kick - dt * 3.4)
-    f.buffered = k.tap && !f.held && !f.stun ? 0.154 : Math.max(0, f.buffered - dt)
+    f.buffered = k.tap && !f.flip && !f.held && !f.stun && !f.tumble ? 0.154 : Math.max(0, f.buffered - dt)
     f.down = lerp(f.down, f.stun > 0.18 ? 1 : 0, dt * 11)
     f.spin = f.by ? 0 : f.spin * (1 - dt * 12)
     f.hold = lerp(f.hold, f.held ? 1 : 0, dt * 19)
@@ -615,7 +645,10 @@ export class Match {
       mx = (k.x || 0) / denom,
       mz = (k.z || 0) / denom
     const can = !f.stun && f.y >= 0 && !f.tumble
-    if (can) {
+    if (can && f.flip) {
+      f.vx = sin(f.flip.heading) * flipSpeed(f)
+      f.vz = cos(f.flip.heading) * flipSpeed(f)
+    } else if (can) {
       if (mag > 0.04 && f.dash === 0 && !f.windup) f.a = atan2(mx, mz)
       const drop = f.held && id === 'raft' && k.jump
       if (f.held) {
@@ -650,13 +683,14 @@ export class Match {
           if (!mag) f.a = atan2(target.x - f.x, target.z - f.z)
           f.held = target
           target.by = f
-          target.windup = null
+          resetChain(f)
+          interrupt(target)
           target.punch = target.kick = target.buffered = 0
           f.charge = 0
           this.emit('grab', f)
         }
       }
-      if ((k.hit || f.buffered) && !f.cd && !f.held && !['infect', 'bomb', 'run'].includes(id))
+      if ((k.hit || f.buffered || f.pending) && !f.cd && !f.held && !['infect', 'bomb', 'run'].includes(id))
         this.strike(f, k)
       // This is sustained locomotion. Dash, pads and carrying keep their own rules.
       f.sprinting =
@@ -754,17 +788,18 @@ export class Match {
   strike(f, k) {
     const id = this.id,
       air = f.y > 0.21
-    f.cd = f.i >= this.players ? 0.81 : air ? 0.66 : 0.43
+    f.cd = f.i >= this.players ? 0.81 : air ? 0.66 : punchDuration
     f.buffered = 0
-    f.hand = f.hand === 1 ? -1 : 1
-    if (air) f.kick = 1
-    else f.punch = 1
-    if (f.hammer) {
-      f.hand = 1
-      f.punch = 1
-    }
+    if (air || f.hammer) {
+      resetChain(f)
+      f.hand = f.hammer || f.hand !== 1 ? 1 : -1
+      if (f.hammer) f.punch = 1
+      else f.kick = 1
+    } else wind(f)
     const b = this.ball
     if (id === 'soccer' && dist(f, b) < 1.93 && b.y < 1.8) {
+      resetChain(f)
+      if (!air && f.i < this.players) f.cd = 0.43
       f.kick = 1
       f.punch = 0
       const dir = f.team ? -1 : 1,
@@ -784,19 +819,12 @@ export class Match {
       return
     }
     if (id === 'crabs') {
-      let hit = false
-      for (const c of this.crabs) {
-        if (c.delay > 0 || dist(f, c) > 2.04) continue
-        f.a = atan2(c.x - f.x, c.z - f.z)
-        contact(f, 'recoil', f.a + PI, c.big ? 2.01 : 1.19, 1.33, f.hand)
-        c.hp -= air ? 2 : 1
-        c.delay = 0.24
-        c.x *= 1.29
-        c.z *= 1.29
-        this.emit('hit', c)
-        hit = true
+      if (air) this.repel(f, true)
+      else {
+        const c = nearest(f, this.crabs, (c) => c.delay <= 0 && dist(f, c) < 2.04)
+        if (c) f.a = atan2(c.x - f.x, c.z - f.z)
+        f.windup = { crabs: true }
       }
-      if (!hit) this.emit('miss', f)
       return
     }
     const swing = {
@@ -815,7 +843,31 @@ export class Match {
     if (air && !f.hammer) this.connect(f, swing)
     else f.windup = swing
   }
-  inReach(f, reach) {
+  repel(f, air, flip = false) {
+    let hit = false
+    for (const c of this.crabs) {
+      if (c.delay > 0 || dist(f, c) > 2.04 || (flip && !inKickArc(f, c, 2.04))) continue
+      const angle = atan2(c.x - f.x, c.z - f.z)
+      if (!flip) f.a = angle
+      contact(f, 'recoil', angle + PI, c.big ? 2.01 : 1.19, air ? 0.75 : 1.33, f.flip?.side ?? f.hand)
+      c.hp -= air ? 2 : 1
+      c.delay = 0.24
+      c.x *= 1.29
+      c.z *= 1.29
+      this.emit('hit', c)
+      hit = true
+    }
+    if (!hit && !flip) this.emit('miss', f)
+    return hit
+  }
+  finishKick(f) {
+    if (this.id === 'crabs') return this.repel(f, true, true)
+    const reach = 2.21
+    const p = this.inReach(f, reach, true)
+    if (!p) return false
+    return this.connect(f, { air: true, hammer: false, dash: false, reach, finisher: p })
+  }
+  inReach(f, reach, flip = false) {
     return nearest(
       f,
       this.alive,
@@ -825,32 +877,36 @@ export class Match {
         q.y >= 0 &&
         abs(f.y - q.y) < 1.99 &&
         (!this.rules.team || q.team !== f.team) &&
-        dist(f, q) <= reach
+        dist(f, q) <= reach &&
+        (!flip || inKickArc(f, q, reach))
     )
   }
-  connect(f, { air, hammer, dash, reach }) {
-    const p = this.inReach(f, reach)
+  connect(f, { air, hammer, dash, reach, finisher }) {
+    const p = finisher || this.inReach(f, reach)
     const touch = hammer || air ? null : aimPalm(f, p)
     if (!p || !withinSwing(f, touch)) {
       this.emit('miss', f)
       return
     }
-    f.a = atan2(p.x - f.x, p.z - f.z)
+    const angle = atan2(p.x - f.x, p.z - f.z)
+    if (!finisher) f.a = angle
+    const side = f.flip?.side ?? f.hand
     const power = this.id === 'raft' ? (hammer ? 10.37 : air || dash ? 7.55 : 4.95) : 5.69
-    const gain = clamp((f.vx * sin(f.a) + f.vz * cos(f.a)) * 0.071, -0.28, 0.6)
+    const gain = clamp((f.vx * sin(angle) + f.vz * cos(angle)) * 0.071, -0.28, 0.6)
     const impulse = (power + gain) / Math.sqrt(p.mass || 1)
     this.knock(
       p,
-      f.a,
+      angle,
       impulse,
       air || dash || hammer,
       hammer ? 'hammer' : air ? 'kick' : 'punch',
-      f.hand,
+      side,
       touch
     )
-    contact(f, 'recoil', f.a + PI, impulse * 0.26, 1.535, f.hand)
-    f.vx -= sin(f.a) * impulse * 0.139
-    f.vz -= cos(f.a) * impulse * 0.139
+    contact(f, 'recoil', angle + PI, impulse * 0.26, finisher ? 0.78 : 1.535, side)
+    f.vx -= sin(angle) * impulse * 0.139
+    f.vz -= cos(angle) * impulse * 0.139
+    return true
   }
   knock(p, a, power, heavy, type = 'shock', side = 0, touch = null) {
     this.release(p, false)
@@ -872,7 +928,7 @@ export class Match {
     p.hit = 1
     p.impactAngle = a
     p.heavy = heavy
-    p.windup = null
+    interrupt(p)
     p.toss = 0
     if (heavy || p.tumble) topple(p, false, power / 8.7)
     p.buffered = p.punch = p.kick = 0

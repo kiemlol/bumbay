@@ -66,7 +66,7 @@ test('Force sequencing and live surface anchors alternate across three separate 
   Object.assign(g.hero, { x: -1.82, z: 4.35, a: -1.92 })
   const hits = [],
     hand = new Vector3()
-  for (let i = 0; i < 117; i++) {
+  for (let i = 0; i < 158; i++) {
     g.step({ tap: [30, 60, 90].includes(i) }, dt)
     physics.step(g, order)
     const f = g.hero,
@@ -87,9 +87,9 @@ test('Force sequencing and live surface anchors alternate across three separate 
   assert.deepEqual(
     hits.map((h) => [h[0], h[1], h[3]]),
     [
-      [39, 1, false],
-      [69, -1, false],
-      [99, 1, true],
+      [53, 1, false],
+      [99, -1, false],
+      [145, 1, true],
     ]
   )
   assert(hits[0][2] < hits[1][2] && hits[1][2] < hits[2][2])
@@ -146,7 +146,7 @@ test('Live ragdoll re-hit during push-up preserves joint transforms, releases co
         old = root.p.clone(),
         quat = root.q.clone()
       // Check the real target filter and its original grace period.
-      assert(g.inReach(q,40)===f)
+      assert(g.inReach(q, 40) === f)
       g.knock(f, -Math.PI / 2, 5.4, false, 'punch', -1)
       assert(f.tumble.repeat)
       physics.step(g, order)
@@ -185,7 +185,7 @@ test('All rigs skin both spine intervals and carry each outfit across a moving s
       assert(skin.skeleton.bones.includes(a.parts[name]))
     const f = p.hero
     for (let k = 0; k < 4; k++) {
-      Object.assign(f, { hand: k % 2 ? 1 : -1, punch: 0.69 })
+      Object.assign(f, { hand: k % 2 ? 1 : -1, punch: 0.5 })
       a.pose(f, 1 + k, 0.016, false, { wear: [k + 1, k + 1, 1, 2], colors: [3, 1, 4, 6] })
       a.skin()
       a.root.updateMatrixWorld(true)

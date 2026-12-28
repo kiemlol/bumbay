@@ -52,15 +52,17 @@ export function gait(f, dx, dz, dt, size = 1) {
 export function swing(remaining = 0) {
   const u = 1 - remaining
   const pulse = (a, b, c, d) => ramp(u, a, b) * (1 - ramp(u, c, d))
-  const load = pulse(0, 0.104, 0.115, 0.296)
-  const foot = pulse(0.051, 0.225, 0.324, 0.728)
-  const hip = pulse(0.084, 0.255, 0.33, 0.774)
-  const waist = pulse(0.105, 0.284, 0.38, 0.835)
-  const chest = pulse(0.112, 0.348, 0.414, 0.91)
-  const drive = pulse(0.165, 0.296, 0.38, 0.751)
-  const follow = pulse(0.25, 0.466, 0.49, 0.947)
-  const step = pulse(0.063, 0.276, 0.49, 0.975)
-  const settle = pulse(0.559, 0.801, 0.821, 1)
+  // The loaded shoulder is already behind the hip before the support
+  // foot drives. The ribcage overtakes the belt and the wrist trails it.
+  const load = pulse(0, 0.245, 0.255, 0.463)
+  const foot = pulse(0.185, 0.375, 0.515, 0.805)
+  const hip = pulse(0.218, 0.433, 0.506, 0.857)
+  const waist = pulse(0.244, 0.475, 0.544, 0.91)
+  const chest = pulse(0.286, 0.526, 0.572, 0.946)
+  const drive = pulse(0.325, 0.501, 0.542, 0.809)
+  const follow = pulse(0.421, 0.604, 0.646, 0.99)
+  const step = pulse(0.154, 0.431, 0.58, 0.949)
+  const settle = pulse(0.697, 0.892, 0.901, 1)
   return { load, foot, hip, waist, chest, drive, follow, step, settle }
 }
 // Nearest point on a live target collider, in world space. The IK target

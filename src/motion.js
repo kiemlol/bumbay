@@ -1,3 +1,5 @@
+import { dancePose } from './dance.js'
+import { airTime, crouchTime, flipAngle, landingTime } from './combo.js'
 import { balance, trail } from './inertia.js'
 import { recovery } from './impact.js'
 import * as T from 'three'
@@ -22,7 +24,7 @@ export function meet(m, f, base, yaw, size, alpha = 1) {
   const a = f.palm
   if (!a || !f.punch || a.side !== f.hand || f.by || f.tumble) return
   const u = 1 - f.punch
-  const amount = ramp(u, 0.135, 0.285) * (1 - ramp(u, 0.34, 0.553)) * alpha
+  const amount = ramp(u, 0.362, 0.489) * (1 - ramp(u, 0.531, 0.721)) * alpha
   if (amount < 0.0005) return
   const arm = m.parts['Arm' + f.hand]
   socket.copy(arm.userData.rest || arm.position)
@@ -93,6 +95,9 @@ function guide(m, s, point, w) {
   lower.copy(elbow.quaternion)
   origin.copy(arm.position)
   reach(m, s, point)
+  // Bare paws follow the forearm. The helper also supports level grips
+  // for props, but counter-rotating a free wrist would fold the plush tip.
+  m.parts['Paw' + s].quaternion.identity()
   arm.quaternion.slerp(upper, 1 - w)
   elbow.quaternion.slerp(lower, 1 - w)
   arm.position.lerp(origin, 1 - w)
@@ -155,7 +160,8 @@ export function animate(m, f, t, dt, yaw, lean, lobby) {
     hit || lobby || f.by || kick || grab > 0.05
       ? 0
       : T.MathUtils.damp(m.guard || 0, Number(ready), ready ? 17 : 12, dt)
-  const amount = max(load, drive, follow, step, m.guard * 0.52)
+  const amount = max(load, drive, follow, step, m.guard * 0.32)
+  const pulling = hand * (0.685 * load - 0.98 * chest - 0.31 * follow)
   const impact = f.reaction?.angle ?? f.impactAngle ?? yaw + PI
   // A short compression wave travels from the struck level into the base.
   const reaction = f.reaction
@@ -191,8 +197,8 @@ export function animate(m, f, t, dt, yaw, lean, lobby) {
     f.palm && f.punch
       ? 1 - smooth(Math.hypot(f.palm.x - f.x, f.palm.z - f.z) / (f.physical?.size || 1), 0.89, 1.64)
       : 0
-  const motion = hand * (0.218 * waist + 0.122 * follow - 0.219 * load - 0.061 * settle)
-  const twist = hand * (0.321 * load - 0.665 * chest - 0.203 * follow + 0.083 * settle)
+  const motion = hand * (0.212 * waist + 0.106 * follow - 0.184 * load - 0.052 * settle)
+  const twist = pulling + hand * 0.069 * settle
   const idle = (1 - run) * (1 - air) * (1 - amount) * (1 - down)
   const watch = sin(b * 0.583) * sin(b * 0.286)
   const curious = idle * (0.086 * sin(b * 0.572) + 0.054 * sin(b * 0.257))
@@ -210,7 +216,7 @@ export function animate(m, f, t, dt, yaw, lean, lobby) {
     0.016 * breath +
     (0.064 + 0.009 * sprint) * runBounce -
     0.059 * brake -
-    0.116 * load -
+    0.139 * load -
     0.063 * step -
     0.162 * down -
     0.059 * hit -
@@ -227,7 +233,7 @@ export function animate(m, f, t, dt, yaw, lean, lobby) {
     1 + pelvis,
     (0.196 - 0.151 * closeTarget) * foot +
       0.078 * follow -
-      0.134 * load -
+      0.192 * load -
       0.014 * carryUp +
       0.093 * curl +
       0.041 * run +
@@ -300,7 +306,7 @@ export function animate(m, f, t, dt, yaw, lean, lobby) {
     const p = parts.Pelvis
     p.rotation.set(
       0.069 * hip - 0.55 * pivot.rotation.x + 0.143 * backward * hipShock - 0.146 * curl,
-      hand * (0.208 * load - 0.37 * hip - 0.122 * follow) -
+      hand * (0.432 * load - 0.587 * hip - 0.158 * follow) -
         twist -
         0.335 * shoulders +
         0.582 * d.turn +
@@ -311,7 +317,7 @@ export function animate(m, f, t, dt, yaw, lean, lobby) {
     if (parts.Waist) {
       parts.Waist.rotation.set(
         -0.217 * pivot.rotation.x + 0.069 * belly * backward,
-        hand * (0.324 * load - 0.558 * waist - 0.177 * follow) - twist - 0.202 * shoulders + 0.263 * d.turn,
+        hand * (0.558 * load - 0.762 * waist - 0.209 * follow) - twist - 0.202 * shoulders + 0.263 * d.turn,
         -0.276 * pivot.rotation.z - 0.087 * lateral * belly,
         'YXZ'
       )
@@ -344,7 +350,7 @@ export function animate(m, f, t, dt, yaw, lean, lobby) {
       0.051 * idle * watch -
       0.16 * toss,
     (0.218 * watch + (f.glance || 0)) * idle -
-      twist * (0.721 - 0.217 * closeTarget) -
+      twist * (0.696 - 0.101 * closeTarget) -
       0.178 * stride +
       0.681 * d.turn +
       0.102 * fallen * lateral,
@@ -361,7 +367,7 @@ export function animate(m, f, t, dt, yaw, lean, lobby) {
   parts.Tail.rotation.y =
     0.22 * stride +
     0.15 * shoulders +
-    twist * 0.48 +
+    -twist * 0.26 +
     d.turn * 0.844 +
     (m.id === 0 ? 0.36 : 0.08) * Math.pow(max(0, cos(0.795 * t + f.i)), 8) * sin(t * 8)
   parts.Tail.rotation.x = 0.033 * breath + 0.278 * air + d.flop - 0.296 * down
@@ -425,19 +431,26 @@ export function animate(m, f, t, dt, yaw, lean, lobby) {
         d.bank * 0.413
     )
     if (amount > 0.001) {
-      if (same)
+      // Long arc in rib space. During the load the whole arm trails the
+      // shoulder. At extension +X has already turned into world forward.
+      if (same) {
+        const u = 1 - (f.punch || 0)
+        const wind = ramp(u, 0, 0.225) * (1 - ramp(u, 0.29, 0.462))
+        const wide = ramp(u, 0.216, 0.389) * (1 - ramp(u, 0.409, 0.527))
         target.set(
-          s * (0.694 + 0.267 * load - 0.165 * drive - 0.094 * follow + 0.143 * settle),
-          1.079 + 0.457 * drive + 0.247 * follow - 0.159 * load,
-          0.413 + 0.558 * drive + 0.073 * follow - 0.778 * load
+          s * (0.76 + 0.24 * wind + 0.545 * wide + 0.438 * drive - 0.107 * follow),
+          0.86 + 0.432 * wind + 0.373 * wide + 0.565 * drive + 0.167 * follow,
+          0.33 - 1.18 * wind - 0.315 * wide + 0.406 * drive + 0.191 * follow
         )
-      else
+      } else
         target.set(
-          s * (0.743 + 0.272 * chest),
-          1.024 - 0.19 * chest + 0.196 * load,
-          0.491 + 0.225 * load - 0.891 * chest
+          s * (0.702 + 0.263 * chest - 0.039 * load),
+          0.942 + 0.421 * load + 0.174 * chest,
+          0.366 + 0.383 * load - 1.067 * chest - 0.128 * follow
         )
-      guide(m, s, target, smooth(amount, 0, 0.741))
+      const root = arm.userData.rest || arm.position
+      target.sub(root).clampLength(0.38, 1.032).add(root)
+      guide(m, s, target, smooth(amount, 0, 0.89))
     } else if (liftPaws > 0.003 || fling > 0.001) {
       target.set(s * (0.592 + 0.186 * toss), 1.959 - 0.533 * toss, 0.981 + 0.101 * toss)
       guide(m, s, target, min(1, liftPaws + smooth(fling, 0, 0.57)))
@@ -520,6 +533,75 @@ export function animate(m, f, t, dt, yaw, lean, lobby) {
       leg.rotation.x -= 0.503 * drive * backward
       leg.rotation.z += 0.269 * drive * lateral
     }
+  }
+  if (f.flip) somersault(m, f.flip)
+  else if (f.dance) perform(m, f.dance)
+}
+
+export function perform(m, move) {
+  dancePose(m, move, guide)
+}
+
+const pitchAxis = new T.Vector3(1, 0, 0)
+const euler = new T.Euler()
+function somersault(m, move) {
+  const { parts: p, pivot } = m
+  const u = move.flight / airTime
+  const rise = ramp(move.age, 0, crouchTime)
+  const recover = move.landed < 0 ? 0 : ramp(move.landed, 0, landingTime)
+  const flight = ramp(u, 0, 0.112) * (1 - ramp(u, 0.794, 1))
+  const press = rise * (1 - ramp(u, 0, 0.087))
+  const landing = move.landed >= 0 ? 1 - recover : ramp(u, 0.91, 1)
+  const pull = rise * (1 - recover)
+  const curl = ramp(u, 0.215, 0.42) * (1 - ramp(u, 0.566, 0.838))
+  const kick = ramp(u, 0.018, 0.131) * (1 - ramp(u, 0.186, 0.361))
+  const angle = flipAngle(move.flight)
+  const bend = (part, x, y, z, w = pull) => {
+    q.setFromEuler(euler.set(x, y, z, 'YXZ'))
+    part.quaternion.slerp(q, w)
+  }
+  const bendAtBelt = 0.34 * press + 0.292 * landing + 0.092 * curl
+  bend(pivot, bendAtBelt, -0.139 * move.side * kick, 0)
+  pivot.quaternion.premultiply(q.setFromAxisAngle(pitchAxis, angle))
+  // Keep the chest over the ballistic centre. Rotating an actor about
+  // the ground origin instead would send its head through the floor.
+  center.set(0, 0.38, 0).applyQuaternion(pivot.quaternion)
+  target.set(0, 1.38 - 0.185 * press - 0.122 * landing, 0.038 * press + 0.035 * landing).sub(center)
+  pivot.position.lerp(target, pull)
+  bend(p.Pelvis, -0.21 * press - 0.366 * curl + 0.21 * kick, 0, 0)
+  bend(p.Waist, -0.18 * curl + 0.112 * kick, 0, 0)
+  bend(p.Chest, 0, 0, 0)
+  bend(p.Face, -0.24 * press - 0.36 * kick + 0.41 * curl - 0.21 * landing, 0.085 * move.side * kick, 0)
+  for (const s of sides) {
+    const lead = move.side === s
+    // Open the leading leg, fold the other against the haunch, then
+    // compact both and reach down well before the plane of the deck.
+    const leg = p['Leg' + s]
+    const reach = lead ? kick : 0
+    const swing =
+      -0.166 * flight -
+      (lead ? 1.11 : -0.38) * kick -
+      0.793 * curl +
+      0.27 * ramp(u, 0.628, 0.8) * (1 - ramp(u, 0.8, 0.926))
+    bend(leg, swing, 0, s * (0.09 + 0.201 * flight), flight)
+    leg.position.lerp(
+      target.set(
+        s * 0.314,
+        (m.classic ? 0.563 : 0.364) + 0.048 * reach,
+        0.209 * reach + 0.155 * curl + 0.039
+      ),
+      flight
+    )
+    guide(
+      m,
+      s,
+      target.set(
+        s * (0.775 + 0.56 * flight - 0.39 * curl),
+        0.775 + 0.61 * flight + 0.534 * kick + 0.134 * s * move.side * kick,
+        -0.588 * press + 0.499 * curl + 0.288 * landing - 0.305 * kick
+      ),
+      pull
+    )
   }
 }
 

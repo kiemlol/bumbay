@@ -47,6 +47,7 @@ import {
   Bomb,
   Biohazard,
   CarFront,
+  Music2,
   Motorbike,
   Camera,
   CircleStop,
@@ -110,6 +111,7 @@ const icons = {
   Bomb,
   Biohazard,
   CarFront,
+  Music2,
   Motorbike,
   Camera,
   CircleStop,
@@ -432,7 +434,7 @@ function drivingUI(on) {
   $('up').innerHTML = icon(on ? 'zap' : 'arrow-big-up') + '<span>' + (on ? 'Ga' : 'Nhảy') + '</span>'
   $('up').setAttribute('aria-label', on ? 'Ga' : 'Nhảy')
   $('strike').innerHTML = icon(on ? 'circle-stop' : 'zap') + '<span>' + (on ? 'Phanh' : 'Đấm') + '</span>'
-  $('strike').title = on ? 'Phanh · J' : 'Đấm · F hoặc J · Nhấn liên tiếp để đổi tay'
+  $('strike').title = on ? 'Phanh · J' : 'Đấm · F hoặc J · Đấm 4 lần liền để tự đá lộn vòng'
   refresh()
 }
 function nextView() {
@@ -447,7 +449,32 @@ function getOff() {
 $('scooter').onclick = garage
 $('bikeView').onclick = nextView
 $('getOff').onclick = getOff
+$('dance').onclick = () => plaza.dance()
 function festivities() {
+  const dance = $('dance')
+  const performing = !!plaza.hero.dance
+  dance.hidden =
+    !performing &&
+    !!(
+      plaza.door ||
+      plaza.bike ||
+      plaza.swim ||
+      plaza.stowing ||
+      plaza.fishing ||
+      plaza.active >= 0 ||
+      plaza.exitTime ||
+      plaza.overview ||
+      plaza.bank ||
+      plaza.route.length ||
+      plaza.near >= 0
+    )
+  dance.disabled = !performing && !plaza.canDance()
+  if (dance.getAttribute('aria-pressed') !== String(performing)) {
+    const label = performing ? 'Dừng' : 'Nhảy múa'
+    dance.setAttribute('aria-pressed', String(performing))
+    dance.setAttribute('aria-label', label)
+    dance.querySelector('span').textContent = label
+  }
   const swim = plaza.swim
   const canSwim =
     plaza.bank?.depth < 0 &&
@@ -462,6 +489,7 @@ function festivities() {
     !plaza.overview &&
     !plaza.hero.tumble &&
     !plaza.hero.punch &&
+    !plaza.hero.flip &&
     !!waterEntry(plaza.hero, plaza.bank)
   $('wade').hidden =
     (!canSwim && !swim) || (!!swim && (swim.state === 'enter' || swim.state === 'exit' || plaza.overview))
@@ -495,7 +523,8 @@ function festivities() {
     dest = places[plaza.tour]
   const line = plaza.fishing,
     cast = $('castLine')
-  const canCast = !!plaza.bank && !p && !dest && !plaza.door && plaza.hero.on && plaza.near < 0
+  const canCast =
+    !plaza.hero.flip && !!plaza.bank && !p && !dest && !plaza.door && plaza.hero.on && plaza.near < 0
   cast.hidden = !!plaza.stowing || !canCast || ['caught', 'miss'].includes(line?.hook)
   if (!cast.hidden) {
     title(cast, line ? 'Giật!' : 'Câu cá')
@@ -506,7 +535,7 @@ function festivities() {
     !!plaza.stowing || canCast || !!p || !!dest || plaza.destination >= 0 || plaza.exitTime > 0
   const button = $('action')
   const friend = plaza.neighbour()
-  button.hidden = !p && ((!near && !friend) || !!dest || !!plaza.welcome)
+  button.hidden = performing || !!plaza.hero.flip || (!p && ((!near && !friend) || !!dest || !!plaza.welcome))
   if (!button.hidden)
     title(
       button,
@@ -878,11 +907,13 @@ function help() {
    <strong>Đứng trước cửa 2 giây để vào sân chơi.</strong>
    <p>Chạm cửa hoặc chọn một trong chín trò trên Bản đồ để tự chạy tới. Kéo trên khoảng trống để xoay và nâng góc nhìn.</p>
    <p>Bấm Xuống nước ở bờ sông hoặc biển, dùng cần di chuyển để bơi, bấm Lên bờ để tìm lối lên gần nhất. Đường nét đứt trên bản đồ là giới hạn bơi.</p><p>Đến sát mặt nước, bấm Câu cá rồi chờ cá cắn mới bấm Giật! Trên bàn phím, nhấn C để thả và giật cần. Trong Cài đặt, bạn có thể chọn mùa và ánh sáng.</p>
+   <p>Chạm Đấm bốn lần liên tiếp hoặc giữ nút để tung cú đá lộn vòng, kể cả khi đánh hụt. Ngừng đánh một nhịp để bắt đầu lại. Chọn Nhảy múa trên quảng trường, bấm Dừng hoặc di chuyển để dừng.</p>
    <div class="keys">
     <div><span>Di chuyển</span><kbd>WASD</kbd><kbd>↑ ← ↓ →</kbd></div>
     <div><span>Xoay góc nhìn</span><kbd>Kéo màn hình</kbd><kbd>R · Đặt lại</kbd></div>
     <div><span>Xuống nước hoặc bơi về bờ</span><kbd>B</kbd></div>
     <div><span>Gọi xe máy hoặc đổi góc nhìn khi lái</span><kbd>V</kbd></div>
+    <div><span>Nhảy múa / dừng</span><kbd>N</kbd></div>
     <div><span>Đấm liên tiếp</span><kbd>F / J</kbd></div>
     <div><span>Nhảy</span><kbd>Space</kbd></div>
     <div><span>Chạy nhanh</span><kbd>Kéo sát viền cần</kbd><kbd>Shift</kbd></div>
@@ -1004,7 +1035,7 @@ function portUI(visible) {
   inPlaza = visible
   document.body.classList.toggle('plaza', visible)
   $('arena').hidden = visible || playing
-  $('wade').hidden = true
+  $('dance').hidden = $('wade').hidden = true
   document.body.classList.remove('swimming')
   $('scooter').hidden = !visible
   $('trip').hidden = true
@@ -1049,7 +1080,7 @@ function enterPlaza(at = returnPad) {
   $('up').setAttribute('aria-label', 'Nhảy')
   $('strike').hidden = false
   $('strike').innerHTML = icon('zap') + '<span>Đấm</span>'
-  $('strike').title = 'Đấm · F hoặc J · Nhấn liên tiếp để đổi tay'
+  $('strike').title = 'Đấm · F hoặc J · Đấm 4 lần liền để tự đá lộn vòng'
   refresh()
 }
 function home(i = index) {
@@ -1281,6 +1312,10 @@ initControls(
     }
     if (panel) return false
     if (inPlaza) {
+      if (key === 'KeyN') {
+        if (!$('dance').hidden) plaza.dance()
+        return true
+      }
       if (key === 'KeyV') {
         if (plaza.bike) nextView()
         else garage()
@@ -1367,7 +1402,8 @@ function frame(time) {
       acc += delta
       while (acc >= dt) {
         const keys = readInputs(1)[0]
-        if (!plaza.bike && keys.jump && plaza.hero.on && !plaza.hero.preload) sound('jump')
+        if (!plaza.bike && !plaza.hero.flip && keys.jump && plaza.hero.on && !plaza.hero.preload)
+          sound('jump')
         const next = plaza.step(keys, dt)
         physics.step(plaza, order, dt, !style.legs)
         if (plaza.sound) {
@@ -1383,7 +1419,7 @@ function frame(time) {
         }
       }
       if (inPlaza) {
-        $('guideHint').hidden = plaza.moved || !!plaza.door
+        $('guideHint').hidden = plaza.moved || plaza.active >= 0 || !!plaza.door
         festivities()
       }
     }

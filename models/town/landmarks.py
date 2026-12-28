@@ -139,7 +139,9 @@ def clock():
                             )
                 for i in range(12):
                     a = i * pi / 6
-                    box(navy, (1.73 * sin(a), 1.73 * cos(a), 0.24), (0.143, 0.3, 0.06), rot=(0, 0, -a))
+                    box(
+                        navy, (1.73 * sin(a), 1.73 * cos(a), 0.24), (0.143, 0.3, 0.06), rot=(0, 0, -a)
+                    )
                 for a, r in [(-1.067, 1.04), (0.93, 1.48)]:
                     post(
                         ink,
@@ -344,8 +346,10 @@ def whale():
                 caps=True,
             )
         with transform((s * 0.765, 3.612, 1.548), rot=(0, s * 0.45, 0)):
-            ell(black, origin, (0.172, 0.207, 0.101), 14, 8)
-            ell(milk, (-0.043, 0.077, 0.092), (0.05, 0.061, 0.026), 8, 5)
+            ell(black, origin, (0.177, 0.21, 0.11), 20, 12)
+            ell("53799a", (0.015, -0.08, 0.068), (0.108, 0.083, 0.031), 12, 6)
+            ell(milk, (0.055, -0.047, 0.109), (0.018, 0.02, 0.009), 8, 5)
+            ell(milk, (-0.043, 0.077, 0.104), (0.05, 0.061, 0.026), 8, 5)
         ell("ff9583", (s * 0.962, 3.344, 1.402), (0.21, 0.085, 0.044), 12, 6, (0, s * 0.633, 0))
         with detail():
             for i in range(3):
@@ -360,7 +364,7 @@ def whale():
     tube(
         black,
         [
-            (v * 0.354, 3.376 + 0.103 * v * v, 1.702 - 0.038 * v * v)
+            (v * 0.354, 3.376 + 0.141 * v * v, 1.711 - 0.038 * v * v)
             for v in [i * 0.125 for i in range(-8, 9)]
         ],
         0.038,
@@ -369,97 +373,250 @@ def whale():
     band(teal, 4.776, 0.18, 0.073, n=18)
 
 
-def fountain():
-    asset("Fountain")
+def shell():
+    """A fluted scallop with a gilded crest and a luminous pearl."""
+
+    def point(i, j):
+        a = (i - 8) * 0.129
+        h = (j / 4) * (0.209 + 0.015 * cos(i * pi))
+        return h * sin(a), 0.346 + h * cos(a), 3.839 + 0.042 * j / 4 + 0.021 * cos(i * pi) * j / 4
+
+    grid("ffd27a", [[point(i, j) for i in range(17)] for j in range(5)])
+    tube(brass, [point(i, 4) for i in range(17)], 0.013, 5)
+    ell("fff197", (0, 0.356, 3.879), (0.069, 0.069, 0.056), 10, 6)
+
+
+def wave_bowl(d):
+    # The upper rim dips to the eight weirs between the brass spouts.
+    r, y, count = d["lip"], d["overflow"], d["count"]
     lathe(
-        stone,
+        "1d627d",
         origin,
         [
-            (3.96, 0),
-            (4, 0.13),
-            (3.982, 0.22),
-            (3.792, 0.269),
-            (3.733, 0.37),
-            (3.71, 0.7),
-            (3.87, 0.812),
-            (3.882, 0.86),
-            (3.5, 0.872),
-            (3.5, 0.4),
+            (0.61, 0.76),
+            (0.86, 0.881),
+            (0.86, 0.957),
+            (0.676, 1.091),
+            (0.527, 1.262),
+            (0.566, 1.467),
+            (0.836, 1.631),
+            (0.719, 1.72),
+            (0.015, 1.71),
         ],
-        64,
+        48,
     )
-    lathe(
-        ivory,
-        origin,
+    for h, w in [(0.967, 0.84), (1.146, 0.639), (1.436, 0.561), (1.639, 0.779)]:
+        ring(gold, (0, h, 0), w, 0.048, n=48)
+
+    # Underside flutes emerge from a rosette and open out into a lip.
+    def row(w, h, a, b=0):
+        out = []
+        for j in range(128):
+            t = tau * j / 128
+            scallop = (0.5 + 0.5 * cos(count * t)) ** 0.8
+            v = w + a * (0.5 + 0.5 * cos(2 * count * t))
+            out.append((v * sin(t), h + scallop * b, v * cos(t)))
+        return out
+
+    grid(
+        "219998",
         [
-            (3.84, 0.76),
-            (3.945, 0.828),
-            (3.972, 0.936),
-            (3.96, 1.054),
-            (3.891, 1.103),
-            (3.606, 1.103),
-            (3.54, 1.049),
-            (3.54, 0.84),
+            row(0.558, 1.393, 0),
+            row(0.762, 1.522, 0.11),
+            row(1.352, 1.694, 0.135),
+            row(1.618, 1.904, 0.103),
+            row(1.743, 2.096, 0.041),
+            row(1.794, 2.157, 0.0),
         ],
-        64,
+        close=True,
     )
-    lathe(teal, origin, [(3.766, 0.33), (3.734, 0.55), (3.807, 0.735)], 64)
-    band("4ed8d5", 0.712, 3.612, 0.138, n=64)
-    ring(gold, (0, 0.787, 0), 3.861, 0.056, n=64)
+    grid(
+        "fff0cc",
+        [
+            row(1.748, 2.079, 0),
+            row(r - 0.014, y - 0.113, 0.01),
+            row(r, y - 0.046, 0, 0.13),
+            row(r - 0.096, y - 0.045, 0, 0.14),
+            row(1.627, y - 0.166, 0, 0.015),
+            row(0.04, 1.891, 0),
+        ],
+        close=True,
+    )
+    tube(gold, row(r, y - 0.032, 0, 0.136), 0.032, n=7, closed=True)
+    ring(brass, (0, 2.134, 0), r - 0.016, 0.026, n=88)
     with detail():
-        for i in range(48):
-            with transform(rot=(0, i * tau / 48, 0)):
-                x = 0.18 if i % 2 else 0.239
-                box(jade if i % 2 else lemon, (0, 0.52, 3.77), (x, x, 0.069), rot=(0, 0, pi / 4))
-                box(stone, (0, 1.106, 3.764), (0.026, 0.011, 0.34))
-                if i % 6 == 0:
-                    ell(brass, (0, 0.822, 3.38), (0.19, 0.145, 0.19), 10, 5)
-                    ring(gold, (0, 0.922, 3.38), 0.1, 0.042, n=12)
-    # A carved pedestal and eight curling sprays in turquoise glazed ceramic.
+        for i in range(count * 2):
+            with transform(rot=(0, (i + 0.5) * tau / (count * 2), 0)):
+                tube(
+                    "81dacc",
+                    [(0, 1.548, 0.774), (0, 1.706, 1.387), (0, 1.921, 1.66), (0, 2.07, 1.76)],
+                    0.035,
+                    n=6,
+                )
+                ell("fff197", (0, 1.991, 1.814), (0.05, 0.059, 0.049), 8, 5)
+        for i in range(count):
+            with transform(rot=(0, tau * i / count, 0)):
+                ell("fff090", (0, 2.257, r), (0.081, 0.094, 0.059), 10, 6)
+                ring(brass, (0, 2.257, r), 0.104, 0.019, "z", 12)
+    # Turquoise breaking waves lift the whale above the bowl.
     lathe(
-        milk,
+        "147990",
         origin,
-        [
-            (1.125, 0.8),
-            (1.145, 0.973),
-            (0.983, 1.077),
-            (0.799, 1.395),
-            (0.675, 1.51),
-            (0.623, 1.77),
-            (0.846, 1.98),
-            (1.121, 2.139),
-            (1.122, 2.204),
-            (0, 2.234),
-        ],
-        32,
+        [(0.815, 2.081), (0.81, 2.29), (0.627, 2.556), (0.712, 2.728), (0.01, 2.771)],
+        36,
     )
-    for y, r in [(1.056, 0.986), (1.92, 0.813), (2.179, 1.119)]:
-        ring(gold, (0, y, 0), r, 0.061)
-    for i in range(8):
-        with transform(rot=(0, tau * i / 8, 0)):
+    for i in range(count):
+        with transform(rot=(0, tau * i / count, 0)):
+            height = 0.08 * sin(i * 2.42)
             profile = [
-                (-0.2, 0.912, 0.964, 0.324),
-                (-0.12, 1.21, 0.946, 0.274),
-                (0, 1.6, 0.808, 0.208),
-                (0.1, 1.89, 0.756, 0.173),
-                (0.22, 2.166, 0.905, 0.226),
-                (0.285, 2.31, 1.07, 0.171),
-                (0.3, 2.29, 1.339, 0.095),
-                (0.274, 2.177, 1.384, 0.015),
+                (-0.288, 2.104, 0.714, 0.261),
+                (-0.119, 2.306, 0.821, 0.28),
+                (0.006, 2.55, 0.884, 0.221),
+                (0.176, 2.741 + height, 0.965, 0.155),
+                (0.335, 2.79 + height, 1.016, 0.1),
+                (0.418, 2.752 + height, 1.128, 0.062),
+                (0.407, 2.634 + height, 1.179, 0.004),
             ]
-            rolls = (0, -0.09, -0.15, 0.125, 0.511, 1.278, 1.988, 2.832)
             rows = []
-            for (x, y, z, r), roll in zip(profile, rolls):
+            for j, (x, h, z, w) in enumerate(profile):
+                a = [0, 0.15, 0.39, 0.81, 1.416, 2.22, 2.94][j]
                 rows.append(
                     [
-                        (x + r * sin(a), y - sin(roll) * r * cos(a), z + cos(roll) * r * cos(a))
-                        for a in [j * tau / 9 for j in range(9)]
+                        (x + w * sin(t) * cos(a), h - w * sin(a) * sin(t), z + w * cos(t))
+                        for t in [tau * k / 12 for k in range(12)]
                     ]
                 )
-            grid(sea if i % 2 else jade, rows, close=True, caps=True)
-            with detail():
-                ell(milk, (0.25, 2.028, 1.345), (0.061, 0.073, 0.064), 7, 4)
-    whale()
+            grid(
+                [c for c in (sea, jade, "53d4d7", "92eeed", milk, milk) for _ in range(12)],
+                rows,
+                close=True,
+                caps=True,
+            )
+            ell(milk, (0.176, 2.612 + height, 1.196), (0.048, 0.069, 0.055), 8, 5)
+
+
+def fountain():
+    import json
+
+    with open("src/fountain.json") as fp:
+        d = json.load(fp)
+    asset("Fountain")
+    # Recess the tiled pool below the water. Only the dry coping keeps snow.
+    lathe(
+        "357896",
+        origin,
+        [
+            (0, 0),
+            (3.964, 0),
+            (4, 0.11),
+            (4, 0.165),
+            (3.949, 0.223),
+            (3.837, 0.247),
+            (3.786, 0.34),
+            (3.787, 0.595),
+            (3.855, 0.686),
+            (3.93, 0.749),
+            (3.592, 0.773),
+            (3.54, 0.436),
+            (0, 0.436),
+        ],
+        96,
+    )
+    lathe(
+        "fff0cd",
+        origin,
+        [(3.938, 0.091), (3.978, 0.128), (3.97, 0.21), (3.876, 0.303), (3.809, 0.328)],
+        96,
+    )
+    lathe("19556c", origin, [(3.805, 0.307), (3.818, 0.49), (3.809, 0.651)], 96)
+    lathe(
+        "fff3d8",
+        origin,
+        [
+            (3.812, 0.62),
+            (3.912, 0.696),
+            (3.951, 0.753),
+            (3.959, 0.918),
+            (3.919, 0.987),
+            (3.863, 1.013),
+            (3.68, 1.013),
+            (3.593, 0.952),
+            (d["basin"], 0.836),
+            (3.546, 0.49),
+        ],
+        96,
+    )
+    for h, w, tone, b in [
+        (0.313, 3.826, gold, 0.034),
+        (0.628, 3.838, gold, 0.048),
+        (0.765, 3.95, brass, 0.024),
+        (0.904, 3.952, gold, 0.021),
+        (0.893, 3.565, jade, 0.029),
+    ]:
+        ring(tone, (0, h, 0), w, b, n=96)
+    with detail():
+        for i in range(48):
+            with transform(rot=(0, (i + 0.5) * tau / 48, 0)):
+                box("ad916c", (0, 1.015, 3.772), (0.019, 0.006, 0.197))
+                # Two enamel waves run around the drum as an inlaid braid.
+                for sign in [-1, 1]:
+                    tube(
+                        "55ceb8" if sign == 1 else "58a6bb",
+                        [
+                            (
+                                0.249 * k / 4,
+                                0.471 + sign * 0.098 * sin(pi * k / 4 + i * pi),
+                                3.824 - 0.009 * (k / 4) ** 2,
+                            )
+                            for k in range(-4, 5)
+                        ],
+                        0.021,
+                        5,
+                    )
+            with transform(rot=(0, i * tau / 48, 0)):
+                if i % 3 == 0:
+                    shell()
+                else:
+                    box("ffda83", (0, 0.477, 3.84), (0.076, 0.076, 0.03), rot=(0, 0, pi / 4))
+        for i in range(32):
+            with transform(rot=(0, tau * i / 32, 0)):
+                ell("fff090", (0, 0.833, 3.958), (0.043, 0.045, 0.028), 8, 5)
+    for i in range(d["count"]):
+        with transform(rot=(0, tau * i / d["count"], 0)):
+            r = d["inlet"]
+            lathe(
+                brass,
+                (0, 0, r),
+                [
+                    (0.184, 0.524),
+                    (0.19, 0.826),
+                    (0.142, 0.928),
+                    (0.084, d["spout"]),
+                    (0.037, d["spout"]),
+                ],
+                18,
+            )
+            ring(gold, (0, 0.914, r), 0.159, 0.029, n=18)
+            ring(lemon, (0, d["spout"] - 0.02, r), 0.092, 0.022, n=16)
+            ell("fff197", (0, 0.958, r + 0.127), (0.041, 0.041, 0.035), 8, 5)
+    wave_bowl(d)
+    with transform((0, d["blowhole"] - 4.86 * 0.87, 0), scale=(0.87, 0.87, 0.87)):
+        whale()
+        # Crown around the blowhole, with a jewel set into each point.
+        lathe(brass, origin, [(0.339, 4.693), (0.358, 4.814), (0.302, 4.861), (0.13, 4.864)], 32)
+        ring(lemon, (0, 4.83, 0), 0.342, 0.038, n=32)
+        for i in range(6):
+            with transform(rot=(0, tau * i / 6, 0)):
+                grid(
+                    gold,
+                    [
+                        [(-0.18, 4.798, 0.29), (0, 4.798, 0.337), (0.18, 4.798, 0.29)],
+                        [(-0.08, 4.918, 0.339), (0, 4.989, 0.36), (0.08, 4.918, 0.339)],
+                        [(-0.024, 5.067, 0.38), (0, 5.093, 0.392), (0.024, 5.067, 0.38)],
+                    ],
+                )
+                ell("fff197", (0, 5.09, 0.388), (0.061, 0.067, 0.06), 9, 6)
+                ell("48c9c9", (0, 4.884, 0.358), (0.067, 0.079, 0.044), 8, 6)
 
 
 def drums():
@@ -620,7 +777,9 @@ def stage():
     roundel(navy, 0, 6.35, 1.47, 1.127, 0.274, 32)
     ring(gold, (0, 6.35, 1.47), 1.113, 0.083, "z", 32)
     for s in (-1, 1):
-        ell(milk, (0.364 * s - 0.15, 6.091 + s * 0.08, 1.52), (0.24, 0.17, 0.067), 10, 6, (0, 0, 0.37))
+        ell(
+            milk, (0.364 * s - 0.15, 6.091 + s * 0.08, 1.52), (0.24, 0.17, 0.067), 10, 6, (0, 0, 0.37)
+        )
         box(milk, (0.364 * s, 6.445 + s * 0.08, 1.526), (0.118, 0.739, 0.095))
     box(milk, (0, 6.787, 1.526), (0.817, 0.184, 0.095), rot=(0, 0, 0.201))
 
@@ -689,10 +848,16 @@ def stadium():
     # and the fabric eaves use the same angular subdivisions as the footings.
     def outline(a, r, h):
         x, z = sin(a), cos(a)
-        return (copysign(abs(x) ** 0.69, x) * (11.818 + r), h, copysign(abs(z) ** 0.69, z) * (7.171 + r))
+        return (
+            copysign(abs(x) ** 0.69, x) * (11.818 + r),
+            h,
+            copysign(abs(z) ** 0.69, z) * (7.171 + r),
+        )
 
     def layer(color, profile):
-        grid(color, [[outline(j * tau / 72, r, h) for j in range(72)] for r, h in profile], close=True)
+        grid(
+            color, [[outline(j * tau / 72, r, h) for j in range(72)] for r, h in profile], close=True
+        )
 
     layer(
         navy,
@@ -786,7 +951,13 @@ def stadium():
             row = []
             for j in range(5):
                 a = (i + j / 4) * tau / 36
-                h = 6.9 + 0.872 * sin(a) ** 2 + 0.973 * t + 0.164 * sin(pi * j / 4) - 0.31 * sin(pi * t)
+                h = (
+                    6.9
+                    + 0.872 * sin(a) ** 2
+                    + 0.973 * t
+                    + 0.164 * sin(pi * j / 4)
+                    - 0.31 * sin(pi * t)
+                )
                 row.append(outline(a, 0.542 - 2.77 * t, h))
             section.append(row)
         paint = (red if i < 18 else sea) if i % 2 else ivory

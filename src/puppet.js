@@ -1,3 +1,4 @@
+import { pets } from './pets.js'
 import { deckHeight } from './town.js'
 import * as T from 'three'
 import { placeLeg } from './leg.js'
@@ -71,9 +72,9 @@ function specs(id) {
       'Tummy',
       [0, 2.304, 0.04],
       [0, 1.837, 0.038],
-      [0.741, 0.73, 0.765, 0.724, 0.73, 0.73, 0.73, 0.73, 0.73, 0.73][id],
+      pets[id].radius,
       0,
-      [2.06, 1.86, 2.18, 1.93, 1.92, 2.14, 2.05, 2.1, 1.96, 2.19][id],
+      pets[id].headMass,
       18,
       0.71,
       52,
@@ -310,17 +311,11 @@ export class Puppet {
       return collider
     }
     this.hatSupport = support('Face', 0, 0.792, -0.056, 0.36)
-    support('Face', 0, -0.057, [0.735, 0.636, 0.677, 0.854, 0.68, 0.68, 0.68, 0.724, 0.68, 0.935][id], 0.203)
+    support('Face', 0, id === 10 ? -0.206 : -0.057, pets[id].snout, 0.203)
+    if (id === 10) support('Face', 0, -0.18, 1.413, 0.19)
     support('Pelvis', 0, 0.139, id === 0 ? -0.739 : -0.638, 0.196)
     for (const s of sides) {
-      if (id !== 3)
-        support(
-          'Face',
-          s * [0.427, 0.427, 0.569, 0, 0.5, 0.53, 0.53, 0.73, 0.61, 0.77][id],
-          [0.727, 0.932, 0.589, 0, 0.69, 0.59, 0.62, 0.52, 0.79, 0.34][id],
-          -0.076,
-          0.191
-        )
+      if (pets[id].earX) support('Face', s * pets[id].earX, pets[id].earY, -0.076, 0.191)
       support('Elbow' + s, s * 0.052, -0.242, 0.024, 0.228)
       this.feet[s === 1 ? 1 : 0].sole = support('Leg' + s, s * 0.036, -0.108, 0.221, 0.197)
     }

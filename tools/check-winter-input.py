@@ -64,7 +64,11 @@ with sync_playwright() as pw:
     assert "koi" not in page.locator("#dialog").inner_text().lower()
     tap("#close")
     tap("#roster")
-    assert page.locator("[data-pet]").count() == 10
+    assert page.locator("[data-pet]").count() == 11
+    tap('[data-pet="10"]')
+    tap("#ok")
+    assert step(0.06, True)["order"][0] == 10
+    tap("#roster")
     tap('[data-pet="6"]')
     tap("#ok")
     assert step(0.06)["order"][0] == 6
@@ -76,7 +80,7 @@ with sync_playwright() as pw:
         tap("#turnR")
     tap("#saveOutfit")
     assert page.evaluate("JSON.parse(localStorage.getItem('BumpBay.Costumes'))[6].wear") == [5, 5, 0, 0]
-    print("Ten pets, Jet Jet hat and tee, rotation and saved outfit OK", flush=True)
+    print("Eleven pets, Jet Jet hat and tee, rotation and saved outfit OK", flush=True)
     tap("#scooter")
     tap('[data-opt="vehicle"][data-i="1"]')
     assert page.locator("[data-seat]").count() == 4

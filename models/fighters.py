@@ -235,6 +235,22 @@ def snout(x, y, animal):
     bridge = spot(x, y - 1.914, 0.198, 0.213)
     chin = spot(x, y - 1.618, width * 0.94, 0.141)
     lip = pad((side - 0.149) / 0.196, (y - 1.732) / 0.152)
+    if dog:
+        # A nearly vertical stop and soft twin jowls, with a padded chin
+        # supporting the smile all the way back to the cheek.
+        return (
+            0.185 * pad(x / width, (y - 1.741) / 0.217)
+            + 0.092 * pad((side - 0.175) / 0.212, (y - 1.75) / 0.158)
+            + 0.074 * spot(x, y - 1.871, 0.196, 0.119)
+            + 0.082 * spot(x, y - 1.603, 0.383, 0.115)
+            - 0.021 * spot(side - ex, y - ey, 0.169, 0.121)
+        )
+    if root.name == "Croc":
+        # Blend a wide rounded paddle into the existing head directly.
+        # The squared shoulders give way to a soft radius at the nose.
+        q = (side / width) ** 4 + ((y - height) / 0.212) ** 4
+        paddle = length * ramp(1.68, 0.728, q) ** 0.643 * max(0.52, 1 - 0.276 * q)
+        return paddle + 0.101 * spot(side - ex, y - 2.154, 0.191, 0.225)
     if duck:
         lip = chin = bridge = 0
     cheek = spot(side - 0.49, y - 1.779, 0.235, 0.165)
@@ -273,24 +289,10 @@ friends = [
     ("Firefox", "d85a33", "4d2c35", "56353b"),
     ("Koala", "a5accc", "dddafa", "a5accc"),
     ("Fawn", "d88b55", "754738", "dc9159"),
-    ("Elephant", "8dc8df", "c1e8ed", "8dc8df"),
+    ("Elephant", "8aafe1", "a6c8ec", "8aafe1"),
+    ("Croc", "56bd83", "87d799", "4eb980"),
 ]
 new_names = {row[0] for row in friends}
-paintbox = {
-    k: col(k)
-    for k in [
-        "fff4de",
-        "ff9938",
-        "442b33",
-        "392f3c",
-        "f7ca7a",
-        "753c2a",
-        "a4dfef",
-        "fffdf7",
-        "e68e4c",
-        "ff8e86",
-    ]
-}
 
 
 def markings(name, current, u, y, d, front, rough):
@@ -303,7 +305,7 @@ def markings(name, current, u, y, d, front, rough):
 
     def dye(tone, coverage):
         nonlocal current
-        current = mix(current, paintbox[tone], coverage)
+        current = mix(current, col(tone), coverage)
 
     if name == "Calico":
         # Asymmetric tortoiseshell bonnet, white blaze and cheek.
@@ -367,8 +369,22 @@ def markings(name, current, u, y, d, front, rough):
             ramp(0.16, -0.43, d) * ramp(0.294, 0.066, x + rough + 0.062 * cos(14 * y)) * 0.74,
         )
     if name == "Elephant":
-        dye("a4dfef", 0.85 * muzzle * front)
-        dye("753c2a", 0.198 * front * ellipse(0.487, 2.013 - 0.34 * (x - 0.487), 0.115, 0.042))
+        dye("d0e5ff", 0.47 * muzzle * front)
+        dye("674c92", 0.439 * front * ellipse(0.449, 2.117 - 0.26 * (x - 0.449), 0.106, 0.032))
+        dye("ff98a1", 0.81 * front * ellipse(0.54, 1.775, 0.13, 0.068))
+    if name == "Croc":
+        smile = lip_curve(x)
+        dye("ffe6aa", ramp(smile + 0.015, smile - 0.021, y) * ramp(-0.347, 0.504, d))
+        dye("493331", ramp(0.032, 0.005, abs(y - smile)) * ramp(0.678, 0.582, x) * front)
+        for a, b, r in [
+            (0.628, 1.91, 0.043),
+            (0.738, 1.864, 0.028),
+            (0.68, 1.845, 0.025),
+            (0.303, 2.365, 0.069),
+            (0.175, 2.401, 0.042),
+        ]:
+            dye("298967", front * ellipse(a, b, r, r * 0.82))
+        dye("fff4de", 0.19 * front * ellipse(0.654, 1.842, 0.098, 0.045))
     flush = 0.421 if name in ("Koala", "Calico", "Elephant") else 0.164
     dye("ff8e86", front * flush * ellipse(0.554, 1.792, 0.138, 0.076))
     return current
@@ -404,8 +420,8 @@ def expression(name, at):
 
     if name in ("Corgi", "Firefox"):
         dog = name == "Corgi"
-        w = 0.187 if dog else 0.137
-        patch(0, 1.689, w, 0.055 if dog else 0.043, "552333", 0.013, 0.039)
+        w = 0.212 if dog else 0.137
+        patch(0, 1.689, w, 0.061 if dog else 0.043, "552333", 0.013, 0.039)
         arc(-w, w, 1.735, 0.032, 0.012)
         if not dog:
             patch(0, 1.673, 0.077, 0.021, "fc7a7a", 0.025, 0.012)
@@ -458,49 +474,82 @@ def expression(name, at):
                 )
 
 
+def calf_trunk(head):
+    bone("Bill", (0, 1.884, 0.746), head)
+    # A tapering S bend. Roll the cross section around the elbow of the
+    # curl so even the underside of the tip has a continuous highlight.
+    path = [
+        (0, 2.172, 0.622, 0, 0.24),
+        (0, 2.021, 0.704, 0.197, 0.196),
+        (0, 1.89, 0.777, 0.206, 0.218),
+        (-0.016, 1.708, 0.833, 0.181, 0.184),
+        (-0.047, 1.535, 0.868, 0.149, 0.276),
+        (-0.104, 1.424, 0.925, 0.131, 0.73),
+        (-0.17, 1.373, 1.036, 0.117, 1.413),
+        (-0.256, 1.394, 1.126, 0.109, 1.981),
+        (-0.315, 1.465, 1.186, 0.119, 2.312),
+        (-0.339, 1.519, 1.216, 0.135, 2.391),
+        (-0.352, 1.554, 1.243, 0.122, 2.388),
+        (-0.352, 1.57, 1.257, 0.067, 2.389),
+        (-0.352, 1.562, 1.249, 0, 2.389),
+    ]
+
+    def trunk(row, t):
+        x, y, z, r, a = row
+        return x - r * sin(t), y + r * cos(t) * sin(a), z + r * cos(t) * cos(a)
+
+    def tint(x, y, z):
+        tone = mix(col("819ed5"), col("b3d8f9"), ramp(0.9, 1.222, z))
+        for level in (1.682, 1.766, 1.847):
+            tone = mix(
+                tone, col("5475b2"), 0.59 * spot(x + 0.021, y - level - 1.17 * x * x, 0.154, 0.016)
+            )
+        return tone
+
+    loft(path, trunk, tint, 40, 6)
+    for s in (-1, 1):
+        ball((-0.352 + s * 0.057, 1.57, 1.251), (0.033, 0.018, 0.051), "405382", (0.781, 0, 0), n=18)
+    # Short dimples on each side of the trunk.
+    for s in (-1, 1):
+        pts = []
+        for i in range(10):
+            x = 0.14 + i * 0.02
+            y = 1.678 + 0.048 * (i / 9) ** 2
+            pts.append((s * x, y, front(x, y, (False,) * 4) + 0.005))
+        line(pts, 0.012, "554667", 7)
+
+
+def lip_curve(x):
+    return 1.666 + 0.019 * cos(13 * x) + 0.134 * ramp(0.411, 0.718, x)
+
+
+def crocodile(head, at):
+    bone("Bill", (0, 1.783, 0.782), head)
+    for s in (-1, 1):
+        # Paired nostrils, tiny milk teeth and dimples embedded in the jaw.
+        ball((s * 0.201, 1.944, 1.207), (0.123, 0.103, 0.131), "56b979", n=26)
+        ball((s * 0.201, 2.012, 1.268), (0.052, 0.024, 0.055), "234f42", (0.691, 0, s * -0.19), n=18)
+        for x, r in [(0.346, 0.057), (0.56, 0.043)]:
+            y = lip_curve(x)
+            ball(
+                (s * x, y + 0.008, at(x, y) + 0.012),
+                (r, r * 1.58, r),
+                "fff8e1",
+                (0, 0, s * 0.096),
+                t=-0.441,
+                n=22,
+            )
+        for x, y in [(0.353, 1.857), (0.417, 1.824), (0.382, 1.886)]:
+            dot(s * x, y, at(x, y) + 0.003, 0.014, "38845d", 10)
+        x = 0.624
+        dot(s * x, lip_curve(x), at(x, lip_curve(x)), 0.023, "493331", 12)
+
+
 def special_face(head, name, at):
     if name == "Elephant":
-        bone("Bill", (0, 1.872, 0.8), head)
-
-        # A curved, upturned trunk with a scalloped tip and paired nostrils.
-        def trunk(row, t):
-            y, z, r, angle = row
-            return (
-                0.166 * ramp(0.936, 1.337, z) - r * sin(t),
-                y + r * cos(t) * sin(angle),
-                z + r * cos(t) * cos(angle),
-            )
-
-        loft(
-            [
-                (2.168, 0.663, 0, 0),
-                (2.001, 0.761, 0.197, 0.121),
-                (1.843, 0.85, 0.181, 0.309),
-                (1.65, 0.911, 0.152, 0.284),
-                (1.483, 0.982, 0.137, 0.72),
-                (1.406, 1.115, 0.118, 1.452),
-                (1.446, 1.241, 0.12, 2.177),
-                (1.567, 1.326, 0.137, 2.654),
-                (1.599, 1.347, 0, 2.654),
-            ],
-            trunk,
-            lambda x, y, z: mix(col("79accd"), col("b9ebf1"), ramp(0.87, 1.18, z)),
-            32,
-        )
-        for s in (-1, 1):
-            ball((0.165 + 0.056 * s, 1.599, 1.362), (0.034, 0.021, 0.025), "355270", (-0.74, 0, 0))
-            ball((0.222 * s, 1.685, 0.853), (0.063, 0.16, 0.066), W, (0.62, 0, -0.17 * s), t=-0.34)
-        for j in range(3):
-            line(
-                [
-                    (k * 0.045, 1.916 - j * 0.077 + 0.009 * k * k, 1.019 + 0.015 * j - 0.007 * k * k)
-                    for k in range(-2, 3)
-                ],
-                0.008,
-                "699cc1",
-                6,
-            )
-        return
+        return calf_trunk(head)
+    if name == "Croc":
+        return crocodile(head, at)
     y = 1.786 if name == "Fawn" else 1.806 if name == "Firefox" else 1.822
     r, h, tone = {
         "Calico": (0.085, 0.057, "bb5661"),
@@ -566,53 +615,81 @@ def long_ear(name, s):
             ]
         folded_ear(s, rows, cotton, "ed839a")
     else:
-        rows = [
-            (0.439, 2.146, -0.102, 0, 0, 0.247),
-            (0.534, 2.351, -0.085, 0.307, 0.163, 0.41),
-            (0.618, 2.531, -0.066, 0.308, 0.157, 0.383),
-            (0.703, 2.698, -0.058, 0.222, 0.133, 0.35),
-            (0.764, 2.825, -0.07, 0.121, 0.092, 0.327),
-            (0.782, 2.862, -0.081, 0.062, 0.054, 0.32),
-            (0.792, 2.874, -0.083, 0, 0, 0.314),
-        ]
-        folded_ear(s, rows, orange, "ffada1")
+        # Fold from the crown over the temples, then hang freely beside the
+        # jaw. Lighter curled edge and a shadow along the inner fold.
+        def drape(row, a):
+            x, y, z, width, thick = row
+            u, v = s * sin(a), cos(a)
+            return (
+                s * (x + width * (0.622 * u - 0.547 * v)),
+                y + 0.11 * width * u + (0.032 if s == 1 else 0),
+                z + width * 0.856 * u + thick * v + 0.021 * cos(2 * a) * width,
+            )
+
+        def tint(row, a):
+            return mix(
+                col("9f512d"), col("d99044"), ramp(-0.84, 1.2, s * sin(a) + (row[1] - 2.15) * 1.24)
+            )
+
+        loft(
+            [
+                (0.935, 1.621, 0.128, 0, 0),
+                (0.942, 1.642, 0.143, 0.136, 0.079),
+                (0.965, 1.743, 0.135, 0.274, 0.142),
+                (0.979, 1.991, 0.073, 0.322, 0.17),
+                (0.904, 2.24, -0.004, 0.289, 0.167),
+                (0.766, 2.417, -0.026, 0.252, 0.165),
+                (0.63, 2.478, -0.051, 0.167, 0.145),
+                (0.529, 2.461, -0.08, 0, 0),
+            ],
+            drape,
+            None,
+            40,
+            4,
+            tint,
+        )
 
 
 def fan_ear(s):
-    # A dipped rim with a small notch between the wide temple and lobe.
-    rows = [
-        (0.934, 1.382, 0),
-        (0.969, 1.446, 0.221),
-        (0.985, 1.613, 0.305),
-        (1.026, 1.751, 0.317),
-        (1.036, 1.849, 0.332),
-        (1.054, 2.063, 0.46),
-        (1.063, 2.284, 0.501),
-        (1.027, 2.483, 0.434),
-        (1.018, 2.612, 0.252),
-        (0.984, 2.664, 0),
-    ]
-
-    def shape(row, t):
-        x, y, w = row
-        u = sin(t)
-        height = cos(t)
-        z = (
-            -0.139
-            + 0.382 * w * height
-            - 0.038 * max(0, height) ** 6
-            + 0.231 * u * s * (w / 0.48)
-            + 0.133 * (2.22 - y) ** 2
-        )
-        return s * x + w * u, y, z
+    # Sculpt a continuous broad, cupped shell with the lobule curling
+    # towards the face. The inset pink tissue follows the shell itself.
+    def form(row, t):
+        r, z = row
+        u, v = s * r * sin(t), -r * cos(t)
+        width = 0.508 + 0.097 * v
+        x = 0.917 + width * u + 0.103 * v
+        scallop = 0.014 * r**2 * sin(5 * t + 0.6)
+        y = 2.045 + 0.548 * v + 0.078 * u + scallop
+        depth = -0.19 + z + 0.125 * u + 0.098 * u * u + 0.117 * v * v - 0.077 * u * v
+        return s * x, y, depth
 
     def lining(row, t):
-        x, y, w = row
-        blush = ramp(0.615, 0.822, cos(t)) * ramp(0.141, 0.329, w)
-        rim = mix(col("578ab4"), col("96d0ec"), ramp(1.55, 2.52, y))
-        return mix(rim, mix(col("de8a9e"), col("ffced5"), ramp(1.521, 2.384, y)), blush)
+        r, z = row
+        v = -r * cos(t)
+        rim = mix(col("678ac3"), col("abcdf1"), ramp(-0.91, 0.87, v))
+        inner = mix(col("cb81a3"), col("ffcbcb"), ramp(-1, 1, 0.57 * v + 0.41 * s * sin(t)))
+        return mix(rim, inner, ramp(0.848, 0.654, r) * ramp(-0.014, 0.04, z))
 
-    loft(rows, shape, None, 40, 4, lining)
+    loft(
+        [
+            (0, -0.247),
+            (0.489, -0.208),
+            (0.803, -0.143),
+            (0.969, -0.074),
+            (1, 0.038),
+            (0.927, 0.125),
+            (0.812, 0.163),
+            (0.756, 0.162),
+            (0.646, 0.114),
+            (0.459, 0.076),
+            (0, 0.06),
+        ],
+        form,
+        None,
+        60,
+        3,
+        lining,
+    )
 
 
 def koala_ear(s):
@@ -696,6 +773,20 @@ def antler(s):
 
 
 def special_ear(name, body, s):
+    if name == "Croc":
+        # The paired cartilage ridges behind the eyes reuse the soft ear
+        # bones so a bump can flex them without mammalian ears.
+        ball((s * 0.407, 2.321, 0.278), (0.235, 0.189, 0.283), "50b67c", (-0.36, 0, 0.11 * s), n=24)
+        for j in range(3):
+            ball(
+                (s * (0.316 - j * 0.054), 2.423 - 0.081 * j * j, -0.329 - 0.204 * j),
+                (0.111, 0.171, 0.121),
+                "288f69",
+                (-0.6 - 0.295 * j, 0, 0),
+                t=0.265,
+                n=18,
+            )
+        return
     if name == "Koala":
         koala_ear(s)
         return
@@ -770,19 +861,40 @@ def plume(path, colors, size=24):
 
 def tail(name, body):
     if name == "Corgi":
+        # Puppy brush, round at the base and tapered at the wagging end.
         plume(
             [
-                (0, 0.682, -0.39, 0),
-                (0, 0.71, -0.625, 0.188),
-                (0.044, 0.79, -0.881, 0.239),
-                (0.166, 0.964, -1.014, 0.26),
-                (0.254, 1.201, -0.957, 0.224),
-                (0.217, 1.366, -0.839, 0.16),
-                (0.034, 1.432, -0.789, 0.083),
-                (-0.046, 1.427, -0.788, 0),
+                (0, 0.71, -0.403, 0),
+                (0, 0.706, -0.586, 0.145),
+                (0.017, 0.709, -0.81, 0.165),
+                (0.063, 0.779, -1.006, 0.147),
+                (0.084, 0.904, -1.145, 0.122),
+                (0.064, 1.026, -1.208, 0.085),
+                (0.038, 1.073, -1.215, 0),
             ],
-            [(0, body), (0.6, W)],
+            [(0, "dc8c42"), (0.71, "f6bc68")],
         )
+    elif name == "Croc":
+        plume(
+            [
+                (0, 0.765, -0.362, 0),
+                (0, 0.723, -0.6, 0.239),
+                (0, 0.641, -0.842, 0.284),
+                (0.038, 0.579, -1.101, 0.241),
+                (0.134, 0.551, -1.356, 0.171),
+                (0.265, 0.601, -1.57, 0.111),
+                (0.348, 0.709, -1.717, 0.074),
+                (0.36, 0.766, -1.781, 0),
+            ],
+            [(0, body), (0.52, "4eb87a"), (0.93, "7bd48a")],
+        )
+        for x, y, z, r in [
+            (0, 0.908, -0.843, 0.121),
+            (0.029, 0.812, -1.074, 0.119),
+            (0.112, 0.705, -1.335, 0.106),
+            (0.249, 0.691, -1.542, 0.073),
+        ]:
+            ball((x, y, z), (0.77 * r, 1.53 * r, r), "258367", (-0.377, 0, 0), t=0.32, n=18)
     elif name == "Mochi":
         ball((0, 0.719, -0.648), (0.305, 0.31, 0.312), "fff6ef", n=36)
         for j in range(7):
@@ -921,7 +1033,7 @@ def body_pattern(name, coat, u, h, z, noise):
 
     if name == "Corgi":
         # Sable saddle with a cream broken collar.
-        dye("d65723", back * ramp(0.47, 0.63, h) * ramp(1.4, 1.14, h + 0.15 * cos(6 * x)))
+        dye("d58843", back * ramp(0.47, 0.63, h) * ramp(1.4, 1.14, h + 0.15 * cos(6 * x)))
         dye("fff4d7", ramp(1.1, 1.195, h - 0.26 * x + 0.08 * cos(6 * u) + noise) * back)
         dye("fff4d7", front * ramp(0.95, 1.1, h + 0.19 * cos(4 * x)))
     elif name == "Mochi":
@@ -973,8 +1085,15 @@ def body_pattern(name, coat, u, h, z, noise):
                 dye("fff0c4", back * patch(j * a, b, r, r * 1.014))
         dye("fff2cd", front * ramp(0.44, 0.263, x - 0.094 * cos(7 * h)))
     elif name == "Elephant":
-        dye("639ec7", 0.58 * back * ramp(1.52, 0.51, h))
-        dye("baeff3", front * ramp(0.53, 0.424, x + 0.071 * cos(6 * h)) * ramp(0.312, 0.65, h))
+        dye("7f89c9", 0.38 * back * ramp(1.52, 0.51, h))
+        dye("c2dcfc", front * ramp(0.542, 0.404, x + 0.101 * cos(6 * h)) * ramp(0.312, 0.65, h))
+    elif name == "Croc":
+        bib = front * ramp(0.526, 0.397, x + 0.039 * cos(6 * h))
+        dye("ffeaac", bib)
+        for y in (0.531, 0.805, 1.079, 1.342):
+            dye("ecb863", bib * 0.53 * ramp(0.061, 0.008, abs(y - h + 0.351 * x * x)))
+        for j in range(3):
+            dye("2d9770", back * patch(0, 0.895 + j * 0.258, 0.158, 0.094))
     return coat
 
 
@@ -1042,13 +1161,10 @@ def make_coat(animal, body, sx, sz):
             mask = 0
             coat_face = mix(coat, shade, 0.113 * ramp(1.88, 2.61, y))
             if dog:
-                stripe = ramp(
-                    0.043, -0.041, x - 0.073 - 0.326 * (2.23 - y) ** 2 + 0.023 * sin(y * 11) + fibre
-                ) * ramp(2.519, 2.259, y)
-                dip = 1.887 - 0.193 * x + 0.042 * sin(7 * x) + fibre
-                brow = ((x - 0.398) / 0.097) ** 2 + ((y - 2.097 + 0.139 * (x - 0.4)) / 0.046) ** 2
-                mask = max(ramp(dip + 0.06, dip - 0.057, y), stripe, 0.86 * ramp(1.82, 0.259, brow))
-
+                muzzle = ramp(1.27, 0.69, (x / 0.494) ** 2 + ((y - 1.723) / 0.21) ** 2 + fibre)
+                blaze = ramp(0.181, 0.042, x + 0.022 * sin(y * 18)) * ramp(2.19, 1.847, y)
+                brow = spot(x - 0.421, y - 2.141 + 0.23 * (x - 0.418), 0.116, 0.055)
+                mask = max(muzzle, blaze, 0.68 * brow, ramp(1.807, 1.53, y + 0.19 * x))
             if bunny:
                 mask = 0.91 * ramp(1.3, 0.55, (x / 0.462) ** 2 + ((y - 1.758) / 0.208) ** 2)
                 mask = max(
@@ -1083,7 +1199,9 @@ def make_coat(animal, body, sx, sz):
     # closed surface and use fewer rows around the largely plain belly.
     rows = (2, 2, 3, 3, 4, 4, 4, 3, 2, 2, 2, 3, 3, 4, 5, 5, 6, 8, 8, 6, 4, 3, 2)
     assert len(rows) == len(profile) - 1
-    loft(profile, point, paint, segments=136, divisions=rows)
+    if root.name == "Croc":
+        rows = (*rows[:12], 5, 9, 12, 10, 9, *rows[17:])
+    loft(profile, point, paint, segments=160 if root.name == "Croc" else 136, divisions=rows)
 
 
 def features(head, animal):
@@ -1096,9 +1214,9 @@ def features(head, animal):
         special_face(head, root.name, at)
     elif not duck:
         w, h, d = (
-            (0.149, 0.089, 0.105) if dog else (0.137, 0.075, 0.082) if bear else (0.074, 0.05, 0.044)
+            (0.171, 0.107, 0.112) if dog else (0.137, 0.075, 0.082) if bear else (0.074, 0.05, 0.044)
         )
-        y = 1.837 if dog else 1.813
+        y = 1.833 if dog else 1.813
         z = at(0, y) + 0.024
         bone("Bill", (0, y, z), head)
         ball(
@@ -1107,7 +1225,7 @@ def features(head, animal):
             "32232a" if dog or bear else "a0555d",
             (0.017, 0, 0),
             e=0.947,
-            t=-0.364,
+            t=-0.217 if dog else -0.364,
             n=32,
         )
         ball(
@@ -1119,7 +1237,7 @@ def features(head, animal):
         for s in [-1, 1]:
             if dog:
                 ball(
-                    (s * 0.074, y - 0.016, z + 0.084),
+                    (s * 0.084, y - 0.016, z + 0.094),
                     (0.024, 0.011, 0.012),
                     "17151c",
                     (0, s * 0.36, s * 0.35),
@@ -1131,7 +1249,7 @@ def features(head, animal):
         if dog:
             z = at(0, 1.676)
             bone("Tongue", (0, 1.712, z), head)
-            ball((0, 1.643, z + 0.025), (0.079, 0.076, 0.042), "fd7484", (0.216, 0, 0), n=26)
+            ball((0, 1.643, z + 0.025), (0.089, 0.083, 0.047), "fd7484", (0.216, 0, 0), n=26)
             line([(0, 1.668, z + 0.068), (0, 1.639, z + 0.065)], 0.009, "ca485b", 7)
         if bunny:
             bone("Tuft", (0, 2.526, 0.171), head)
@@ -1177,13 +1295,15 @@ def features(head, animal):
     # can otherwise hide the rim on a short, wide muzzle.
     lens_clearance = max(at(ex - 0.247, ey - 0.069), at(ex - 0.19, ey - 0.142)) + 0.015
     head["optical"] = [ex, ey - FACE_Y, max(ez + 0.135, at(0, ey + 0.074) + 0.056, lens_clearance)]
+    if name == "Elephant":
+        head["optical"][2] = max(head["optical"][2], 0.977)
     head["hatFit"] = [CROWN[8][1] / 0.704, CROWN[8][2] / 0.602]
 
     if name in ("Panda", "Fawn", "Elephant", "Koala", "Tiger"):
         tone, rise, lean, count = {
             "Panda": (W, 0.149, 0.49, 2),
             "Fawn": ("ae5c36", 0.182, -0.58, 3),
-            "Elephant": ("578fbf", 0.204, 0.64, 3),
+            "Elephant": ("6386c8", 0.136, 0.92, 3),
             "Koala": ("bcc3e4", 0.115, -0.408, 3),
             "Tiger": ("e6792e", 0.116, 0.513, 3),
         }[name]
@@ -1265,8 +1385,8 @@ def features(head, animal):
         glint = min(rx, ry)
         dot(*lens(-0.234 * s, 0.335, 0.081), glint * 0.252, shine, n=14)
         dot(*lens(0.271 * s, -0.294, 0.078), glint * 0.085, "fff4dc", n=10)
-        if name in ("Calico", "Fawn"):
-            wing = 0.153
+        if name in ("Calico", "Fawn", "Elephant"):
+            wing = 0.104 if name == "Elephant" else 0.153
             top = [lens(sin(i * 0.17), cos(i * 0.17), 0.038) for i in range(-6, 9)]
             top.append(lens(1.02 + wing, 0.37 + wing * 0.64, 0.024))
             line(top, 0.012, "382233", 8)
@@ -1383,12 +1503,12 @@ def make(species, offset, body, leg_color, arm_color):
                 )
                 i = j * 20 + k
                 colors[i] = tuple(x * (1 - darkness) for x in col(colors[i]))
-        if species == "Elephant":
+        if species in ("Croc", "Elephant"):
             for j in (-1, 0, 1):
                 ball(
                     (x + s * 0.046 + 0.134 * j, 0.367, 0.221 - 0.039 * j * j),
                     (0.059, 0.075, 0.04),
-                    "bbe3eb",
+                    "cee0f8" if species == "Elephant" else "ffecbe",
                     (-0.48, 0.42 * j, 0),
                     n=14,
                 )
@@ -1484,9 +1604,9 @@ bake = "FAST" not in os.environ
 extra = os.environ.get("BAY_FRIENDS") == "1"
 if extra:
     for j, (kind, body, leg, arm) in enumerate(friends):
-        make(kind, (j - 2.5) * 2.59, body, leg, arm)
+        make(kind, (j - (len(friends) - 1) / 2) * 2.86, body, leg, arm)
 else:
-    make("Corgi", -3.75, orange, W, orange)
+    make("Corgi", -3.75, "edac5e", W, "ecaa58")
     make("Mochi", -1.25, cotton, W, cotton)
     make("Panda", 1.25, white, fur, fur)
     make("Chirp", 3.75, "ffe3ac", "fca833", "ffe5b5")

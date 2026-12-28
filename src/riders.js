@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
 import { bikeScale, bikeView, riderSeat, pillionSeat, speedKmh, wheelPlane } from './scooter.js'
 import { decal, shadow } from './art.js'
-import { plazaSize } from './actors.js'
+import { names, plazaSize } from './actors.js'
 import { lift } from './motion.js'
 import { reach } from './limbs.js'
 
@@ -64,6 +64,12 @@ export function releaseRider(actor) {
   cockpit(actor)
   actor.root.rotation.set(0, 0, 0)
   actor.inertia = null
+  const tail = actor.parts.Tail
+  if (tail.userData.unseated) {
+    tail.position.copy(tail.userData.unseated)
+    tail.rotation.set(0, 0, 0)
+    actor.parts.TailTip?.rotation.set(0, 0, 0)
+  }
   actor.onBike = false
 }
 
@@ -82,6 +88,50 @@ function sit(actor, s, back, inverse) {
   }
   leg.position.applyQuaternion(inverse).add(hip)
   leg.quaternion.premultiply(inverse)
+}
+
+// Rest pitch in the seated pelvis frame, extra reach through a thick
+// coat, and permitted lateral bend and clearance above the saddle. Keep the
+// root centred. Only a long free tip needs to sweep around the other rider.
+const seating = {
+  Corgi: [0.072, 0.044, 0.57, 0.09],
+  Mochi: [0.078, 0.025, 0, 0.137],
+  Panda: [0.074, 0.087, 0, 0.099],
+  Chirp: [-0.196, 0.043, 0.16, 0.113],
+  Calico: [-0.38, 0.05, 0.66, 0.105],
+  Tiger: [0.19, 0.027, -0.31, 0.128],
+  Firefox: [0.166, 0.025, 0.48, 0.146],
+  Koala: [0.152, 0.091, 0, 0.091],
+  Fawn: [-0.215, 0.067, 0, 0.088],
+  Elephant: [0.752, 0.061, -0.32, 0.114],
+  Croc: [0.285, 0.022, 0.7, 0.159],
+}
+const anchor = new V(),
+  waistAnchor = new V()
+function seatTail(actor, bike, back) {
+  const { Tail, TailTip, Pelvis, Waist, Tummy } = actor.parts
+  const rest = (Tail.userData.unseated ??= Tail.position.clone())
+  const [pitch, extra, curve, rise] = seating[names[actor.id]]
+  // Match the back seam's two bone weights (see bindGarment). The front
+  // rider leans independently and the passenger banks across the saddle.
+  const cut = Tummy.userData.tailoring?.[2] ?? 1
+  anchor.copy(rest)
+  anchor.z -= 0.051 + 0.576 * (cut - 1) + extra + (actor.shirt ? 0.056 : 0)
+  anchor.y += rise * (back ? 0.69 : 1)
+  const bend = T.MathUtils.smoothstep(anchor.y, 0.56, 1.29)
+  const turn = (p, bone) => p.sub(bone.userData.rest).applyQuaternion(bone.quaternion).add(bone.position)
+  turn(waistAnchor.copy(anchor), Waist)
+  Tail.position.copy(turn(anchor, Pelvis)).lerp(waistAnchor, bend)
+  const paired = !back && bike.passenger > 0
+  const tuck =
+    actor.shirt === 5 && !paired ? ({ Chirp: -0.238, Calico: -0.19, Fawn: -0.11 }[names[actor.id]] ?? 0) : 0
+  const steer = T.MathUtils.clamp(bike.lean * 0.23, -0.082, 0.082)
+  Tail.rotation.set(pitch + tuck + T.MathUtils.clamp(bike.compression * 0.69, -0.048, 0.055), -steer, 0)
+  Tail.quaternion.premultiply(Pelvis.quaternion)
+  if (TailTip) {
+    TailTip.rotation.y = T.MathUtils.clamp(TailTip.rotation.y, -0.095, 0.095) + steer - (paired ? curve : 0)
+    TailTip.rotation.x = T.MathUtils.clamp(TailTip.rotation.x, -0.105, 0.105)
+  }
 }
 
 function poseRider(actor, bike, chassis, steering, waist, back, t) {
@@ -115,7 +165,6 @@ function poseRider(actor, bike, chassis, steering, waist, back, t) {
   } else {
     parts.Face.rotation.set(-forward - 0.052, bike.steer * 0.57, 0.08 * bike.lean)
   }
-  parts.Tail.rotation.set(back ? 0.31 : 0.75, back ? -0.24 : -1.03, 0)
   root.position.copy(chassis.position)
   root.scale.setScalar(size)
   root.quaternion.copy(chassis.quaternion)
@@ -139,6 +188,7 @@ function poseRider(actor, bike, chassis, steering, waist, back, t) {
     sit(actor, s, back, inverse)
   }
   actor.skin()
+  seatTail(actor, bike, back)
 }
 
 // Cover the studio model's fixed zero with the HUD speed. The display

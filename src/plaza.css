@@ -1000,7 +1000,7 @@ button.portal.aim {
   }
 }
 .roster .choices {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.52rem;
 }
 .roster .beast {
@@ -1026,6 +1026,9 @@ button.portal.aim {
 .pet8 {
   background: #ffedbb;
 }
+.pet10 {
+  background: #bcf3be;
+}
 .pet9 {
   background: #bceee8;
 }
@@ -1033,9 +1036,7 @@ button.portal.aim {
   .roster .choices {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .roster .beast:last-child {
-    grid-column: 2;
-  }
+
   .roster .beast img {
     max-height: min(10.6dvh, 5.8rem);
   }

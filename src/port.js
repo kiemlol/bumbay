@@ -4,11 +4,11 @@ import { scooter, releaseRider } from './riders.js'
 import { buildTown, flight, gondola } from './scenery.js'
 import { footfalls } from './footfalls.js'
 import * as T from 'three'
-import { setHorizon, plazaFrame } from './framing.js'
+import { townHorizon, plazaFrame } from './framing.js'
 import { party, plazaSize } from './actors.js'
 import { group } from './art.js'
 import { pads, limit, places } from './plaza.js'
-import { stage, deckHeight, seaLevel, bridges, coast } from './town.js'
+import { stage, fountain, deckHeight, seaLevel, bridges, coast } from './town.js'
 import { weather, hallDoors } from './season.js'
 import { buildBoardwalk } from './boardwalk.js'
 import { rod } from './angling.js'
@@ -102,7 +102,7 @@ export function createPort(renderer, crew, library, bikes) {
     )
     camera.rotation.order = 'YXZ'
     camera.aspect = aspect
-    camera.far = overview ? 800 : 88
+    camera.far = overview ? 800 : 106
     camera.near = overview ? 5 : 0.18
     camera.fov = walking.fov
     const line = plaza.fishing || plaza.stowing
@@ -150,7 +150,27 @@ export function createPort(renderer, crew, library, bikes) {
       )
       camera.rotation.set(T.MathUtils.lerp(camera.rotation.x, -pitch, k), a, 0, 'YXZ')
     }
-    if (activity) {
+    if (activity?.id === 'spray') {
+      // Arc around the visitor instead of framing their back over the whale.
+      // Blend on exit as well, including an interrupted pressure cycle.
+      const show = plaza.active >= 0 ? plaza.elapsed : plaza.exitElapsed
+      const offset = 0.52 + 0.116 * Math.sin(Math.PI * Math.min(1, show / 5.7))
+      const azimuth = yaw + offset * blend
+      const span = T.MathUtils.lerp(radius, 13.9 + mobile * 2.97, blend)
+      const fx = T.MathUtils.lerp(cx, fountain.x - 0.32, blend)
+      const fz = T.MathUtils.lerp(cz, fountain.z + 1.12, blend)
+      camera.position.set(
+        fx + span * sin(azimuth),
+        T.MathUtils.lerp(camera.position.y, 8.93 + mobile * 1.36, blend),
+        fz + span * cos(azimuth)
+      )
+      camera.rotation.set(
+        T.MathUtils.lerp(camera.rotation.x, -0.423 + mobile * 0.098, blend),
+        azimuth,
+        0,
+        'YXZ'
+      )
+    } else if (activity) {
       let y = 5.6,
         z = 10.12,
         pitch = -0.377
@@ -202,7 +222,7 @@ export function createPort(renderer, crew, library, bikes) {
     } else if (activity?.id === 'show') {
       camera.position.set(stage.x, 4.53, stage.z + 10.08)
       camera.lookAt(stage.x, 3.25, stage.z + 1.5)
-    } else if (activity && ['Gelato', 'Cafe', 'Bistro', 'Bakery', 'picnic', 'spray'].includes(activity.id)) {
+    } else if (activity && ['Gelato', 'Cafe', 'Bistro', 'Bakery', 'picnic'].includes(activity.id)) {
       const shop = !!activity.offsetX
       camera.position.set(
         hero.x - (shop ? 8.3 + mobile * 1.5 : 0),
@@ -221,8 +241,7 @@ export function createPort(renderer, crew, library, bikes) {
     if (plaza.bike) frameBike(camera, plaza, model, walking, delta)
     camera.updateMatrixWorld()
     const subject = vec.set(cx, 1.5, cz).applyMatrix4(camera.matrixWorldInverse)
-    if (overview) setHorizon(scene.fog, -subject.z, 125, 136)
-    else setHorizon(scene.fog, -subject.z, 9, 35)
+    townHorizon(scene.fog, -subject.z, overview)
     camera.updateProjectionMatrix()
     updateBoardwalk.update(t, plaza)
     town.animate(t, plaza, overview, camera)

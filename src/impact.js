@@ -1,7 +1,8 @@
+import { pets } from './pets.js'
 // Times in seconds; every impulse and all grips are resolved on the game clock.
 export const punchDuration = 0.397,
   extension = 0.296
-export const massByPet = [1.01, 0.916, 1.124, 0.971, 0.964, 1.077, 1.014, 1.03, 0.98, 1.128]
+export const massByPet = pets.map((p) => p.mass)
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 export { topple, recovery, stepTumble } from './balance.js'
 export function contact(f, type, angle, strength, height = 1.34, side = 0, vertical = 0, touch = null) {

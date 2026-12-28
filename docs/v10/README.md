@@ -4,6 +4,14 @@
 
 ![Toàn cảnh thị trấn trong game](overview.jpg)
 
+## Đài Cá Voi
+
+Chọn **Khám phá** rồi tới **Đài Cá Voi**. Khi bật vòi, máy quay dịch sang bên để nhìn rõ tia nước trên đỉnh cá voi. Nước từ tám vòi đồng rơi vào bể trên rồi tràn qua tám miệng xuống bể dưới. Đèn sáng dần lúc chiều tối. Có thể câu ở khoảng nước giữa màn tràn và thành bể.
+
+| Ban ngày | Buổi tối |
+| --- | --- |
+| ![Bể nước hai tầng](fountain.jpg) | ![Viền đèn và nước tràn](fountain-night.jpg) |
+
 ## Bơi trên sông và ngoài vịnh
 
 Đến mép nước rồi chọn **Xuống nước** hoặc nhấn **B**. Có thể chạy và nhảy về phía nước khi thấy nút này. Nếu đang câu cá, cất cần trước. Các vùng nước mở thông nhau qua giữa các vòm cầu. Bến tàu thấp, thuyền neo, đá nổi và đài phun nước có vật cản.
@@ -16,17 +24,19 @@ Kéo cần để bơi, kéo ra vành ngoài để tăng tốc. **Bứt tốc** h
 
 Chọn **Lên bờ** hoặc nhấn **B** để tìm bờ trống. Nếu đang ở xa, thú tự bơi tới gần rồi bật lên. Kéo cần hoặc chọn **Dừng lại** để hủy. Chọn một điểm khám phá hay nhà trò chơi khi đang bơi sẽ đưa thú lên bờ trước khi đi tiếp.
 
-## Mười gương mặt Vịnh Bông
+## Bơ, Đậu và Cốm
 
 [So sánh từng nhân vật từ bốn góc](https://bump-bay-winter.j2mc-3675.chatgpt.site/so-sanh/) · [Góc ba phần tư](profiles.jpg) · [Nhìn từ phía sau](tails.jpg)
 
-![Tạo hình của cả mười thú trong game](portraits.jpg)
+![Tạo hình của cả mười một thú trong game](portraits.jpg)
 
-Để xem thay đổi, chọn một thú rồi chuyển giữa góc trước, góc ba phần tư, góc nghiêng và phía sau. Ở góc nghiêng, Bơ có sống mũi xuôi ra mõm dài. Hạt Dẻ có hàm thon, trong khi Mướp có cằm nhỏ và mõm ngắn. Mây có hai tai dài dựng hơi chếch. Mè có vòm trán cao và hai tai tròn nhỏ. Má Quế thu lại, hai vệt lông nâu chạy từ khóe mắt xuống má.
+![Bơ, Đậu và Cốm ở góc nghiêng](side-profiles.jpg)
+
+Bơ có tai cụp ôm má, mõm ngắn rộng, mũi nâu sẫm và đuôi thon cong. Đậu có vành tai xòe, lòng tai hồng, vòi cuộn lên và chỏm tóc xanh. Cốm có hàm dài nối liền với má, răng sữa, bụng màu kem và đuôi có gai mềm. Mở **Chọn thú** rồi chạm vào ô cuối để chơi Cốm.
 
 Chọn **Jet Jet** để xem bộ áo và mũ từ trước và sau. Kính được căn theo đường mắt và độ nhô của mõm từng thú. Các thú giữ nguyên tên, vị trí trong đội hình, hai kiểu chân và mã lưu trang phục.
 
-Để chỉnh hình, mở `models/BayRig.blend` cho Bơ, Mây, Mè, Bắp hoặc `models/Friends.blend` cho sáu thú còn lại. Hai tệp GLB cùng tên chứa bộ xương và các hoạt ảnh. Trò chơi đọc `public/crew.glb` và `public/friends.bin` với trọng số và điểm gắn phụ kiện đã xuất.
+Để chỉnh hình, mở `models/BayRig.blend` cho Bơ, Mây, Mè, Bắp hoặc `models/Friends.blend` cho bảy thú còn lại. Hai tệp GLB cùng tên chứa bộ xương và các hoạt ảnh. Trò chơi đọc `public/crew.glb` và `public/friends.bin` với trọng số và điểm gắn phụ kiện đã xuất.
 
 `models/breeds.py` lưu số đo từng loài. `models/fighters.py` dựng hình và tô màu theo đỉnh, còn `models/rig.py` gắn xương và xuất tệp. Chạy `npm run models:portraits` với Blender 4.3 để tạo lại cả hai nhóm từ mã. Lưu riêng những file Blender đã chỉnh bằng tay vì lệnh này ghi lại các tệp đầu ra.
 
@@ -34,9 +44,9 @@ Chọn **Jet Jet** để xem bộ áo và mũ từ trước và sau. Kính đư�
 
 | Chọn thú | Quế mặc bộ Jet Jet | Chữ sau lưng |
 | --- | --- | --- |
-| ![Mười thú](friends.jpg) | ![Mũ hai đầu hổ và áo cánh lông vũ](jet.jpg) | ![Jet Jet phía trên Đẹp Trai](jet-back.jpg) |
+| ![Mười một thú](friends.jpg) | ![Mũ hai đầu hổ và áo cánh lông vũ](jet.jpg) | ![Jet Jet phía trên Đẹp Trai](jet-back.jpg) |
 
-Sáu bạn mới là mèo tam thể Mướp, hổ Vằn, gấu trúc đỏ Quế, koala Khói, hươu sao Hạt Dẻ và voi Đậu. Đội hình vẫn có bốn vị trí. Lựa chọn **Jet Jet** ở hai ngăn **Mũ** và **Áo** có màu cố định. Xoay bằng các mũi tên và bấm **Lưu bộ đồ** để nhớ trang phục riêng cho từng thú trên trình duyệt.
+Cốm là thú thứ 11. Mã lưu của mười thú cũ vẫn giữ nguyên. Đội hình vẫn có bốn vị trí. Lựa chọn **Jet Jet** ở hai ngăn **Mũ** và **Áo** có màu cố định. Xoay bằng các mũi tên và bấm **Lưu bộ đồ** để nhớ trang phục riêng cho từng thú trên trình duyệt.
 
 ## Dạo phố
 
@@ -53,6 +63,12 @@ Chín nhà trò chơi nằm dọc mép nam, hai bên [Đu quay hoa](park.jpg). N
 ## Xe máy hai chỗ
 
 Đứng ở khoảng đường trống, chọn **Xe máy** hoặc nhấn **V** rồi chọn **Dream II** hoặc **SH 150i**. Hai mũi tên xoay mẫu xe qua tám góc. Chọn **Đi một mình** hoặc một trong ba bạn thú. Nếu đang chơi hai người trên cùng máy, bạn thú của người chơi thứ hai có dấu **P2**. Người lái điều khiển xe, bạn ngồi sau đi cùng và xuống tại điểm đến. Ghế sau dùng nhân vật trong phiên chơi hiện tại, chưa có kết nối giữa hai thiết bị.
+
+Đuôi bám theo hông, có góc nâng và độ lùi riêng theo từng loài, trang phục và vị trí ngồi. Khi xuống xe, đuôi trở về tư thế đi bộ.
+
+| Bắp lái Dream II | Bắp lái SH 150i |
+| --- | --- |
+| ![Đuôi dưới áo Jet Jet trên Dream](tail-dream.jpg) | ![Đuôi dưới áo Jet Jet trên SH](tail-sh.jpg) |
 
 ![Chọn xe Dream II và người ngồi sau](garage.jpg)
 
@@ -137,18 +153,21 @@ PORT=3746 python tools/venues.py
 
 ## Chỉnh model và cảnh
 
+- `src/pets.js` giữ mã thú, tên, khối lượng và thông số đầu, mõm, tai dùng khi va chạm. Thêm loài mới ở cuối để giữ thứ tự đội hình đã lưu.
+- `src/fountain.json` chứa cao độ nước, miệng vòi và bán kính bể dùng chung cho Blender và Three.js. Khi thay đổi kích thước, dựng lại cả thị trấn. `src/fountain.js` tính quỹ đạo nước theo trọng lực, thay đổi vận tốc theo áp lực vòi và dùng cùng tọa độ điểm rơi cho bọt, gợn và tia nước. Mặt nước, phản sáng và khúc xạ được xấp xỉ bằng shader thời gian thực để chạy trên web.
+
 - `models/Vinh-Bong.blend` có 59 mẫu chỉnh được, lớp màu Pigment và UV Surface. Mở bằng Blender 4.3.2. `models/town/festival.py` dựng thông tám tầng, cầu vòm có đèn treo và chín nhà. `models/town/quayside.py` dựng lan can bờ sông và thông nhỏ. `shops.py`, `landmarks.py`, `flora.py`, `pier.py` dùng chung công cụ trong `kit.py`.
 - Chạy `npm run models:town` khi cần dựng lại từ script. Lệnh ghi lại cả tệp Blender và `public/bay.bin`. Sao lưu chỉnh sửa thủ công trước khi chạy. Chữ tiếng Việt cần phông Noto Sans Bold tại `/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf`.
 - `pack.py` giữ 17 mẫu cũ trong thư viện Blender. Gói web chứa 42 mẫu đang dùng và phiên bản nhẹ cho chế độ toàn cảnh. Thuộc tính `fixture` đánh dấu bóng đèn, cửa kính và bảng hiệu trước khi tính bóng tiếp xúc.
 - `src/town.js` quản lý vị trí theo mét, bờ sông, cầu, đường bờ và vật cản. `chart.js`, `walk.js`, `physics.js` dùng chung dữ liệu này. `door.js` xử lý lối vào theo hướng mặt tiền. `src/spans.json` cung cấp kích thước cho Blender, hàm cao độ mặt cầu và lưới va chạm Rapier. `plaza.js` điều khiển di chuyển và tương tác.
-- `season.js` điều khiển thời gian, màu trời, sương, hạt tuyết, ánh đèn và hai cánh cửa. `landscape.js` tạo lớp phủ mặt đất và phản chiếu. `scenery.js` giữ model chi tiết khi đi bộ, kể cả ở tiền cảnh. Sương bắt đầu sau nhân vật 9 m theo chiều sâu khung nhìn và đặc dần trên 35 m tiếp theo. Vật thể tĩnh chỉ được bỏ qua khi toàn bộ hộp bao đã ngoài khung hoặc sau mặt phẳng sương đặc.
+- `season.js` điều khiển thời gian, màu trời, sương, hạt tuyết, ánh đèn và hai cánh cửa. `landscape.js` tạo lớp phủ mặt đất và phản chiếu. `scenery.js` giữ model chi tiết khi đi bộ, kể cả ở tiền cảnh. Sương bắt đầu sau nhân vật 15 m theo chiều sâu khung nhìn và đặc dần trong 46 m tiếp theo. Từ 61 m trở đi, sương đã che kín cảnh vật. Góc nhìn dọc của camera tăng thêm 2° khi đi bộ và lái xe ở góc thứ ba. Vật thể tĩnh chỉ được bỏ qua khi toàn bộ hộp bao đã ngoài khung hoặc sau mặt phẳng sương đặc.
 - `waterfront.js` thử hướng và tầm quăng theo đường bờ, mép cầu và cao độ từng mặt nước. `angling.js` neo cán cần vào bàn tay và hướng đầu cần theo phao. Nhân vật tiếp tục dùng cùng bộ xương vật lý khi vào và ra khỏi tư thế câu. Tay chuyển dần sang tư thế cầm cần trong 0,45 giây và thu cần trong 0,6 giây.
 
 ### Bơi và dựng lại model
 
 - `src/swim.js` mô phỏng lực nổi, lực đẩy theo nhịp quạt tay và lực cản ở 90 Hz. Vùng bơi ước lượng theo ảnh đánh dấu, từ x = −86 đến 79 m và z = −154 đến 54 m. Đổi `swimArea` để căn lại giới hạn. `src/chart.js` đọc cùng giá trị để vẽ khung.
 - `src/paddling.js` điều khiển tay bằng IK, giữ chiều dài xương, nghiêng vai và đạp chân lệch pha. Các điểm tác động lên lưới sóng 112 × 112 di chuyển theo người bơi. Lưới giải phương trình sóng hai chiều có giảm chấn ở 60 Hz. `src/landscape.js` dùng độ cao, độ dốc và bọt để dựng mặt nước. Đây là mô phỏng mặt nước cục bộ cho web.
-- [Friends.blend](../../models/Friends.blend) có sáu armature. `npm run models:friends` dựng model riêng và xuất [Friends.glb](../../models/Friends.glb) cùng `public/friends.bin`. Bốn thú ban đầu vẫn dùng `crew.glb`. Áo, mũ, chữ và họa tiết được tạo trong `src/jet.js`, gắn theo đầu, tay và thân bằng `src/wardrobe.js`.
+- [Friends.blend](../../models/Friends.blend) có bảy armature. `npm run models:friends` dựng model riêng và xuất [Friends.glb](../../models/Friends.glb) cùng `public/friends.bin`. Bốn thú ban đầu vẫn dùng `crew.glb`. Áo, mũ, chữ và họa tiết được tạo trong `src/jet.js`, gắn theo đầu, tay và thân bằng `src/wardrobe.js`.
 - [Dream-II.blend](../../models/Dream-II.blend) gồm 110 mesh có thể sửa. Chạy `npm run models:dream` để dựng lại từ `models/dream.py` và `models/motor.py`. Bản game dùng `public/dream.bin` là glTF nhị phân nén gzip. Bánh, cổ lái, kim đồng hồ, đèn phanh và đèn pha nhận trạng thái khi lái. Sao lưu các sửa đổi thủ công trong Blender trước khi chạy lại lệnh dựng model.
 
 ### Model SH
@@ -166,7 +185,7 @@ blender -b -t 4 --python-exit-code 1 -P models/sh.py -- studio /tmp/SH
 
 ## Kết quả kiểm thử
 
-- 103 bài kiểm thử tự động đã qua. Các bài trong `tests/portraits.test.js` đo mặt cắt thân và đầu của từng thú trên dữ liệu đã xuất cho game, so chiều ngang với chiều cao từ cổ tới đỉnh đầu, kiểm tra độ đầy của trán và độ tròn của gọng kính. Bộ kiểm thử còn kiểm tra mặc và tháo trang phục, chiều dài xương tay và tỷ lệ chi của cả mười thú khi bơi, va chạm mép nước, độ tắt dần của sóng, đổi đội hình, trang phục và chỗ ngồi Dream II.
+- 108 bài kiểm thử tự động đã qua. `tests/lagoon.test.js` kiểm tra chuyển động Cốm, gốc đuôi và khoảng hở với yên trên cả hai xe, tầm sương, hướng câu và các điểm rơi của nước. Các bài trong `tests/portraits.test.js` đo mặt cắt thân và đầu của từng thú trên dữ liệu đã xuất cho game, so chiều ngang với chiều cao từ cổ tới đỉnh đầu, kiểm tra độ đầy của trán và độ tròn của gọng kính. Bộ kiểm thử còn kiểm tra mặc và tháo trang phục, chiều dài xương tay và tỷ lệ chi của cả mười một thú khi bơi, va chạm mép nước, độ tắt dần của sóng, đổi đội hình, trang phục và chỗ ngồi Dream II.
 - `node tools/check-water.mjs` quét vùng bơi trên lưới 3 × 4 m. Cả 1.706 điểm nước đã về được mặt đất hợp lệ trong 30 giây mô phỏng mỗi điểm ở bước 1/90 giây.
 - Đã thử lưu bộ Jet Jet, gọi cả Dream II và SH 150i, bơi và tự lên bờ qua trình duyệt. Có kiểm tra ba góc lái xe, lối qua các vị trí vừa dọn trống, đường đi giữa 18 điểm, chín nhà, ra vào cửa hai chiều, xoay camera, va chạm và hiển thị khi nhân vật bị che.
 - Đã kiểm tra 12 cặp lái và ngồi sau với hai kiểu chân, đánh lái hết sang hai bên khi tiến và lùi, kích thước nhân vật, chiều dài tay, hướng bàn chân, vị trí bàn tay, độ nghiêng, ba cầu, lùi khỏi vật cản và trở lại trạng thái đi bộ. Chromium đã thử chọn bạn, đi một mình, tăng ga, phanh, lùi, rẽ và xuống xe.

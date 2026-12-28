@@ -1,3 +1,4 @@
+import fountainSpec from './fountain.json' with { type: 'json' }
 import { coast, decks, fountain, river, onLand, seaLevel, obstacles } from './town.js'
 
 import { ramp, gait } from './balance.js'
@@ -9,11 +10,11 @@ export function fishingSpot(x, z) {
   const dx = fountain.x - x,
     dz = fountain.z - z
   const distance = Math.hypot(dx, dz)
-  if (distance > 0 && distance < 3.53 + 3.22)
+  if (distance > 0 && distance < fountainSpec.basin + 3.22)
     return {
       angle: Math.atan2(dx, dz),
-      depth: 0.81,
-      span: distance - 1.16,
+      depth: fountainSpec.water,
+      span: distance - 2.625,
       water: 'Đài Cá Voi',
       side: 0,
     }

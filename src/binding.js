@@ -1,3 +1,4 @@
+import { pets } from './pets.js'
 // The web asset preserves the v5 vertex order. _FURWEIGHTS and _FURJOINTS
 // are baked by the same Blender pass as the armature and interchange GLB.
 import * as T from 'three'
@@ -146,7 +147,7 @@ export function flexSurface(actor, body) {
     if (delta) state[8].v -= dv * 0.147
     const n = Math.max(1, Math.ceil(delta * 120))
     const h = delta / n
-    const heft = [1.02, 0.884, 1.21, 0.944, 0.96, 1.11, 1.04, 1.085, 0.98, 1.19][actor.id]
+    const { heft } = pets[actor.id]
     const turn = d.turn || 0
     const brisk = d.surge || 0
     const angular = physical?.angular

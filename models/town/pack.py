@@ -36,13 +36,19 @@ def finish(obj, far):
     fixture[pigment == 0xFFF8C1] = 3
     # The small spruce already has separate snow crests. Preserve the
     # green undersides, ornaments, snowman's hat and gift wrapping.
+    # Water keeps the nozzle, inner bowl and whale free of snow.
+    if obj.name in ("Fountain", "Fountain_LOD"):
+        fixture[(fixture == 0) & (np.hypot(pts[loops, 0], pts[loops, 1]) < 3.595)] = 4
     if obj.name in ("Noel", "Noel_LOD"):
         fixture[fixture == 0] = 4
     # Box projection in local space, matching texel density on adjacent facets.
     axis = np.abs(norm).argmax(1)
     coords = pts[loops]
     uv = np.column_stack(
-        [np.where(axis == 0, coords[:, 1], coords[:, 0]), np.where(axis == 2, coords[:, 1], coords[:, 2])]
+        [
+            np.where(axis == 0, coords[:, 1], coords[:, 0]),
+            np.where(axis == 2, coords[:, 1], coords[:, 2]),
+        ]
     )
     uv = uv / 3.4
     g.uv_layers.new(name="Surface")
@@ -74,7 +80,8 @@ def finish(obj, far):
     assert np.abs(v).max() < 32767, obj.name
     n = np.rint(norm[:, [0, 2, 1]] * [127, 127, -127])
     data = np.empty(
-        len(v), dtype=[("p", "<i2", 3), ("n", "i1", 3), ("c", "u1", 3), ("uv", "<i2", 2), ("fixture", "u1")]
+        len(v),
+        dtype=[("p", "<i2", 3), ("n", "i1", 3), ("c", "u1", 3), ("uv", "<i2", 2), ("fixture", "u1")],
     )
     data["fixture"] = fixture
     data["p"] = v
@@ -146,7 +153,9 @@ def save(models, construct):
                 obj.location = (30 * (i % 6), -28 * (i // 6), 0)
     header = json.dumps(manifest).encode()
     with open("public/bay.bin", "wb") as f:
-        f.write(gzip.compress(struct.pack("<I", len(header)) + header + binary, compresslevel=7, mtime=0))
+        f.write(
+            gzip.compress(struct.pack("<I", len(header)) + header + binary, compresslevel=7, mtime=0)
+        )
     for area in bpy.context.screen.areas:
         if area.type == "VIEW_3D":
             space = area.spaces.active

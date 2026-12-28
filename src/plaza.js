@@ -130,9 +130,11 @@ export class Plaza {
     if (this.door) return
     if (this.bike) dismount(this)
     stow(this)
-    if (places[this.active]?.id === 'bench') {
+    const activity = places[this.active]?.id
+    if (activity === 'bench' || activity === 'spray') {
+      this.exitElapsed = this.elapsed
       this.exitSeat = this.active
-      this.exitTime = 0.42 * Math.min(1, this.elapsed / 0.46)
+      this.exitTime = 0.42 * Math.min(1, this.elapsed / (activity === 'spray' ? 0.55 : 0.46))
     }
     this.welcome = null
     this.active = this.tour = -1

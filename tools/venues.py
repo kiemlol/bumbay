@@ -13,7 +13,7 @@ import {createView} from '/src/view.js'
 import {Match,dt} from '/src/rules.js'
 import {initPhysics, PhysicsWorld} from '/src/physics.js'
 import {clothes} from '/src/wardrobe.js'
-const ids=[9,6,4,5]
+const ids=[10,9,0,3]
 const canvas=document.querySelector('#world')
 const tags=ids.map((_,i)=>document.querySelector('#player'+i))
 await initPhysics()

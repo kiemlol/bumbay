@@ -19,11 +19,11 @@ page = page
   })
   .replace(/<script type="module" crossorigin src="([^"]+)"><\/script>/g, (_, link) => {
     const js = read('dist' + link, 'utf8')
-      .replaceAll('./friends.bin?v=roundheads2', friends)
-      .replaceAll('./crew.glb?v=roundheads2', model)
+      .replaceAll('./friends.bin?v=lagoon3', friends)
+      .replaceAll('./crew.glb?v=lagoon3', model)
       .replaceAll('./dream.bin?v=dream1', dream)
       .replaceAll('./sh.bin?v=10-ride', bike)
-      .replaceAll('./bay.bin?v=10-tides', town)
+      .replaceAll('./bay.bin?v=lagoon3', town)
       .replaceAll('</script', '<\\/script')
     return '<script type="module">' + js + '</script>'
   })

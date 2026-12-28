@@ -1,3 +1,4 @@
+import { pets } from './pets.js'
 import { seatLegs } from './leg.js'
 import { framePosition } from './display.js'
 import { contactSkin } from './support.js'
@@ -10,23 +11,12 @@ import { animate, lift } from './motion.js'
 import { plush, bindFibres } from './plush.js'
 import { outfitter, clothes } from './wardrobe.js'
 import { group, shadow } from './art.js'
-export const names = [
-  'Corgi',
-  'Mochi',
-  'Panda',
-  'Chirp',
-  'Calico',
-  'Tiger',
-  'Firefox',
-  'Koala',
-  'Fawn',
-  'Elephant',
-]
-export const nick = ['Bơ', 'Mây', 'Mè', 'Bắp', 'Mướp', 'Vằn', 'Quế', 'Khói', 'Hạt Dẻ', 'Đậu']
+export const names = pets.map((p) => p.model)
+export const nick = pets.map((p) => p.nick)
 // Local offsets to show the embroidery. Short tails and the tiger's
 // outboard curl already clear it. Leave the inertial motion intact.
 const hem = {
-  Corgi: [-0.965, -0.23, -0.17],
+  Corgi: [-0.258, 0, 0],
   Chirp: [-0.516, 0, 0],
   Calico: [-0.72, -0.08, -0.18],
   Firefox: [-0.28, -0.096, -0.187],
@@ -43,8 +33,8 @@ export async function friends(bytes) {
 }
 export async function loadCrew() {
   const [crew, added] = await Promise.all([
-    new GLTFLoader().loadAsync('./crew.glb?v=roundheads2'),
-    fetch('./friends.bin?v=roundheads2')
+    new GLTFLoader().loadAsync('./crew.glb?v=lagoon3'),
+    fetch('./friends.bin?v=lagoon3')
       .then((r) => r.arrayBuffer())
       .then((b) => friends(new Uint8Array(b))),
   ])
@@ -165,6 +155,7 @@ export function actor(crew, scene, id) {
           }
       }
       this.hat = dress(set)
+      this.shirt = (set || clothes[id]).wear[1]
       const { x, y, z } = f
       const size = lobby ? 1.065 : 1
       root.position.set(x, y, z)
@@ -188,7 +179,7 @@ export function actor(crew, scene, id) {
       animate(this, f, t, dt, yaw, lean, lobby)
       if (f.physical?.id === id) f.physical.pose(this)
       const tuck = hem[names[id]]
-      if (tuck && (set || clothes[id]).wear[1] === 5) {
+      if (tuck && this.shirt === 5) {
         parts.Tail.rotation.x += tuck[0]
         parts.Tail.rotation.y += tuck[1]
         parts.Tail.rotation.z = tuck[2]

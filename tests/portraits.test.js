@@ -13,7 +13,7 @@ const { scene } = await new GLTFLoader().parseAsync(
 )
 scene.add(await friends(readFileSync('public/friends.bin')))
 
-test('Ten distinct jaw and torso profiles exist in the shipped surfaces, before ears, fur colours or clothes', () => {
+test('Eleven distinct jaw and torso profiles exist in the shipped surfaces, before ears, fur colours or clothes', () => {
   const profiles = [],
     spacing = new Set()
   for (const id of names.keys()) {
@@ -47,7 +47,7 @@ test('Ten distinct jaw and torso profiles exist in the shipped surfaces, before 
     assert(Math.abs(parts.Eyes.position.y - y) < 0.001 && z > parts.Eyes.position.z)
     spacing.add([x, y].join(','))
   }
-  assert.equal(spacing.size, 10)
+  assert.equal(spacing.size, names.length)
 })
 
 test('The skull stays round above the neck, independent of ears, antlers and pose', () => {
@@ -77,7 +77,7 @@ test('The skull stays round above the neck, independent of ears, antlers and pos
   }
 })
 
-test('All ten fittings follow each face, knit to the same skin and restore the bare animal on removal', () => {
+test('All eleven fittings follow each face, knit to the same skin and restore the bare animal on removal', () => {
   for (const id of names.keys()) {
     const a = actor(scene, new Scene(), id)
     const { Tummy, Face, Tuft, Bow } = a.parts

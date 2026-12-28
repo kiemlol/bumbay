@@ -137,9 +137,9 @@ test('A pressure pulse spreads, remains anchored as the view shifts, and dissipa
 })
 const jet = { wear: [5, 5, 0, 0], colors: [1, 0, 2, 6] },
   one = new Vector3(1, 1, 1)
-test('All ten swimmers keep the original bones and unit limb scales through a full stroke with Jet Jet equipped', () => {
+test('All eleven swimmers keep the original bones and unit limb scales through a full stroke with Jet Jet equipped', () => {
   const g = swimmer()
-  assert.equal(nick.length, 10)
+  assert.equal(nick.length, 11)
   assert.equal(catalog[0].items[5], 'Jet Jet')
   assert.equal(catalog[1].items[5], 'Jet Jet')
   for (let id = 0; id < nick.length; id++) {

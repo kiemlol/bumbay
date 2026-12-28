@@ -16,7 +16,7 @@ pilot = os.environ.get("BAP_ONLY") == "1"
 species = ["Chirp"] if pilot else ["Chirp", "Mochi", "Panda", "Corgi"]
 extra = os.environ.get("BAY_FRIENDS")=="1"
 if extra:
-    species = ["Calico","Tiger","Firefox","Koala","Fawn","Elephant"]
+    species = ["Calico","Tiger","Firefox","Koala","Fawn","Elephant","Croc"]
 original = folder / ("FriendsRest.glb" if extra else "rest.glb")
 bpy.ops.wm.open_mainfile(filepath=str(folder / ("FriendsRest.blend" if extra else "Crew.blend")))
 bpy.context.preferences.filepaths.save_version = 0

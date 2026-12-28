@@ -1,3 +1,4 @@
+import { pets } from './pets.js'
 import { jetTee, jetCap, jetSleeve } from './jet.js'
 import { bindGarment } from './binding.js'
 import * as T from 'three'
@@ -28,7 +29,7 @@ export const swatches = [
   '#ffedcf',
 ]
 export const emptySet = () => ({ wear: [0, 0, 0, 0], colors: [1, 0, 2, 6] })
-export const clothes = Array.from({ length: 10 }, emptySet)
+export const clothes = pets.map(emptySet)
 try {
   const saved = JSON.parse(localStorage.getItem('BumpBay.Costumes'))
   for (let i = 0; i < clothes.length; i++) {

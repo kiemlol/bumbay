@@ -1,14 +1,15 @@
+import { waterworks } from './fountain.js'
 import * as T from 'three'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
-import { moorings, sites, wheel, places, stage, fountain as basin, seaLevel } from './town.js'
-import { surfaceAtlas, terrain, bay, pool } from './landscape.js'
-import { group, box, batch, tube, oval, ring, cyl, white } from './art.js'
+import { moorings, sites, wheel, places, stage, seaLevel } from './town.js'
+import { surfaceAtlas, terrain, bay } from './landscape.js'
+import { group, box, batch, oval, ring, cyl, white } from './art.js'
 import { sit } from './motion.js'
 
 // Corner splits preserve hard edges, texture seams and baked Blender AO.
 // Decode once, then share these buffers across all copies in town.
 export async function loadTown() {
-  const response = await fetch('./bay.bin?v=10-tides')
+  const response = await fetch('./bay.bin?v=lagoon3')
   if (!response.ok) throw new Error('Vịnh Bông ' + response.status)
   return decodeTown(new Uint8Array(await response.arrayBuffer()))
 }
@@ -202,65 +203,6 @@ export function instances(scene, library, paint, leaves) {
     return seen
   }
 }
-function spray(scene) {
-  const g = group(scene, basin.x, 0, basin.z)
-  const surface = pool(g, 3.53, 3.53, 0.794)
-  const arcs = group(g)
-  const at = (i, u, a) => {
-    const top = i >= 8,
-      v = (i * Math.PI) / 4
-    const r = top ? u * u * (1.36 + a * 1.41) : 3.38 - u * 1.79
-    const y =
-      (top ? 4.85 : 0.94) +
-      4 * u * (1 - u) * (top ? 1.67 + a * 1.18 : 1.07 + a * 1.56) -
-      (top ? 3.96 : 0.04) * u * u
-    return [Math.sin(v) * r, y, Math.cos(v) * r]
-  }
-  for (let i = 0; i < 16; i++)
-    tube(
-      arcs,
-      0x8be9fc,
-      Array.from({ length: 17 }, (_, j) => at(i, j / 16, 0)),
-      i < 8 ? 0.044 : 0.032,
-      20,
-      5
-    )
-  batch(arcs)
-  arcs.children[0].material = new T.MeshBasicMaterial({
-    transparent: true,
-    opacity: 0.69,
-    color: 0xb2faff,
-    depthWrite: false,
-  })
-  arcs.children[0].castShadow = false
-  const foam = new T.InstancedMesh(
-    new T.SphereGeometry(1, 6, 4),
-    new T.MeshBasicMaterial({ color: 0xd0fffe }),
-    384
-  )
-  foam.frustumCulled = false
-  g.add(foam)
-  const o = new T.Object3D()
-  return (t, plaza, active) => {
-    const h = plaza.hero
-    g.visible = Math.hypot(h.x - basin.x, h.z - basin.z) < 62
-    if (!g.visible) return
-    surface(t)
-    foam.count = Math.hypot(h.x - basin.x, h.z - basin.z) < 24 ? 384 : 96
-    const power = active === 'spray' ? Math.sin((Math.PI * plaza.elapsed) / 5.7) : 0
-    for (let j = 0; j < foam.count; j++) {
-      const u = (j * 0.616 + t * (0.82 + (j % 7) * 0.013)) % 1
-      const p = at(j % 16, u, power)
-      const d = 0.031 + u * u * 0.137
-      o.position.set(p[0] + d * Math.sin(j), p[1], p[2] + d * Math.cos(j))
-      o.scale.setScalar(0.028 + (0.029 * (j % 4)) / 3 + 0.037 * power)
-      o.scale.y *= 1.56
-      o.updateMatrix()
-      foam.setMatrixAt(j, o.matrix)
-    }
-    foam.instanceMatrix.needsUpdate = true
-  }
-}
 export function flight(t) {
   // The boat starts alongside the pier, loops in open water and moors again.
   const a = (Math.PI * 2 * t) / 22
@@ -427,7 +369,7 @@ export function buildTown(scene, renderer, library, u) {
   const plan = terrain(scene, atlas, u)
   const display = instances(scene, library, walls, leaves)
   const rides = moving(scene, library, walls),
-    fountain = spray(scene),
+    fountain = waterworks(scene, u),
     party = festivities(scene)
   const snack = refreshments(scene),
     water = bay(scene, renderer, u)
@@ -437,7 +379,7 @@ export function buildTown(scene, renderer, library, u) {
       const id = places[plaza.active]?.id
       clock.value = t
       rides.update(t, plaza, id, overview, camera)
-      fountain(t, plaza, id)
+      fountain(t, plaza, id, overview, camera)
       party(plaza.elapsed, id)
     },
     update(t, camera, plaza, overview) {

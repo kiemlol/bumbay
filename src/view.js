@@ -1,3 +1,4 @@
+import { dressingRoom } from './studio.js'
 import { loadBike } from './riders.js'
 import { loadTown } from './scenery.js'
 import { steerKart } from './motion.js'
@@ -91,11 +92,13 @@ export async function createView(canvas) {
   art.add(sun.clone(), rim.clone(), sky.clone())
   art.children[0].castShadow = false
   const cache = []
+  const modelFor = (id) => (cache[id] ??= actor(crew, art, id))
+  let studio
   const format = { colorSpace: T.SRGBColorSpace, samples: 2 }
   const buffer = new T.WebGLRenderTarget(576, 576, format)
   const thumbnail = new T.WebGLRenderTarget(320, 320, format)
   function preview(id, set, turn = 0.16, full = true) {
-    const a = (cache[id] ??= actor(crew, art, id))
+    const a = modelFor(id)
     a.pose({ x: 0, y: 0, z: 0, a: turn, i: 0, vx: 0, vz: 0 }, id === 6 ? 0.92 : 1.52, 0.01, true, set)
     a.parts.Face.rotation.set(-0.09, 0, 0.026)
     a.pivot.rotation.z = 0
@@ -165,6 +168,14 @@ export async function createView(canvas) {
     },
     point: port.point,
     plan: port.plan,
+    showLineup(stage, state, delta) {
+      studio ??= dressingRoom(renderer, art, modelFor, library)
+      studio.render(stage, state, delta)
+      width = 0
+    },
+    endLineup() {
+      studio?.exit()
+    },
     portraits,
     preview,
     bikePreview,

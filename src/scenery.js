@@ -9,7 +9,7 @@ import { sit } from './motion.js'
 // Corner splits preserve hard edges, texture seams and baked Blender AO.
 // Decode once, then share these buffers across all copies in town.
 export async function loadTown() {
-  const response = await fetch('./bay.bin?v=lagoon3')
+  const response = await fetch('./bay.bin?v=marquee1')
   if (!response.ok) throw new Error('Vịnh Bông ' + response.status)
   return decodeTown(new Uint8Array(await response.arrayBuffer()))
 }
@@ -62,7 +62,7 @@ function finish(atlas, breeze, clock, u) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u)
     s.vertexShader =
-      'attribute float fixture; varying vec3 coating;\n' +
+      'attribute float fixture; varying vec3 coating, marquee;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
@@ -70,7 +70,17 @@ function finish(atlas, breeze, clock, u) {
       float bulb=float(fixture==1.);
       float pane=float(fixture==2.);
       float signLight=float(fixture==3.);
-      coating=vec3(float(fixture!=4.)*smoothstep(.19,.84,normal.y)*smoothstep(.16,.75,position.y),bulb+signLight*.76,pane);
+      // Vertex flags from the Blender bake. Separate warm bulbs, cool
+      // floods, enamel light strips and the softbox inside each alcove.
+      marquee=vec3(float(fixture==5.),float(fixture==6.),0.);
+      if(fixture==8.) marquee.z=1.23;
+      if(fixture==7.) {
+        float showcase=smoothstep(1.96,2.68,abs(position.x))*smoothstep(-1.81,-1.2,position.z);
+        float inside=(1.-smoothstep(4.16,4.33,position.y))*showcase;
+        float uplight=smoothstep(6.44,6.98,position.y)*(.74+.21*normal.z-.12*normal.y);
+        marquee.z=mix(.25+uplight,.86+.24*normal.y,inside);
+      }
+      coating=vec3(float(fixture<4.)*smoothstep(.19,.84,normal.y)*smoothstep(.16,.75,position.y),bulb+signLight*.76,pane);
     `
       )
     if (breeze) {
@@ -90,7 +100,7 @@ function finish(atlas, breeze, clock, u) {
         )
     }
     s.fragmentShader =
-      'uniform float midwinter,night,seconds; varying vec3 coating;\n' +
+      'uniform float midwinter,night,seconds; varying vec3 coating, marquee;\n' +
       s.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -109,6 +119,14 @@ function finish(atlas, breeze, clock, u) {
       float shimmer=.94+.06*sin(seconds*2.54+vViewPosition.y*3.);
       outgoingLight+=vec3(1.,.668,.179)*coating.y*(.18+night*1.84*shimmer);
       outgoingLight=mix(outgoingLight,vec3(1.,.628,.19),coating.z*night*.92);
+      // One shared shader for nine halls. A soft travelling highlight on
+      // the diodes costs no dynamic lights or full-screen bloom pass.
+      if(marquee.x>0.) {
+        float glint=.5+.5*cos(seconds*3.7+vViewPosition.y*2.8+vViewPosition.x*.97);
+        outgoingLight+=vColor.rgb*(.41+night*(1.06+.35*glint))+.043*glint;
+      }
+      outgoingLight+=marquee.y*vec3(.84,.945,1.)*(.73+night);
+      outgoingLight+=diffuseColor.rgb*marquee.z*(.27+.59*night);
       #include <opaque_fragment>
     `
         )

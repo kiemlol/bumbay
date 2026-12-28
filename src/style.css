@@ -332,8 +332,7 @@ p {
 strong {
   font-weight: 1000;
 }
-.gallery,
-.roster {
+.gallery {
   width: min(42rem, 100%);
 }
 .choices {
@@ -387,9 +386,6 @@ strong {
 }
 .seg {
   margin-bottom: 0.83rem;
-}
-.roster .choices {
-  grid-template-columns: repeat(4, 1fr);
 }
 .beast {
   gap: 0.54rem;
@@ -723,9 +719,6 @@ kbd {
   .panel {
     padding: 1.57rem 1.1rem 2rem;
     border-radius: 1.66rem;
-  }
-  .roster .choices {
-    grid-template-columns: repeat(2, 1fr);
   }
   .pick {
     font-size: 1rem;

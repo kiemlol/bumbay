@@ -70,14 +70,16 @@ test('Crossings and central walking lanes stay clear with side margins', () => {
       for (const offset of [-1.8, 0, 1.8]) assert(!blocked(b.x + offset, z, 0.21))
       for (const s of [-1, 1]) assert(blocked(b.x + s * b.half, z))
     }
-  for (const [z, right] of [
-    [6, 60],
-    [-38, 41],
-    [27, 60],
+  for (const [left, z, right] of [
+    [-64, 6, 60],
+    [-64, -38, 41],
+    // The through route bends south between the whale and the carousel.
+    [-64, 31, 0],
+    [0, 27, 60],
   ])
-    for (let x = -64; x <= right; x += 0.25) assert(!blocked(x, z, 0.35), [x, z].join())
+    for (let x = left; x <= right; x += 0.25) assert(!blocked(x, z, 0.35), [x, z].join())
   for (const x of [-36, -22, 0, 12, 58])
-    for (let z = 5; z <= 27; z += 0.25) assert(!blocked(x, z, 0.35), [x, z].join())
+    for (let z = 5; z <= (x === 0 ? 31 : 27); z += 0.25) assert(!blocked(x, z, 0.35), [x, z].join())
 })
 test('Both banks, all decks, coast and fountain give real wet targets at walkable edges', (t) => {
   let count = 0
@@ -96,6 +98,7 @@ test('Both banks, all decks, coast and fountain give real wet targets at walkabl
   t.diagnostic(count + ' shoreline and deck points at 0.5 m resolution')
   // Two rows of buildings now occupy the old fishing strip behind them.
   assert(count >= 7892)
+  for (const x of [-70, -69.5]) assert(!blocked(x, 40) && fishingSpot(x, 40))
   assert.equal(fishingSpot(0, 5), undefined)
   assert.equal(fishingSpot(41, 23), undefined)
   assert.equal(fishingSpot(fountain.x + 5, fountain.z).water, 'Đài Cá Voi')
@@ -142,6 +145,26 @@ test('Scene keeps full geometry between camera and hero, and only drops a distan
     const g = lib[key]
     assert.equal(g.attributes.fixture.count, g.attributes.position.count)
     assert(g.attributes.fixture.array.includes(1), key)
+    if (pads.some((p) => p.model === key)) {
+      const { fixture, position } = g.attributes
+      for (const type of [5, 6, 7, 8]) assert(fixture.array.includes(type), key + ' fixture ' + type)
+      // If validation drops duplicate faces before assigning corner colours,
+      // LED emitter paint can bleed onto the entire enamel backing.
+      let face = 0,
+        letters = 0
+      for (let i = 0; i < fixture.count; i++) {
+        if (fixture.getX(i) === 8) {
+          // Opal letters stand proud of the backing and clear both end stars.
+          assert(position.getZ(i) > 1.17 && Math.abs(position.getX(i)) < 4.56, key)
+          letters++
+        }
+        if (Math.abs(position.getZ(i) - 0.903) > 0.001 || Math.abs(position.getX(i)) < 5.3) continue
+        assert.equal(fixture.getX(i), 7, key)
+        face++
+      }
+      assert(face >= 4 && letters > 0, key)
+      assert(lib[key + '_LOD'].index.count < g.index.count / 4, key)
+    }
   }
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(70, 1.4, 0.15, 110)

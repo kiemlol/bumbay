@@ -155,10 +155,12 @@ export function createPort(renderer, crew, library, bikes) {
       // Blend on exit as well, including an interrupted pressure cycle.
       const show = plaza.active >= 0 ? plaza.elapsed : plaza.exitElapsed
       const offset = 0.52 + 0.116 * Math.sin(Math.PI * Math.min(1, show / 5.7))
-      const azimuth = yaw + offset * blend
+      // Look from the square, clear of the carousel roof on the south side.
+      const turn = Math.PI + offset - plaza.viewAngle
+      const azimuth = plaza.viewAngle + Math.atan2(sin(turn), cos(turn)) * blend
       const span = T.MathUtils.lerp(radius, 13.9 + mobile * 2.97, blend)
-      const fx = T.MathUtils.lerp(cx, fountain.x - 0.32, blend)
-      const fz = T.MathUtils.lerp(cz, fountain.z + 1.12, blend)
+      const fx = T.MathUtils.lerp(cx, fountain.x + 0.32, blend)
+      const fz = T.MathUtils.lerp(cz, fountain.z - 1.12, blend)
       camera.position.set(
         fx + span * sin(azimuth),
         T.MathUtils.lerp(camera.position.y, 8.93 + mobile * 1.36, blend),

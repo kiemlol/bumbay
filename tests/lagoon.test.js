@@ -10,7 +10,7 @@ import { riderSeat, pillionSeat, mount } from '../src/scooter.js'
 import { townHorizon } from '../src/framing.js'
 import { waterworks, discharges } from '../src/fountain.js'
 import spec from '../src/fountain.json' with { type: 'json' }
-import { fountain, places } from '../src/town.js'
+import { fountain, places, sites, blocked } from '../src/town.js'
 import { fishingSpot } from '../src/waterfront.js'
 import { emptySet } from '../src/wardrobe.js'
 
@@ -159,4 +159,28 @@ test('Show pressure and the camera blend out when an active water show is interr
   g.exitTime = 0
   draw(0.42, g, null, false, camera)
   assert.equal(pressure.value, 0)
+})
+
+test('The whale, map and visitor share the paver facing Survival, with both former plots clear', () => {
+  assert.deepEqual(fountain, { x: -7, z: 25 })
+  const bowls = sites.filter((p) => p.model === 'Fountain')
+  assert.equal(bowls.length, 1)
+  assert.equal(bowls[0].x, fountain.x)
+  assert.equal(bowls[0].z, fountain.z)
+  assert(blocked(fountain.x, fountain.z))
+  assert(!blocked(-45, 17))
+  assert(!fishingSpot(-45, 22))
+  assert(!blocked(-7.4, 31, 0.38))
+  assert(!sites.some((p) => p.x === -7.4 && p.z === 31))
+  assert(sites.some((p) => p.x === 7.4 && p.z === 31))
+  const g = new Plaza()
+  const i = places.findIndex((p) => p.id === 'spray')
+  g.explore(i)
+  for (let j = 0; j < 800 && g.active < 0; j++) {
+    g.step({}, dt)
+    assert(!blocked(g.hero.x, g.hero.z))
+  }
+  assert.equal(g.active, i)
+  assert(g.hero.z < fountain.z)
+  assert.equal(fishingSpot(g.hero.x, g.hero.z).water, 'Đài Cá Voi')
 })

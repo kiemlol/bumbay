@@ -6,6 +6,8 @@ import '@fontsource/lilita-one/latin-400.css'
 import '@fontsource/baloo-2/800.css'
 import './style.css'
 import './plaza.css'
+import './selection.css'
+import { PetSelection, bindLineup } from './selection.js'
 import { clothes, emptySet, applySet, catalog, swatches } from './wardrobe.js'
 import { drawChart, directory, chartPoint } from './chart.js'
 import { district } from './town.js'
@@ -157,7 +159,8 @@ let playing = false,
   t = 0,
   toast = 0,
   prev = 0,
-  playerPick = 0,
+  selection,
+  lineup,
   endDelay = 0
 try {
   const st = JSON.parse(localStorage.getItem('bumpbay'))
@@ -214,6 +217,11 @@ $('audio').onclick = () => {
   save()
 }
 function close() {
+  if (selection) {
+    view.endLineup()
+    selection = lineup = null
+    plazaDirty = true
+  }
   panel = ''
   $('screen').hidden = true
   $('dialog').innerHTML = ''
@@ -236,6 +244,7 @@ function modal(key, name, content, dismiss = true) {
 }
 function leave() {
   if (panel === 'result') enterPlaza()
+  else if (panel === 'wardrobe' && selection) roster()
   else if (playing && panel === 'help') pause()
   else close()
 }
@@ -595,10 +604,15 @@ function festivities() {
   title(el, p.id === 'well' && a > 1.18 ? wishes[plaza.serial % wishes.length] : p.name)
 }
 function wardrobe() {
-  const id = order[0]
+  if (selection) {
+    view.endLineup()
+    plazaDirty = true
+  }
+  const id = selection?.id ?? order[0]
+  const base = selection?.outfits[id] ?? clothes[id]
   let category = 1,
     angle = 0.158,
-    draft = { wear: [...clothes[id].wear], colors: [...clothes[id].colors] }
+    draft = { wear: [...base.wear], colors: [...base.colors] }
   function show() {
     const item = catalog[category]
     modal(
@@ -645,7 +659,8 @@ function wardrobe() {
         icon('rotate-ccw') +
         'Tháo hết</button><button id="saveOutfit" class="yellow small">' +
         icon('check') +
-        'Lưu bộ đồ</button></div>'
+        (selection ? 'Áp dụng' : 'Lưu bộ đồ') +
+        '</button></div>'
     )
     document.querySelectorAll('[data-cat]').forEach(
       (b) =>
@@ -682,6 +697,11 @@ function wardrobe() {
       paint()
     }
     $('saveOutfit').onclick = () => {
+      if (selection) {
+        selection.outfits[id] = draft
+        selection.photos[id] = view.preview(id, draft, 0.16, false)
+        return roster()
+      }
       applySet(id, draft)
       if (portraits) portraits[id] = null
       plazaDirty = true
@@ -705,50 +725,47 @@ function wardrobe() {
 }
 
 function roster() {
+  selection ??= new PetSelection(order)
   portraits = view.portraits(portraits ?? [])
+  const strip = nick
+    .map(
+      (name, i) =>
+        `<button class="pet${i}" data-pet="${i}" aria-label="${name}"><img src="${selection.photos[i] ?? portraits[i]}" draggable="false" alt=""></button>`
+    )
+    .join('')
   modal(
     'roster',
     'Chọn thú',
-    (players === 2 ? options('pickPlayer', ['Người 1', 'Người 2'], playerPick) : '') +
-      '<div class="choices">' +
-      nick
-        .map(
-          (s, i) =>
-            '<button class="pick beast pet' +
-            i +
-            (order[playerPick] === i ? ' selected' : '') +
-            '" data-pet="' +
-            i +
-            '"><img src="' +
-            portraits[i] +
-            '" alt="">' +
-            s +
-            (players === 2 && order.includes(i) && order.indexOf(i) < 2
-              ? ' · P' + (order.indexOf(i) + 1)
-              : '') +
-            '</button>'
-        )
-        .join('') +
-      '</div><button id="ok" class="yellow small">' +
-      icon('check') +
-      'Xong</button>'
+    `<div id="petStage">
+      <div class="petInfo">
+        <span id="petCount"></span>
+        <button class="circle" id="petTurn" aria-label="Xoay một vòng">${icon('rotate-ccw')}</button>
+      </div>
+      <strong aria-live="polite" id="petName"></strong>
+      <button class="circle" id="petLeft" aria-label="Thú trước">${icon('chevron-left')}</button>
+      <button class="circle" id="petRight" aria-label="Thú tiếp theo">${icon('chevron-right')}</button>
+    </div>
+    <div class="petControls">
+      ${players === 2 ? options('pickPlayer', ['Người 1', 'Người 2'], selection.player) : ''}
+      <div id="petStrip" role="group" aria-label="Danh sách thú">${strip}</div>
+      <div class="petSave">
+        <button id="petDress" class="sub">${icon('shirt')}Phối đồ</button>
+        <button id="ok" class="yellow">${icon('check')}Lưu nhân vật</button>
+      </div>
+    </div>`
   )
-  document.querySelectorAll('[data-pet]').forEach(
-    (b) =>
-      (b.onclick = () => {
-        const id = +b.dataset.pet,
-          idx = order.indexOf(id)
-        if (idx >= 0) order[idx] = order[playerPick]
-        order[playerPick] = id
-        save()
-        roster()
-      })
-  )
-  $('ok').onclick = close
-  bindOptions('pickPlayer', (v) => {
-    playerPick = v
-    roster()
-  })
+  lineup = bindLineup($('dialog'), selection)
+  $('petDress').onclick = wardrobe
+  $('ok').onclick = () => {
+    selection.assign()
+    order = selection.team
+    selection.outfits.forEach((outfit, i) => {
+      applySet(i, outfit)
+      portraits[i] = selection.photos[i]
+    })
+    save()
+    close()
+  }
 }
 function options(id, list, n) {
   return (
@@ -810,7 +827,6 @@ function settings() {
   })
   bindOptions('people', (n) => {
     players = n + 1
-    playerPick = 0
     game = new Match(index, players, level)
     save()
     settings()
@@ -1235,10 +1251,7 @@ $('hud').addEventListener('click', (e) => {
 $('gear').onclick = settings
 $('pause').onclick = pause
 $('modeName').onclick = help
-$('roster').onclick = () => {
-  playerPick = 0
-  roster()
-}
+$('roster').onclick = roster
 $('next').onclick = () => home(index + 1)
 $('prev').onclick = () => home(index - 1)
 $('mode').onclick = gallery
@@ -1260,6 +1273,10 @@ initControls(
         plaza.stop()
         clearInput()
       }
+      return true
+    }
+    if (panel === 'roster' && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+      selection.seek(selection.target + (key === 'ArrowLeft' ? -1 : 1))
       return true
     }
     if (panel) return false
@@ -1333,6 +1350,18 @@ function frame(time) {
   prev = time
   if (!panel) t += delta
   motor(inPlaza && !panel && document.hasFocus() ? plaza.bike : null)
+  if (panel === 'roster') {
+    // Capture the last full-size frame before using its renderer in the stage.
+    if (!lineup.stage.contains($('world'))) {
+      if (inPlaza) view.drawPlaza(plaza, t, delta, order, players)
+      else view.draw(game, t, delta, !playing, order, tags)
+    }
+    selection.tick(delta)
+    lineup.update()
+    view.showLineup(lineup.stage, selection, delta)
+    requestAnimationFrame(frame)
+    return
+  }
   if (inPlaza) {
     if (!panel) {
       acc += delta
@@ -1360,8 +1389,7 @@ function frame(time) {
     }
     if (inPlaza) {
       physics.interpolate(acc / dt)
-      if (plazaDirty || !panel || panel === 'roster' || panel === 'settings')
-        view.drawPlaza(plaza, t, delta, order, players)
+      if (plazaDirty || !panel || panel === 'settings') view.drawPlaza(plaza, t, delta, order, players)
       plazaDirty = false
       requestAnimationFrame(frame)
       return
@@ -1403,7 +1431,10 @@ function frame(time) {
     }
   }
   physics.interpolate(acc / dt)
-  if (!panel || panel === 'roster' || panel === 'settings') view.draw(game, t, delta, !playing, order, tags)
+  if (!panel || panel === 'settings' || (panel === 'wardrobe' && plazaDirty)) {
+    view.draw(game, t, delta, !playing, order, tags)
+    plazaDirty = false
+  }
   requestAnimationFrame(frame)
 }
 try {

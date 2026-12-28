@@ -40,10 +40,14 @@ test('Every map shortcut goes to its own physical pad from every spawn', () => {
 test('The player can walk to all modes without using shortcuts', () => {
   // Follow real streets with only stick input. Each turn is independent of
   // walk.js so this also exercises the passage widths around the new blocks.
-  const streets = pads.map((p) => [
-    [0, 27.3],
-    [p.x, 27.3],
-  ])
+  // Cross behind the relocated basin on the west, before the spruce on the east.
+  const streets = pads.map((p) => {
+    const z = p.x < 0 ? 31 : 27.3
+    return [
+      [0, z],
+      [p.x, z],
+    ]
+  })
   for (const [i, pad] of pads.entries()) {
     const p = new Plaza()
     const corners = [...streets[i], [pad.x, pad.z]]

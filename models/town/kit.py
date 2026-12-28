@@ -212,8 +212,6 @@ def construct(name, parts, far):
         return
     geo = bpy.data.meshes.new(name)
     geo.from_pydata(vs, [], fs)
-    geo.validate()
-    geo.update()
     palette = {}
     attr = geo.color_attributes.new(name="Pigment", type="BYTE_COLOR", domain="CORNER")
     for face, c, s in zip(geo.polygons, colors, smooth):
@@ -222,6 +220,10 @@ def construct(name, parts, far):
         face.use_smooth = s
         for j in face.loop_indices:
             attr.data[j].color_srgb = palette[c]
+    # Decimating a posed garment can leave duplicate triangles. Attach paint
+    # first so validation removes matching loop colours with those triangles.
+    geo.validate()
+    geo.update()
     bm = bmesh.new()
     bm.from_mesh(geo)
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
@@ -242,7 +244,9 @@ if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1 :]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     export = args == ["export"]
-    for mod in ["shops", "landmarks", "flora", "pier", "festival", "quayside"] if export else args:
+    for mod in (
+        ["shops", "landmarks", "flora", "pier", "festival", "quayside", "changing"] if export else args
+    ):
         importlib.import_module(mod).build()
     if export:
         import pack

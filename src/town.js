@@ -15,7 +15,8 @@ export const pads = [
 ].map(([x, tone, ink], i) => ({
   x,
   z: 39.11,
-  doorZ: 40.96,
+  // Recess the shopfronts 14 cm so the western fishing path stays clear.
+  doorZ: 41.1,
   tone,
   ink,
   front: -1,
@@ -71,11 +72,13 @@ function stop(id, name, label, icon, x, z, offset, h = 3.6, offsetX = 0) {
 for (const [i, p] of pads.entries()) {
   const site = add(p.model, p.x, p.doorZ, p.yaw)
   site.hall = i
-  wall(p.x, p.doorZ - 4 * p.front, 5.5, 4, 6.5)
+  // Include the lit plinths, recessed doors and projecting brass handles.
+  wall(p.x, p.doorZ - 3.77 * p.front, 5.62, 4.23, 6.5)
 }
 
 export const stage = { x: -8, z: -62 }
-export const fountain = { x: -45, z: 17 }
+// The 2 m paver facing the gap between the carousel and the Harbour hall.
+export const fountain = { x: -7, z: 25 }
 export const wheel = { x: -72, z: 16.5, r: 10, hub: 13.5, drop: 1.71, yaw: Math.PI / 2 }
 export const clock = { x: 32, z: -51 }
 export const ride = { x: 0, z: 42.4 }
@@ -124,7 +127,8 @@ for (const p of places) {
 }
 add('Clock', clock.x, clock.z, 0, 0.785)
 solid('Stage', stage.x, stage.z, 6.44, 3.47, 6)
-solid('Fountain', fountain.x, fountain.z, 4, 4, 1.04, true)
+// Face the open square. The eight evenly spaced nozzles are half-turn symmetric.
+solid('Fountain', fountain.x, fountain.z, 4, 4, 1.04, true, Math.PI)
 solid('Light', -41, -111, 3, 3, 16, true)
 solid('Hotel', -55, -52, 8.5, 5, 13)
 solid('Picnic', -48, -98, 2.18, 1.71, 1.65)
@@ -134,7 +138,7 @@ wall(wheel.x - 3.44, wheel.z, 2.62, 6.62, 5)
 wall(wheel.x, wheel.z, 1.3, 6.61, 2.17)
 stop('wheel', 'Vòng quay Vịnh Bông', 'Ngắm toàn cảnh', 'ferris-wheel', wheel.x, wheel.z, 0, 7, 5)
 stop('show', 'Sân khấu Vỏ Sò', 'Biểu diễn', 'star', stage.x, stage.z, 4.86, 6)
-stop('spray', 'Đài Cá Voi', 'Bật vòi phun', 'droplets', fountain.x, fountain.z, 5.38, 5.35)
+stop('spray', 'Đài Cá Voi', 'Bật vòi phun', 'droplets', fountain.x, fountain.z, -5.38, 5.35)
 stop('picnic', 'Đảo Dã Ngoại', 'Mở giỏ bánh', 'apple', -48, -98, 3.11)
 stop('look', 'Hải đăng Sao Mai', 'Ngắm vịnh', 'binoculars', -41, -111, 4.61, 6)
 stop('resort', 'Khu nghỉ Vịnh Bông', 'Đi dạo bãi biển', 'palmtree', -55, -52, 6.69, 7)
@@ -190,7 +194,7 @@ export const lamps = [
   [64.55, 29.23],
   [64.55, 38.48],
   [-63, 10],
-  [-63, 23],
+  [-57.5, 23],
   [-56, -45.5],
   [-42, -45.5],
 ]
@@ -213,7 +217,6 @@ export const spruces = [
   [-50, -35.15, 0.96, 0],
   [-26.2, -35.15, 0.87, 0],
   [26, -35.15, 0.89, 0],
-  [-7.4, 31, 0.96, 0],
   [7.4, 31, 0.96, 0],
   [-17, -60, 0.89, 0],
   [1, -60, 0.89, 0],

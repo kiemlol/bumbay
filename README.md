@@ -1,13 +1,15 @@
 # Bump Bay · Thị trấn Vịnh Bông
 
-[Chơi V10 riêng tư](https://bump-bay-winter.j2mc-3675.chatgpt.site) · [Hướng dẫn, ảnh và kiểm thử](docs/v10/README.md)
+[Chơi V10 riêng tư](https://bump-bay-v10-vinh-bong.j2mc-3675.chatgpt.site) · [Hướng dẫn, ảnh và kiểm thử](docs/v10/README.md) · [Tiêu chuẩn thiết kế model 3D](AGENTS.md)
 
 Bản thử nghiệm Giáng sinh bên Sông Ngân nằm trên nhánh `feature/v10-bay-town`. Nhánh `main` vẫn chạy V9 ở `b69bbbb`. Đường dẫn V10 yêu cầu đăng nhập tài khoản ChatGPT chủ sở hữu.
 
-![Mướp bơi trên Sông Ngân](docs/v10/swim.jpg)
+![Cá vàng trên mái nhà Câu cá](docs/v10/anglers.jpg)
+
+- **[Phố Hội](docs/v10/README.md#chín-nhà-trò-chơi)** · Chín nhà có biển chữ nổi, đèn LED, tượng thú và phù hiệu riêng. Đứng yên hai giây trên thảm để vào chơi. [Đài Cá Voi](docs/v10/whale-square.jpg) nằm trước lối giữa Đu quay hoa và nhà Sinh tồn.
 
 - **[Bơi ở Vịnh Bông](docs/v10/water-entry.jpg)** · Đến sát bờ rồi bấm **Xuống nước** hoặc **B**. Thả cần để nổi, kéo để bơi, nhấn **Bứt tốc** để đạp mạnh. Bấm **Lên bờ** hoặc **B** để bơi về nơi có thể leo lên. Đường nét đứt trên [bản đồ](docs/v10/map-tall.jpg) là giới hạn bơi.
-- **[Chọn thú](docs/v10/friends.jpg)** · Có thêm mèo tam thể Mướp, hổ Vằn, gấu trúc đỏ Quế, koala Khói, hươu sao Hạt Dẻ và voi Đậu. Trong **Tủ đồ**, chọn **Jet Jet** ở mục **Mũ** hoặc **Áo**. Xoay để xem [mặt sau](docs/v10/jet-back.jpg) và bấm **Lưu bộ đồ**.
+- **[Chọn thú](docs/v10/friends.jpg)** · Vuốt ngang trong [phòng thay đồ](docs/v10/friends-wide.jpg) để xem 11 thú, chạm nút xoay hoặc chọn **Phối đồ**. Bấm **Lưu nhân vật** để giữ lựa chọn. Trong **Tủ đồ**, chọn **Jet Jet** ở mục **Mũ** hoặc **Áo**. Xoay để xem [mặt sau](docs/v10/jet-back.jpg) và bấm **Lưu bộ đồ**.
 - **[Xe máy hai chỗ](docs/v10/garage.jpg)** · Chọn **Xe máy** hoặc nhấn V để xem Dream II và SH 150i. Chọn đi một mình hoặc mời một bạn thú ngồi sau. Giữ **Ga** và dùng cần để lái. Chạm **Góc nhìn** hoặc nhấn V để đổi giữa phía sau, trên cao và góc nhìn thứ nhất. [Hướng dẫn lái và chỉnh model](docs/v10/README.md#xe-sh-hai-chỗ).
 - **Góc nhìn** · Kéo ngang để xoay, kéo dọc để thay đổi độ cao. Nhấn R trên bàn phím để đặt lại. Cây, nhà và đồ vật vẫn hiện khi che thú. Đổi góc để nhìn quanh vật chắn.
 - **[Bờ sông](docs/v10/arch.jpg)** · Hai cầu cong nối đôi bờ Sông Ngân. Đi dọc lối giữa lan can và hàng ghế để ngồi ngắm sông. [Xem toàn cảnh](docs/v10/overview.jpg).

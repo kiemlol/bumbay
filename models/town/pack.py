@@ -4,6 +4,7 @@ The Blender file retains the full mesh of each prototype at an editable scale.
 """
 
 import os, bpy, json, gzip, math, struct
+from festival import venues
 import numpy as np
 from mathutils.bvhtree import BVHTree
 
@@ -34,6 +35,20 @@ def finish(obj, far):
     fixture[np.isin(pigment, (0xFFF090, 0xFFED88, 0xFFE998, 0xFFF197))] = 1
     fixture[np.isin(pigment, (0x58B6CE, 0x3A7893, 0x345879, 0x70C2D3))] = 2
     fixture[pigment == 0xFFF8C1] = 3
+    if obj.name.removesuffix("_LOD") in {v[0] for v in venues}:
+        # Protected exhibits, multicolour edge strips and cool floodlight lenses.
+        fixture[fixture == 0] = 7
+        fixture[np.isin(pigment, (0x21F1FF, 0xFF3655, 0x8EFF57, 0xFFBD26, 0xC87AFF))] = 5
+        fixture[pigment == 0xE1FBFF] = 6
+        # The bright faces transition to cooler or warmer enamel near the baseline.
+        grad = np.clip((pts[loops, 2] - 5.12) / 0.88, 0, 1)[:, None]
+        for paint, base, top in [
+            (0xF9FDFE, (152, 234, 255), (255, 255, 246)),
+            (0xFFDD41, (255, 142, 13), (255, 245, 89)),
+        ]:
+            face = (pigment == paint) & (pts[loops, 2] > 4.55)
+            fixture[face] = 8
+            tint[face] = ((1 - grad[face]) * base + grad[face] * top) / 255
     # The small spruce already has separate snow crests. Preserve the
     # green undersides, ornaments, snowman's hat and gift wrapping.
     # Water keeps the nozzle, inner bowl and whale free of snow.
@@ -73,7 +88,10 @@ def finish(obj, far):
                 if d is not None:
                     total += 1 - d / 1.35
             shade.append(1 - 0.045 * total)
-        tint *= np.array(shade)[loops, None]
+        # The opal front of a channel letter is backlit and has no AO.
+        occlusion = np.array(shade)[loops]
+        occlusion[fixture == 8] = 1
+        tint *= occlusion[:, None]
     tint *= 1 - 0.095 * np.clip(1 - coords[:, 2:3] * 2, 0, 1)
     # Three axes transformed from Blender Z-up to Three Y-up.
     v = np.round(coords[:, [0, 2, 1]] * [1000, 1000, -1000])
@@ -133,7 +151,7 @@ def save(models, construct):
     }
     for i, (name, parts) in enumerate(models.items()):
         for far in (False, True):
-            if far and name in archive:
+            if far and (name in archive or name in ("Changing", "HeavyBag", "Safety")):
                 continue
             key = name + ("_LOD" if far else "")
             obj = construct(key, parts, far)
@@ -153,9 +171,7 @@ def save(models, construct):
                 obj.location = (30 * (i % 6), -28 * (i // 6), 0)
     header = json.dumps(manifest).encode()
     with open("public/bay.bin", "wb") as f:
-        f.write(
-            gzip.compress(struct.pack("<I", len(header)) + header + binary, compresslevel=7, mtime=0)
-        )
+        f.write(gzip.compress(struct.pack("<I", len(header)) + header + binary, compresslevel=7, mtime=0))
     for area in bpy.context.screen.areas:
         if area.type == "VIEW_3D":
             space = area.spaces.active

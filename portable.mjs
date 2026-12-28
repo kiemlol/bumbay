@@ -23,7 +23,7 @@ page = page
       .replaceAll('./crew.glb?v=lagoon3', model)
       .replaceAll('./dream.bin?v=dream1', dream)
       .replaceAll('./sh.bin?v=10-ride', bike)
-      .replaceAll('./bay.bin?v=lagoon3', town)
+      .replaceAll('./bay.bin?v=marquee1', town)
       .replaceAll('</script', '<\\/script')
     return '<script type="module">' + js + '</script>'
   })

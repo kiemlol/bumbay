@@ -111,3 +111,25 @@ test('All eleven fittings follow each face, knit to the same skin and restore th
     if (Bow) assert(Bow.visible)
   }
 })
+
+test('The dressing room can greet and turn in every full costume without changing rig proportions', async () => {
+  const { greet } = await import('../src/studio.js')
+  for (const id of names.keys()) {
+    const a = actor(scene, new Scene(), id)
+    const outfit = { wear: [5, 5, 1, 1], colors: [0, 3, 2, 6] }
+    greet(a, 0, 0.016, 0, 1, 0, outfit, 2.9)
+    const arm = a.parts.Arm1.rotation.z
+    const size = a.root.scale.clone()
+    greet(a, 0.3, 0.016, 0, 0.3, Math.PI, outfit, 2.9)
+    assert(a.root.position.y > 0.1)
+    assert(a.parts.Arm1.rotation.z > arm + 1)
+    assert.equal(a.root.rotation.y, Math.PI)
+    assert(a.root.scale.equals(size))
+    greet(a, 1, 0.016, 1, 1, 0, outfit, 2.9)
+    assert.equal(a.root.position.y, 0)
+    assert.equal(a.root.position.x, 2.9)
+    assert(a.root.scale.equals(size))
+    a.hide()
+    assert.equal(a.root.visible, false)
+  }
+})

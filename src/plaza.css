@@ -999,18 +999,6 @@ button.portal.aim {
     bottom: 18.5rem;
   }
 }
-.roster .choices {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.52rem;
-}
-.roster .beast {
-  font-size: 1rem;
-  gap: 0.25rem;
-  padding: 0.16rem 0.16rem 0.46rem;
-}
-.roster .beast img {
-  max-height: min(19dvh, 7.15rem);
-}
 .pet4 {
   background: #ffe0cb;
 }
@@ -1032,16 +1020,6 @@ button.portal.aim {
 .pet9 {
   background: #bceee8;
 }
-@media (max-width: 560px) {
-  .roster .choices {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .roster .beast img {
-    max-height: min(10.6dvh, 5.8rem);
-  }
-}
-
 .garage .seg {
   width: 100%;
   display: flex;

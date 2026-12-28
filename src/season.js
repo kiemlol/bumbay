@@ -62,8 +62,11 @@ function lighting(scene, u) {
     for (const sign of [-1, 1])
       for (const z of [d.start - 0.61, d.end + 0.61]) points.push(d.x + sign * d.half, 2.9, z, 1.64)
   }
-  for (const p of pads)
-    for (const side of [-1, 1]) points.push(p.x + side * 2.71, 3.21, p.doorZ + 0.54 * p.front, 1.85)
+  for (const [i, p] of pads.entries())
+    for (const side of [-1, 1]) {
+      points.push(p.x + side * 3.73, 4.17, p.doorZ + 0.55 * p.front, 1.39)
+      if ([0, 1, 6].includes(i)) points.push(p.x + side * 4.5, 7.34, p.doorZ + 0.29, 2.57)
+    }
   for (const [x, z, k] of firs) points.push(x, 10.98 * k, z, 3.24)
   // Sample the climbing strand in quayside.py, using the sign of the
   // radius to mark winter-only lights without an extra point batch.
@@ -199,17 +202,26 @@ export function hallDoors(scene) {
     root.rotation.y = p.yaw
     const panels = [-1, 1].map((s) => {
       const g = group(root)
-      const c = 0x193751
-      box(g, c, 0, 2.08, 0, 1.938, 4.17, 0.16, 0.042)
-      box(g, 0x095361, 0, 2.08, 0.083, 1.708, 3.87, 0.11, 0.04)
-      box(g, 0xffc354, 0, 2.53, 0.145, 1.48, 2.36, 0.066, 0.061)
-      box(g, 0x396084, 0, 2.53, 0.189, 1.357, 2.24, 0.064, 0.043)
-      for (const y of [1.94, 3.22]) box(g, 0xf9cd86, 0, y, 0.23, 1.429, 0.068, 0.061)
-      box(g, 0xffdc95, 0, 2.53, 0.233, 0.073, 2.24, 0.049)
-      for (const x of [-0.8, 0.8]) box(g, 0xd19b52, x, 2.065, 0.14, 0.07, 3.97, 0.125)
-      for (const x of [-0.52, 0, 0.52]) box(g, 0x163f57, x, 0.712, 0.153, 0.414, 0.818, 0.126, 0.062)
-      box(g, 0xffc24f, -s * 0.679, 1.69, 0.274, 0.122, 0.77, 0.154, 0.055)
-      for (const y of [1.36, 2.02]) oval(g, 0xffdf95, -s * 0.679, y, 0.298, 0.119, 0.119, 0.112, 8)
+      const accent = [
+        0xbf3151, 0x0da586, 0x9151c8, 0x078cd5, 0xe45526, 0x39c668, 0xef442a, 0x14adc9, 0xf16a92,
+      ][i]
+      const gold = 0xffcf60
+      box(g, 0x101f38, 0, 2.08, 0, 1.938, 4.17, 0.16, 0.044)
+      box(g, accent, 0, 2.09, 0.069, 1.796, 3.91, 0.099, 0.08)
+      // Recessed smoked glass, reflected sky, kick plates and brass pulls.
+      box(g, 0x12253e, 0, 2.407, 0.145, 1.697, 3.024, 0.095, 0.057)
+      box(g, 0x254774, 0, 2.433, 0.2, 1.575, 2.864, 0.038, 0.017)
+      box(g, 0x51769a, 0, 3.697, 0.23, 1.557, 0.264, 0.039, 0.019)
+      for (const y of [3.209, 3.418])
+        box(g, 0x426889, -s * 0.18, y, 0.231, 1.134, 0.074, 0.034).rotation.z = 0.149
+      for (const y of [0.3, 0.81, 3.954]) box(g, gold, 0, y, 0.162, 1.661, 0.061, 0.066)
+      for (const x of [-0.61, -0.301, 0, 0.301, 0.61])
+        box(g, 0x132843, x, 0.536, 0.178, 0.173, 0.21, 0.043, 0.021).rotation.z = Math.PI / 4
+      for (const y of [1.537, 2.367]) {
+        oval(g, gold, -s * 0.635, y, 0.286, 0.099, 0.099, 0.087, 10)
+        box(g, 0xffae34, -s * 0.635, y, 0.307, 0.097, 0.104, 0.213)
+      }
+      box(g, gold, -s * 0.635, 1.952, 0.412, 0.079, 0.911, 0.097, 0.041)
       return batch(g)
     })
     return { panels, root, i }
@@ -219,8 +231,13 @@ export function hallDoors(scene) {
       root.visible = seen.has(i)
       if (!root.visible) continue
       const open = g.door?.i === i ? g.door.open : 0
-      for (let j = 0; j < 2; j++)
-        panels[j].position.set((j ? 1 : -1) * (0.975 + 1.87 * open), 0, 0.03 - 0.43 * Math.min(1, open * 5))
+      // Both leaves pivot inward around the jamb, clear of the exhibits.
+      const angle = open * Math.PI * 0.49
+      for (let j = 0; j < 2; j++) {
+        const side = j ? 1 : -1
+        panels[j].rotation.y = -side * angle
+        panels[j].position.set(side * (1.91 - 0.935 * Math.cos(angle)), 0, 0.03 - 0.935 * Math.sin(angle))
+      }
     }
   }
 }

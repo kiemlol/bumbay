@@ -65,12 +65,39 @@ with sync_playwright() as pw:
     tap("#close")
     tap("#roster")
     assert page.locator("[data-pet]").count() == 11
+    step(0.05)
+    assert page.locator("#petStage #world").count() == 1
+    # The two ends of the lineup should be one swipe apart.
+    box = page.locator("#petStage").bounding_box()
+    page.mouse.move(box["x"] + box["width"] * 0.3, box["y"] + box["height"] * 0.6)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] * 0.78, box["y"] + box["height"] * 0.6, steps=5)
+    page.mouse.up()
+    step(0.11)
+    assert page.locator("#petName").inner_text() == "Cốm"
+    tap("#petTurn")
+    tap("#petDress")
+    tap('[data-wear="1"]')
+    tap("#saveOutfit")
+    assert page.locator("#petName").inner_text() == "Cốm"
+    tap("#close")
+    assert step(0.04)["order"][0] == 0
+    assert not page.evaluate("localStorage.getItem('BumpBay.Costumes')")
+    assert page.locator("body > #world").count() == 1
+    tap("#roster")
     tap('[data-pet="10"]')
     tap("#ok")
     assert step(0.06, True)["order"][0] == 10
     tap("#roster")
-    tap('[data-pet="6"]')
+    tap("#petLeft")
+    for _ in range(3):
+        page.keyboard.press("ArrowLeft")
+    tap("#petDress")
+    assert page.locator("#panelTitle").inner_text().endswith("Quế")
+    tap('[data-wear="1"]')
+    tap("#saveOutfit")
     tap("#ok")
+    assert page.evaluate("JSON.parse(localStorage.getItem('BumpBay.Costumes'))[6].wear[1]") == 1
     assert step(0.06)["order"][0] == 6
     tap("#wardrobe")
     tap('[data-wear="5"]')
@@ -217,5 +244,18 @@ with sync_playwright() as pw:
         state = step(2.25)
         assert state.get("door") is None and state["active"] and state["progress"] == 0, state
         print("Entered and returned from", i, flush=True)
+    tap("#gear")
+    tap('[data-opt="people"][data-i="1"]')
+    tap("#close")
+    original = step(0.01)["order"]
+    tap("#roster")
+    tap("#close")
+    tap("#roster")
+    tap('[data-opt="pickPlayer"][data-i="1"]')
+    tap("#petRight")
+    tap("#ok")
+    changed = step(0.01)["order"]
+    assert changed == [original[0], original[2], original[1], original[3]], changed
+    print("Selecting P2 swaps party slots without duplicates OK", flush=True)
     assert not errors, errors
     browser.close()

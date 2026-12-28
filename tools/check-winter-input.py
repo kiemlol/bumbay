@@ -227,6 +227,11 @@ with sync_playwright() as pw:
     page.evaluate("bankTest()")
     state = step(7.5)
     assert not state["queue"] and abs(state["x"] + 18) < 0.05, state
+    assert not page.locator("#castLine").is_visible()
+    tap("#bagButton")
+    tap('[data-slot="1"]')
+    tap("#bagUse")
+    step(0.04)
     tap("#castLine")
     assert step(0.82)["line"] == "ready"
     page.keyboard.down("j")

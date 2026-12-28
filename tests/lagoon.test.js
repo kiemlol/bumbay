@@ -1,5 +1,7 @@
 import { rod, castPose } from '../src/angling.js'
 import { Angler } from '../src/camp/lake.js'
+import { carryPrize } from '../src/camp/carry.js'
+import { liveFish } from '../src/camp/aquarium.js'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -235,4 +237,64 @@ test('All eleven casting arms keep their length and wind further back on release
   assert(maxBend < 0.002)
   assert(minDraw > 0.13)
   assert(discontinuity < 0.001)
+})
+
+test('The walking grip, free arm and both sizes of catch follow turns on all eleven rigs', () => {
+  const space = new Scene(),
+    pivot = new Scene()
+  const models = [liveFish(3), liveFish(10)]
+  const draws = [0, 1, 2, 3].map((id) => {
+    const rack = new Scene()
+    const draw = rod(rack, 0, id)
+    return { draw, grip: rack.getObjectByName('Rod grip') }
+  })
+  const g = new Plaza()
+  const h = g.hero
+  const position = (n) => n.getWorldPosition(new Vector3())
+  for (const [i, name] of nick.entries()) {
+    const m = actor(scene, space, i)
+    const { draw, grip } = draws[i % 4]
+    const session = {}
+    for (const a of [-2.63, -1.25, 0.6, 2.45]) {
+      Object.assign(h, { a, x: Math.cos(a) * 10, z: Math.sin(a) * 6, run: 0.88 })
+      m.pose(h, 1, dt, true)
+      const free = position(m.parts.Paw1)
+      draw(
+        m,
+        {
+          x: h.x,
+          z: h.z,
+          angle: a,
+          age: 1,
+          session,
+          hook: 'idle',
+          hookTime: 0,
+          carry: 1,
+          steps: { weight: 1, phase: a },
+        },
+        1
+      )
+      m.skin()
+      assert.ok(position(m.parts['Paw-1']).distanceTo(position(grip)) < 1e-5, name + ' grip')
+      assert.ok(position(m.parts.Paw1).distanceTo(free) < 1e-5, name + ' free arm')
+      for (const [j, cm] of [38, 198].entries()) {
+        m.pose(h, 1, dt, true)
+        const fish = models[j]
+        pivot.clear().add(fish)
+        carryPrize(m, h, pivot, fish, cm, 1)
+        m.skin()
+        const left = position(m.parts['Paw-1'])
+        const right = position(m.parts.Paw1)
+        const anchor = position(fish)
+        if (j === 0) {
+          assert.ok(Math.abs(fish.rotation.z + Math.PI / 2) < 0.15)
+          assert.ok(fish.localToWorld(new Vector3(-0.81, 0, 0)).distanceTo(right) < 0.49, name + ' palm')
+        } else {
+          const mid = left.lerp(right, 0.5)
+          assert.ok(anchor.y > mid.y && anchor.y - mid.y < 1.4, name + ' overhead')
+          assert.ok(Math.hypot(mid.x - anchor.x, mid.z - anchor.z) < 0.21, name + ' centered')
+        }
+      }
+    }
+  }
 })

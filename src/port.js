@@ -34,7 +34,7 @@ export function createPort(renderer, crew, library, bikes) {
   const vehicles = bikes.map((m, i) => scooter(scene, m, i))
   let tackle,
     casting = false
-  const waterfront = (resize) => (tackle ??= campScene(renderer, crew, resize, library, { scene, camera }))
+  const waterfront = () => (tackle ??= campScene(renderer, crew, null, library, { scene, camera }))
   const updateBoardwalk = buildBoardwalk(scene)
   const footprints = footfalls(scene)
   const pick = party(crew, scene)
@@ -90,9 +90,13 @@ export function createPort(renderer, crew, library, bikes) {
     const aspect = innerWidth / innerHeight
     const walking = plazaFrame(aspect)
     const { mobile } = walking
-    const cx = camX,
-      cz = camZ,
-      activity = places[plaza.active] || (plaza.exitTime > 0 ? places[plaza.exitSeat] : null),
+    const activity = places[plaza.active] || (plaza.exitTime > 0 ? places[plaza.exitSeat] : null),
+      seated = activity?.id === 'bench',
+      sit = seated
+        ? T.MathUtils.smoothstep(plaza.active >= 0 ? plaza.elapsed / 0.46 : plaza.exitTime / 0.42, 0, 1)
+        : 0,
+      cx = seated ? T.MathUtils.lerp(camX, activity.x, sit) : camX,
+      cz = seated ? T.MathUtils.lerp(camZ, activity.z + cos(activity.yaw) * 0.312, sit) : camZ,
       ride = activity?.id === 'ride',
       overview = plaza.overview || activity?.id === 'look'
     const blend = T.MathUtils.smoothstep(
@@ -107,8 +111,10 @@ export function createPort(renderer, crew, library, bikes) {
     camera.fov = walking.fov
     const line = plaza.fishing || plaza.stowing
     const frame = line?.frame || 0
-    const face = activity?.id === 'bench' ? activity.yaw + plaza.seatView : ride ? Math.PI : 0
-    const yaw = plaza.viewAngle + Math.atan2(sin(face - plaza.viewAngle), cos(face - plaza.viewAngle)) * blend
+    const face = ride ? Math.PI : 0
+    const yaw = seated
+      ? plaza.viewAngle
+      : plaza.viewAngle + Math.atan2(sin(face - plaza.viewAngle), cos(face - plaza.viewAngle)) * blend
     const tilt = 0.374 + mobile * 0.041 + plaza.pitch
     const distance = walking.distance + (line?.raised ? mobile * 2.84 * frame : 0)
     const radius = distance * cos(tilt)
@@ -172,7 +178,7 @@ export function createPort(renderer, crew, library, bikes) {
         0,
         'YXZ'
       )
-    } else if (activity) {
+    } else if (activity && !seated) {
       let y = 5.6,
         z = 10.12,
         pitch = -0.377
@@ -188,17 +194,13 @@ export function createPort(renderer, crew, library, bikes) {
         y = 5.51
         z = 11.8
         pitch = -0.338
-      } else if (activity.id === 'bench') {
-        y = 3.93
-        z = 8.52
-        pitch = -0.188
       }
       if (activity.id === 'well' || activity.id === 'bell' || activity.id === 'drum') {
         camera.position.x += 5.6 * blend
         camera.rotation.y = yaw + 0.597 * blend
       }
       camera.position.y += (y - camera.position.y) * blend
-      if (ride || activity.id === 'bench') {
+      if (ride) {
         const reach = T.MathUtils.lerp(radius, z, blend)
         camera.position.x = T.MathUtils.lerp(cx, activity.x, blend) + reach * sin(yaw)
         camera.position.z = T.MathUtils.lerp(cz, activity.z, blend) + reach * cos(yaw)
@@ -253,7 +255,20 @@ export function createPort(renderer, crew, library, bikes) {
       camera.rotation.set(T.MathUtils.lerp(camera.rotation.x, -pitch, focus), yaw, 0, 'YXZ')
     }
     if (plaza.bike) frameBike(camera, plaza, model, walking, delta)
-    if (!line && casting) {
+    const held =
+      !line &&
+      !activity &&
+      !plaza.swim &&
+      !plaza.bike &&
+      !plaza.door &&
+      !overview &&
+      !hero.dance &&
+      !hero.punch &&
+      !hero.flip &&
+      !hero.tumble &&
+      !plaza.welcome &&
+      plaza.bag.held
+    if (!line && !held && casting) {
       tackle.reset()
       casting = false
     }
@@ -299,7 +314,10 @@ export function createPort(renderer, crew, library, bikes) {
         if (plaza.swim) paddle(actor, plaza, t)
         if (line && plaza.angling) {
           casting = true
-          tackle.draw(plaza.angling, t, delta, actor)
+          waterfront().draw(plaza.angling, t, delta, actor)
+        } else if (held) {
+          casting = true
+          waterfront().carry(actor, hero, held, t, air.u.night.value > 0.55)
         }
       }
       if (plaza.welcome && (i === 0 || plaza.welcome.friend === f)) {

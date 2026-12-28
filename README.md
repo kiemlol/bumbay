@@ -7,7 +7,7 @@ Bản thử nghiệm Giáng sinh bên Sông Ngân nằm trên nhánh `feature/v1
 ![Sảnh VIP tầng 2 của Casino Vịnh Bông](docs/v10/vip.jpg)
 
 - **[Casino Vịnh Bông](docs/v10/CAFE.md)** · Chọn **Khám phá → Casino Vịnh Bông**. Chơi UNO, Tiến lên hoặc Xì dách ở sảnh thường hoặc chọn **Lên VIP**. Mỗi tầng có tám bàn độc lập. Chỉ dùng xu ảo trong bàn.
-- **[Trại Hồ Thông](docs/v10/CAMP.md)** · Chọn **Bản đồ → Câu cá**. Đi tự do ven hồ, chọn cần, ngắm và ném, giật khi cá cắn, giữ hoặc nhả để điều chỉnh sức căng. Sưu tầm 11 loài cá ở bốn vùng nước.
+- **[Trại Hồ Thông](docs/v10/CAMP.md)** · Chọn **Bản đồ → Câu cá**. Mở **Túi đồ → Cần câu**, chọn cần rồi bấm **Cầm cần**. Bạn có thể mang cần dọc bờ hồ và tìm 11 loài cá ở bốn vùng nước.
 - **[Đấm liên hoàn và nhảy múa](docs/v10/README.md#đấm-liên-hoàn-và-nhảy-múa)** · Chạm **Đấm** bốn lần liền hoặc giữ nút để bật lên đá rồi lộn ngược. Chọn **Nhảy múa** ở sảnh hoặc nhấn **N**. Có thể biểu diễn trên Sân khấu Vỏ Sò.
 - **[Phố Hội](docs/v10/README.md#chín-nhà-trò-chơi)** · Chín nhà có biển chữ nổi, đèn LED, tượng thú và phù hiệu riêng. Đứng yên hai giây trên thảm để vào chơi. [Đài Cá Voi](docs/v10/whale-square.jpg) nằm trước lối giữa Đu quay hoa và nhà Sinh tồn.
 
@@ -15,9 +15,10 @@ Bản thử nghiệm Giáng sinh bên Sông Ngân nằm trên nhánh `feature/v1
 - **[Chọn thú](docs/v10/friends.jpg)** · Vuốt ngang trong [phòng thay đồ](docs/v10/friends-wide.jpg) để xem 11 thú, chạm nút xoay hoặc chọn **Phối đồ**. Bấm **Lưu nhân vật** để giữ lựa chọn. Trong **Tủ đồ**, chọn **Jet Jet** ở mục **Mũ** hoặc **Áo**. Xoay để xem [mặt sau](docs/v10/jet-back.jpg) và bấm **Lưu bộ đồ**.
 - **[Xe máy hai chỗ](docs/v10/garage.jpg)** · Chọn **Xe máy** hoặc nhấn V để xem Dream II và SH 150i. Chọn đi một mình hoặc mời một bạn thú ngồi sau. Giữ **Ga** và dùng cần để lái. Chạm **Góc nhìn** hoặc nhấn V để đổi giữa phía sau, trên cao và góc nhìn thứ nhất. [Hướng dẫn lái và chỉnh model](docs/v10/README.md#xe-sh-hai-chỗ).
 - **Góc nhìn** · Kéo ngang để xoay, kéo dọc để thay đổi độ cao. Nhấn R trên bàn phím để đặt lại. Cây, nhà và đồ vật vẫn hiện khi che thú. Đổi góc để nhìn quanh vật chắn.
-- **[Bờ sông](docs/v10/arch.jpg)** · Hai cầu cong nối đôi bờ Sông Ngân. Đi dọc lối giữa lan can và hàng ghế để ngồi ngắm sông. [Xem toàn cảnh](docs/v10/overview.jpg).
+- **[Bờ sông](docs/v10/arch.jpg)** · Hai cầu cong nối đôi bờ Sông Ngân. Chọn **Ngồi nghỉ** để [ngắm sông từ sau lưng thú](docs/v10/seat-rear.jpg). Camera giữ khoảng cách lúc đi bộ và cho phép kéo để nhìn quanh. [Xem toàn cảnh](docs/v10/overview.jpg).
 - **Bản đồ** · Chạm nút hoặc nhấn M, chọn một trong chín nhà trò chơi rồi đứng yên trước cửa hai giây. Nhấn **Về sảnh** để bước ra. Chạm bản đồ để đi bộ hoặc chọn **Toàn cảnh** để nhìn cả vịnh.
-- **Câu ở thị trấn** · Tới bờ sông, bờ biển hoặc bến tàu và bấm **Câu cá** (C). Giữ nút ném (J), ngắm rồi nhả. Khi cá cắn, giữ để thu dây và nhả khi sức căng lên cao. Trại và thị trấn dùng chung cần và sổ cá. Các cầu và Đài Cá Voi không mở chế độ câu.
+- **Câu ở thị trấn** · Cầm cần trong túi đồ rồi tới bờ sông, bờ biển hoặc bến tàu và bấm **Câu cá** (C). Giữ nút ném (J), ngắm rồi nhả. Khi cá cắn, giữ để thu dây và nhả khi sức căng lên cao. Di chuyển để thu dây và đổi chỗ. Các cầu và Đài Cá Voi không mở chế độ câu.
+- **[Túi đồ](docs/v10/bag-fish.jpg)** · Nhấn **I** để mở. Vào **Cá đã câu** để xem số đo từng con. Bấm **Khoe** để cầm cá đi dạo, **Cất cá** hoặc **X** để cất lại. Trại và thị trấn dùng chung túi trên trình duyệt này.
 - **Cài đặt** · Chọn mùa đông hoặc trời ấm. Ánh sáng tự động chạy hết một ngày trong tám phút chơi. Có thể giữ cố định ban ngày, chiều hoặc đêm.
 - **Khám phá** · Chọn nhanh 18 điểm, trong đó có hai ghế đại diện cho 14 ghế ven sông. Lên vòng quay, biểu diễn, ăn bánh, đi thuyền hoặc qua cầu sang đảo. Đến gần thú khác rồi chạm **Chào** hoặc nhấn E để nghe gợi ý.
 

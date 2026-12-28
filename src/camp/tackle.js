@@ -37,6 +37,13 @@ function petal(g, x, y, z, a, l, w, c, d) {
   geo.computeVertexNormals()
   g.add(new T.Mesh(geo, polished))
 }
+// Keep the wrist at the middle of the rear handle. All components share
+// this datum, from the reel's axle to the flexing blank and line guides.
+const butt = -0.602
+const spool = 0.066
+const offset = -(butt + spool) / 2
+const blankStart = 0.363 + offset
+
 export function tackle(grip, id) {
   const [dark, c, gold, gem] = accents[id]
   const g = group(grip)
@@ -44,18 +51,17 @@ export function tackle(grip, id) {
   function rod(c, z, length, r, r2 = r) {
     bar(g, c, [0, 0, z], [0, 0, z + length], r, r2, 14)
   }
-  rod(dark, -0.602, 1.06, 0.092, 0.067)
+  rod(dark, butt, 1.06, 0.092, 0.067)
   for (let j = 0; j < 18; j++) {
     const z = -0.517 + j * 0.049
     rod(j % 3 === 0 ? gold : c, z, 0.036, 0.094 - j * 0.0013)
   }
   for (let z of [-0.587, -0.361, 0.211, 0.391]) rod(gold, z, 0.053, 0.108, 0.096)
   oval(g, gem, 0, 0, -0.624, 0.092, 0.092, 0.136)
-  // Double flange machined reel and counterweight. Preserve the cranking
-  // paw socket at (+.424, -.263, -.073).
-  bar(g, dark, [0, 0.012, 0.246], [0, -0.275, 0.066], 0.066, 0.049)
+  // Double flange machined reel and counterweight.
+  bar(g, dark, [0, 0.012, 0.246], [0, -0.275, spool], 0.066, 0.049)
   function axle(tone, x, b, r) {
-    bar(g, tone, [x, -0.263, 0.066], [b, -0.263, 0.066], r, r, 24)
+    bar(g, tone, [x, -0.263, spool], [b, -0.263, spool], r, r, 24)
   }
   axle(dark, -0.148, 0.148, 0.151)
   for (let i = -4; i <= 4; i++) axle(i % 2 ? gem : c, 0.026 * i, 0.026 * i + 0.016, 0.152)
@@ -63,10 +69,10 @@ export function tackle(grip, id) {
     axle(gold, 0.126 * s, 0.157 * s, 0.216)
     axle(dark, 0.156 * s, 0.17 * s, 0.187)
     axle(c, 0.171 * s, 0.18 * s, 0.113)
-    oval(g, gem, s * 0.184, -0.263, 0.066, 0.032, 0.086, 0.086)
+    oval(g, gem, s * 0.184, -0.263, spool, 0.032, 0.086, 0.086)
     for (let j = 0; j < 10; j++) {
       const a = (j * PI) / 5
-      oval(g, gold, s * 0.174, -0.263 + 0.146 * cos(a), 0.066 + 0.146 * sin(a), 0.016, 0.017, 0.017, 7)
+      oval(g, gold, s * 0.174, -0.263 + 0.146 * cos(a), spool + 0.146 * sin(a), 0.016, 0.017, 0.017, 7)
     }
     if (id === 0) {
       for (let j = 0; j < 3; j++)
@@ -141,6 +147,7 @@ export function tackle(grip, id) {
     for (let a of [0, 1, 2, 3]) oval(moon, gem, 0, 0, 0, 0.027, 0.12, 0.042, 8).rotation.z = a * 0.7854
   }
   batch(g)
+  g.position.z = offset
   g.children[0].material = polished
   const blank = [],
     eyes = []
@@ -152,22 +159,22 @@ export function tackle(grip, id) {
     cyl(cell, c, 0, 0.266, 0, radius + 0.002, 0.206, radius + 0.002, 10)
     batch(cell)
     cell.children[0].material = polished
-    cell.position.z = 0.363 + (n + 0.5) * 0.29
+    cell.position.z = blankStart + (n + 0.5) * 0.29
     cell.rotation.x = PI / 2
     cell.scale.y = 0.29
     blank.push(cell)
     if (!(n % 2)) {
-      const eye = ring(grip, gold, 0, -0.052, 0.363 + (n + 1) * 0.29, 0.052, 0.012)
+      const eye = ring(grip, gold, 0, -0.052, blankStart + (n + 1) * 0.29, 0.052, 0.012)
       eyes.push(eye)
     }
   }
   eyes.at(-1).name = 'Rod tip'
-  const crank = group(grip, 0, -0.263, 0.066)
+  const crank = group(grip, 0, -0.263, spool + offset)
   crank.name = 'Reel crank'
   bar(crank, dark, [0.166, 0, 0], [0.239, 0, 0], 0.054)
   bar(crank, gold, [0.239, 0, 0], [0.239, 0, -0.139], 0.031)
   bar(crank, dark, [0.237, 0, -0.139], [0.487, 0, -0.139], 0.064)
   oval(crank, c, 0.492, 0, -0.139, 0.061, 0.089, 0.082)
   batch(crank)
-  return { blank, eyes, crank }
+  return { blank, eyes, crank, blankStart }
 }

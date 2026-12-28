@@ -136,11 +136,11 @@ with sync_playwright() as play:
             for(let i=0;i<.92/dt;i++)plaza.step({},dt)
           }
           if(name.startsWith('no-cast')){
-            plaza.step({},dt);plaza.cast()
+            plaza.step({},dt);plaza.bag.equip(0);plaza.cast()
             if(plaza.fishing) throw Error('Fishing enabled at '+name)
           }
           if(name.startsWith('cast')){
-            plaza.step({},dt);plaza.cast()
+            plaza.step({},dt);plaza.bag.equip(0);plaza.cast()
             if(!plaza.fishing)throw Error("No water for "+name)
             const line=plaza.fishing
             line.down(plaza.hero)

@@ -1,3 +1,4 @@
+import { journal } from './camp/lake.js'
 import {
   advanceChain,
   flipSpeed,
@@ -57,7 +58,8 @@ const blank = () => ({
   on: true,
 })
 export class Plaza {
-  constructor() {
+  constructor(bag = journal()) {
+    this.bag = bag
     this.hero = blank()
     this.catchCount = 0
     this.dayMode = 0
@@ -81,7 +83,6 @@ export class Plaza {
     this.elapsed = 0
     this.serial = 0
     this.welcome = null
-    this.seatView = 0
     this.exitSeat = -1
     this.exitTime = 0
     this.time = this.nextPunch = 0
@@ -144,8 +145,30 @@ export class Plaza {
     h.a = this.viewAngle
     h.dance = { age: 0, weight: 0, stopping: false }
   }
+  canCast() {
+    const h = this.hero
+    return !!(
+      this.bag.held?.rod &&
+      this.bank &&
+      h.on &&
+      !this.route.length &&
+      !this.bike &&
+      !this.swim &&
+      !this.overview &&
+      !this.door &&
+      !this.fishing &&
+      !this.stowing &&
+      !this.exitTime &&
+      !h.flip &&
+      !h.punch &&
+      !h.tumble &&
+      !h.dance &&
+      this.active < 0 &&
+      this.near < 0
+    )
+  }
   cast() {
-    if (!this.bike) cast(this)
+    if (this.canCast()) cast(this)
   }
   explore(i) {
     if (this.swim) return returnToLand(this, () => this.explore(i))
@@ -163,7 +186,7 @@ export class Plaza {
     if (this.swim) return returnToLand(this)
     if (this.door) return
     if (this.bike) return this.stop()
-    if (this.fishing || (this.spot < 0 && this.bank)) {
+    if (this.fishing || (this.spot < 0 && this.canCast())) {
       this.cast()
       return
     }
@@ -460,7 +483,8 @@ export class Plaza {
       this.orbit = entrances[this.near].yaw
       this.pitchGoal = 0
     }
-    this.viewAngle += angle(this.orbit - this.viewAngle) * damping
+    const sitting = places[this.active]?.id === 'bench'
+    this.viewAngle += angle(this.orbit - this.viewAngle) * (sitting ? 1 - Math.exp(-dt * 8) : damping)
     this.pitch += (this.pitchGoal - this.pitch) * damping
     const c = Math.cos(this.viewAngle),
       s = Math.sin(this.viewAngle)
@@ -515,7 +539,10 @@ export class Plaza {
       if (!this.route.length) h.vx = h.vz = 0
       dx = dz = 0
       if (!this.route.length && this.tour !== -1 && h.on) {
-        this.seatView = 0
+        // Use the walking camera throughout the sit. Yaw describes the eye,
+        // while the bench yaw describes the direction the animal faces.
+        const seat = places[this.tour]
+        if (seat?.id === 'bench') this.orbit = seat.yaw + Math.PI
         this.active = this.tour === cafePlace ? -1 : this.tour
         this.serial++
         this.tour = -1

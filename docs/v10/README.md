@@ -119,7 +119,7 @@ Kéo trên vùng trống để nhìn quanh. Nhấn **R** để trở về phía 
 
 [Sông Ngân](arch.jpg) rộng 28 m. Đã dời bờ bắc thêm 6 m, giữ độ sâu đất liền 33,4 m phía bắc và 52 m phía nam. Chín nhà trò chơi nằm sát mép nam, năm cửa tiệm sát mép đông. Vị trí hải đăng không đổi. Mặt kè cao hơn mực nước 1,56 m. Đi [cầu bên trái](cross-tall.jpg) để tới lối qua [cầu Sao Bắc](bridge.jpg) lên [Đảo Dã Ngoại](island.jpg) và Hải đăng Sao Mai. [Cầu bên phải](arch.jpg) thẳng hướng [bến thuyền](sail.jpg). Cả hai cầu qua sông có mặt đường cong, cao nhất ở giữa cầu, cách mặt quảng trường 2,05 m.
 
-Dọc lan can có tám ghế ở bờ nam và sáu ghế ở bờ bắc. Đi vào lối giữa ghế và lan can rồi chọn **Ngồi nghỉ** để nhìn ra sông. Trong 18 điểm của **Khám phá** có hai ghế đại diện. Mười hai ghế còn lại dùng được khi đi bộ tới gần.
+Dọc lan can có tám ghế ở bờ nam và sáu ghế ở bờ bắc. Đi vào lối giữa ghế và lan can rồi chọn **Ngồi nghỉ** để nhìn ra sông. Trong 18 điểm của **Khám phá** có hai ghế đại diện. Mười hai ghế còn lại dùng được khi đi bộ tới gần. [Khi ngồi](seat-rear.jpg), máy quay ở sau lưng, cùng khoảng cách và góc mở như khi đứng. Vuốt để xoay, nhấn R để nhìn ra sông trở lại. Chọn **Đứng lên** hoặc di chuyển để rời ghế.
 
 [Ghế bờ bắc](bench-north-tall.jpg) · [Ghế bờ nam](bench-wide.jpg)
 
@@ -147,7 +147,7 @@ Dọc lan can có tám ghế ở bờ nam và sáu ghế ở bờ bắc. Đi và
 
 ## Câu tự do và đổi mùa
 
-Tới [bờ sông](cast-tall.jpg), bờ biển hoặc bến tàu, bấm **Câu cá** (C). Giữ nút ném (J), rê ngang hoặc dùng A và D để ngắm rồi nhả. Khi hiện **Giật cần!**, giữ để kéo, nhả khi dây căng. Chọn **Câu tiếp** hoặc **Cất cần** để đi tiếp. Hai bản đồ dùng chung [sổ cá và cần](CAMP.md). Trên ba cầu và ở Đài Cá Voi, nút câu và phím tắt đều bị tắt.
+Mở [Túi đồ](CAMP.md) bằng **I** hoặc nút dưới logo. Chọn **Cần câu → Cầm cần** rồi đi đến [bờ sông](rod-bank.jpg), bờ biển hoặc bến tàu. Bấm **Câu cá** (C). Giữ nút ném (J), rê ngang hoặc dùng A và D để ngắm rồi nhả. Khi hiện **Giật cần!**, giữ để kéo, nhả khi dây căng. Chọn **Câu tiếp** hoặc **Khoe** sau khi bắt được cá. Di chuyển để đổi chỗ, nhấn X để cất đồ đang cầm. Trên ba cầu và ở Đài Cá Voi, nút câu và phím tắt đều bị tắt.
 
 Nhân vật xoay về phía nước, nhấc cần rồi vung tay. Góc máy trở về hướng cũ khi cất cần, trừ khi người chơi đã kéo để xoay góc nhìn trong lúc câu.
 
@@ -195,7 +195,7 @@ PORT=3746 python tools/venues.py
 - `pack.py` giữ 17 mẫu cũ trong thư viện Blender. Gói web chứa 42 mẫu thị trấn cùng phiên bản nhẹ cho chế độ toàn cảnh và ba model của phòng thay đồ. Thuộc tính `fixture` đánh dấu bóng đèn, cửa kính và bảng hiệu trước khi tính bóng tiếp xúc.
 - `src/town.js` quản lý vị trí theo mét, bờ sông, cầu, đường bờ và vật cản. `chart.js`, `walk.js`, `physics.js` dùng chung dữ liệu này. `door.js` xử lý lối vào theo hướng mặt tiền. `src/spans.json` cung cấp kích thước cho Blender, hàm cao độ mặt cầu và lưới va chạm Rapier. `plaza.js` điều khiển di chuyển và tương tác.
 - `season.js` điều khiển thời gian, màu trời, sương, hạt tuyết, ánh đèn và hai cánh cửa. `landscape.js` tạo lớp phủ mặt đất và phản chiếu. `scenery.js` giữ model chi tiết khi đi bộ, kể cả ở tiền cảnh. Sương bắt đầu sau nhân vật 15 m theo chiều sâu khung nhìn và đặc dần trong 46 m tiếp theo. Từ 61 m trở đi, sương đã che kín cảnh vật. Góc nhìn dọc của camera tăng thêm 2° khi đi bộ và lái xe ở góc thứ ba. Vật thể tĩnh chỉ được bỏ qua khi toàn bộ hộp bao đã ngoài khung hoặc sau mặt phẳng sương đặc.
-- `waterfront.js` thử hướng và tầm quăng theo đường bờ, mép cầu và cao độ từng mặt nước. `angling.js` neo cán cần vào bàn tay và hướng đầu cần theo phao. Nhân vật tiếp tục dùng cùng bộ xương vật lý khi vào và ra khỏi tư thế câu. Tay chuyển dần sang tư thế cầm cần trong 0,55 giây và thu cần trong 0,6 giây.
+- `waterfront.js` thử hướng và tầm quăng theo đường bờ, mép cầu và cao độ từng mặt nước. `angling.js` neo giữa đoạn cán dưới máy câu vào lòng bàn tay và hướng đầu cần theo phao. Nhân vật tiếp tục dùng cùng bộ xương vật lý khi vào và ra khỏi tư thế câu. Tay chuyển dần sang tư thế cầm cần trong 0,55 giây và thu cần trong 0,6 giây.
 
 ### Bơi và dựng lại model
 

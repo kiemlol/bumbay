@@ -118,6 +118,7 @@ test('A live cast and stow keep the same rig, align the bent rod and bobber and 
       aligned = 0
     for (let j = -45; j < 290; j++) {
       if (j === 0) {
+        g.bag.equip(0)
         g.cast()
         g.fishing.down(h)
         g.fishing.up(h, { period: 1, sky: 0 })
@@ -167,6 +168,7 @@ test('Cancelling during launch, while waiting or during a bite winds in while mo
     g.reset()
     Object.assign(g.hero, { x: 0, z: -0.4, a: Math.PI })
     g.step({}, dt)
+    g.bag.equip(0)
     g.cast()
     const l = g.fishing
     assert(l)

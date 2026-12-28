@@ -5,7 +5,7 @@ import { reach } from '../limbs.js'
 import { rod, castPose } from '../angling.js'
 import { ramp } from '../balance.js'
 import { liveFish } from './aquarium.js'
-import { tackle } from './tackle.js'
+import { carryPrize, prizeWidth } from './carry.js'
 import { trail } from './trail.js'
 import { paddle } from '../paddling.js'
 const { PI, sin, cos, exp, min, max, hypot } = Math
@@ -63,7 +63,7 @@ function shimmer(scene) {
 }
 
 // The town supplies its own camera, lighting, terrain and already posed
-// physics actor. Only the fishing equipment and studio are created there.
+// physics actor. Only the fishing equipment and trophy display are created there.
 export function campScene(renderer, crew, resize, library, port) {
   const scene = port?.scene ?? new T.Scene(),
     camera = port?.camera ?? new T.PerspectiveCamera(54, 1, 0.079, 128)
@@ -78,68 +78,61 @@ export function campScene(renderer, crew, resize, library, port) {
     m.material = new T.MeshBasicMaterial({ color: r < 0.4 ? 0xfffbde : 0xffbd2d, transparent: true })
     m.renderOrder = 7
   }
-  const showcase = new T.Scene(),
-    studio = new T.PerspectiveCamera(34, 1, 0.04, 55)
-  const key = new T.DirectionalLight(0xfff2d8, 2.18),
-    rim = new T.DirectionalLight(0x77eeff, 2.5)
-  key.position.set(-4, 7, 4)
-  rim.position.set(2, 3, -4)
-  showcase.add(key, rim, new T.HemisphereLight(0xffffee, 0xffdee8, 1.76))
-  const backdrop = new T.Mesh(
-    new T.PlaneGeometry(2, 2),
-    new T.ShaderMaterial({
-      vertexShader: 'varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy, .99999,1.);}',
-      fragmentShader: `varying vec2 coord; void main(){
-      float l=length((coord-vec2(.5,.58))*vec2(.75,1.17));
-      vec3 c=mix(vec3(.095,.847,.885),vec3(.014,.212,.343),smoothstep(.02,.62,l));
-      float ray=cos((coord.x-.31+.38*coord.y)*42.+sin(coord.x*7.));
-      gl_FragColor=vec4(c+vec3(.023,.04,.038)*ray*coord.y,1.);
-    }`,
-    })
-  )
-  backdrop.frustumCulled = false
-  showcase.add(backdrop)
-  const display = group(showcase),
-    catchPivot = group(scene)
+  const catchPivot = group(scene)
   const sparkle = shimmer(scene)
-  function product(type, id) {
-    const key = type + id
-    if (!models.has(key)) {
-      if (type === 'rod') {
-        const m = group(),
-          g = group(m, -1.4)
-        tackle(g, id)
-        g.rotation.y = PI / 2
-        models.set(key, m)
-      } else models.set(key, liveFish(id))
+  function trophy(prize, t, shine) {
+    const id = prize.fish.id
+    if (!models.has(id)) models.set(id, liveFish(id))
+    const fish = models.get(id)
+    if (catchPivot.children[0] !== fish) {
+      catchPivot.clear()
+      catchPivot.add(fish)
     }
-    return models.get(key)
+    fish.userData.swim.value = t
+    fish.userData.sheen.value = shine + prize.fish.grade * 0.072
+    return fish
   }
-  function inspect(mode, id, t, spin, aspect) {
-    const m = product(mode, id),
-      rod = mode === 'rod'
-    if (display.children[0] !== m) {
-      display.clear()
-      display.add(m)
+  function drawRod(id, a, pose, t) {
+    if (!rigs.has(id)) {
+      const parent = group(scene)
+      rigs.set(id, { parent, animate: rod(parent, 0, id) })
     }
-    if (!rod) {
-      m.userData.swim.value = t * 3.73
-      m.userData.sheen.value = 0.07
+    const { parent, animate } = rigs.get(id)
+    parent.visible = true
+    return animate(a, pose, t)
+  }
+  function park() {
+    marker.visible = catchPivot.visible = false
+    for (const item of rigs.values()) item.parent.visible = false
+    sparkle(null)
+  }
+  function carry(a, p, held, t, night) {
+    park()
+    if (held?.rod) {
+      drawRod(
+        held.rod.id,
+        a,
+        {
+          x: p.x,
+          z: p.z,
+          angle: p.a,
+          age: 1,
+          session: held,
+          dry: true,
+          hook: 'idle',
+          hookTime: 0,
+          carry: 1,
+          steps: p.steps,
+        },
+        t
+      )
+    } else if (held?.prize) {
+      const prize = held.prize
+      const fish = trophy(prize, t * 4.1, night ? 0.81 : 0.1)
+      catchPivot.visible = true
+      carryPrize(a, p, catchPivot, fish, prize.cm, t)
+      if (prize.fish.grade >= 3) sparkle(fish, catchPivot.rotation.y, t, prizeWidth(prize.cm))
     }
-    m.rotation.set(rod ? 0.53 : 0, 0, rod ? 0.259 : 0.027 * sin(1.81 * t), 'ZXY')
-    m.position.set(
-      rod ? 0 : -(m.geometry.boundingBox.max.x + m.geometry.boundingBox.min.x) * 0.5,
-      0.046 * sin(t * 1.77),
-      0
-    )
-    m.scale.setScalar(rod ? 0.686 : 1)
-    display.rotation.y = spin + 0.25 * sin(0.8 * t)
-    studio.aspect = aspect
-    const distance = max(5.28, 6.03 / aspect)
-    studio.position.set(0, 0.105 * distance, distance)
-    studio.lookAt(0, -0.044 * distance, 0)
-    studio.updateProjectionMatrix()
-    renderer.render(showcase, studio)
   }
   const focus = vec(),
     eye = vec(),
@@ -152,11 +145,7 @@ export function campScene(renderer, crew, resize, library, port) {
   function draw(state, t, dt, actor) {
     if (!actor) resize()
     const aspect = innerWidth / innerHeight
-    const { pet, hero: p, line: l, modal, chosen, spin, clock, climate } = state
-    if (modal) {
-      inspect(modal, chosen, t, spin, aspect)
-      return
-    }
+    const { pet, hero: p, line: l, clock, climate } = state
     const a = actor ?? pick([pet])[0]
     const h = l.state,
       show = h === 'show',
@@ -212,25 +201,20 @@ export function campScene(renderer, crew, resize, library, port) {
     let hook
     const float = l.bob || mark
     if (on) {
-      if (!rigs.has(l.rod.id)) {
-        const parent = group(scene)
-        rigs.set(l.rod.id, { parent, animate: rod(parent, 0, l.rod.id) })
+      const pose = castPose(p, l, mark)
+      if (state.bag?.held?.rod && pose.weight < 1) {
+        pose.carry = 1 - pose.weight
+        pose.steps = p.steps
       }
-      const { parent, animate } = rigs.get(l.rod.id)
-      parent.visible = true
-      hook = animate(a, castPose(p, l, mark), t)
+      hook = drawRod(l.rod.id, a, pose, t)
     }
     let catchWidth = 0
     const big = l.prize?.cm >= 50
     catchPivot.visible = show || caught
     if (catchPivot.visible) {
-      const fish = product('fish', l.prize.fish.id)
-      if (catchPivot.children[0] !== fish) {
-        catchPivot.clear()
-        catchPivot.add(fish)
-      }
+      const fish = trophy(l.prize, t * (show ? 5 : 14), climate.period === 3 ? 0.87 : 0.11)
       const { min: lo, max: hi } = fish.geometry.boundingBox
-      catchWidth = big ? 2.23 + min(1, l.prize.cm / 155) * 1.52 : 0.8 + l.prize.cm * 0.013
+      catchWidth = prizeWidth(l.prize.cm)
       const scale = catchWidth / (hi.x - lo.x)
       const lift = show ? ramp(l.time, 0, 0.49) : 0
       const breathe = 0.047 * sin(t * 2.2)
@@ -251,8 +235,6 @@ export function campScene(renderer, crew, resize, library, port) {
       }
       catchPivot.position.copy(a.root.position)
       catchPivot.rotation.y = p.a
-      fish.userData.swim.value = t * (show ? 5 : 14)
-      fish.userData.sheen.value = (climate.period === 3 ? 0.87 : 0.11) + l.prize.fish.grade * 0.072
       fish.scale.setScalar(scale)
       const roll = big ? 0.045 * cos(4 * t) : -PI / 2 + 0.044 * cos(3.4 * t)
       fish.rotation.set((big ? 0.081 : 0.028) * sin(5 * t), 0, lerp(-PI / 2, roll, lift))
@@ -283,6 +265,7 @@ export function campScene(renderer, crew, resize, library, port) {
       t,
       catchWidth
     )
+    if (h === 'roam' && !p.swim && state.bag?.held) carry(a, p, state.bag.held, t, climate.period === 3)
     if (!actor) a.skin()
     else baseView.copy(camera, false)
 
@@ -375,13 +358,11 @@ export function campScene(renderer, crew, resize, library, port) {
   }
   return {
     draw,
+    carry,
     reset() {
       ready = false
-      marker.visible = catchPivot.visible = false
-      for (const item of rigs.values()) item.parent.visible = false
-      sparkle(null)
+      park()
       yaw = 0
-      display.clear()
       catchPivot.clear()
     },
   }

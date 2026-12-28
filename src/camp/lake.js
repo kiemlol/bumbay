@@ -272,18 +272,59 @@ export function journal(storage) {
     const r = data?.fish?.[id]
     if (r?.count > 0 && Number.isFinite(r.cm) && Number.isFinite(r.kg)) book.fish[id] = r
   }
+  // V1 only stored the record for each species. Keep the actual measured
+  // fish once, never synthesize copies for earlier catches of unknown size.
+  const catches = []
+  const measured = new Set()
+  for (const row of Array.isArray(data?.catches) ? data.catches : []) {
+    if (!Array.isArray(row)) continue
+    const [id, cm, kg] = row
+    if (
+      !Number.isInteger(id) ||
+      !species[id] ||
+      !book.fish[id] ||
+      !Number.isFinite(cm) ||
+      cm <= 0 ||
+      !Number.isFinite(kg) ||
+      kg < 0
+    )
+      continue
+    measured.add(id)
+    catches.push({ fish: species[id], cm, kg })
+  }
+  for (const fish of species) {
+    const best = book.fish[fish.id]
+    if (best && !measured.has(fish.id)) catches.push({ fish, cm: best.cm, kg: best.kg })
+  }
   const save = () => {
     try {
-      storage.setItem(slot, JSON.stringify(book))
+      storage.setItem(
+        slot,
+        JSON.stringify({
+          ...book,
+          catches: catches.map(({ fish, cm, kg }) => [fish.id, cm, kg]),
+        })
+      )
     } catch {}
   }
   return {
     book,
+    catches,
+    held: null,
     equip(id) {
+      if (!rods[id]) return
       book.rod = id
+      this.held = { rod: rods[id] }
       save()
     },
+    show(prize) {
+      if (catches.includes(prize)) this.held = { prize }
+    },
+    putAway() {
+      this.held = null
+    },
     land({ fish, cm, kg }) {
+      catches.push({ fish, cm, kg })
       const prev = book.fish[fish.id]
       const record = !prev || cm > prev.cm
       book.fish[fish.id] = {

@@ -113,6 +113,7 @@ test('Banks, wharf and coast have wet targets, bridges and the fountain do not o
   assert.equal(fishingSpot(-19, -0.32).water, 'Sông Ngân')
   for (const d of [...bridges, fountain]) {
     const g = new Plaza()
+    g.bag.equip(1)
     Object.assign(g.hero, { x: d.x, z: d.z + (d === fountain ? 5 : 0) })
     tick(g, 3)
     if (d !== fountain) assert(g.shore)
@@ -130,6 +131,9 @@ test('Town angling uses charge, strike, line tension, recast, timeout and stow a
   assert(!g.fishing)
   Object.assign(g.hero, { x: -19, z: -0.32 })
   tick(g, 1)
+  g.cast()
+  assert(!g.fishing)
+  g.bag.equip(0)
   g.cast()
   const l = g.fishing
   l.random = () => 0.99

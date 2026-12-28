@@ -11,6 +11,8 @@ import { PetSelection, bindLineup } from './selection.js'
 import { clothes, emptySet, applySet, catalog, swatches } from './wardrobe.js'
 import { drawChart, directory, chartPoint } from './chart.js'
 import { openCamp } from './camp/camp.js'
+import { createBag } from './camp/bag.js'
+import { journal } from './camp/lake.js'
 import { openCafe } from './cafe/lounge.js'
 import { cafePad, cafePlace, district } from './town.js'
 import { Plaza, pads, places } from './plaza.js'
@@ -150,7 +152,13 @@ let audio = true,
   game,
   view,
   portraits
-const plaza = new Plaza()
+let storage
+try {
+  storage = window.localStorage
+} catch {}
+const bag = journal(storage)
+const bagUI = createBag(bag, () => view.bag())
+const plaza = new Plaza(bag)
 let area,
   inPlaza = false,
   returnPad = -1,
@@ -452,11 +460,24 @@ $('bikeView').onclick = nextView
 $('getOff').onclick = getOff
 $('dance').onclick = () => plaza.dance()
 function festivities() {
+  bagUI.sync(
+    inPlaza &&
+      !plaza.overview &&
+      !plaza.door &&
+      !plaza.bike &&
+      !plaza.swim &&
+      !plaza.fishing &&
+      !plaza.stowing &&
+      plaza.active < 0 &&
+      !plaza.exitTime &&
+      !plaza.hero.dance
+  )
   const dance = $('dance')
   const performing = !!plaza.hero.dance
   dance.hidden =
     !performing &&
     !!(
+      bag.held ||
       plaza.door ||
       plaza.bike ||
       plaza.swim ||
@@ -523,13 +544,12 @@ function festivities() {
     near = places[plaza.spot],
     dest = places[plaza.tour]
   const cast = $('castLine')
-  const canCast =
-    !plaza.hero.flip && !!plaza.bank && !p && !dest && !plaza.door && plaza.hero.on && plaza.near < 0
+  const canCast = plaza.canCast()
   cast.hidden = !!plaza.stowing || !canCast
   if (!cast.hidden) title(cast, 'Câu cá')
   document.body.classList.toggle('passage', !!plaza.door)
   $('strike').hidden =
-    !!plaza.stowing || canCast || !!p || !!dest || plaza.destination >= 0 || plaza.exitTime > 0
+    !!plaza.stowing || !!bag.held || canCast || !!p || !!dest || plaza.destination >= 0 || plaza.exitTime > 0
   const button = $('action')
   const friend = plaza.neighbour()
   button.hidden = performing || !!plaza.hero.flip || (!p && ((!near && !friend) || !!dest || !!plaza.welcome))
@@ -889,7 +909,7 @@ function help() {
       `
    <strong>Đứng trước cửa 2 giây để vào sân chơi.</strong>
    <p>Chạm cửa hoặc chọn một trong chín trò trên Bản đồ để tự chạy tới. Kéo trên khoảng trống để xoay và nâng góc nhìn.</p>
-   <p>Bấm Xuống nước ở bờ sông hoặc biển, dùng cần di chuyển để bơi, bấm Lên bờ để tìm lối lên gần nhất. Đường nét đứt trên bản đồ là giới hạn bơi.</p><p>Đến bờ sông, bờ biển hoặc bến tàu, bấm Câu cá (C). Giữ nút ném (J), ngắm rồi nhả. Khi cá cắn, giữ để thu dây và nhả khi dây căng. Trong Cài đặt, bạn có thể chọn mùa và ánh sáng.</p>
+   <p>Bấm Xuống nước ở bờ sông hoặc biển, dùng cần di chuyển để bơi, bấm Lên bờ để tìm lối lên gần nhất. Đường nét đứt trên bản đồ là giới hạn bơi.</p><p>Mở Túi đồ (I), chọn cần và bấm Cầm cần. Đến bờ sông, bờ biển hoặc bến tàu, bấm Câu cá (C). Giữ nút ném (J), ngắm rồi nhả. Khi cá cắn, giữ để thu dây và nhả khi dây căng. Trong Túi đồ, chọn Cá đã câu rồi bấm Khoe để mang cá đi. Bấm Cất hoặc X để rảnh tay. Trong Cài đặt, bạn có thể chọn mùa và ánh sáng.</p>
    <p>Chạm Đấm bốn lần liên tiếp hoặc giữ nút để tung cú đá lộn vòng, kể cả khi đánh hụt. Ngừng đánh một nhịp để bắt đầu lại. Chọn Nhảy múa trên quảng trường, bấm Dừng hoặc di chuyển để dừng.</p>
    <div class="keys">
     <div><span>Di chuyển</span><kbd>WASD</kbd><kbd>↑ ← ↓ →</kbd></div>
@@ -1012,6 +1032,7 @@ function chooseMode(i) {
   plaza.visit(i)
 }
 function portUI(visible) {
+  bagUI.sync(false)
   inPlaza = visible
   document.body.classList.toggle('plaza', visible)
   $('arena').hidden = visible || playing
@@ -1077,7 +1098,7 @@ function home(i = index) {
     for (const name of ['mobile', 'stick', 'up']) $(name).hidden = false
     $('up').innerHTML = icon('arrow-big-up') + '<span>Nhảy</span>'
     refresh()
-    area = openCamp(view, order[0], () => {
+    area = openCamp(view, order[0], bag, bagUI, () => {
       area = null
       enterPlaza(returnPad)
     })
@@ -1236,11 +1257,10 @@ $('hud').addEventListener('pointerdown', (e) => {
   swipe = {
     x: e.clientX,
     y: e.clientY,
-    angle: bench ? plaza.seatView : (plaza.bike?.look ?? plaza.orbit),
+    angle: plaza.bike?.look ?? plaza.orbit,
     pitch: plaza.pitchGoal,
     pointer: e.pointerId,
     moved: false,
-    bench,
   }
   $('hud').setPointerCapture(e.pointerId)
 })
@@ -1250,16 +1270,13 @@ $('hud').addEventListener('pointermove', (e) => {
     dy = e.clientY - swipe.y
   if (Math.hypot(dx, dy) > 6) swipe.moved = true
   if (!swipe.moved) return
-  if (swipe.bench) plaza.seatView = Math.max(-0.97, Math.min(0.97, swipe.angle - (dx * 2.08) / innerWidth))
-  else {
-    if (plaza.fishing || plaza.stowing) (plaza.fishing || plaza.stowing).manual = true
-    const yaw = swipe.angle - (dx * 4.36) / innerWidth
-    const pitch = swipe.pitch + (dy * 1.04) / innerHeight
-    if (plaza.bike) return lookAroundBike(plaza, yaw, pitch)
-    plaza.orbit = yaw
-    plaza.pitchGoal = Math.min(0.47, Math.max(-0.155, pitch))
-    plaza.moved = true
-  }
+  if (plaza.fishing || plaza.stowing) (plaza.fishing || plaza.stowing).manual = true
+  const yaw = swipe.angle - (dx * 4.36) / innerWidth
+  const pitch = swipe.pitch + (dy * 1.04) / innerHeight
+  if (plaza.bike) return lookAroundBike(plaza, yaw, pitch)
+  plaza.orbit = yaw
+  plaza.pitchGoal = Math.min(0.47, Math.max(-0.155, pitch))
+  plaza.moved = true
 })
 $('hud').addEventListener('click', (e) => {
   if (
@@ -1289,9 +1306,11 @@ $('mode').onclick = gallery
 $('help').onclick = help
 $('play').onclick = start
 initControls(
-  () => (panel || plaza.overview ? 0 : inPlaza ? 1 : playing ? players : 0),
+  () => (panel || bagUI.active || plaza.overview ? 0 : inPlaza ? 1 : playing ? players : 0),
   (key) => {
     if (!view) return false
+    if (!panel && !plaza.overview && bagUI.key(key)) return true
+    if (bagUI.active) return false
     if (area) return area.key(key)
     if (plaza.overview) {
       if (key === 'Escape' || key === 'KeyM') overview(false)
@@ -1335,7 +1354,9 @@ initControls(
       }
       if (key === 'KeyR') {
         if (plaza.fishing || plaza.stowing) (plaza.fishing || plaza.stowing).manual = true
-        plaza.orbit = plaza.pitchGoal = plaza.seatView = 0
+        const seat = places[plaza.active]
+        plaza.orbit = seat?.id === 'bench' ? seat.yaw + Math.PI : 0
+        plaza.pitchGoal = 0
         return true
       }
       if (key === 'KeyB') {
@@ -1384,12 +1405,19 @@ document.addEventListener('visibilitychange', () => {
 function frame(time) {
   const delta = Math.min(0.166, (time - prev) * 0.001)
   prev = time
+  if (bagUI.active) {
+    bagUI.draw(delta)
+    requestAnimationFrame(frame)
+    return
+  }
   if (!panel) t += delta
   motor(inPlaza && !panel && document.hasFocus() ? plaza.bike : null)
   if (inPlaza && !panel && plaza.fishing && !area) {
     area = openCamp(
       view,
       order[0],
+      bag,
+      bagUI,
       () => {
         plaza.stop()
         area = null
@@ -1435,6 +1463,7 @@ function frame(time) {
       acc += delta
       while (acc >= dt) {
         const keys = readInputs(1)[0]
+        if (bag.held && !plaza.bike) keys.hit = keys.tap = false
         if (!plaza.bike && !plaza.hero.flip && keys.jump && plaza.hero.on && !plaza.hero.preload)
           sound('jump')
         const next = plaza.step(keys, dt)
@@ -1448,6 +1477,7 @@ function frame(time) {
           sound('go')
           $('world').animate?.([{ opacity: 0.52 }, { opacity: 1 }], { duration: 255, easing: 'ease-out' })
           if (next === cafePad) {
+            bagUI.sync(false)
             physics.clear()
             area = openCafe(view, order[0], clothes[order[0]], () => {
               area = null

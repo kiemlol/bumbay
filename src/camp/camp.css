@@ -37,7 +37,7 @@
 }
 #camp [hidden],
 #camp.campPanel [hidden],
-.campPanel #camp > :not(#campBook) {
+.campPanel #camp > :not(#campHelpPanel) {
   display: none !important;
 }
 #camp svg {
@@ -51,7 +51,7 @@
 #castInfo,
 #castMeter,
 #campCard,
-#campBook section {
+#campHelpPanel section {
   background: #fffced;
   color: #142f45;
   border: 2.5px solid #132f44;
@@ -68,8 +68,7 @@
 #camp button:disabled {
   opacity: 0.84;
 }
-.campTop,
-.campTools {
+.campTop {
   display: flex;
   align-items: center;
   gap: 0.65em;
@@ -82,8 +81,6 @@
   justify-content: space-between;
 }
 .campTop button,
-.pageNext,
-.pagePrev,
 #camp .campHelp button[data-act='close']:first-child {
   border-radius: 50% !important;
   aspect-ratio: 1;
@@ -120,19 +117,6 @@
   width: 1em;
   height: 1em;
 }
-.campTools {
-  top: calc(var(--top) + 4.5em);
-  right: auto;
-  align-items: start;
-  flex-direction: column;
-}
-#camp .campTools button {
-  font-size: 0.88em;
-  padding: 0.56em 0.88em;
-}
-.campTools button svg {
-  color: #157481;
-}
 #camp #campCast,
 #camp .sunny {
   background: linear-gradient(#ffeb64, #ffc323);
@@ -151,9 +135,16 @@
 }
 #camp button[data-act='cancel'] {
   position: absolute;
-  bottom: var(--low);
+  top: calc(var(--top) + 4.8em);
   left: var(--edge);
-  min-height: 3.5em;
+  min-height: 3.1em;
+}
+#camp [data-act='showFish'] {
+  position: absolute;
+  left: var(--edge);
+  bottom: var(--low);
+  padding: 0.86em 1.38em;
+  font-size: 1.12em;
 }
 #camp[data-stage='bite'] #campCast,
 #camp[data-stage='bite'] #castInfo,
@@ -220,32 +211,16 @@
   bottom: auto;
 }
 #campCard strong,
-#campBook h2 {
+#campHelpPanel h2 {
   font-size: 1.46em;
   margin: 0;
 }
-#campBook {
+#campHelpPanel {
   position: absolute;
   inset: 0;
   background: linear-gradient(#0a284c68, transparent 32%, transparent 61%, #0125419e);
 }
-#campBook .campTop > strong,
-#campBook .campTop > span {
-  color: #fff9dd;
-  text-shadow: 0 2px #142f45;
-  font-size: 1.29em;
-}
-.pagePrev,
-.pageNext {
-  position: absolute;
-  top: 43%;
-  left: var(--edge);
-}
-.pageNext {
-  left: auto;
-  right: var(--edge);
-}
-#campBook section {
+#campHelpPanel section {
   position: absolute;
   width: min(93%, 470px);
   left: 50%;
@@ -257,11 +232,11 @@
   justify-items: center;
   gap: 0.38em;
 }
-#campBook p {
+#campHelpPanel p {
   font-weight: 800;
   margin: 0;
 }
-#campBook .campHelp {
+#campHelpPanel .campHelp {
   top: 50%;
   bottom: auto;
   transform: translate(-50%, -50%);
@@ -296,15 +271,10 @@
     --low: max(12px, env(safe-area-inset-bottom));
     --top: max(8px, env(safe-area-inset-top));
   }
-  #campBook section.fieldNote {
-    gap: 2px;
-    padding: 0.45em;
-    max-width: 78%;
-  }
-  #campBook h2 {
+  #campHelpPanel h2 {
     font-size: 1.2em;
   }
-  #campBook .sunny {
+  #campHelpPanel .sunny {
     padding: 0.48em 1em;
     font-size: 1em;
   }
@@ -314,17 +284,6 @@
     bottom: var(--low);
     max-width: 41%;
     font-size: 0.94em;
-  }
-}
-
-@media (max-aspect-ratio: 1/1) {
-  #campBook .pageNext,
-  #campBook .pagePrev {
-    top: auto;
-    bottom: calc(var(--low) + 12.62em);
-  }
-  #campBook .fieldNote {
-    min-height: 9.32em;
   }
 }
 
@@ -363,5 +322,15 @@
 @media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) {
   #campCard {
     top: 49%;
+  }
+}
+
+@media (orientation: portrait) {
+  #camp:not([data-stage='roam']) #castInfo,
+  #camp:not([data-stage='roam']) #castMeter {
+    bottom: calc(var(--low) + 11.6em);
+  }
+  #camp[data-stage='aim'] #castMeter {
+    top: auto;
   }
 }

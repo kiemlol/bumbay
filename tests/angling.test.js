@@ -4,6 +4,24 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { readFileSync } from 'node:fs'
 import { rod } from '../src/angling.js'
+import { rods } from '../src/camp/lake.js'
+import { tackle } from '../src/camp/tackle.js'
+
+test('All four rods attach at mid-handle, clear of the reel, with a connected blank', () => {
+  for (const { id, name } of rods) {
+    const grip = new T.Group()
+    const { crank, blank } = tackle(grip, id)
+    const base = grip.getObjectByName(name)
+    const butt = base.localToWorld(new T.Vector3(0, 0, -0.602))
+    const axle = crank.getWorldPosition(new T.Vector3())
+    assert.ok(axle.z > 0.3 && butt.z < -0.3, name)
+    assert.ok(Math.abs(axle.z + butt.z) < 1e-6, name + ' rear handle')
+    const socket = base.localToWorld(new T.Vector3(0, 0, 0.363))
+    const foot = blank[0].localToWorld(new T.Vector3(0, -0.5, 0))
+    assert.ok(socket.distanceTo(foot) < 1e-6, name + ' ferrule')
+  }
+})
+
 test('Both paws stay attached to the grip and crank for a full cast and retrieve, on each Blender rig', async () => {
   const bytes = readFileSync(new URL('../public/crew.glb', import.meta.url))
   const { scene } = await new GLTFLoader().parseAsync(

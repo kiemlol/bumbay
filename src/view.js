@@ -1,3 +1,4 @@
+import { bagDisplay } from './camp/display.js'
 import { campScene } from './camp/scene.js'
 import { cafeScene } from './cafe/scene.js'
 import { dressingRoom } from './studio.js'
@@ -93,7 +94,7 @@ export async function createView(canvas) {
   art.children[0].castShadow = false
   const cache = []
   const modelFor = (id) => (cache[id] ??= actor(crew, art, id))
-  let studio, cafe, camp
+  let studio, cafe, camp, bag
   const format = { colorSpace: T.SRGBColorSpace, samples: 2 }
   const buffer = new T.WebGLRenderTarget(576, 576, format)
   const thumbnail = new T.WebGLRenderTarget(320, 320, format)
@@ -123,11 +124,11 @@ export async function createView(canvas) {
     art.remove(displayBike)
     return (angles[i] = image)
   }
-  function snapshot(target = buffer) {
+  function snapshot(target = buffer, stage = art, lens = cam) {
     const N = target.width
     renderer.setRenderTarget(target)
     renderer.setClearColor(0, 0)
-    renderer.render(art, cam)
+    renderer.render(stage, lens)
     const data = new Uint8Array(N * N * 4)
     renderer.readRenderTargetPixels(target, 0, 0, N, N, data)
     renderer.setRenderTarget(null)
@@ -153,8 +154,11 @@ export async function createView(canvas) {
     samples = 0,
     tier = 0
   return {
+    bag() {
+      return (bag ??= bagDisplay(renderer, resize, (scene, cam) => snapshot(thumbnail, scene, cam)))
+    },
     waterfront() {
-      return port.waterfront(() => resize(budgets[tier]))
+      return port.waterfront()
     },
     camp() {
       return (camp ??= campScene(renderer, crew, () => resize(budgets[tier]), library))

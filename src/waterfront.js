@@ -129,23 +129,14 @@ export function townWaters(spot) {
 }
 
 export function cast(plaza) {
-  if (
-    plaza.fishing ||
-    plaza.stowing ||
-    plaza.active >= 0 ||
-    !plaza.bank ||
-    !plaza.hero.on ||
-    plaza.hero.punch > 0 ||
-    plaza.hero.flip ||
-    plaza.door
-  )
-    return
+  if (!plaza.canCast()) return
   const spot = fishingSpot(plaza.hero.x, plaza.hero.z)
   if (!spot) return
   plaza.stop()
   const f = plaza.hero
   const line = new Angler(Math.random, townWaters(spot))
   Object.assign(line, spot, {
+    rod: plaza.bag.held.rod,
     session: {},
     x: f.x,
     z: f.z,

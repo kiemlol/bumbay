@@ -1,0 +1,523 @@
+/* The backpack is reachable with the left thumb without narrowing the
+   six existing navigation targets. It follows the same safe insets in town
+   and at camp. */
+#bagDock[hidden],
+#bagPanel[hidden],
+#bagPanel [hidden],
+#bagDock [hidden],
+.inBag :is(#bagDock, #hud, #camp),
+.passage #bagDock {
+  display: none !important;
+}
+body {
+  --bag-top: calc(max(env(safe-area-inset-top), 10px) + clamp(63px, 5.9rem, 106px));
+}
+@media (orientation: portrait) {
+  body:has(#bagDock:not([hidden])) :is(#guideHint, #moment) {
+    top: calc(var(--bag-top) + max(56px, 4.2rem));
+  }
+}
+#bagDock {
+  position: fixed;
+  top: var(--bag-top);
+  left: max(14px, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  z-index: 6;
+  font-size: clamp(13px, 1.04rem, 19px);
+}
+#bagButton,
+#putAway {
+  background: var(--cream);
+  border: 2.5px solid var(--ink);
+  box-shadow:
+    inset 0 -4px #c8e8ef,
+    0 3px var(--ink),
+    0 6px 11px #10294040;
+  border-radius: 24px;
+  padding: 0.46em 0.84em 0.68em 0.66em;
+  gap: 0.37em;
+  min-height: 44px;
+}
+#bagDock svg,
+#bagPanel svg {
+  width: 1.55em;
+  height: 1.55em;
+  flex: none;
+  stroke-width: 2.6;
+}
+#bagButton svg,
+#bagPanel h1 svg {
+  fill: #ffb133;
+  stroke: var(--ink);
+}
+#bagDock #bagButton svg {
+  width: 1.77em;
+  height: 1.77em;
+}
+#putAway {
+  background: linear-gradient(#56e2d1, #0bb8be);
+  color: #082c48;
+  box-shadow:
+    inset 0 -4px #06929f,
+    0 3px var(--ink);
+}
+#putAway svg {
+  fill: #fffbd5;
+}
+#bagPanel {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  --edge: clamp(12px, 2.2vmin, 30px);
+  padding: max(var(--edge), env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right))
+    max(calc(var(--edge) + 6px), env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
+  color: var(--cream);
+  font-size: clamp(14px, 2.06vmin, 21px);
+  font-family: 'Baloo 2', 'Nunito', sans-serif;
+  background: linear-gradient(180deg, #081a3c77, transparent 28%, transparent 70%, #031f3f66);
+}
+.bagShell {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  max-height: 890px;
+  max-width: 1190px;
+  margin: auto;
+  position: relative;
+  top: 50%;
+  transform: translateY(-50%);
+  grid-template-columns: 1.28fr 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: clamp(16px, 3.8vw, 63px);
+  row-gap: 1em;
+}
+.bagBubbles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bagBubbles i {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 26%, #fff9 3%, #dcfbff20 16%, transparent 55%, #72e7fa57);
+  border: 1px solid #cffcff33;
+}
+.bagShell header {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7em;
+}
+.bagShell h1,
+.bagShell h2,
+.bagShell p {
+  margin: 0;
+}
+.bagShell h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.29em;
+  font-size: clamp(26px, 4.35vmin, 43px);
+  line-height: 1.1;
+  -webkit-text-stroke: 0.14em var(--ink);
+  paint-order: stroke fill;
+  text-shadow:
+    0 0.135em var(--ink),
+    0 0.18em 0.22em #08294b66;
+}
+#bagPanel h1 svg {
+  width: 1.22em;
+  height: 1.22em;
+  filter: drop-shadow(0 2px 0 var(--ink));
+}
+.bagClose,
+.bagPages button {
+  background: var(--cream);
+  color: var(--ink);
+  border-radius: 50%;
+  width: 3em;
+  aspect-ratio: 1;
+  border: 2px solid var(--ink);
+  box-shadow:
+    inset 0 -3px #b4e0ef,
+    0 3px var(--ink);
+}
+.bagShell nav {
+  display: flex;
+  gap: 0.27em;
+  padding: 0.25em;
+  background: #08294fdb;
+  border: 2px solid #8cdbfc7d;
+  border-radius: 1.8em;
+  box-shadow: 0 3px 0 #08193289;
+}
+.bagShell nav button {
+  padding: 0.38em 1em;
+  gap: 0.4em;
+  min-height: 40px;
+  border-radius: 1.58em;
+  font-size: 1.05em;
+  white-space: nowrap;
+}
+.bagShell nav b {
+  min-width: 1.66em;
+  font-size: 0.83em;
+  border-radius: 1em;
+  padding: 0.18em 0.4em;
+  background: #51abb769;
+}
+.bagShell nav [aria-pressed='true'],
+.bagYellow {
+  color: var(--ink);
+  background: linear-gradient(#fff07c, #ffca24 77%);
+  box-shadow:
+    inset 0 -0.23em #ed921b,
+    inset 0 0.12em #fff8bd;
+}
+.bagShell nav [aria-pressed='true'] b {
+  background: #f3ab1f;
+}
+.bagInspect {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+}
+.bagStage {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+  position: relative;
+  margin-bottom: 2.3em;
+}
+.bagStage:active {
+  cursor: grabbing;
+}
+.bagStage span {
+  display: flex;
+  align-items: center;
+  gap: 0.37em;
+  position: absolute;
+  bottom: -1.46em;
+  color: #e1ffff;
+  text-shadow: 0 2px 3px #04223d;
+  font-size: 0.96em;
+}
+.bagDetails,
+.bagContents {
+  color: var(--ink);
+  background: var(--cream);
+  border: 3px solid var(--ink);
+  border-radius: 1.58em;
+  box-shadow:
+    inset 0 -0.3em #c3e6ed,
+    0 0.28em var(--ink),
+    0 0.55em 1em #07234654;
+}
+.bagContents {
+  padding: 0.86em 0.86em 1.14em;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-height: 0;
+}
+.bagDetails {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.11em 1em 1.33em;
+  gap: 0.5em;
+}
+.bagDetails small,
+.bagDetails p {
+  display: flex;
+  align-items: center;
+  gap: 0.26em;
+}
+.bagDetails small {
+  font-size: 0.91em;
+}
+#bagPanel .bagDetails svg {
+  width: 1.18em;
+  height: 1.18em;
+}
+.bagDetails small svg {
+  fill: #ffd858;
+}
+.bagDetails h2 {
+  font-size: 1.55em;
+  line-height: 1.12;
+  margin: 0.14em 0;
+}
+.bagDetails p {
+  font:
+    800 0.99em/1.2 Nunito,
+    sans-serif;
+  color: #26506a;
+}
+.bagYellow {
+  flex: none;
+  gap: 0.32em;
+  padding: 0.84em 1.13em 1em;
+  font-size: 1.06em;
+  border-radius: 1.23em;
+  border: 2px solid var(--ink);
+  min-height: 44px;
+  box-shadow:
+    inset 0 -0.3em #ec9716,
+    inset 0 0.15em #fffbbd,
+    0 0.21em var(--ink);
+}
+.bagSlots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 0.69em;
+  min-height: 0;
+}
+.bagSlot {
+  position: relative;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 100%;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  padding: 0.42em 0.34em 0.68em;
+  border: 2px solid #aacad6;
+  border-radius: 1em;
+  background: linear-gradient(#f1feff, #dceef2);
+  box-shadow: 0 2px #b4cdd7;
+  line-height: 1.05;
+}
+.bagSlot img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  min-height: 0;
+  object-fit: contain;
+  filter: drop-shadow(0 0.17em 0.085em #18425b3b);
+}
+.bagSlot span {
+  font-size: 1.08em;
+  overflow-wrap: anywhere;
+  padding: 0.22em 0;
+}
+.bagSlot small {
+  font: 1000 0.86em/1.05 Nunito;
+  color: #355572;
+}
+.bagSlot[aria-pressed='true'] {
+  border-color: #e7950a;
+  background: linear-gradient(#fff8cf, #ffe370);
+  box-shadow:
+    inset 0 0 0 2px #ffcf33,
+    0 2px #b17315;
+}
+.bagSlot i {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: 0.28em;
+  top: 0.3em;
+  border-radius: 50%;
+  width: 1.7em;
+  height: 1.7em;
+  background: #078975;
+  color: white;
+}
+#bagPanel .bagSlot i svg {
+  width: 1.1em;
+  height: 1.1em;
+  stroke-width: 4;
+}
+.bagPages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  margin-top: 0.66em;
+}
+.bagPages button {
+  width: 2.6em;
+  height: 2.6em;
+}
+.bagPages button:disabled {
+  opacity: 0.4;
+}
+.bagEmpty {
+  grid-column: 1/-1;
+  grid-row: 2/-1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.86em;
+  text-shadow: 0 2px 0 #03305d;
+}
+.bagEmpty h2 {
+  font-size: 1.85em;
+}
+.bagEmpty p {
+  color: #e7fbff;
+  margin: 0 0 0.55em;
+  font-family: Nunito;
+  max-width: 22em;
+  font-weight: 800;
+  line-height: 1.4;
+}
+.bagEmpty div {
+  position: relative;
+  width: 7.4em;
+  height: 6.25em;
+}
+#bagPanel .bagEmpty div svg {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 3em;
+  color: #84fff8;
+}
+#bagPanel .bagEmpty div svg + svg {
+  height: 5.16em;
+  top: -1em;
+  color: #ffdf55;
+  transform: rotate(8deg);
+  stroke-width: 1.9;
+}
+#bagPanel button:hover {
+  scale: 1.025;
+}
+@media (max-aspect-ratio: 1/1) {
+  .bagShell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 38%);
+    row-gap: 0.9em;
+    max-width: 620px;
+  }
+  .bagShell header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .bagShell nav {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .bagShell nav button {
+    flex: 1;
+    padding: 0.35em 0.35em;
+  }
+  .bagDetails {
+    padding: 0.7em 0.86em 0.95em;
+  }
+  .bagDetails h2 {
+    font-size: 1.41em;
+  }
+  .bagDetails small {
+    font-size: 0.88em;
+  }
+  .bagYellow {
+    padding: 0.69em 0.79em 0.83em;
+  }
+  .bagContents {
+    padding: 0.61em 0.65em 0.86em;
+  }
+  .bagSlot {
+    grid-template-columns: minmax(0, 1fr) 53%;
+    grid-template-rows: 1fr auto auto 1fr;
+    column-gap: 0.16em;
+    padding: 0.23em 0.38em;
+    text-align: left;
+  }
+  .bagSlot img {
+    grid-row: 1/-1;
+  }
+  .bagSlot span {
+    grid-row: 2;
+    font-size: 1em;
+  }
+  .bagSlot small {
+    grid-row: 3;
+  }
+  .bagSlot i {
+    left: 0.2em;
+    top: 0.25em;
+    font-size: 0.88em;
+  }
+}
+@media (max-height: 545px) and (orientation: landscape) {
+  #bagDock {
+    top: calc(max(6px, env(safe-area-inset-top)) + 4.9rem);
+  }
+  #bagPanel {
+    font-size: 13px;
+    --edge: 9px;
+  }
+  .bagShell {
+    gap: 0.78em 1.36em;
+  }
+  .bagShell nav button {
+    min-height: 34px;
+  }
+  .bagDetails {
+    padding: 0.61em 0.81em 0.83em;
+  }
+  .bagSlots {
+    gap: 0.49em;
+  }
+  .bagSlot {
+    padding: 0.2em 0.12em 0.4em;
+  }
+  .bagSlot span {
+    font-size: 1em;
+  }
+  .bagContents {
+    padding: 0.55em 0.55em 0.82em;
+  }
+  .bagYellow {
+    padding: 0.62em 0.74em 0.77em;
+  }
+  .bagStage {
+    margin-bottom: 1.88em;
+  }
+  .bagPages button {
+    width: 2.34em;
+    height: 2.34em;
+  }
+  .bagEmpty {
+    gap: 0.56em;
+  }
+  .bagEmpty div {
+    display: none;
+  }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  .bagShell {
+    row-gap: 0.64em;
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 36%);
+  }
+  .bagStage {
+    margin-bottom: 0;
+  }
+  .bagStage span {
+    display: none;
+  }
+  .bagDetails h2 {
+    font-size: 1.22em;
+  }
+  .bagDetails p {
+    font-size: 0.91em;
+  }
+  .bagShell header {
+    gap: 0.49em;
+  }
+  .bagSlot span {
+    font-size: 0.91em;
+  }
+}

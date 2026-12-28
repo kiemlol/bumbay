@@ -115,7 +115,7 @@ export function rod(parent, i, model = 0) {
     grip = group(root)
   grip.name = 'Rod grip'
   grip.matrixAutoUpdate = false
-  const { blank, eyes, crank } = tackle(grip, model)
+  const { blank, eyes, crank, blankStart } = tackle(grip, model)
   const line = Array.from({ length: 11 }, () => cyl(root, white, 0, 0, 0, 0.012, 1, 0.012, 5))
   const float = group(root)
   float.name = 'Fishing float'
@@ -151,8 +151,9 @@ export function rod(parent, i, model = 0) {
     extend = 0,
     previousAngle = 0.73
   return (actor, f, t) => {
-    const weight = f.weight ?? 1
-    if (weight < 1) pose.save(actor)
+    const walking = f.carry ?? 0
+    const weight = walking ? 1 : (f.weight ?? 1)
+    if (weight < 1 || walking) pose.save(actor)
     const close = f.elapsed ?? 0
     const retract = ease(close / 0.32)
     const free = !!f.session
@@ -312,7 +313,18 @@ export function rod(parent, i, model = 0) {
       (casting ? ease((a - 0.366) / 0.233) : bite ? 1 : reel ? previousSight * (1 - ease(a / 0.31)) : 0) *
       (1 - retract)
     if (sight > 0) aimBlank(root, actor.parts['Arm-1'].parent, gripPos, water, theta, sight, q)
-    const palm = reach(actor, -1, gripPos, q, { fixedShoulder: extend === 1 })
+    // Carry the blank outboard with the off hand swinging freely. Blend
+    // back into the travelling pose when reeling in to leave the bank.
+    if (walking) {
+      pose.blend(1 - walking)
+      const stride = (f.steps?.weight || 0) * sin(f.steps?.phase || 0)
+      gripPos.lerp(v(-0.811, 1.18 + 0.055 * stride, 0.57 + 0.079 * stride), walking)
+      q.slerp(
+        new T.Quaternion().setFromEuler(new T.Euler(-0.995 + 0.05 * stride, -0.628, -0.056, 'YXZ')),
+        walking
+      )
+    }
+    const palm = reach(actor, -1, gripPos, q, { fixedShoulder: extend === 1 || walking === 1 })
     crank.rotation.x =
       (reel ? previousCrank + ease(a / 0.81) * 4 * PI : casting ? release * PI * 2 : 0) + retract * 2 * PI
     if (fighting) crank.rotation.x = f.crank
@@ -326,17 +338,21 @@ export function rod(parent, i, model = 0) {
       // The left paw counterbalances the cast until the blank faces forward.
       handle.lerp(v(0.71 + 0.2 * driving, 0.91 + 0.09 * sweep, 0.47 - 0.33 * driving), extend)
     }
-    reach(actor, 1, handle)
+    if (walking < 1) {
+      if (walking > 0)
+        handle.lerp(actor.parts.Arm1.parent.worldToLocal(actor.parts.Paw1.getWorldPosition(v())), walking)
+      reach(actor, 1, handle)
+    }
     if (weight < 1) pose.blend(weight)
     palm.updateWorldMatrix(true, false)
     // Animate in the angler's local frame, including the saved float path.
     // Turning the phone mid-retrieve moves the entire rig together.
     grip.matrix.copy(root.matrixWorld).invert().multiply(palm.matrixWorld)
-    const deployed = free ? ease((f.age - 0.13) / 0.34) * (1 - ease((close - 0.23) / 0.323)) : 1
+    const deployed = free && !walking ? ease((f.age - 0.13) / 0.34) * (1 - ease((close - 0.23) / 0.323)) : 1
     root.visible = deployed > 0.002
     grip.matrix.scale(v(deployed, deployed, deployed))
     grip.matrixWorldNeedsUpdate = true
-    let tip = v(0, 0, 0.363)
+    let tip = v(0, 0, blankStart)
     const load = tensile + Math.abs(tension) * 0.638 + 0.092 + windup * 0.081 + 0.184 * flick + 0.206 * pull
     for (let n = 0; n < blank.length; n++) {
       const u = (n + 1) / 11,
@@ -347,7 +363,16 @@ export function rod(parent, i, model = 0) {
       tip = end
     }
     tip.applyMatrix4(grip.matrix)
-    resting.copy(tip).add(v(0.066 * sin(t * 2.5), -1.262 * deployed, 0.137 * cos(t * 2.7)))
+    const travel = walking * (f.steps?.weight || 0)
+    resting
+      .copy(tip)
+      .add(
+        v(
+          0.066 * sin(t * 2.5) + 0.1 * travel * sin(f.steps?.phase || 0),
+          -1.262 * deployed + 0.42 * walking,
+          0.137 * cos(t * 2.7) - 0.31 * travel
+        )
+      )
     const airborne = launch
       ? clamp((time - 0.389) / 0.42, 0, 1)
       : casting

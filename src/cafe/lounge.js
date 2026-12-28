@@ -1,0 +1,865 @@
+import {
+  createElement,
+  Coffee,
+  LogOut,
+  Armchair,
+  HelpCircle,
+  DoorOpen,
+  Heart,
+  Flower2,
+  Grid2x2,
+  ChevronLeft,
+  X,
+  Play,
+  Bot,
+  UserRound,
+  ArrowDown,
+} from 'lucide'
+import { sound } from '../effects.js'
+import { clearInput } from '../input.js'
+import { connect } from './connection.js'
+import { dist, collide, route, layout, nearest } from './plan.js'
+import { atTable, canPay, stakes } from './room.js'
+import { games, accepts, beats, suggestion, points, face, colors, hues } from './cards.js'
+import './lounge.css'
+
+const icon = (shape) => createElement(shape).outerHTML
+const btn = (id, title, kind = '', disabled = false) =>
+  '<button type="button" class="mayBtn ' +
+  kind +
+  '" data-may="' +
+  id +
+  '" ' +
+  (disabled ? 'disabled' : '') +
+  '>' +
+  title +
+  '</button>'
+const round = (id, text, shape) =>
+  '<button type="button" class="mayCircle" data-may="' +
+  id +
+  '" aria-label="' +
+  text +
+  '" title="' +
+  text +
+  '">' +
+  icon(shape) +
+  '</button>'
+const cap = (t) => games[t?.game]?.max || 0
+const full = (t) => t?.seats.length >= cap(t)
+const title = (t) => games[t?.game]?.title || 'Chọn trò'
+const badge = (t) =>
+  t ? (t.game ? title(t) + ' · ' + t.seats.length + '/' + cap(t) : 'Đang chọn trò') : 'Bàn trống'
+const coin = (amount) => '<span class="mayCoin">★</span> ' + amount
+const hints = {
+  uno: 'Đánh cùng màu hoặc cùng ký hiệu. Có thể chọn nhiều lá giống số hoặc ký hiệu, lá cuối quyết định màu. ✦ và +4 cho chọn màu. +2 và +4 cộng dồn. ⚡ phạt rút 3. Dùng ◌ để tàng hình chuyển phạt, hoặc ↺ để đảo chiều. Nếu chưa bị phạt, ◌ bỏ qua người kế tiếp. Rút bài sẽ kết thúc lượt. Còn một lá sẽ tự hô UNO!',
+  tien: 'Đánh hết 13 lá trước để thắng. Ván mở bằng lá nhỏ nhất đã chia. Chặn bằng bộ cùng kiểu lớn hơn. Sảnh từ ba lá, không chứa 2. Ba đôi thông chặt một 2, tứ quý chặt cả đôi 2, bốn đôi thông chặt tứ quý. Bỏ lượt phải chờ vòng mới.',
+  xi: 'Rút thêm hoặc dằn từ 16 điểm, nhà cái từ 15. Quá 21 là quắc. Xì bàng, xì dách và ngũ linh thắng điểm thường. Mỗi người so riêng với nhà cái. Bài được lật khi nhà cái kết thúc lượt. Ghế nhà cái luân phiên theo ván.',
+}
+const setHTML = (el, s) => {
+  if (el.lastHtml !== s) {
+    el.innerHTML = s
+    el.lastHtml = s
+  }
+}
+
+export function openCafe(view, pet, outfit, exit) {
+  const root = document.createElement('div')
+  root.id = 'may'
+  root.innerHTML =
+    '<div id="mayTags"></div><div id="mayGames"></div><div id="mayTop"></div><div id="mayNote"></div><div id="mayStatus"></div><div id="mayBottom"></div><div id="maySheet" hidden></div>'
+  document.body.append(root)
+  const get = (id) => root.querySelector('#may' + id)
+  const top = get('Top'),
+    bottom = get('Bottom'),
+    tags = get('Tags'),
+    sheet = get('Sheet'),
+    buttons = get('Games'),
+    note = get('Note'),
+    status = get('Status')
+  const me = { x: 0, z: 14.94, a: Math.PI, y: 0, pet, ...outfit }
+  let state,
+    idx = -1,
+    watch = -1,
+    near = -1,
+    game,
+    stake = 10,
+    modal = '',
+    selected = [],
+    skew = 0,
+    expires = 0,
+    busy = false
+  let angle = 0,
+    tilt = 0,
+    door = 1,
+    entry = 0,
+    leaving = false,
+    closed = false,
+    vy = 0,
+    walking = [],
+    destination = -1,
+    notice = ''
+  let initialStatus = '',
+    drag,
+    loading = true,
+    scene,
+    playback = 0
+  const labels = new Map(),
+    visible = new Set()
+  document.body.classList.remove('passage')
+  document.body.classList.add('mayRoom')
+  clearInput()
+  function table() {
+    return state?.tables[idx]
+  }
+  function seat() {
+    return table()?.seats.find((p) => p.id === state.id)
+  }
+  function now() {
+    return Date.now() + skew
+  }
+  function tell(s) {
+    notice = s
+    expires = now() + 2400
+  }
+  function show(m = '') {
+    modal = m
+    clearInput()
+    draw()
+  }
+  function command(type, props = {}) {
+    if (busy || !state || closed) return
+    busy = true
+    channel.send({ type, stamp: table()?.stamp, ...props })
+  }
+  function receive(next, cmd) {
+    if (closed) return
+    const old = table()
+    const last = idx
+    state = next
+    skew = next.now - Date.now()
+    idx = atTable(next.tables, next.id)
+    me.id = next.id
+    if (cmd.type !== 'sync') busy = false
+    if (next.error) tell(next.error)
+    if (last !== idx || (watch >= 0 && !state.tables[watch])) {
+      watch = -1
+      clearInput()
+      angle = tilt = 0
+      walking = []
+      destination = -1
+      game = null
+      modal = ''
+      expires = 0
+      sound('bell')
+    }
+    const t = table()
+    if (t?.stamp !== old?.stamp || t?.phase !== old?.phase) {
+      if (t?.phase === 'end') sound('goal')
+      else if (t?.turn === state.id && old?.turn !== state.id) sound('count')
+      selected = []
+      if (modal !== 'help' && modal !== 'confirm') modal = ''
+    }
+    draw()
+  }
+  const channel = connect(me, receive, (msg) => {
+    if (msg) busy = false
+    if (!loading) status.textContent = msg
+    else initialStatus = msg
+  })
+  view
+    .cafe()
+    .then((s) => {
+      if (closed) return
+      scene = s
+      scene.reset()
+      loading = false
+      status.textContent = initialStatus
+      draw()
+    })
+    .catch((e) => {
+      console.error(e)
+      status.textContent = 'Không tải được nội thất'
+      setTimeout(finish, 1500)
+    })
+  status.textContent = 'Đang mở cửa Cà phê Mây…'
+  function finish() {
+    if (closed) return
+    closed = true
+    channel.close()
+    root.remove()
+    document.body.classList.remove('mayRoom', 'mayFixed')
+    exit()
+  }
+  function visit(i) {
+    if (!state || idx >= 0 || i < 0 || leaving || entry < 1) return
+    const t = state.tables[i]
+    if (dist(me, layout[i]) > 5.48) {
+      walking = route(me, layout[i], true)
+      destination = i
+      if (!walking.length) tell('Hãy đến gần bàn hơn')
+      return
+    }
+    walking = []
+    destination = -1
+    near = i
+    if (!t) command('sit', { table: i })
+    else if (!t.game || full(t)) tell(t.game ? 'Bàn đã đủ người' : 'Chủ bàn đang chọn trò')
+    else command('join', { game: t.game, stake: t.stake, table: i })
+  }
+  function askExit() {
+    if (watch >= 0) {
+      watch = -1
+      angle = tilt = 0
+      clearInput()
+      draw()
+    } else if (idx >= 0) {
+      if (table().phase === 'play' && !seat().wait) show('confirm')
+      else command('leave')
+    } else {
+      clearInput()
+      leaving = true
+      destination = -1
+      walking = route(me, { x: 0, z: 12.5 })
+      if (!walking.length) walking = [{ x: 0, z: 12.5 }]
+    }
+  }
+  function labelsFor(p, at, t, i) {
+    if (watch >= 0 && (i !== watch || !p)) return
+    if (!at.visible || at.x < 8 || at.x > innerWidth - 8 || at.y < 58 || at.y > innerHeight - 70) return
+    const margin = t?.game ? 69 : 34
+    at.x = Math.min(innerWidth - margin, Math.max(margin, at.x))
+    if (p && idx >= 0 && i >= 0 && i !== idx) return
+    const key = p?.id ?? i
+    let el = labels.get(key)
+    if (!el) {
+      el = document.createElement(p ? 'div' : 'button')
+      if (!p) el.dataset.may = 'table-' + i
+      labels.set(key, el)
+      tags.append(el)
+    }
+    visible.add(key)
+    const wave = t?.wave?.id === p?.id && t?.wave && now() - t.wave.at < 1450
+    const event = p && t?.event?.id === p.id && now() - t.event.at < 1650
+    const turn = p && p.id === t?.turn
+    if (!event && !wave) {
+      if (p && idx >= 0 && at.y < (innerHeight < 520 ? 72 : 128)) return
+      if (p && i >= 0 && idx < 0 && watch < 0) return
+    }
+    el.className = 'mayTag ' + (p ? 'guest' : 'desk ' + (t?.game || '')) + (turn ? ' current' : '')
+    const words = p
+      ? (wave ? (t.wave.icon === 'heart' ? '♥' : '🌸') + ' ' : '') +
+        p.name +
+        (t?.dealer === p.id ? ' · Cái' : '') +
+        (t?.phase === 'play'
+          ? p.wait
+            ? ' · Chờ'
+            : p.passed
+              ? ' · Bỏ lượt'
+              : p.done
+                ? ' · Dằn'
+                : ' · ' + p.count + ' lá'
+          : '')
+      : 'Bàn ' + (i + 1) + (t ? ' · ' + badge(t) : '')
+    setHTML(
+      el,
+      (event ? '<b class="mayBubble ' + t.event.kind + '">' + t.event.message + '</b>' : '') + words
+    )
+    el.style.transform = 'translate(-50%,-100%) translate(' + at.x + 'px,' + at.y + 'px)'
+    el.hidden = false
+  }
+  function gameButton(game, a, b) {
+    const button = buttons.querySelector('[data-may="pick-' + game + '"]')
+    if (!button) return
+    Object.assign(button.style, {
+      left: a.x + 'px',
+      top: a.y + 'px',
+      width: b.x - a.x + 'px',
+      height: b.y - a.y + 'px',
+    })
+  }
+  function chooseCard(c) {
+    if (table()?.phase !== 'play' || seat()?.wait) return
+    if (selected.includes(c)) selected = selected.filter((k) => k !== c)
+    else if (
+      table().game === 'uno' &&
+      selected.length &&
+      face(selected[0], 'uno').value !== face(c, 'uno').value
+    )
+      selected = [c]
+    else selected.push(c)
+  }
+  function play() {
+    if (table().game === 'uno' && face(selected.at(-1), 'uno').hue === -1) show('color')
+    else command('play', { cards: selected })
+  }
+  function action(key) {
+    const [type, n] = key.split('-')
+    const t = table()
+    switch (type) {
+      case 'exit':
+        askExit()
+        break
+      case 'watch': {
+        const c = layout[near]
+        watch = near
+        walking = []
+        destination = -1
+        angle = Math.atan2(me.x - c.x, me.z - c.z)
+        clearInput()
+        break
+      }
+      case 'leave':
+        command('leave')
+        break
+      case 'cancel':
+        modal = ''
+        break
+      case 'table':
+        visit(+n)
+        break
+      case 'list':
+        show('list')
+        break
+      case 'go':
+        modal = ''
+        walking = route(me, layout[+n], true)
+        destination = +n
+        break
+      case 'pick':
+        game = n
+        show('bet')
+        break
+      case 'stake':
+        stake = +n
+        break
+      case 'create':
+        command('create', { game, stake })
+        break
+      case 'start':
+      case 'bot':
+      case 'draw':
+      case 'pass':
+        command(type)
+        break
+      case 'play':
+        play()
+        break
+      case 'color':
+        command('play', { cards: selected, hue: +n })
+        break
+      case 'card':
+        chooseCard(+n)
+        break
+      case 'help':
+        show('help')
+        break
+      case 'flower':
+      case 'heart':
+        command('wave', { icon: type })
+        break
+      case 'hint':
+        selected = suggestion(seat().hand, t.pile, t.opening) || []
+        if (!selected.length) tell('Không thể chặn • Bỏ lượt')
+        break
+      case 'reset':
+        angle = tilt = 0
+        break
+    }
+    draw()
+  }
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-may]')
+    if (b && !b.disabled) action(b.dataset.may)
+    else if (e.target === sheet) show()
+  })
+  root.addEventListener('pointerdown', (e) => {
+    if (
+      !scene ||
+      entry < 1 ||
+      modal ||
+      leaving ||
+      e.target.closest('button') ||
+      table()?.phase === 'choose' ||
+      drag
+    )
+      return
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, angle, tilt }
+    root.setPointerCapture(e.pointerId)
+  })
+  root.addEventListener('pointermove', (e) => {
+    if (drag?.id !== e.pointerId) return
+    const dx = e.clientX - drag.x,
+      dy = e.clientY - drag.y
+    if (Math.hypot(dx, dy) < 7 && !drag.moved) return
+    drag.moved = true
+    angle = drag.angle - (dx * 3.8) / innerWidth
+    if (idx >= 0) angle = Math.max(-0.53, Math.min(0.53, angle))
+    else {
+      angle = Math.atan2(Math.sin(angle), Math.cos(angle))
+      tilt = Math.min(1.45, Math.max(-0.85, drag.tilt + (dy * 2.4) / innerHeight))
+    }
+  })
+  root.addEventListener('pointerup', (e) => {
+    if (drag?.id !== e.pointerId) return
+    if (!drag.moved && idx < 0 && watch < 0) {
+      const p = scene.hit(e.clientX, e.clientY)
+      if (p?.i != null) visit(p.i)
+      else if (p) {
+        if (Math.abs(p.x) < 2 && p.z >= 13) askExit()
+        else {
+          destination = -1
+          walking = route(me, p)
+        }
+      }
+    }
+    drag = null
+  })
+  root.addEventListener('lostpointercapture', () => {
+    drag = null
+  })
+  function key(code) {
+    if (loading) return true
+    if (code === 'Escape') {
+      if (modal) show()
+      else if (!leaving) askExit()
+    } else if (!modal && code === 'KeyE' && idx < 0) visit(near)
+    else if (!modal && code === 'KeyR') angle = tilt = 0
+    else if (!modal && code === 'KeyM' && idx < 0 && watch < 0) show('list')
+    else return false
+    return true
+  }
+  function sheetHtml(t) {
+    if (!modal) return ''
+    const close = round('cancel', 'Đóng', X)
+    let heading = '',
+      body = ''
+    if (modal === 'bet') {
+      heading = games[game].title + ' · Bàn ' + (idx + 1)
+      body =
+        '<div class="mayBet"><img src="' +
+        scene.image(game) +
+        '" alt=""><div><b>2–' +
+        games[game].max +
+        ' người</b><br>' +
+        games[game].deal +
+        ' lá mỗi người</div></div><h3>Chọn mức cược mỗi ván</h3><div class="mayRow">' +
+        stakes.map((n) => btn('stake-' + n, coin(n), stake === n ? 'gold chosen' : 'plain')).join('') +
+        '</div><p>Bạn có 500 xu ảo khi ngồi vào bàn. Xu chỉ dùng tại bàn này và không quy đổi ra tiền.</p>' +
+        btn('create', 'Mở bàn · ' + stake + ' xu', 'gold wide')
+    } else if (modal === 'list') {
+      heading = 'Tám bàn Cà phê Mây'
+      body =
+        '<div class="mayList">' +
+        state.tables
+          .map((q, i) =>
+            btn(
+              'go-' + i,
+              '<b>Bàn ' +
+                (i + 1) +
+                '</b><small>' +
+                badge(q) +
+                '</small><small>' +
+                (q?.game
+                  ? full(q)
+                    ? 'Đã đầy'
+                    : q.stake + ' xu · ' + (q.phase === 'play' ? 'Đang chơi' : 'Chờ chơi')
+                  : 'Đi đến bàn') +
+                '</small>',
+              q?.game || 'plain'
+            )
+          )
+          .join('') +
+        '</div>'
+    } else if (modal === 'color') {
+      heading = 'Chọn màu tiếp theo'
+      body =
+        '<div class="mayRow">' +
+        colors
+          .map(
+            (c, i) =>
+              '<button class="mayBtn" style="background:' +
+              c +
+              '" data-may="color-' +
+              i +
+              '">' +
+              hues[i] +
+              '</button>'
+          )
+          .join('') +
+        '</div>'
+    } else if (modal === 'confirm') {
+      heading = 'Rời ván đang chơi?'
+      body =
+        '<p>Cược của ván này sẽ ở lại bàn. Khi ngồi lại bạn sẽ phải chờ lượt chia tiếp theo.</p><div class="mayRow">' +
+        btn('cancel', 'Chơi tiếp', 'gold') +
+        btn('leave', 'Rời bàn') +
+        '</div>'
+    } else if (modal === 'help') {
+      heading = t?.game ? 'Cách chơi ' + title(t) : 'Trong quán Mây'
+      body =
+        '<p>' +
+        (hints[t?.game] ||
+          'Chạm vào bàn để đi tới. Khi ở gần, chạm bàn trống để ngồi, chọn trò và đặt cược. Bàn đang chơi còn ghế sẽ nhận bạn vào chờ ván sau. Vuốt nền để xoay camera.') +
+        '</p><p>Chủ bàn có thể thêm bạn máy hoặc chờ người thật rồi bấm Bắt đầu. Mỗi lượt kéo dài 20 giây. Người hết bài trước nhận tiền cược cả bàn, riêng xì dách tính thắng thua với nhà cái.</p><p>500 xu ảo mỗi lần ngồi, không quy đổi. Bài riêng chỉ mình bạn thấy trong ván.</p>'
+    }
+    return (
+      '<section role="dialog" aria-modal="true"><header><h2>' +
+      heading +
+      '</h2>' +
+      close +
+      '</header>' +
+      body +
+      '</section>'
+    )
+  }
+  function playing(t, p) {
+    const mine = t.turn === state.id
+    const xi = t.game === 'xi',
+      uno = t.game === 'uno'
+    const hand = p.hand,
+      allowed = mine && (uno ? accepts(t, selected) : !xi && beats(selected, t.pile, t.opening))
+    const extra = xi ? points(hand) : null
+    const valid = xi && (t.dealer === state.id ? 15 : 16)
+    const message = xi
+      ? extra.label +
+        (extra.best < valid ? ' · Từ ' + valid + ' để dằn' : '') +
+        (t.dealer === state.id ? ' · Nhà cái' : '')
+      : uno
+        ? '<b style="color:' +
+          colors[t.hue] +
+          '">●</b> ' +
+          hues[t.hue] +
+          (t.debt ? ' · Cộng dồn +' + t.debt : t.shock ? ' · Điện giật +' + t.shock : '') +
+          (t.direction === 1 ? ' ↻' : ' ↺')
+        : t.opening != null
+          ? 'Mở vòng bằng ' + face(t.opening, 'tien').value + face(t.opening, 'tien').suit
+          : t.pile.length
+            ? 'Chặn bộ trên bàn'
+            : 'Mở vòng mới'
+    const cards = hand
+      .map((c, j) => {
+        const info = face(c, t.game)
+        const raised = selected.includes(c)
+        const muted = mine && uno && !accepts(t, [c]) && !raised
+        return (
+          '<button data-may="card-' +
+          c +
+          '" aria-label="' +
+          info.value +
+          ' ' +
+          (info.suit || hues[info.hue] || 'Tự chọn') +
+          '" aria-pressed="' +
+          raised +
+          '" class="' +
+          (raised ? 'picked' : muted ? 'muted' : '') +
+          '" style="--n:' +
+          j +
+          '"><img draggable="false" alt="" src="' +
+          scene.image(t.game + '/' + c) +
+          '"></button>'
+        )
+      })
+      .join('')
+    const draw = btn(
+      'draw',
+      icon(ArrowDown) + 'Rút' + (t.debt || t.shock ? ' ' + (t.debt || t.shock) : ''),
+      'gold',
+      !mine
+    )
+    const actions =
+      (uno || xi ? draw : btn('hint', 'Gợi ý', 'plain', !mine)) +
+      (!uno
+        ? btn('pass', xi ? 'Dằn' : 'Bỏ lượt', 'blue', !mine || (xi ? extra.best < valid : !t.pile.length))
+        : '') +
+      (!xi ? btn('play', 'Đánh' + (selected.length ? '  ' + selected.length : ''), 'gold', !allowed) : '')
+    return (
+      '<div class="mayPrompt">' +
+      message +
+      '</div><div class="mayHand"><div style="--count:' +
+      Math.max(1, hand.length - 1) +
+      '">' +
+      cards +
+      '</div></div><div class="mayRow">' +
+      actions +
+      '</div>'
+    )
+  }
+  function draw() {
+    if (!scene || !state || closed) return
+    const t = table(),
+      p = seat(),
+      q = state.tables[near],
+      host = t?.host === state.id
+    const chooser = t?.phase === 'choose',
+      active = t?.phase === 'play'
+    const controlled = !!(t || watch >= 0 || modal || leaving || entry < 1)
+    document.body.classList.toggle('mayFixed', controlled)
+    const count = t
+      ? '<span>' + coin(p.coins) + '</span>'
+      : '<span>' + icon(UserRound) + state.visitors.length + '</span>'
+    const intro =
+      watch >= 0
+        ? 'Xem bàn ' + (watch + 1)
+        : t
+          ? 'Bàn ' + (idx + 1) + (t.game ? ' · ' + title(t) : '')
+          : 'Cà phê Mây'
+    const subhead =
+      watch >= 0
+        ? badge(state.tables[watch])
+        : t?.game
+          ? t.stake + ' xu · ' + t.seats.length + '/' + cap(t) + ' người'
+          : t
+            ? 'Chọn trò trên mặt bàn'
+            : 'Thị trấn Vịnh Bông'
+    setHTML(
+      top,
+      '<div class="mayBrand">' +
+        icon(Coffee) +
+        '<div>' +
+        intro +
+        '<small>' +
+        subhead +
+        '</small></div>' +
+        count +
+        '</div><div class="mayTools">' +
+        (idx < 0 && watch < 0 ? round('list', 'Xem tám bàn', Grid2x2) : '') +
+        round('help', 'Cách chơi', HelpCircle) +
+        round(
+          'exit',
+          watch >= 0 ? 'Dừng xem' : t ? 'Đứng dậy' : 'Ra khỏi quán',
+          watch >= 0 ? X : t ? LogOut : DoorOpen
+        ) +
+        '</div>'
+    )
+    let content = ''
+    if (idx < 0) {
+      if (leaving) content = '<div class="mayPrompt">Đang ra cửa…</div>'
+      else if (entry >= 1) {
+        if (near >= 0) {
+          const disabled = !!q && (!q.game || full(q))
+          const number = near + 1
+          const label = !q
+            ? 'Vào bàn ' + number
+            : !q.game
+              ? 'Bàn ' + number + ' đang mở'
+              : full(q)
+                ? 'Bàn ' + number + ' đã đầy'
+                : 'Tham gia bàn ' + number
+          content =
+            (q?.game
+              ? btn(watch < 0 ? 'watch' : 'exit', watch < 0 ? 'Xem bàn' : 'Dừng xem', 'cream watch')
+              : '') +
+            btn(
+              'table-' + near,
+              icon(Armchair) +
+                '<div>' +
+                label +
+                '<small>' +
+                (q?.game
+                  ? title(q) +
+                    ' · ' +
+                    q.stake +
+                    ' xu · ' +
+                    (q.phase === 'play' && !full(q) ? 'Chờ ván sau' : q.seats.length + '/' + cap(q))
+                  : q
+                    ? 'Chủ bàn đang chọn'
+                    : 'Chọn trò') +
+                '</small></div>',
+              'gold sit',
+              disabled
+            )
+        } else content = btn('list', icon(Grid2x2) + ' Xem tám bàn', 'cream')
+      }
+    } else if (chooser) content = btn('exit', icon(ChevronLeft) + 'Đứng dậy', 'blue')
+    else if (active && !p.wait) {
+      content = playing(t, p)
+    } else {
+      const finished = t.phase === 'end'
+      let heading = p.wait
+        ? 'Đã giữ ghế cho ván sau'
+        : finished
+          ? t.result.title
+          : t.seats.length < 2
+            ? 'Đang chờ thêm người'
+            : host
+              ? 'Sẵn sàng lên bài'
+              : 'Chờ chủ bàn bắt đầu'
+      let summary = ''
+      if (finished) {
+        for (const l of t.result.lines) {
+          summary +=
+            '<div class="mayLine"><b>' +
+            l.name +
+            '</b><span>' +
+            (l.cards || [])
+              .map((c) => {
+                const { suit, value, color } = face(c, 'xi')
+                return '<i style="color:' + color + '">' + value + suit + '</i>'
+              })
+              .join('') +
+            '</span><span>' +
+            l.label +
+            '</span><strong class="' +
+            (l.delta < 0 ? 'loss' : '') +
+            '">' +
+            (l.delta > 0 ? '+' : '') +
+            l.delta +
+            '</strong></div>'
+        }
+      }
+      const hostKeys =
+        host && !active
+          ? (full(t) ? '' : btn('bot', icon(Bot) + 'Thêm máy', 'plain')) +
+            btn(
+              'start',
+              icon(Play) + (finished ? 'Ván mới' : 'Bắt đầu'),
+              'gold',
+              t.seats.length < 2 || !canPay(t)
+            )
+          : ''
+      content =
+        '<div class="mayWait"><h3>' +
+        heading +
+        '</h3>' +
+        summary +
+        (host && !active && !canPay(t) ? '<p>Không đủ xu. Hãy rời bàn để nhận lại 500 xu.</p>' : '') +
+        '<div class="mayRow">' +
+        hostKeys +
+        btn('exit', 'Đứng dậy', 'blue') +
+        '</div></div>'
+    }
+    const emotes =
+      t && !chooser
+        ? '<div class="mayEmotes">' +
+          round('heart', 'Thả tim', Heart) +
+          round('flower', 'Tặng hoa', Flower2) +
+          '</div>'
+        : ''
+    setHTML(bottom, content + emotes)
+    setHTML(
+      buttons,
+      chooser
+        ? Object.entries(games)
+            .map(
+              ([id, g]) => '<button data-may="pick-' + id + '" aria-label="Chọn ' + g.title + '"></button>'
+            )
+            .join('')
+        : ''
+    )
+    sheet.hidden = !modal
+    setHTML(sheet, sheetHtml(t))
+    top.hidden = leaving
+  }
+  function step(input, time, dt) {
+    if (!scene) return
+    const t = table()
+    if (idx < 0 && watch < 0 && !modal) {
+      const old = { x: me.x, z: me.z }
+      if (entry < 1 && entry + dt >= 1) {
+        entry = 1
+        draw()
+      } else entry = Math.min(1, entry + dt)
+      if (entry < 1) {
+        me.z = 15.28 - entry * 3.45
+        door = 1 - Math.max(0, entry - 0.46) / 0.54
+      } else {
+        door = Math.max(0, door - dt * 2.2)
+        let x = input.x * Math.cos(angle) + input.z * Math.sin(angle),
+          z = input.z * Math.cos(angle) - input.x * Math.sin(angle)
+        if (!leaving && (input.x || input.z || input.jump)) {
+          walking = []
+          destination = -1
+        }
+        let speed = input.dash || input.sprint ? 9 : 6.8
+        if (walking.length) {
+          const next = walking[0]
+          x = next.x - me.x
+          z = next.z - me.z
+          speed = Math.min(leaving ? 12 : 8.4, Math.hypot(x, z) / dt)
+          if (dist(me, next) < 0.12) {
+            walking.shift()
+            if (!walking.length && destination >= 0) {
+              near = destination
+              destination = -1
+            }
+          }
+        } else if (leaving) {
+          playback += dt
+          me.x = 0
+          me.z = 12.5 + 3.94 * Math.max(0, playback - 0.3)
+          me.a = 0
+          door = Math.min(1, playback * 2.2)
+          angle = Math.PI
+          if (playback >= 1.2) finish()
+          x = z = 0
+        }
+        const magnitude = Math.hypot(x, z)
+        if (magnitude > 0.01) {
+          const step = (speed * dt) / (walking.length ? magnitude : Math.max(1, magnitude))
+          me.x += x * step
+          me.z += z * step
+          me.a = Math.atan2(x, z)
+          collide(me)
+        }
+        if (input.jump && me.y === 0 && !leaving) {
+          vy = 7.1
+          sound('jump')
+        }
+        vy -= dt * 22
+        me.y = Math.max(0, me.y + vy * dt)
+        if (!me.y) vy = 0
+        if (near !== nearest(me)) {
+          near = nearest(me)
+          draw()
+        }
+        if (!leaving && me.z > 14 && Math.abs(me.x) < 1.2) askExit()
+      }
+      if (dist(old, me) > 0.01 || me.y) channel.moved()
+    }
+    if (closed) return
+    const watching = state?.tables[watch]
+    const myEvent = t?.event?.id === state?.id && t?.event && now() - t.event.at < 1400
+    const hint =
+      now() < expires
+        ? notice
+        : watching?.phase === 'play'
+          ? 'Lượt ' +
+            watching.seats.find((p) => p.id === watching.turn)?.name +
+            ' · ' +
+            Math.max(0, Math.ceil((watching.until - now()) / 1000)) +
+            ' s'
+          : myEvent
+            ? t.event.message
+            : t?.phase === 'play'
+              ? (t.turn === state.id
+                  ? 'Lượt của bạn'
+                  : 'Lượt ' + t.seats.find((p) => p.id === t.turn)?.name) +
+                ' · ' +
+                Math.max(0, Math.ceil((t.until - now()) / 1000)) +
+                ' s'
+              : idx < 0 && entry >= 1 && destination >= 0
+                ? 'Đi đến bàn ' + (destination + 1)
+                : ''
+    if (note.textContent !== hint) note.textContent = hint
+    note.classList.toggle('zap', !!myEvent && t.event.kind === 'shock')
+    note.classList.toggle('mine', !!t && t.turn === state.id)
+    visible.clear()
+    scene.render({
+      me,
+      state,
+      idx,
+      watch,
+      turn: seat()?.chair || 0,
+      door,
+      now: now(),
+      time,
+      dt,
+      tag: labelsFor,
+      gameButton,
+      angle,
+      tilt,
+    })
+    for (const [id, el] of labels) if (!visible.has(id)) el.hidden = true
+  }
+  return { step, key }
+}

@@ -1,3 +1,4 @@
+import { cafeScene } from './cafe/scene.js'
 import { dressingRoom } from './studio.js'
 import { loadBike } from './riders.js'
 import { loadTown } from './scenery.js'
@@ -93,7 +94,7 @@ export async function createView(canvas) {
   art.children[0].castShadow = false
   const cache = []
   const modelFor = (id) => (cache[id] ??= actor(crew, art, id))
-  let studio
+  let studio, cafe
   const format = { colorSpace: T.SRGBColorSpace, samples: 2 }
   const buffer = new T.WebGLRenderTarget(576, 576, format)
   const thumbnail = new T.WebGLRenderTarget(320, 320, format)
@@ -153,6 +154,13 @@ export async function createView(canvas) {
     samples = 0,
     tier = 0
   return {
+    cafe() {
+      cafe ??= cafeScene(renderer, crew, () => resize(budgets[tier])).catch((e) => {
+        cafe = null
+        throw e
+      })
+      return cafe
+    },
     drawPlaza(plaza, t, delta, order, players) {
       if (delta > 0 && !document.hidden) {
         cost += Math.min(delta, 0.08)

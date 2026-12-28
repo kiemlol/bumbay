@@ -1,0 +1,408 @@
+import { accepts, beats, combination, deck, face, games, points, sortHand, suggestion } from './cards.js'
+import { pets } from '../pets.js'
+
+export const tables = () => Array(8).fill(null)
+export const atTable = (room, id) => room.findIndex((t) => t?.seats.some((p) => p.id === id))
+const active = (t) => t.seats.filter((p) => !p.wait)
+const nowPlaying = (t) => t.seats.find((p) => p.id === t.turn)
+const pick = (people, id, step = 1) =>
+  people[(people.findIndex((p) => p.id === id) + people.length + (step % people.length)) % people.length]
+const remaining = (t) => (games[t.game]?.max ?? 1) - t.seats.length
+const fail = (msg) => {
+  throw new Error(msg)
+}
+const integer = (n, lo, hi) => (Number.isInteger(n) && n >= lo && n <= hi ? n : lo)
+export function visitor(id, input) {
+  const pet = integer(input.pet, 0, pets.length - 1)
+  const clamp = (n, a, b) => Math.max(a, Math.min(b, Number.isFinite(n) ? n : 0))
+  return {
+    id,
+    pet,
+    name: pets[pet].nick + ' ' + ((parseInt(id.slice(0, 6), 16) % 900) + 100),
+    wear: [5, 5, 4, 4].map((m, i) => integer(input.wear?.[i], 0, m)),
+    colors: [0, 1, 2, 3].map((i) => integer(input.colors?.[i], 0, 7)),
+    x: clamp(input.x, -21.9, 21.9),
+    z: clamp(input.z, -11.1, 15.5),
+    a: clamp(input.a, -7, 7),
+    y: clamp(input.y, 0, 3),
+  }
+}
+
+function seat(t, person) {
+  const chair = [0, 3, 1, 4, 5, 2].find((c) => !t.seats.some((p) => p.chair === c))
+  if (!remaining(t)) fail('Bàn đã đủ người')
+  t.seats.push({ ...person, chair, wait: t.phase === 'play', hand: [], coins: 500 })
+  t.seats.sort((a, b) => a.chair - b.chair)
+}
+function turn(t, p, now) {
+  t.turn = p.id
+  t.stamp++
+  t.until = now + (p.bot ? 1250 : 20000)
+}
+function announce(t, p, now, kind, message, amount = 0) {
+  t.event = { id: p.id, at: now, kind, message, amount, chair: p.chair }
+}
+// Chips exist only at this table. Reserve the entire stake before dealing,
+// including the banker's maximum exposure against all other hands.
+export const stakes = [5, 10, 20, 50]
+export function canPay(t) {
+  return t.seats.every(
+    (p, i) =>
+      p.coins >= t.stake * (t.game === 'xi' && i === t.round % t.seats.length ? t.seats.length - 1 : 1)
+  )
+}
+function start(t, now) {
+  if (t.seats.length < 2) fail('Cần thêm một người hoặc một bạn máy')
+  if (!canPay(t)) fail('Có người hết xu, cần rời bàn để nhận lại 500 xu')
+  t.pot = 0
+  for (const [i, p] of t.seats.entries()) {
+    p.staked = t.stake * (t.game === 'xi' && i === t.round % t.seats.length ? t.seats.length - 1 : 1)
+    p.coins -= p.staked
+    t.pot += p.staked
+  }
+  t.phase = 'play'
+  t.round++
+  t.deck = deck(t.game)
+  t.pile = []
+  t.hue = t.opening = t.lead = null
+  t.debt = t.shock = 0
+  t.direction = 1
+  t.result = null
+  t.event = null
+  for (const p of t.seats) {
+    p.wait = p.passed = p.done = false
+    p.hand = sortHand(t.deck.splice(-games[t.game].deal), t.game)
+  }
+  let first = t.seats[(t.round - 1) % t.seats.length]
+  if (t.game === 'uno') {
+    t.pile.push(
+      t.deck.splice(
+        t.deck.findIndex((c) => c < 108 && c % 27 < 19),
+        1
+      )[0]
+    )
+    t.hue = face(t.pile[0], 'uno').hue
+  } else if (t.game === 'tien') {
+    t.opening = Math.min(...t.seats.map((p) => p.hand[0]))
+    first = t.seats.find((p) => p.hand[0] === t.opening)
+  } else {
+    t.dealer = first.id
+    for (const p of t.seats) p.done = points(p.hand).power >= 21
+    return xiTurn(t, now)
+  }
+  turn(t, first, now)
+}
+
+function finish(t, result) {
+  for (const p of active(t)) {
+    const line = result.lines.find((q) => q.id === p.id)
+    const prize = line ? line.payout : p.staked
+    p.coins += prize
+    if (line) line.delta = prize - p.staked
+    p.staked = 0
+  }
+  t.pot = 0
+  t.result = result
+  t.phase = 'end'
+  t.turn = null
+  t.stamp++
+  t.until = 0
+}
+function xiTurn(t, now) {
+  const people = active(t)
+  let p = people.find((p) => p.id === t.dealer)
+  for (let i = 0; i < people.length; i++) {
+    p = pick(people, p.id)
+    if (!p.done) return turn(t, p, now)
+  }
+  const bank = points(p.hand).power
+  const lines = people.map((q) => {
+    const { label, power } = points(q.hand)
+    const verdict =
+      q.id === t.dealer ? 'Nhà cái' : !power || power < bank ? 'Thua' : power === bank ? 'Hòa' : 'Thắng'
+    return {
+      id: q.id,
+      name: q.name,
+      label,
+      verdict,
+      cards: q.hand,
+      payout: verdict === 'Thắng' ? 2 * t.stake : verdict === 'Hòa' ? t.stake : 0,
+    }
+  })
+  lines.find((q) => q.id === t.dealer).payout = t.pot - lines.reduce((n, q) => n + q.payout, 0)
+  finish(t, { title: 'Kết quả xì dách', lines })
+}
+function nextTrick(t, p, now) {
+  const people = active(t)
+  let q = p
+  for (let i = 0; i < people.length; i++) {
+    q = pick(people, q.id)
+    if (q.passed) continue
+    if (q.id === t.lead) {
+      t.pile = []
+      t.lead = null
+      for (const s of people) s.passed = false
+    }
+    return turn(t, q, now)
+  }
+}
+function leave(room, i, id, now) {
+  const t = room[i],
+    p = t.seats.find((p) => p.id === id)
+  const next = pick(active(t), id, t.direction)
+  t.seats = t.seats.filter((q) => q !== p)
+  const host = t.seats.find((q) => !q.bot)
+  if (!host) {
+    room[i] = null
+    return
+  }
+  if (t.host === id) t.host = host.id
+  if (t.phase !== 'play' || p.wait) return
+  const left = active(t)
+  if (t.game === 'xi' && id === t.dealer)
+    return finish(t, { title: 'Nhà cái rời bàn · Hoàn cược', lines: [] })
+  if (left.length <= 1) return win(t, left[0])
+  if (t.game === 'xi') {
+    if (id === t.turn) xiTurn(t, now)
+  } else if (t.game === 'tien') {
+    if (id === t.lead || (t.opening != null && id === t.turn)) {
+      t.opening = t.lead = null
+      t.pile = []
+      for (const s of left) s.passed = false
+      turn(t, next, now)
+    } else if (id === t.turn) {
+      if (!next.passed && next.id !== t.lead) turn(t, next, now)
+      else nextTrick(t, pick(left, next.id, -1), now)
+    }
+  } else {
+    t.deck.unshift(...p.hand)
+    if (id === t.turn) turn(t, next, now)
+  }
+}
+function draw(t, p, n) {
+  let count = 0
+  while (count < n) {
+    if (!t.deck.length) {
+      if (t.pile.length < 2) break
+      const last = t.pile.pop()
+      t.deck = t.pile
+      t.pile = [last]
+      for (let i = t.deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[t.deck[i], t.deck[j]] = [t.deck[j], t.deck[i]]
+      }
+    }
+    p.hand.push(t.deck.pop())
+    count++
+  }
+  sortHand(p.hand, t.game)
+  return count
+}
+function win(t, p) {
+  finish(t, {
+    title: p.name + ' thắng ván',
+    lines: active(t).map((q) => ({
+      id: q.id,
+      payout: q === p ? t.pot : 0,
+      name: q.name,
+      label: q.hand.length + ' lá',
+      verdict: q === p ? 'Thắng' : '',
+    })),
+  })
+}
+function play(t, p, cmd, now) {
+  const people = active(t)
+  if (t.game === 'xi') {
+    const limit = p.id === t.dealer ? 15 : 16
+    if (cmd.type === 'draw' && !p.done) {
+      draw(t, p, 1)
+      announce(t, p, now, 'draw', 'Rút 1 lá', 1)
+      if (points(p.hand).best < 21 && p.hand.length < 5) return turn(t, p, now)
+    } else if (cmd.type === 'pass' && points(p.hand).best >= limit) announce(t, p, now, 'pass', 'Dằn')
+    else fail('Cần ít nhất ' + limit + ' điểm để dằn')
+    p.done = true
+    return xiTurn(t, now)
+  }
+  if (cmd.type === 'pass' && t.game === 'tien' && t.pile.length) {
+    p.passed = true
+    announce(t, p, now, 'pass', 'Bỏ lượt')
+    return nextTrick(t, p, now)
+  }
+  if (cmd.type === 'draw' && t.game === 'uno') {
+    const amount = draw(t, p, t.debt || t.shock || 1)
+    announce(
+      t,
+      p,
+      now,
+      t.shock ? 'shock' : 'draw',
+      t.shock ? 'Bị giật • +' + amount : 'Rút ' + amount + ' lá',
+      amount
+    )
+    t.debt = t.shock = 0
+    return turn(t, pick(people, p.id, t.direction), now)
+  }
+  const a = cmd.cards
+  if (
+    cmd.type !== 'play' ||
+    !Array.isArray(a) ||
+    !a.length ||
+    a.length > p.hand.length ||
+    new Set(a).size !== a.length ||
+    !a.every((c) => p.hand.includes(c))
+  )
+    fail('Chọn bài trên tay')
+  if (t.game === 'tien') {
+    if (!beats(a, t.pile, t.opening))
+      fail(t.opening != null ? 'Cần đánh lá nhỏ nhất' : 'Bộ bài chưa chặn được')
+    t.lead = p.id
+    t.opening = null
+    t.pile = [...a].sort((x, y) => x - y)
+    announce(t, p, now, 'play', combination(a).kind, a.length)
+    p.hand = p.hand.filter((c) => !a.includes(c))
+    if (!p.hand.length) return win(t, p)
+    return nextTrick(t, p, now)
+  }
+  if (!accepts(t, a)) fail('Các lá đã chọn chưa hợp lệ')
+  const { value, hue } = face(a.at(-1), 'uno')
+  if (hue < 0 && integer(cmd.hue, -1, 3) === -1) fail('Chọn màu tiếp theo')
+  t.hue = hue < 0 ? cmd.hue : hue
+  p.hand = p.hand.filter((c) => !a.includes(c))
+  t.pile.push(...a)
+  let step = 1,
+    message = value,
+    kind = 'play'
+  if (value === '+2' || value === '+4') {
+    t.debt += a.length * Number(value)
+    message = '+' + t.debt
+  } else if (value === '⚡') {
+    t.shock += 3 * a.length
+    message = 'Tia chớp +' + t.shock
+  } else if (value === '◌') {
+    message = 'Tàng hình'
+    kind = 'cloak'
+    if (!t.shock && !t.debt) step += a.length
+  } else if (value === '↺') {
+    if (a.length % 2) t.direction *= -1
+    if (people.length === 2 && !t.shock && !t.debt) step = 2
+    message = 'Đảo chiều'
+  } else if (value === '✦') message = 'Đổi màu'
+  else message = a.length > 1 ? a.length + ' lá ' + value : 'Đánh ' + value
+  if (p.hand.length === 1) message = 'UNO!'
+  announce(t, p, now, kind, message, a.length)
+  if (!p.hand.length) return win(t, p)
+  turn(t, pick(people, p.id, step * t.direction), now)
+}
+
+function auto(t, p, now) {
+  let cmd = { type: 'draw' }
+  if (t.game === 'tien') {
+    const cards = suggestion(p.hand, t.pile, t.opening)
+    cmd = cards ? { type: 'play', cards } : { type: 'pass' }
+  } else if (t.game === 'xi') {
+    if (points(p.hand).best >= (p.bot ? 17 : p.id === t.dealer ? 15 : 16)) cmd.type = 'pass'
+  } else if (p.bot) {
+    const c = p.hand.find((c) => accepts(t, [c]))
+    if (c != null) {
+      const cards = [c, ...p.hand.filter((k) => k !== c && face(k, 'uno').value === face(c, 'uno').value)]
+      const hue = [0, 1, 2, 3].sort(
+        (a, b) =>
+          p.hand.filter((c) => face(c, 'uno').hue === b).length -
+          p.hand.filter((c) => face(c, 'uno').hue === a).length
+      )[0]
+      cmd = { type: 'play', cards, hue }
+    }
+  }
+  play(t, p, cmd, now)
+}
+
+// Advance a single visible gesture per tick. Inactive sessions are pruned
+// before selecting a player, so no abandoned table can block the room.
+export function tick(room, visitors, now) {
+  const live = new Set(visitors.map((v) => v.id))
+  room.forEach((t, i) => {
+    if (!t) return
+    for (const p of [...t.seats]) {
+      if (!p.bot && !live.has(p.id) && room[i]) leave(room, i, p.id, now)
+    }
+    if (room[i]?.phase === 'play' && now >= t.until) auto(t, nowPlaying(t), now)
+  })
+}
+export function act(room, me, cmd, now) {
+  const i = atTable(room, me.id),
+    t = room[i]
+  if (cmd.type === 'sync' || cmd.type === 'quit') return
+  if (cmd.type === 'join' || cmd.type === 'sit') {
+    if (t) fail('Bạn đang ngồi ở bàn ' + (i + 1))
+    const j = integer(cmd.table, -1, 7)
+    if (j < 0) fail('Chọn một bàn trong quán')
+    if (cmd.type === 'sit') {
+      if (room[j]) fail('Bàn này vừa có người ngồi')
+      room[j] = {
+        game: null,
+        phase: 'choose',
+        seats: [],
+        round: 0,
+        stamp: now,
+        host: me.id,
+        pile: [],
+        event: null,
+      }
+    } else if (!room[j]?.game || room[j].game !== cmd.game || room[j].stake !== cmd.stake) {
+      fail('Bàn này đã thay đổi')
+    }
+    seat(room[j], me)
+    return
+  }
+  if (!t) fail('Bạn chưa ngồi vào bàn')
+  if (cmd.type === 'leave') return leave(room, i, me.id, now)
+  if (t.phase === 'choose') {
+    if (
+      cmd.type !== 'create' ||
+      typeof cmd.game !== 'string' ||
+      !Object.hasOwn(games, cmd.game) ||
+      !stakes.includes(cmd.stake)
+    )
+      fail('Chọn trò và mức cược')
+    Object.assign(t, { phase: 'wait', stake: cmd.stake, game: cmd.game })
+    return
+  }
+  if (cmd.type === 'wave') {
+    if (!t.wave || now - t.wave.at > 850)
+      t.wave = { id: me.id, at: now, icon: cmd.icon === 'heart' ? 'heart' : 'flower' }
+    return
+  }
+  if (cmd.type === 'bot' || cmd.type === 'start') {
+    if (t.host !== me.id || t.phase === 'play') fail('Chỉ chủ bàn được bắt đầu')
+    if (cmd.type === 'start') return start(t, now)
+    const pet = pets.findIndex((_, i) => !t.seats.some((q) => q.pet === i))
+    return seat(t, {
+      ...visitor('00000' + pet, { pet }),
+      bot: true,
+      id: 'bot-' + i + '-' + pet,
+      name: pets[pet].nick + ' · Máy',
+    })
+  }
+  if (t.phase !== 'play' || t.turn !== me.id || t.stamp !== cmd.stamp) fail('Lượt đã thay đổi')
+  play(t, nowPlaying(t), cmd, now)
+}
+export function snapshot(room, visitors, id, now, error) {
+  return {
+    id,
+    now,
+    error,
+    visitors,
+    tables: room.map((t) => {
+      if (!t) return null
+      const { deck, pile, seats, ...publicState } = t
+      return {
+        ...publicState,
+        pile: t.game === 'uno' ? pile.slice(-1) : pile,
+        seats: seats.map(({ hand, ...p }) => ({
+          ...p,
+          count: hand.length,
+          ...(p.id === id ? { hand } : {}),
+        })),
+      }
+    }),
+  }
+}

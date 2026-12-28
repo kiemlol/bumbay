@@ -16,7 +16,7 @@ import { cast, tickLine, fishingSpot, stow, tickStow } from './waterfront.js'
 import { beginPassage, passage, waitAtDoor } from './door.js'
 import { aimPalm, gait, withinSwing } from './balance.js'
 import { contact, preload, extension, topple, stepTumble } from './impact.js'
-import { pads, places, bounds, blocked, deckHeight } from './town.js'
+import { pads, places, bounds, blocked, deckHeight, entrances, cafePlace } from './town.js'
 import { route } from './walk.js'
 export { pads, places, bounds, obstacles } from './town.js'
 export const limit = (v, a, b) => Math.min(b, Math.max(a, v))
@@ -456,7 +456,7 @@ export class Plaza {
     tickStow(this, dt)
     const damping = 1 - Math.exp(-dt * 18)
     if (this.near >= 0 && this.progress > 0.09 && !input.x && !input.z) {
-      this.orbit = pads[this.near].yaw
+      this.orbit = entrances[this.near].yaw
       this.pitchGoal = 0
     }
     this.viewAngle += angle(this.orbit - this.viewAngle) * damping
@@ -516,7 +516,7 @@ export class Plaza {
       dx = dz = 0
       if (!this.route.length && this.tour !== -1 && h.on) {
         this.seatView = 0
-        this.active = this.tour
+        this.active = this.tour === cafePlace ? -1 : this.tour
         this.serial++
         this.tour = -1
         this.elapsed = 0
@@ -620,15 +620,15 @@ export class Plaza {
     }
     this.camX += (h.x - this.camX) * (1 - Math.exp(-dt * 8))
     this.camZ += (h.z - this.camZ) * (1 - Math.exp(-dt * 7))
-    const near = pads.findIndex(
+    const near = entrances.findIndex(
       (p, i) =>
         this.tour < 0 &&
         this.active < 0 &&
         !this.route.length &&
         (this.destination < 0 || this.destination === i) &&
-        Math.abs(h.x - p.x) < 1.38 &&
-        (h.z - p.doorZ) * p.front >= 0 &&
-        (h.z - p.z) * p.front < 1.25
+        (p.side
+          ? Math.abs(h.z - p.z) < 1.18 && h.x <= p.doorX && h.x > p.x - 1.1
+          : Math.abs(h.x - p.x) < 1.38 && (h.z - p.doorZ) * p.front >= 0 && (h.z - p.z) * p.front < 1.25)
     )
     if (near < 0 && !this.route.length) this.destination = -1
     if (near !== this.near) {
@@ -645,7 +645,7 @@ export class Plaza {
       Math.hypot(h.x - ox, h.z - oz) < dt * 0.42
     ) {
       this.progress = Math.min(1, this.progress + dt / waitAtDoor)
-      h.a += angle(Math.PI + pads[near].yaw - h.a) * (1 - Math.exp(-dt * 8))
+      h.a += angle(Math.PI + entrances[near].yaw - h.a) * (1 - Math.exp(-dt * 8))
       if (this.progress >= 1 - 1e-8) beginPassage(this, near, false)
     } else this.progress = 0
     return -1

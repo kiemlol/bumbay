@@ -16,7 +16,9 @@
     "test": "node --test tests/*.test.js",
     "offline": "npm run build && node portable.mjs",
     "rig": "blender -b -t 4 --python-exit-code 1 -P models/rig.py",
-    "models:rest": "blender -b -t 4 --python-exit-code 1 -P models/fighters.py"
+    "models:rest": "blender -b -t 4 --python-exit-code 1 -P models/fighters.py",
+    "worker": "npm run build && node tools/worker.mjs",
+    "models:cafe": "blender -b -t 3 --python-exit-code 1 -P models/town/cafe.py"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

@@ -10,7 +10,8 @@ import './selection.css'
 import { PetSelection, bindLineup } from './selection.js'
 import { clothes, emptySet, applySet, catalog, swatches } from './wardrobe.js'
 import { drawChart, directory, chartPoint } from './chart.js'
-import { district } from './town.js'
+import { openCafe } from './cafe/lounge.js'
+import { cafePad, cafePlace, district } from './town.js'
 import { Plaza, pads, places } from './plaza.js'
 import {
   createIcons,
@@ -151,7 +152,8 @@ let audio = true,
   view,
   portraits
 const plaza = new Plaza()
-let inPlaza = false,
+let cafe,
+  inPlaza = false,
   returnPad = -1,
   plazaDirty = true
 let playing = false,
@@ -554,7 +556,7 @@ function festivities() {
   if (plaza.door || plaza.near >= 0) {
     button.hidden = true
     el.hidden = false
-    const name = modes[plaza.door?.i ?? plaza.near].name
+    const name = modes[plaza.door?.i ?? plaza.near]?.name ?? places[cafePlace].name
     title(
       el,
       plaza.door
@@ -1230,7 +1232,14 @@ document.querySelectorAll('.portal').forEach((el, i) => (el.onclick = () => choo
 // Swiping must never also issue a walk command on pointer release.
 let swipe
 $('hud').addEventListener('pointerdown', (e) => {
-  if (!inPlaza || panel || plaza.overview || plaza.door || e.target.closest('button,#stick,.logo,#guideHint'))
+  if (
+    cafe ||
+    !inPlaza ||
+    panel ||
+    plaza.overview ||
+    plaza.door ||
+    e.target.closest('button,#stick,.logo,#guideHint')
+  )
     return
   const bench = places[plaza.active]?.id === 'bench'
   if (plaza.active >= 0 && !bench) return
@@ -1265,6 +1274,7 @@ $('hud').addEventListener('pointermove', (e) => {
 })
 $('hud').addEventListener('click', (e) => {
   if (
+    cafe ||
     !inPlaza ||
     plaza.overview ||
     plaza.door ||
@@ -1276,7 +1286,8 @@ $('hud').addEventListener('click', (e) => {
   )
     return
   const p = view.point(e.clientX, e.clientY)
-  if (p?.id !== undefined) chooseMode(p.id)
+  if (p?.id === cafePad) travel(cafePlace)
+  else if (p?.id !== undefined) chooseMode(p.id)
   else if (p) plaza.walkTo(p.x, p.z)
 })
 $('gear').onclick = settings
@@ -1292,6 +1303,7 @@ initControls(
   () => (panel || plaza.overview ? 0 : inPlaza ? 1 : playing ? players : 0),
   (key) => {
     if (!view) return false
+    if (cafe) return cafe.key(key)
     if (plaza.overview) {
       if (key === 'Escape' || key === 'KeyM') overview(false)
       return true
@@ -1385,6 +1397,11 @@ function frame(time) {
   prev = time
   if (!panel) t += delta
   motor(inPlaza && !panel && document.hasFocus() ? plaza.bike : null)
+  if (cafe) {
+    cafe.step(readInputs(1)[0], t, delta)
+    requestAnimationFrame(frame)
+    return
+  }
   if (panel === 'roster') {
     // Capture the last full-size frame before using its renderer in the stage.
     if (!lineup.stage.contains($('world'))) {
@@ -1414,6 +1431,15 @@ function frame(time) {
         if (next >= 0) {
           sound('go')
           $('world').animate?.([{ opacity: 0.52 }, { opacity: 1 }], { duration: 255, easing: 'ease-out' })
+          if (next === cafePad) {
+            physics.clear()
+            cafe = openCafe(view, order[0], clothes[order[0]], () => {
+              cafe = null
+              enterPlaza(cafePad)
+            })
+            requestAnimationFrame(frame)
+            return
+          }
           home(next)
           break
         }

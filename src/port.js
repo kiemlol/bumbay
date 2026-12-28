@@ -8,7 +8,7 @@ import { townHorizon, plazaFrame } from './framing.js'
 import { party, plazaSize } from './actors.js'
 import { group } from './art.js'
 import { pads, limit, places } from './plaza.js'
-import { stage, fountain, deckHeight, seaLevel, bridges, coast } from './town.js'
+import { cafePad, cafeEntrance, stage, fountain, deckHeight, seaLevel, bridges, coast } from './town.js'
 import { weather, hallDoors } from './season.js'
 import { buildBoardwalk } from './boardwalk.js'
 import { rod } from './angling.js'
@@ -288,6 +288,12 @@ export function createPort(renderer, crew, library, bikes) {
         label.style.transform =
           'translate(-50%,-100%) translate(' + top.x.toFixed(2) + 'px,' + top.y.toFixed(2) + 'px)'
     })
+    const coffee = project(cafeEntrance.doorX, 2.12, cafeEntrance.z)
+    const range = Math.hypot(hero.x - cafeEntrance.x, hero.z - cafeEntrance.z)
+    positions[cafePad] =
+      !overview && !activity && !coffee.behind && range < 27 && camera.position.x < cafeEntrance.doorX
+        ? { ...coffee, w: Math.max(24, (innerHeight * 2.15) / (distance + range)), id: cafePad }
+        : null
     pads.forEach((p, i) => {
       const label = labels[i]
       const center = project(p.x, 2.5, p.doorZ)

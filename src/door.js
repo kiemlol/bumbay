@@ -1,9 +1,9 @@
-import { pads } from './town.js'
+import { entrances } from './town.js'
 import { gait, ramp } from './balance.js'
 
 export const waitAtDoor = 2
 export function beginPassage(g, i, exit) {
-  const p = pads[i],
+  const p = entrances[i],
     h = g.hero
   g.door = { i, exit, time: 0, open: exit ? 1 : 0, fromX: h.x, fromZ: h.z, fromAngle: h.a }
   g.route = []
@@ -14,8 +14,8 @@ export function beginPassage(g, i, exit) {
   g.queued = 0
   g.contact = g.welcome = null
   if (exit) {
-    h.x = p.x
-    h.z = p.doorZ - 2.53 * p.front
+    h.x = (p.doorX ?? p.x) - 2.53 * (p.side || 0)
+    h.z = (p.doorZ ?? p.z) - 2.53 * p.front
     h.a = g.viewAngle = g.orbit = p.yaw
     g.camX = g.prevCamX = p.x
     g.camZ = g.prevCamZ = p.z
@@ -24,7 +24,7 @@ export function beginPassage(g, i, exit) {
 }
 export function passage(g, dt) {
   const d = g.door,
-    p = pads[d.i],
+    p = entrances[d.i],
     h = g.hero
   const t = (d.time += dt)
   const x = h.x,
@@ -36,12 +36,14 @@ export function passage(g, dt) {
     Math.atan2(Math.sin(p.yaw - g.viewAngle), Math.cos(p.yaw - g.viewAngle)) * (1 - Math.exp(-dt * 7))
   if (d.exit) {
     const k = ramp(t, 0.08, 1.49)
-    h.z = p.doorZ - 2.53 * p.front + 6.94 * p.front * k
+    h.z = (p.doorZ ?? p.z) + (6.94 * k - 2.53) * p.front
+    h.x = (p.doorX ?? p.x) + (6.94 * k - 2.53) * (p.side || 0)
     d.open = 1 - ramp(t, 1.11, 1.71)
   } else {
     const k = ramp(t, 0.32, 1.54)
-    h.x = d.fromX + (p.x - d.fromX) * ramp(t, 0, 0.67)
-    h.z = d.fromZ + (p.doorZ - 2.53 * p.front - d.fromZ) * k
+    const align = ramp(t, 0, 0.67)
+    h.x = d.fromX + ((p.doorX ?? p.x) - 2.53 * (p.side || 0) - d.fromX) * (p.side ? k : align)
+    h.z = d.fromZ + ((p.doorZ ?? p.z) - 2.53 * p.front - d.fromZ) * (p.side ? align : k)
     h.a =
       d.fromAngle +
       Math.atan2(Math.sin(Math.PI + p.yaw - d.fromAngle), Math.cos(Math.PI + p.yaw - d.fromAngle)) *
@@ -51,7 +53,7 @@ export function passage(g, dt) {
   h.vx = (h.x - x) / dt
   h.vz = (h.z - z) / dt
   gait(h, h.x - x, h.z - z, dt, 1.118)
-  g.camX += (p.x - g.camX) * (1 - Math.exp(-dt * 6))
+  g.camX += (p.x + (p.side ? Math.min(d.exit ? 0 : 1, h.x - p.x) : 0) - g.camX) * (1 - Math.exp(-dt * 6))
   const tracking = Math.max(d.exit ? 0 : -1, (h.z - p.z) * p.front)
   g.camZ += (p.z + tracking * p.front - g.camZ) * (1 - Math.exp(-dt * 7))
   if (d.exit && t >= 1.76) {

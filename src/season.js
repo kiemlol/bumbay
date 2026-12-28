@@ -1,3 +1,4 @@
+import { cafeEntrance } from './town.js'
 import * as T from 'three'
 import { lamps, pads, firs, decks, wharf, spruces } from './town.js'
 import { group, box, oval, batch } from './art.js'
@@ -197,13 +198,14 @@ export function weather(scene, renderer, light, sky, fill) {
 // Recessed double doors. Moving leaves are independent from the static
 // facade, letting the actor walk behind the lintel.
 export function hallDoors(scene) {
-  const doors = pads.map((p, i) => {
-    const root = group(scene, p.x, 0, p.doorZ)
+  const doors = [...pads, cafeEntrance].map((p, i) => {
+    const root = group(scene, p.doorX ?? p.x, 0, p.doorZ ?? p.z)
+    if (p.side) root.scale.set(0.407, 0.722, 0.55)
     root.rotation.y = p.yaw
     const panels = [-1, 1].map((s) => {
       const g = group(root)
       const accent = [
-        0xbf3151, 0x0da586, 0x9151c8, 0x078cd5, 0xe45526, 0x39c668, 0xef442a, 0x14adc9, 0xf16a92,
+        0xbf3151, 0x0da586, 0x9151c8, 0x078cd5, 0xe45526, 0x39c668, 0xef442a, 0x14adc9, 0xf16a92, 0x087d70,
       ][i]
       const gold = 0xffcf60
       box(g, 0x101f38, 0, 2.08, 0, 1.938, 4.17, 0.16, 0.044)
@@ -228,7 +230,7 @@ export function hallDoors(scene) {
   })
   return (g, seen) => {
     for (const { panels, root, i } of doors) {
-      root.visible = seen.has(i)
+      root.visible = i === pads.length ? !g.overview : seen.has(i)
       if (!root.visible) continue
       const open = g.door?.i === i ? g.door.open : 0
       // Both leaves pivot inward around the jamb, clear of the exhibits.

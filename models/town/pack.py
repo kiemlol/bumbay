@@ -118,7 +118,14 @@ def finish(obj, far):
     )
 
 
-def save(models, construct):
+def save(
+    models,
+    construct,
+    *,
+    binary_path="public/bay.bin",
+    blend_path="models/Vinh-Bong.blend",
+    setup=None,
+):
     mat = bpy.data.materials.new("Vịnh Bông • Finish")
     mat.use_nodes = True
     shader = mat.node_tree.nodes.get("Principled BSDF")
@@ -170,7 +177,7 @@ def save(models, construct):
                 obj.data.materials.append(mat)
                 obj.location = (30 * (i % 6), -28 * (i // 6), 0)
     header = json.dumps(manifest).encode()
-    with open("public/bay.bin", "wb") as f:
+    with open(binary_path, "wb") as f:
         f.write(gzip.compress(struct.pack("<I", len(header)) + header + binary, compresslevel=7, mtime=0))
     for area in bpy.context.screen.areas:
         if area.type == "VIEW_3D":
@@ -178,5 +185,7 @@ def save(models, construct):
             space.shading.color_type = "VERTEX"
             space.region_3d.view_location = (75, -70, 0)
             space.region_3d.view_distance = 235
+    if setup:
+        setup()
     bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("models/Vinh-Bong.blend"), compress=True)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(blend_path), compress=True)

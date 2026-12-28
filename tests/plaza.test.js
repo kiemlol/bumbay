@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { blocked, bridge, wharf, coast } from '../src/town.js'
+import { blocked, bridge, wharf, coast, cafePad, cafePlace } from '../src/town.js'
 import { Plaza, pads, places } from '../src/plaza.js'
 import { dt, modes } from '../src/rules.js'
 
@@ -126,6 +126,13 @@ test('Every attraction can be reached from every other, used, left and followed 
       const p = new Plaza()
       for (const k of [i, j]) {
         p.explore(k)
+        if (k === cafePlace) {
+          assert.equal(move(p, {}, 2350), cafePad)
+          p.leaveHall(cafePad)
+          move(p, {}, 230)
+          assert.equal(p.door, null)
+          continue
+        }
         for (let tick = 0; tick < 2350 && p.active < 0; tick++) assert.equal(p.step({}, dt), -1)
         assert.equal(p.active, k, 'from ' + i + ' to ' + k + ' at ' + [p.hero.x, p.hero.z])
         p.use()

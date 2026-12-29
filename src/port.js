@@ -241,7 +241,7 @@ export function createPort(renderer, crew, library, bikes) {
     const kind = plaza.bike?.kind ?? 0,
       vehicle = vehicles[kind],
       model = bikes[kind]
-    for (const v of vehicles) v.place(plaza, air.u.night.value)
+    for (const v of vehicles) v?.place(plaza, air.u.night.value)
     if (hero.dance && !overview) {
       const focus =
         T.MathUtils.smoothstep(hero.dance.age, 0, 0.54) * T.MathUtils.smoothstep(hero.dance.weight, 0, 1)
@@ -396,5 +396,13 @@ export function createPort(renderer, crew, library, bikes) {
     footprints(crewModels, t, !activity && !plaza.bike && !plaza.swim)
     renderer.render(scene, camera)
   }
-  return { render, point, plan: town.plan, waterfront }
+  return {
+    render,
+    point,
+    plan: town.plan,
+    waterfront,
+    addVehicle(kind, model) {
+      vehicles[kind] = scooter(scene, model, kind)
+    },
+  }
 }

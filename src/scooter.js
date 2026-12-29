@@ -3,6 +3,19 @@ import { blocked, deckHeight, clearance, obstacles } from './town.js'
 // The asset is in metres. Distances and speeds in the simulation are in
 // plaza units, including the spacing between contacts on arched bridges.
 export const bikeScale = 2.05
+// Stable IDs preserve SH and Dream saves, camera presets and passenger slots.
+export const manta = 4
+export const garageModels = [
+  { name: 'SH 150i', tab: 'SH', paint: '#f8fafb', file: './sh.bin?v=10-ride' },
+  { name: 'Dream II', tab: 'Dream', paint: '#9c2750', file: './dream.bin?v=dream1' },
+  { name: 'Satria F150', tab: 'Satria', paint: '#272732', file: './satria.bin?v=sport1' },
+  { name: 'Lime R', tab: 'Lime R', paint: '#ceff04', file: './lime.bin?v=sport1' },
+  { name: 'Obsidian Manta', tab: 'Manta', paint: '#974cca', file: './manta.bin?v=sport1' },
+]
+export const carSeat = { x: 0, y: 0.388, z: -0.145 }
+const carAxle = 0.97 * bikeScale
+const carTrack = 0.654 * bikeScale
+const carRadius = 0.267 * bikeScale
 export const bikeView = { rear: 0, overhead: 1, first: 2 }
 export const speedKmh = (bike) => Math.round(Math.abs(bike.speed) * 3.6)
 // Pelvis anchors relative to the centre of the model, in asset metres.
@@ -21,9 +34,28 @@ const bars = 0.327 * bikeScale
 const hands = 0.305 * bikeScale
 const pillionZ = pillionSeat.z * bikeScale
 const pillionX = pillionSeat.x * bikeScale
-export function bikeFits(x, z, a, tandem) {
+// Sample from the wing and slicks to the diffuser, inside the pedestrian
+// padding already in blocked(). Include ends, also when reversing diagonally.
+const carProbes = [
+  [-1.41, 0.48],
+  [-1.1, 0.66],
+  [-0.8, 0.66],
+  [-0.48, 0.49],
+  [-0.18, 0.58],
+  [0.14, 0.58],
+  [0.45, 0.46],
+  [0.82, 0.66],
+  [1.11, 0.66],
+  [1.45, 0.57],
+].flatMap(([d, w]) => [-1, -0.5, 0, 0.5, 1].map((i) => [d * bikeScale, w * i * bikeScale]))
+carProbes.push([1.56 * bikeScale, 0])
+export function bikeFits(x, z, a, tandem, kind = 0) {
   const s = sin(a),
     c = cos(a)
+  if (kind === manta) {
+    for (const [d, w] of carProbes) if (blocked(x + d * s + w * c, z + d * c - w * s, 0.054)) return false
+    return true
+  }
   for (const d of wheelProbes) {
     if (blocked(x + d * s, z + d * c, abs(d) > axle ? 0 : clearance)) return false
   }
@@ -39,16 +71,16 @@ export function bikeFits(x, z, a, tandem) {
 
 // Stay on the same side of fences and shorelines when making space.
 // Search headings before moving the origin, then try a short clear path.
-function parkingSpace(h, heading, tandem) {
+function parkingSpace(h, heading, tandem, kind) {
   function tryAt(x, z) {
     let fallback
     for (const offset of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6]) {
       const a = heading + (offset * PI) / 6
-      if (!bikeFits(x, z, a, tandem)) continue
+      if (!bikeFits(x, z, a, tandem, kind)) continue
       fallback ??= { x, z, a }
       // Prefer a stretch of open road when starting next to a railing.
       let d = 0.5
-      for (; d <= 10; d += 0.5) if (!bikeFits(x + d * sin(a), z + d * cos(a), a, tandem)) break
+      for (; d <= 10; d += 0.5) if (!bikeFits(x + d * sin(a), z + d * cos(a), a, tandem, kind)) break
       if (d > 10) return { x, z, a }
     }
     return fallback
@@ -73,7 +105,9 @@ function parkingSpace(h, heading, tandem) {
 export function mount(g, passenger = 0, kind = 0) {
   const h = g.hero
   if (
-    (kind !== 0 && kind !== 1) ||
+    !Number.isInteger(kind) ||
+    !garageModels[kind] ||
+    (kind === manta && passenger !== 0) ||
     !Number.isInteger(passenger) ||
     passenger < 0 ||
     passenger > g.friends.length ||
@@ -90,7 +124,7 @@ export function mount(g, passenger = 0, kind = 0) {
     g.exitTime > 0
   )
     return false
-  const spot = parkingSpace(h, g.viewAngle + PI, passenger > 0)
+  const spot = parkingSpace(h, g.viewAngle + PI, passenger > 0, kind)
   if (!spot) return false
   g.stop()
   g.contact = g.bank = null
@@ -116,6 +150,7 @@ export function mount(g, passenger = 0, kind = 0) {
     passenger,
     speed: 0,
     roll: 0,
+    differential: kind === manta ? [0, 0, 0, 0] : undefined,
     steer: 0,
     lean: 0,
     compression: 0,
@@ -225,7 +260,21 @@ export function lookAroundBike(g, yaw, pitch) {
   b.look = first ? Math.max(-1.24, Math.min(1.24, yaw)) : yaw
   g.pitchGoal = Math.min(first ? 0.94 : 1.45, Math.max(first ? -0.16 : 0.045, pitch))
 }
-export function wheelPlane(x, z, a) {
+// Average each axle across its two contact patches, then fit an inclined
+// plane. Bank is from terrain alone, never the motorcycle's steering lean.
+export function wheelPlane(x, z, a, kind = 0) {
+  if (kind === manta) {
+    const s = sin(a),
+      c = cos(a)
+    const at = (d, w) => deckHeight(x + d * s + w * c, z + d * c - w * s)
+    const fl = at(carAxle, carTrack),
+      fr = at(carAxle, -carTrack)
+    const rl = at(-carAxle, carTrack),
+      rr = at(-carAxle, -carTrack)
+    const tilt = Math.atan2(rl + rr - fl - fr, 4 * carAxle)
+    const bank = Math.atan2(fl + rl - fr - rr, 4 * carTrack)
+    return { tilt, bank, height: (fl + fr + rl + rr) * 0.25 + carRadius * (1 - cos(tilt) * cos(bank)) }
+  }
   const dx = sin(a) * axle,
     dz = cos(a) * axle
   const front = deckHeight(x + dx, z + dz),
@@ -238,6 +287,7 @@ export function drive(g, input, dt) {
   const b = g.bike,
     h = g.hero
   g.time += dt
+  const car = b.kind === manta
   const lever = input.z || 0
   const throttle = input.jump ? 1 : Math.max(-lever, 0)
   const reverse = lever > 0 && !throttle
@@ -248,25 +298,40 @@ export function drive(g, input, dt) {
   const bar = -(input.x || 0)
   const damp = 1 - Math.exp(-dt * 11)
   b.steer += (bar * (b.kind === 1 ? 0.385 : 0.36) - b.steer) * damp
-  const turn = b.steer * (velocity < -0.01 ? -1 : 1) * (4.2 + Math.min(1, abs(velocity) / 10))
+  // Steering at rest turns the front pair only. Integrate curvature with
+  // signed road speed so reverse follows the same arc in the opposite direction.
+  const turn = car
+    ? (Math.tan(b.steer) * velocity) / (2 * carAxle)
+    : b.steer * (velocity < -0.01 ? -1 : 1) * (4.2 + Math.min(1, abs(velocity) / 10))
+  const initial = h.a
   const heading = angle(h.a + turn * dt)
   const step = velocity * dt
   const tandem = !!b.passenger
   // Resolve rotation and translation independently so the rider can
   // steer away while braking and reverse out of a dead end.
-  if (bikeFits(h.x, h.z, heading, tandem)) h.a = heading
+  if (bikeFits(h.x, h.z, heading, tandem, b.kind)) h.a = heading
   const dx = sin(h.a) * step,
     dz = cos(h.a) * step
-  b.obstructed = !!step && !bikeFits(h.x + dx, h.z + dz, h.a, tandem)
+  b.obstructed = !!step && !bikeFits(h.x + dx, h.z + dz, h.a, tandem, b.kind)
   b.speed = b.obstructed ? 0 : velocity
   b.brake = !!brake || b.obstructed
   const dip = b.brake ? 0.07 * Math.min(1, abs(before) * 0.26) : -0.025 * Math.sign(velocity - before)
   b.compression += (dip - b.compression) * damp
-  b.lean += (-0.48 * b.steer * Math.min(1, abs(b.speed) / 13) - b.lean) * damp
+  b.lean += ((car ? 0 : -0.48) * b.steer * Math.min(1, abs(b.speed) / 13) - b.lean) * damp
   if (!b.obstructed) {
+    if (car && step && initial !== h.a) {
+      // Integrate each tyre's own arc. The outside slicks travel farther,
+      // even when reversing. Keep the accumulated offset on straight roads.
+      const curvature = angle(h.a - initial) / step
+      for (let i = 0; i < 4; i++) {
+        const travel = 1 + (i % 2 ? carTrack : -carTrack) * curvature
+        const factor = i < 2 ? Math.hypot(travel, 2 * carAxle * curvature) : travel
+        b.differential[i] = (b.differential[i] + (step * (factor - 1)) / carRadius) % (2 * PI)
+      }
+    }
     h.x += dx
     h.z += dz
-    b.roll = (b.roll + step / radius) % (2 * PI)
+    b.roll = (b.roll + step / (car ? carRadius : radius)) % (2 * PI)
     h.y = h.ground = deckHeight(h.x, h.z)
   }
   carry(g)
@@ -322,18 +387,22 @@ export function roadPitch(hero, yaw, span, targetY, desired) {
 
 export function frameBike(camera, plaza, chassis, walking, delta) {
   const { hero, bike: b, viewAngle: yaw } = plaza
+  const car = b.kind === manta
   if (b.view === bikeView.first) {
     // Eye level over the saddle. Leave space below the horizon for the
     // mirrors and instrument cluster on the compact, short-reach SH.
     const setback = 0.13 + 0.51 * walking.mobile
     const pitch = plaza.pitch + 0.16 * (1 - walking.mobile) + chassis.rotation.x
-    camera.position.set(0, 3.7, -setback).applyQuaternion(chassis.quaternion).add(chassis.position)
+    camera.position
+      .set(0, car ? 2.39 : 3.7, -setback - (car ? 0.29 : 0))
+      .applyQuaternion(chassis.quaternion)
+      .add(chassis.position)
     camera.rotation.set(-pitch, yaw, -b.lean * 0.28, 'YXZ')
     camera.fov = 90
     return
   }
   const span = walking.distance * (1 + 0.1 * b.elevation)
-  const y = hero.ground + 2.78
+  const y = hero.ground + (car ? 1.68 : 2.78)
   const goal = roadPitch(hero, yaw, span, y, plaza.pitch)
   b.clearPitch ??= goal
   b.clearPitch += (goal - b.clearPitch) * (1 - Math.exp(-delta * (goal > b.clearPitch ? 12 : 5)))

@@ -84,11 +84,13 @@ Cây và nhà vẫn ở nguyên chỗ kể cả khi đứng khuất. Hai ảnh b
 
 Chín nhà trò chơi nằm dọc mép nam, hai bên [Đu quay hoa](park.jpg). Năm địa điểm, gồm cả [Casino Vịnh Bông](CAFE.md), quay mặt vào quảng trường từ phía đông. [Vòng quay Vịnh Bông](wheel.jpg) ở mép tây. Qua sông để đến [sân khấu Vỏ Sò](show.jpg) bên bờ biển phía bắc. Phần đất nhô ra phía đông bắc đã trở thành mặt nước.
 
-## Xe máy hai chỗ
+## Nhà xe
 
-Đứng ở khoảng đường trống, chọn **Xe máy** hoặc nhấn **V** rồi chọn **Dream II** hoặc **SH 150i**. Hai mũi tên xoay mẫu xe qua tám góc. Chọn **Đi một mình** hoặc một trong ba bạn thú. Nếu đang chơi hai người trên cùng máy, bạn thú của người chơi thứ hai có dấu **P2**. Người lái điều khiển xe, bạn ngồi sau đi cùng và xuống tại điểm đến. Ghế sau dùng nhân vật trong phiên chơi hiện tại, chưa có kết nối giữa hai thiết bị.
+Đứng ở khoảng đường trống, chọn **Nhà xe** hoặc nhấn **V**. Chọn **Xem 3D** để xoay và phóng to xe. [Ảnh từng góc và hướng dẫn dựng xe](GARAGE.md)
 
-Đuôi bám theo hông, có góc nâng và độ lùi riêng theo từng loài, trang phục và vị trí ngồi. Khi xuống xe, đuôi trở về tư thế đi bộ.
+Chọn **Lái Manta** để lái xe đua một chỗ. Với **Dream II**, **SH 150i**, **Satria F150** và **Lime R**, chọn **Đi một mình** hoặc một trong ba bạn thú. Nếu đang chơi hai người trên cùng máy, bạn thú của người chơi thứ hai có dấu **P2**. Người lái điều khiển xe, bạn ngồi sau đi cùng và xuống tại điểm đến. Ghế sau dùng nhân vật trong phiên chơi hiện tại, chưa có kết nối giữa hai thiết bị.
+
+Trên xe máy, đuôi bám theo hông, có góc nâng và độ lùi riêng theo từng loài, trang phục và vị trí ngồi. Khi xuống xe, đuôi trở về tư thế đi bộ.
 
 | Bắp lái Dream II | Bắp lái SH 150i |
 | --- | --- |

@@ -1,7 +1,18 @@
+import { finishPaint } from './showroom.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
-import { bikeScale, bikeView, riderSeat, pillionSeat, speedKmh, wheelPlane } from './scooter.js'
+import {
+  carSeat,
+  manta,
+  garageModels,
+  bikeScale,
+  bikeView,
+  riderSeat,
+  pillionSeat,
+  speedKmh,
+  wheelPlane,
+} from './scooter.js'
 import { decal, shadow } from './art.js'
 import { names, plazaSize } from './actors.js'
 import { lift } from './motion.js'
@@ -11,12 +22,14 @@ const V = T.Vector3
 const sides = [-1, 1]
 const hip = new V(0, 0.639, 0)
 const frontSeat = new V().copy(riderSeat)
+const bucket = new V().copy(carSeat)
+const wheelAxis = new V(0, 0.2, -0.98).normalize()
 const backSeat = new V().copy(pillionSeat)
 const steeringAxis = new V(0, 1, -0.344).normalize()
 
 export async function loadBike(kind = 0) {
-  const response = await fetch(kind === 1 ? './dream.bin?v=dream1' : './sh.bin?v=10-ride')
-  if (!response.ok) throw Error('Xe máy ' + response.status)
+  const response = await fetch(garageModels[kind].file)
+  if (!response.ok) throw Error('Tải xe ' + response.status)
   const bytes = new Uint8Array(await response.arrayBuffer())
   return parseBike(bytes)
 }
@@ -32,6 +45,8 @@ export async function parseBike(bytes) {
 // Heel of the palm, in the chassis frame. The hands follow the fork
 // inclination, not just the yaw of the scooter.
 export function grip(steering, s) {
+  if (steering.userData.yoke)
+    return new V(s * 0.229, 0, 0).applyQuaternion(steering.quaternion).add(steering.position)
   return new V(s * 0.305, 1.043, 0.327)
     .sub(steering.position)
     .applyQuaternion(steering.quaternion)
@@ -65,6 +80,10 @@ export function releaseRider(actor) {
   actor.root.rotation.set(0, 0, 0)
   actor.inertia = null
   const tail = actor.parts.Tail
+  if (actor.tuckedTail) {
+    tail.visible = true
+    actor.tuckedTail = false
+  }
   if (tail.userData.unseated) {
     tail.position.copy(tail.userData.unseated)
     tail.rotation.set(0, 0, 0)
@@ -76,10 +95,13 @@ export function releaseRider(actor) {
 // Pose the original one-piece feet about their hip sockets. The rider
 // points both feet forward. The passenger straddles the saddle, with the
 // feet falling outwards on either side, independently of the torso lean.
-function sit(actor, s, back, inverse) {
+function sit(actor, s, back, inverse, car) {
   const leg = actor.parts['Leg' + s]
   const classic = actor.classic
-  if (back) {
+  if (car) {
+    leg.position.set(s * 0.302, classic ? -0.107 : -0.115, 0.123)
+    leg.rotation.set(classic ? -1.09 : -1.245, -s * 0.054, s * 0.044, 'XYZ')
+  } else if (back) {
     leg.position.set(s * (classic ? 0.426 : 0.481), classic ? -0.146 : -0.227, 0.02)
     leg.rotation.set(-0.104, s * 0.82, s * (classic ? 0.31 : 0.41), 'XYZ')
   } else {
@@ -137,13 +159,14 @@ function seatTail(actor, bike, back) {
 function poseRider(actor, bike, chassis, steering, waist, back, t) {
   const { parts, pivot, root } = actor
   cockpit(actor, bike, back)
-  const seat = back ? backSeat : frontSeat
+  const car = bike.kind === manta
+  const seat = car ? bucket : back ? backSeat : frontSeat
   // Use exactly the same world scale as walking. Only contact points
   // need conversion from scooter space to each character's local frame.
   const size = plazaSize(back)
   const ratio = size / bikeScale
   const sway = 0.009 * Math.sin(2.8 * t)
-  const forward = 0.323 + 0.002 * bike.speed + 0.7 * bike.compression + sway
+  const forward = (car ? 0.137 : 0.323) + 0.002 * bike.speed + 0.7 * bike.compression + sway
   pivot.rotation.set(
     back ? 0.524 : forward,
     back ? 0.055 : bike.steer * 0.05,
@@ -185,15 +208,25 @@ function poseRider(actor, bike, chassis, steering, waist, back, t) {
     target.sub(seat).divideScalar(ratio).applyQuaternion(inverse).add(hip)
     const pole = back ? new V(s * 1.4, -0.5, -1.5).applyQuaternion(inverse) : new V(s * 0.7, -0.29, -0.09)
     reach(actor, s, target, undefined, { elbowPole: pole, fixedShoulder: true })
-    sit(actor, s, back, inverse)
+    sit(actor, s, back, inverse, car)
   }
   actor.skin()
-  seatTail(actor, bike, back)
+  // The tail sits entirely behind the seat cushion in the closed tub.
+  if (car) {
+    parts.Tail.visible = false
+    actor.tuckedTail = true
+  } else {
+    if (actor.tuckedTail) {
+      parts.Tail.visible = true
+      actor.tuckedTail = false
+    }
+    seatTail(actor, bike, back)
+  }
 }
 
 // Cover the studio model's fixed zero with the HUD speed. The display
 // follows the steering column and uploads only when the number changes.
-function speedometer(steering) {
+function speedometer(steering, car) {
   let speed = 0
   function paint(c) {
     c.fillStyle = '#203147'
@@ -204,9 +237,10 @@ function speedometer(steering) {
     c.textBaseline = 'middle'
     c.fillText(speed, 64, 34)
   }
-  const lcd = decal(steering, 0, 0, 0, 0.078, 0.039, paint, 128, 64)
-  lcd.position.set(0, 1.107, 0.293).sub(steering.position)
-  lcd.rotation.set(-0.795, Math.PI, 0, 'YXZ')
+  const lcd = decal(steering, 0, 0, 0, car ? 0.21 : 0.078, car ? 0.105 : 0.039, paint, 128, 64)
+  if (car) lcd.position.copy(wheelAxis).multiplyScalar(0.03)
+  else lcd.position.set(0, 1.107, 0.293).sub(steering.position)
+  lcd.rotation.set(car ? -0.201 : -0.795, Math.PI, 0, 'YXZ')
   const map = lcd.material.map
   return (bike) => {
     lcd.visible = bike.view === bikeView.first
@@ -240,9 +274,18 @@ export function scooter(scene, chassis, kind = 0) {
   chassis.visible = false
   chassis.scale.setScalar(bikeScale)
   const steering = chassis.getObjectByName('Steering')
+  const car = kind === manta
+  steering.userData.yoke = car
+  const corners = car
+    ? ['FrontLeft', 'FrontRight', 'RearLeft', 'RearRight'].map((name) => ({
+        wheel: chassis.getObjectByName(name),
+        hub: chassis.getObjectByName('Carrier' + name),
+      }))
+    : null
   const front = chassis.getObjectByName('FrontWheel')
   const rear = chassis.getObjectByName('RearWheel')
   let stopLight, headlight
+  const paint = new Set()
   chassis.traverse((n) => {
     if (!n.isMesh) return
     n.castShadow = n.receiveShadow = true
@@ -250,15 +293,17 @@ export function scooter(scene, chassis, kind = 0) {
     if (m.name === 'Brake') stopLight = m
     if (m.name === 'Daylight') headlight = m
     // The plaza is lit by the moving sun and a hemisphere, with no HDRI.
-    if (m.metalness > 0.4) m.metalness = 0.3
+    if (kind >= 2) {
+      if (finishPaint(n)) paint.add(m)
+    } else if (m.metalness > 0.4) m.metalness = 0.3
     if (m.name === 'Chrome') m.roughness = 0.24
   })
   const beam = new T.SpotLight(0xffefcf, 0, 16, 0.54, 0.65, 1.52)
-  beam.position.set(0, kind ? 1.053 : 0.746, kind ? 0.61 : 0.812)
+  beam.position.set(0, [0.746, 1.053, 0.846, 0.952, 0.205][kind], [0.812, 0.61, 0.683, 0.6, 1.595][kind])
   beam.target.position.set(0, 0, 2.54)
   chassis.add(beam, beam.target)
-  const shade = shadow(scene, 1.2 * bikeScale, 2.61 * bikeScale, 0.59)
-  const display = kind === 1 ? needleGauge(steering) : speedometer(steering)
+  const shade = shadow(scene, (car ? 2.28 : 1.2) * bikeScale, (car ? 4.33 : 2.61) * bikeScale, 0.59)
+  const display = kind === 1 ? needleGauge(steering) : speedometer(steering, car)
   const waist = [new V(), new V()]
   return {
     place(plaza, night = 0) {
@@ -266,16 +311,27 @@ export function scooter(scene, chassis, kind = 0) {
       shade.visible = chassis.visible = !!bike && (bike.kind ?? 0) === kind
       if (!chassis.visible) return
       const { x, z, a } = hero
-      const { height, tilt } = wheelPlane(x, z, a)
+      const { height, tilt, bank } = wheelPlane(x, z, a, kind)
       chassis.position.set(x, height + 0.014, z)
-      chassis.rotation.set(tilt, a, bike.lean, 'YXZ')
+      chassis.rotation.set(tilt, a, bank ?? bike.lean, 'YXZ')
       shade.rotation.set(tilt - Math.PI / 2, a, 0, 'YXZ')
       shade.position.set(x, hero.ground + 0.028, z)
-      steering.quaternion.setFromAxisAngle(steeringAxis, bike.steer)
+      if (car) {
+        // Yoke, steering knuckles and brake carriers each pivot in their own plane.
+        steering.quaternion.setFromAxisAngle(wheelAxis, bike.steer * 1.32)
+        const tangent = Math.tan(bike.steer)
+        for (const [i, { hub, wheel }] of corners.entries()) {
+          if (i < 2) hub.rotation.y = Math.atan2(tangent, 1 - (hub.position.x * tangent) / 1.94)
+          wheel.rotation.x = bike.roll + bike.differential[i]
+        }
+      } else {
+        steering.quaternion.setFromAxisAngle(steeringAxis, bike.steer)
+        front.rotation.x = rear.rotation.x = bike.roll
+      }
       display(bike)
-      front.rotation.x = rear.rotation.x = bike.roll
       stopLight.emissiveIntensity = bike.brake ? 4 : 0.41
       headlight.emissiveIntensity = 0.46 + night * 2.2
+      for (const m of paint) m.envMapIntensity = 0.76 - night * 0.59
       beam.intensity = night * 44
       beam.visible = night > 0.03
     },

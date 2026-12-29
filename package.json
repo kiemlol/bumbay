@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "models:sport": "node models/sport.mjs",
     "models:sh": "blender -b -t 4 --python-exit-code 1 -P models/sh.py -- web",
     "models:dream": "blender -b -t 3 --python-exit-code 1 -P models/dream.py -- web && blender -b -t 3 --python-exit-code 1 -P models/dream.py",
     "models:friends": "BAY_FRIENDS=1 blender -b -t 3 --python-exit-code 1 -P models/fighters.py && BAY_FRIENDS=1 blender -b -t 3 --python-exit-code 1 -P models/rig.py",

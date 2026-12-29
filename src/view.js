@@ -1,3 +1,4 @@
+import { showroom } from './showroom.js'
 import { bagDisplay } from './camp/display.js'
 import { campScene } from './camp/scene.js'
 import { cafeScene } from './cafe/scene.js'
@@ -111,17 +112,40 @@ export async function createView(canvas) {
     a.hide()
     return image
   }
+  const loads = []
+  // Only fetch the extra Blender archives on first selection. Keep the
+  // steering and brake materials in the studio independent of the road.
+  function ensureVehicle(kind) {
+    if (displays[kind]) return
+    return (loads[kind] ??= loadBike(kind)
+      .then((model) => {
+        const display = model.clone()
+        port.addVehicle(kind, model)
+        display.traverse((n) => {
+          if (!n.isMesh) return
+          n.material = n.material.clone()
+          n.castShadow = n.receiveShadow = false
+        })
+        bikes[kind] = model
+        displays[kind] = display
+      })
+      .catch((error) => {
+        loads[kind] = undefined
+        throw error
+      }))
+  }
+  const compose = showroom()
   const angles = []
+  function garageYaw(i, kind) {
+    return -Math.PI / 2 + ((i + (kind === 0 || kind === 4 ? 1 : 0)) * Math.PI) / 4
+  }
   function bikePreview(i, kind = 0) {
     const displayBike = displays[kind]
     i += 8 * kind
     if (angles[i]) return angles[i]
-    const a = (kind === 1 ? -Math.PI / 2 : -0.902) + (i * Math.PI) / 4
-    art.add(displayBike)
-    cam.position.set(Math.sin(a) * 4.51, 1.725, Math.cos(a) * 4.51)
-    cam.lookAt(0, 0.617, 0)
-    const image = snapshot()
-    art.remove(displayBike)
+    const { studio, camera } = compose(displayBike, kind, garageYaw(i % 8, kind), kind === 4 ? 0.32 : 0.16)
+    const image = snapshot(buffer, studio, camera)
+    studio.remove(displayBike)
     return (angles[i] = image)
   }
   function snapshot(target = buffer, stage = art, lens = cam) {
@@ -195,7 +219,27 @@ export async function createView(canvas) {
     },
     portraits,
     preview,
+    ensureVehicle,
     bikePreview,
+    garageYaw,
+    showVehicle(state) {
+      if (!state.dirty && width === innerWidth && height === innerHeight) return
+      resize(2200000)
+      const model = displays[state.kind]
+      const { studio, camera } = compose(
+        model,
+        state.kind,
+        state.yaw,
+        state.angle,
+        width / height,
+        state.zoom,
+        true,
+        state.preset
+      )
+      renderer.render(studio, camera)
+      studio.remove(model)
+      state.dirty = false
+    },
     burst(e) {
       effects.burst(e)
     },

@@ -1,5 +1,6 @@
+import { inspectVehicle } from './showroom.js'
 import { waterEntry, launch, returnToLand } from './swim.js'
-import { mount, setBikeView, bikeView, lookAroundBike, speedKmh } from './scooter.js'
+import { garageModels, manta, mount, setBikeView, bikeView, lookAroundBike, speedKmh } from './scooter.js'
 import '@fontsource/nunito/1000.css'
 import '@fontsource/nunito/800.css'
 import '@fontsource/lilita-one/latin-400.css'
@@ -228,6 +229,11 @@ $('audio').onclick = () => {
   save()
 }
 function close() {
+  if (inspection) {
+    document.body.classList.remove('viewingCar')
+    inspection = null
+    plazaDirty = true
+  }
   if (selection) {
     view.endLineup()
     selection = lineup = null
@@ -254,6 +260,11 @@ function modal(key, name, content, dismiss = true) {
   refresh()
 }
 function leave() {
+  if (panel === 'inspect') {
+    close()
+    garage()
+    return
+  }
   if (panel === 'result') enterPlaza()
   else if (panel === 'wardrobe' && selection) roster()
   else if (playing && panel === 'help') pause()
@@ -375,6 +386,7 @@ function travel(i) {
 let lastSerial = 0,
   lastBeat = -1
 let vehicleChoice = 1
+let inspection
 function garage() {
   if (plaza.swim || plaza.door || plaza.bike) return
   portraits = view.portraits(portraits ?? [], order.slice(1))
@@ -383,12 +395,21 @@ function garage() {
     'garage',
     'Nhà xe',
     `
-    ${options('vehicle', ['SH 150i', 'Dream II'], vehicleChoice)}
+    <div class="seg fleet">${garageModels
+      .map(
+        (item, i) =>
+          `<button data-opt="vehicle" data-i="${i}" aria-label="${item.name}" style="--paint:${item.paint}">${item.tab}</button>`
+      )
+      .join('')}</div>
     <div class="turntable">
+      <div id="vehicleName"></div>
       <button class="circle" id="bikeLeft" aria-label="Xoay xe sang trái">${icon('chevron-left')}</button>
-      <img id="bikePreview" alt="Xem xe" src="${view.bikePreview(0, vehicleChoice)}">
+      <img id="bikePreview" hidden alt="">
+      <span id="loadStatus" role="status"></span>
       <button class="circle" id="bikeRight" aria-label="Xoay xe sang phải">${icon('chevron-right')}</button>
+      <button id="expandBike" class="sub">${icon('maximize')} Xem 3D</button>
     </div>
+    <div class="crewChoice">
     <h3>${nick[order[0]]} lái xe · Ai ngồi sau?</h3>
     <div class="choices">
     ${order
@@ -407,35 +428,89 @@ function garage() {
             '</button>'
       )
       .join('')}
-    </div><p id="tripGuide">${touch ? 'Giữ Ga để chạy, kéo cần sang hai bên để rẽ hoặc kéo xuống để lùi.' : 'W để tăng ga, A/D để rẽ, S để lùi, J để phanh. Nhấn V để đổi góc nhìn, R để nhìn từ sau xe, E để xuống xe.'}</p>`
+    </div></div>
+    <button class="yellow" id="enterCar">${icon('car-front')} Lái Manta</button>
+    <p id="tripGuide">${touch ? 'Giữ Ga để chạy, kéo cần sang hai bên để rẽ hoặc kéo xuống để lùi.' : 'W để tăng ga, A/D để rẽ, S để lùi, J để phanh. Nhấn V để đổi góc nhìn, R để nhìn từ sau xe, E để xuống xe.'}</p>`
   )
-  const turn = (d) => {
+  const photo = $('bikePreview')
+  const controls = document.querySelectorAll('#bikeLeft,#bikeRight,#expandBike,[data-seat],#enterCar')
+  function turn(d) {
     angle = (angle + d + 8) % 8
-    $('bikePreview').src = view.bikePreview(angle, vehicleChoice)
+    photo.src = view.bikePreview(angle, vehicleChoice)
   }
-  bindOptions('vehicle', (kind) => {
+  const select = async (kind) => {
     vehicleChoice = kind
-    document
-      .querySelectorAll('[data-opt="vehicle"]')
-      .forEach((b) => b.classList.toggle('selected', +b.dataset.i === kind))
-    $('bikePreview').alt = kind ? 'Dream II đỏ mận' : 'SH trắng ngọc trai'
     angle = 0
-    turn(0)
-  })
+    const car = kind === manta
+    const { name } = garageModels[kind]
+    document.querySelectorAll('[data-opt="vehicle"]').forEach((b) => {
+      const current = +b.dataset.i === kind
+      b.classList.toggle('selected', current)
+      b.setAttribute('aria-pressed', current)
+    })
+    $('vehicleName').textContent = name + (car ? ' · 1 chỗ' : ' · 2 chỗ')
+    photo.alt = name
+    document.querySelector('.crewChoice').hidden = car
+    $('enterCar').hidden = !car
+    controls.forEach((b) => (b.disabled = true))
+    photo.hidden = true
+    $('loadStatus').textContent = 'Đang đưa xe ra…'
+    try {
+      const pending = view.ensureVehicle(kind)
+      if (pending) await pending
+      if (!photo.isConnected || kind !== vehicleChoice) return
+      turn(0)
+      photo.hidden = false
+      $('loadStatus').textContent = ''
+      controls.forEach((b) => (b.disabled = false))
+    } catch (error) {
+      if (!photo.isConnected || kind !== vehicleChoice) return
+      $('loadStatus').textContent = 'Không tải được xe. Chạm tên xe để thử lại.'
+      console.error(error)
+    }
+  }
+  bindOptions('vehicle', select)
+  select(vehicleChoice)
   $('bikeLeft').onclick = () => turn(-1)
   $('bikeRight').onclick = () => turn(1)
-  document.querySelectorAll('[data-seat]').forEach(
-    (el) =>
-      (el.onclick = () => {
-        if (!mount(plaza, +el.dataset.seat, vehicleChoice)) {
-          title($('tripGuide'), 'Hãy đứng trên đường trống và kết thúc hoạt động hiện tại trước khi gọi xe.')
-          return
-        }
-        close()
-        plazaDirty = true
-        drivingUI(true)
-      })
-  )
+  $('expandBike').onclick = () => {
+    const kind = vehicleChoice
+    modal(
+      'inspect',
+      garageModels[kind].name,
+      `
+      <div id="vehicleSurface"></div>
+      <div class="elevations" role="group" aria-label="Xem thẳng từng mặt xe">
+        ${['Trước', 'Trái', 'Sau', 'Phải', 'Trên'].map((name, i) => `<button data-elevation="${i}" aria-pressed="false">${name}</button>`).join('')}
+      </div>
+      <div class="zoomControl">${icon('maximize')}<input aria-label="Phóng to" type="range" id="zoomCar" min="1" max="2.65" step=".01" value="1">
+      <button class="sub" id="resetOrbit">${icon('rotate-ccw')} Đặt lại</button></div>`
+    )
+    document.body.classList.add('viewingCar')
+    const init = () => {
+      $('zoomCar').value = '1'
+      inspection = inspectVehicle(
+        $('vehicleSurface'),
+        $('zoomCar'),
+        kind,
+        view.garageYaw(angle, kind),
+        document.querySelectorAll('[data-elevation]')
+      )
+    }
+    $('resetOrbit').onclick = init
+    init()
+  }
+  function ride(seat) {
+    if (!mount(plaza, seat, vehicleChoice)) {
+      title($('tripGuide'), 'Hãy đứng trên đường trống và kết thúc hoạt động hiện tại trước khi gọi xe.')
+      return
+    }
+    close()
+    plazaDirty = true
+    drivingUI(true)
+  }
+  document.querySelectorAll('[data-seat]').forEach((el) => (el.onclick = () => ride(+el.dataset.seat)))
+  $('enterCar').onclick = () => ride(0)
 }
 function drivingUI(on) {
   document.body.classList.toggle('driving', on)
@@ -915,7 +990,7 @@ function help() {
     <div><span>Di chuyển</span><kbd>WASD</kbd><kbd>↑ ← ↓ →</kbd></div>
     <div><span>Xoay góc nhìn</span><kbd>Kéo màn hình</kbd><kbd>R · Đặt lại</kbd></div>
     <div><span>Xuống nước hoặc bơi về bờ</span><kbd>B</kbd></div>
-    <div><span>Gọi xe máy hoặc đổi góc nhìn khi lái</span><kbd>V</kbd></div>
+    <div><span>Mở nhà xe hoặc đổi góc nhìn khi lái</span><kbd>V</kbd></div>
     <div><span>Nhảy múa / dừng</span><kbd>N</kbd></div>
     <div><span>Đấm liên tiếp</span><kbd>F / J</kbd></div>
     <div><span>Nhảy</span><kbd>Space</kbd></div>
@@ -1443,6 +1518,11 @@ function frame(time) {
   }
   if (area) {
     area.step(readInputs(1)[0], t, delta)
+    requestAnimationFrame(frame)
+    return
+  }
+  if (panel === 'inspect') {
+    view.showVehicle(inspection)
     requestAnimationFrame(frame)
     return
   }

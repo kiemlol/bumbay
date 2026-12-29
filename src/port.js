@@ -1,3 +1,4 @@
+import { beachHeight } from './coast.js'
 import { phoneRig } from './phone/rig.js'
 import { paddle } from './paddling.js'
 import { frameBike } from './scooter.js'
@@ -84,7 +85,20 @@ export function createPort(renderer, crew, library, bikes) {
       ray.ray.at(nearest, vec)
       return { x: vec.x, z: vec.z }
     }
-    if (ray.ray.intersectPlane(floor, vec)) return { x: vec.x, z: vec.z }
+    if (!ray.ray.intersectPlane(floor, vec)) return
+    if (beachHeight(vec.x, vec.z) < 0 && direction.y < 0) {
+      // The sand is below the plaza. Solve the ray/slope intersection,
+      // rather than sending taps on the wet sand back onto the pavement.
+      let lo = -origin.y / direction.y,
+        hi = (seaLevel - origin.y) / direction.y
+      for (let i = 0; i < 12; i++) {
+        const t = (lo + hi) * 0.5
+        ray.ray.at(t, vec)
+        if (vec.y > beachHeight(vec.x, vec.z)) lo = t
+        else hi = t
+      }
+    }
+    return { x: vec.x, z: vec.z }
   }
   function render(plaza, t, delta, order, players) {
     const { hero } = plaza
@@ -188,16 +202,12 @@ export function createPort(renderer, crew, library, bikes) {
         y = 6.36
         z = 16.18 + mobile * 6.2
         pitch = -0.182
-      } else if (activity.id === 'drum') {
-        y = 5.83
-        z = 11.3
-        pitch = -0.257
       } else if (activity.id === 'bell') {
         y = 5.51
         z = 11.8
         pitch = -0.338
       }
-      if (activity.id === 'well' || activity.id === 'bell' || activity.id === 'drum') {
+      if (activity.id === 'bell') {
         camera.position.x += 5.6 * blend
         camera.rotation.y = yaw + 0.597 * blend
       }
@@ -302,8 +312,10 @@ export function createPort(renderer, crew, library, bikes) {
       const { x, z } = actor.root.position
       const ground = deckHeight(x, z)
       const slope = Math.atan2(deckHeight(x, z + 0.12) - deckHeight(x, z - 0.12), 0.24)
+      const cross = ground < 0 ? Math.atan2(deckHeight(x + 0.12, z) - deckHeight(x - 0.12, z), 0.24) : 0
       for (const sh of [actor.shade, actor.shoe]) {
         sh.rotation.x = -Math.PI / 2 - slope
+        sh.rotation.y = -cross
         sh.position.y = ground + 0.024
         sh.material.opacity = Math.max(
           0,

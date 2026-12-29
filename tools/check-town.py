@@ -41,6 +41,29 @@ locations = {
     "no-cast-fountain": (-7, 19.04),
     "cast-north-tall": (-18, -31.57),
     "hotel": (-55, -34),
+    "strand": (-49, -64),
+    "strand-tall": (-49, -64),
+    "strand-close": (-52, -68),
+    "strand-night": (-49, -65),
+    "sand": (-23, -64),
+    "dune": (-3, -63),
+    "gate": (3, -55),
+    "shore-wide": (-25, -68),
+    "quay": (-70, 31.5),
+    "south": (61, 46),
+    "beach-path": (-44, -65),
+    "beach-sunset": (-22, -69),
+    "cast-beach": (-49, -68),
+    "beacon-night": (-25, -95),
+    "beacon-night-tall": (-25, -95),
+    "beacon-sweep-night": (-25, -95),
+    "beacon-pass-night": (-25, -95),
+    "beacon-coast-night": (-23, -66),
+    "beacon-day": (-25, -95),
+    **{f"lights-{k}-day": (0, 14) for k in range(5)},
+    **{f"lights-{k}-angle-night": (0, 14) for k in range(5)},
+    **{f"lights-{k}-night": (0, 14) for k in range(5)},
+    **{f"lights-{k}-night-tall": (0, 14) for k in range(5)},
     "river": (-20, 0.12),
     "mine": (-51, 33.76),
     "surf": (12, 33.76),
@@ -66,11 +89,10 @@ locations = {
     "bench": (-11.25, 0.44),
     "bench-wide": (-11.25, 0.44),
     "bench-north-tall": (-9, -32.44),
-    "well": (-24, -48),
     "east-square": (41, 22.98),
     "spray": (-7, 19.62),
     "sail": (16, -69.78),
-    "show": (-8, -57.14),
+    "show": (-9, -46.14),
     "food": (64.16, 6.1),
     "wheel": (-67, 16.5),
     "cross": (16, -16),
@@ -104,17 +126,44 @@ with sync_playwright() as play:
         r.fulfill(
             body=src
             + """
-        window.visitTown=(name,x,z)=>{
+        window.visitTown=async (name,x,z)=>{
           if(area) document.querySelector('#camp [data-act="back"]')?.click()
           enterPlaza(-1)
-          plaza.dayMode=name.startsWith('night')||name==='lantern'||name.includes('-night')?3:name==='sunset'?2:0
+          plaza.dayMode=name.startsWith('night')||name==='lantern'||name.includes('-night')?3:name.endsWith('sunset')?2:0
           plaza.winter=name!=='summer'
           Object.assign(plaza.hero,{x,z})
           plaza.camX=plaza.prevCamX=x
           plaza.camZ=plaza.prevCamZ=z
           plaza.moved=!name.startsWith('square')&&name!=='wide'
           if(name.startsWith('overview'))overview(true)
-          const id=({style:'Boutique',bench:'bench',well:'well',spray:'spray',drum:'drum',treat:'picnic',peak:'wheel',bell:'bell',sail:'sail',show:'show',food:'Cafe',wheel:'wheel',ride:'ride'})[name.replace('-tall','').replace('-wide','')]
+          if(name.startsWith('beacon')){
+            plaza.pitch=plaza.pitchGoal=-.334
+            plaza.viewAngle=plaza.orbit=.767
+            plaza.time=t=name.includes('sweep')?8.55:name.includes('pass')?1.22:3.46
+            if(name.includes('coast')){
+              plaza.pitch=plaza.pitchGoal=-.137
+              plaza.viewAngle=plaza.orbit=.381
+            }
+          }
+          if(name.endsWith('-day'))plaza.dayMode=1
+          if(name.startsWith('lights-')){
+            const k=Number(name.split('-')[1])
+            await view.ensureVehicle(k)
+            if(!mount(plaza,0,k))throw Error('Failed to mount '+k)
+            drivingUI(true)
+            const turn=name.includes('angle') ? -.65 : 0
+            lookAroundBike(plaza,Math.PI+turn,.168)
+            plaza.viewAngle=plaza.orbit=plaza.hero.a+turn
+            plaza.pitch=plaza.pitchGoal
+          }
+          if(name.startsWith('strand'))plaza.viewAngle=plaza.orbit=name==='strand-close'?-1.56:1.46
+          if(name==='beach-sunset')plaza.viewAngle=plaza.orbit=1.46
+          if(name==='sand')plaza.viewAngle=plaza.orbit=.66
+          if(name==='dune')plaza.viewAngle=plaza.orbit=1.03
+          if(name==='shore-wide')plaza.viewAngle=plaza.orbit=-.295
+          if(name==='south')plaza.viewAngle=plaza.orbit=.27
+          if(name==='quay')plaza.viewAngle=plaza.orbit=1.08
+          const id=({style:'Boutique',bench:'bench',spray:'spray',treat:'picnic',peak:'wheel',bell:'bell',sail:'sail',show:'show',food:'Cafe',wheel:'wheel',ride:'ride'})[name.replace('-tall','').replace('-wide','')]
           if(id||name==='bench-north-tall'){plaza.active=places.findIndex(p=>p.id===(id||'bench')&&Math.abs(p.at.x-x)<.1&&Math.abs(p.at.z-z)<.1);plaza.elapsed=name==='peak'?9.7:2.5}
           if(['square','square-tall'].includes(name))plaza.moved=true
           if(['west'].includes(name))plaza.viewAngle=plaza.orbit=Math.PI/2
@@ -187,7 +236,7 @@ with sync_playwright() as play:
         assert not info[2] and not info[3] and not errors
         if name == "bench-wide":
             assert p.locator("#action").inner_text() == "Đứng lên"
-            assert not p.locator('[data-place="6"]').is_visible()
+            assert not p.locator('[data-place="5"]').is_visible()
         p.screenshot(path=out / (name + ".jpg"), quality=95)
         print(name, info, flush=True)
     browser.close()

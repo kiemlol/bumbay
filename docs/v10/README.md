@@ -84,6 +84,16 @@ Cây và nhà vẫn ở nguyên chỗ kể cả khi đứng khuất. Hai ảnh b
 
 Chín nhà trò chơi nằm dọc mép nam, hai bên [Đu quay hoa](park.jpg). Năm địa điểm, gồm cả [Casino Vịnh Bông](CAFE.md), quay mặt vào quảng trường từ phía đông. [Vòng quay Vịnh Bông](wheel.jpg) ở mép tây. Qua sông để đến [sân khấu Vỏ Sò](show.jpg) bên bờ biển phía bắc. Phần đất nhô ra phía đông bắc đã trở thành mặt nước.
 
+## Bãi cát Sao Mai
+
+Đường lát gạch ven sông nối với ba lối xuống biển ở phía sau khách sạn và sân khấu. Màu cát chuyển dần từ vàng nhạt sang nâu ẩm sát mép sóng. Đứng sát nước để câu cá hoặc chọn **Xuống nước** để bơi. Khu phía nam giữ nguyên nhà, đường đi và trò chơi. Lan can chạy dọc các cạnh vuông, chừa lối qua cầu và ra bến thuyền.
+
+![Từ bãi biển nhìn sang cầu Sao Bắc](strand.jpg)
+
+Vào **Cài đặt**, chọn **Đêm**, rồi kéo dọc trên nền cảnh để ngước nhìn hải đăng. Đèn quay hết một vòng trong 10 giây. Tia sáng, thấu kính và vệt sáng trên biển cùng dùng một hướng chiếu.
+
+![Đèn hải đăng Sao Mai](beacon.jpg)
+
 ## Nhà xe
 
 Đứng ở khoảng đường trống, chọn **Nhà xe** hoặc nhấn **V**. Chọn **Xem 3D** để xoay và phóng to xe. [Ảnh từng góc và hướng dẫn dựng xe](GARAGE.md)
@@ -113,15 +123,15 @@ Bơ đưa hai chân về trước. Mây ôm hai bên eo Bơ, nghiêng người s
 
 Khi lên xe, camera nằm **phía sau** với cùng khoảng cách và độ mở như khi đi bộ. Chạm **Góc nhìn** hoặc nhấn **V** để chuyển sang **trên cao** (nhìn xuống 74°, xa hơn 10%), rồi **góc nhìn thứ nhất** qua tay lái và trở lại phía sau. Ở góc thứ nhất, đồng hồ trên xe hiển thị tốc độ theo km/h.
 
-Kéo trên vùng trống để nhìn quanh. Nhấn **R** để trở về phía sau xe. Tăng ga, phanh và lùi đều giữ góc đã chọn. Đèn pha tự sáng lúc trời tối. Khi gặp vật cản, nhả ga, lùi lại rồi rẽ. Xuống xe trước khi vào nhà trò chơi, câu cá hoặc mở bản đồ.
+Kéo trên vùng trống để nhìn quanh. Nhấn **R** để trở về phía sau xe. Tăng ga, phanh và lùi đều giữ góc đã chọn. Khi trời tối, mặt đèn pha và vùng đường phía trước sáng cùng lúc. Đèn của Dream II, Satria và Lime R quay theo tay lái. Cụm đèn SH và hai dải đèn Manta gắn trên thân xe. Khi gặp vật cản, nhả ga, lùi lại rồi rẽ. Xuống xe trước khi vào nhà trò chơi, câu cá hoặc mở bản đồ.
 
 [Chọn bạn](sh-menu.jpg) · [Phía sau](sh-tall.jpg) · [Từ trên cao](sh-road.jpg) · [Góc nhìn thứ nhất](sh-wide.jpg)
 
 ## Hai bờ Sông Ngân
 
-[Sông Ngân](arch.jpg) rộng 28 m. Đã dời bờ bắc thêm 6 m, giữ độ sâu đất liền 33,4 m phía bắc và 52 m phía nam. Chín nhà trò chơi nằm sát mép nam, năm cửa tiệm sát mép đông. Vị trí hải đăng không đổi. Mặt kè cao hơn mực nước 1,56 m. Đi [cầu bên trái](cross-tall.jpg) để tới lối qua [cầu Sao Bắc](bridge.jpg) lên [Đảo Dã Ngoại](island.jpg) và Hải đăng Sao Mai. [Cầu bên phải](arch.jpg) thẳng hướng [bến thuyền](sail.jpg). Cả hai cầu qua sông có mặt đường cong, cao nhất ở giữa cầu, cách mặt quảng trường 2,05 m.
+[Sông Ngân](arch.jpg) rộng 28 m. Từ bờ sông đến mép kè phía bắc là 34 m, riêng hai bãi cát vươn xa hơn theo đường triều. Phần đất phía nam sâu 52 m. Chín nhà trò chơi nằm sát mép nam, năm cửa tiệm sát mép đông. Vị trí hải đăng không đổi. Mặt kè cao hơn mực nước 1,56 m. Đi [cầu bên trái](cross-tall.jpg) để tới lối qua [cầu Sao Bắc](bridge.jpg) lên [Đảo Dã Ngoại](island.jpg) và Hải đăng Sao Mai. [Cầu bên phải](arch.jpg) thẳng hướng [bến thuyền](sail.jpg). Cả hai cầu qua sông có mặt đường cong, cao nhất ở giữa cầu, cách mặt quảng trường 2,05 m.
 
-Dọc lan can có tám ghế ở bờ nam và sáu ghế ở bờ bắc. Đi vào lối giữa ghế và lan can rồi chọn **Ngồi nghỉ** để nhìn ra sông. Trong 18 điểm của **Khám phá** có hai ghế đại diện. Mười hai ghế còn lại dùng được khi đi bộ tới gần. [Khi ngồi](seat-rear.jpg), máy quay ở sau lưng, cùng khoảng cách và góc mở như khi đứng. Vuốt để xoay, nhấn R để nhìn ra sông trở lại. Chọn **Đứng lên** hoặc di chuyển để rời ghế.
+Dọc lan can có tám ghế ở bờ nam và sáu ghế ở bờ bắc. Đi vào lối giữa ghế và lan can rồi chọn **Ngồi nghỉ** để nhìn ra sông. Trong 16 điểm của **Khám phá** có hai ghế đại diện. Mười hai ghế còn lại dùng được khi đi bộ tới gần. [Khi ngồi](seat-rear.jpg), máy quay ở sau lưng, cùng khoảng cách và góc mở như khi đứng. Vuốt để xoay, nhấn R để nhìn ra sông trở lại. Chọn **Đứng lên** hoặc di chuyển để rời ghế.
 
 [Ghế bờ bắc](bench-north-tall.jpg) · [Ghế bờ nam](bench-wide.jpg)
 

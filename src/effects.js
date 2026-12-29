@@ -90,7 +90,6 @@ export function unlock() {
   if (ctx.state === 'suspended') ctx.resume().catch(() => {})
 }
 const cues = {
-  drum: [112, 44, 0.39, 0.24],
   bell: [925, 882, 1.47, 0.09],
   click: [410, 673, 0.072, 0.052],
   hit: [134, 34, 0.141, 0.32],

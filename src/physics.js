@@ -1,3 +1,4 @@
+import { beaches, beachGrid, beachShelf, promenade } from './coast.js'
 import { clothes } from './wardrobe.js'
 import R from '@dimforge/rapier3d-compat'
 import { Vector3, Quaternion } from 'three'
@@ -48,7 +49,29 @@ export class PhysicsWorld {
           .setCollisionGroups(surface)
       )
     if (game.hero) {
-      slab(0, -0.32, (bounds.minZ + bounds.maxZ) / 2, bounds.x + 2, 0.32, (bounds.maxZ - bounds.minZ) / 2 + 2)
+      // The flat floor must stop at the beach. A slab underneath the
+      // whole map would hold the active rig above the sloping sand.
+      const floor = (left, right, top, bottom) =>
+        slab((left + right) / 2, -0.32, (top + bottom) / 2, (right - left) / 2, 0.32, (bottom - top) / 2)
+      const edge = bounds.x + 2
+      floor(-edge, edge, bounds.minZ - 2, beachShelf)
+      floor(-edge, edge, promenade, bounds.maxZ + 2)
+      function surfaceMesh(points, faces) {
+        world.createCollider(
+          R.ColliderDesc.trimesh(points, faces, R.TriMeshFlags.FIX_INTERNAL_EDGES)
+            .setFriction(0.435)
+            .setRestitution(0.175)
+            .setCollisionGroups(surface)
+        )
+      }
+      let left = -edge
+      for (const bay of beaches) {
+        floor(left, bay.left, beachShelf, promenade)
+        const grid = beachGrid(bay)
+        surfaceMesh(grid.points, grid.faces)
+        left = bay.right
+      }
+      floor(left, edge, beachShelf, promenade)
       // A single strip per span avoids a row of box edges under a moving foot.
       for (const d of bridges) {
         const points = [],
@@ -61,16 +84,7 @@ export class PhysicsWorld {
             triangles.push(k - 2, k, k - 1, k - 1, k, k + 1)
           }
         }
-        world.createCollider(
-          R.ColliderDesc.trimesh(
-            new Float32Array(points),
-            new Uint32Array(triangles),
-            R.TriMeshFlags.FIX_INTERNAL_EDGES
-          )
-            .setFriction(0.435)
-            .setRestitution(0.175)
-            .setCollisionGroups(surface)
-        )
+        surfaceMesh(new Float32Array(points), new Uint32Array(triangles))
       }
       for (const o of obstacles) {
         if (o.deck?.crown) {

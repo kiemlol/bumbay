@@ -84,14 +84,16 @@ test('One normal impact while pushing and sliding along a shop, then another aft
 test('Slide along the maple, hit the bench and pass a visitor with both skins. Test actual surface overlap on both dolls', () => {
   for (const leg of [0, 1]) {
     style.legs = leg
-    for (const key of ['diagonal', 'bench', 'pair', 'drum']) {
+    for (const key of ['diagonal', 'bench', 'pair', 'stage']) {
       const g = new Plaza(),
         route = runs[key]
-      const ids = key === 'drum' ? [2, 0, 3, 1] : [0, 1, 2, 3]
+      const ids = key === 'stage' ? [2, 0, 3, 1] : [0, 1, 2, 3]
       start(g, route)
       const people = key === 'pair' ? [g.hero, g.friends[0]] : [g.hero]
+      let hitWall = false
       for (let i = -32; i < 253; i++) {
         g.step(keys(route, i), dt)
+        hitWall ||= g.hero.contacts.some((e) => e.type === 'wall')
         physics.step(g, ids, dt, !leg)
         if (i === -32)
           for (const f of people) f.physical.reset = () => assert.fail('Unexpected relocation at ' + key)
@@ -107,6 +109,7 @@ test('Slide along the maple, hit the bench and pass a visitor with both skins. T
           for (const depth of overlap(a)) assert(depth > 0, [key, leg, i, f.i, depth].join(' '))
         }
       }
+      if (key !== 'pair') assert(hitWall, 'Missed obstacle on ' + key)
     }
   }
   style.legs = 0

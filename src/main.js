@@ -1,3 +1,4 @@
+import { beachWalk } from './coast.js'
 import { createPhone } from './phone/phone.js'
 import { inspectVehicle } from './showroom.js'
 import { waterEntry, launch, returnToLand } from './swim.js'
@@ -31,7 +32,6 @@ import {
   Glasses,
   FerrisWheel,
   Flower2,
-  Drum,
   Bell,
   Armchair,
   Play,
@@ -73,7 +73,6 @@ import {
   Sailboat,
   Croissant,
   IceCreamCone,
-  Heart,
 } from 'lucide'
 import { initPhysics, PhysicsWorld } from './physics.js'
 import { createView } from './view.js'
@@ -94,7 +93,6 @@ const icons = {
   Glasses,
   FerrisWheel,
   Flower2,
-  Drum,
   Bell,
   Armchair,
   Play,
@@ -136,7 +134,6 @@ const icons = {
   Sailboat,
   Croissant,
   IceCreamCone,
-  Heart,
 }
 const icon = (s) => '<i data-lucide="' + s + '"></i>'
 const refresh = () => createIcons({ icons })
@@ -413,8 +410,7 @@ function travel(i) {
   close()
   plaza.explore(i)
 }
-let lastSerial = 0,
-  lastBeat = -1
+let lastSerial = -1
 let vehicleChoice = 1
 let inspection
 function garage() {
@@ -670,7 +666,6 @@ function festivities() {
               : 'Rời đi'
           : near?.label || 'Chào ' + nick[order[friend.i]])
     )
-  const a = plaza.elapsed
   const el = $('moment')
   el.hidden = !p && !dest
   if (plaza.door || plaza.near >= 0) {
@@ -699,7 +694,7 @@ function festivities() {
     )
   }
   if (!p) {
-    lastSerial = lastBeat = -1
+    lastSerial = -1
     return
   }
   if (lastSerial !== plaza.serial) {
@@ -709,19 +704,13 @@ function festivities() {
       return
     }
     if (p.id === 'resort') {
-      plaza.walkTo(-44, -59)
+      plaza.walkTo(beachWalk.x, beachWalk.z)
       return
     }
     lastSerial = plaza.serial
-    lastBeat = -1
-  }
-  const beat = p.id === 'drum' ? Math.floor(a * 1.241) : 0
-  if (beat !== lastBeat) {
     sound(
       {
-        well: 'goal',
         bell: 'bell',
-        drum: 'drum',
         bench: 'click',
         ride: 'go',
         wheel: 'go',
@@ -730,16 +719,8 @@ function festivities() {
         show: 'goal',
       }[p.id] || 'click'
     )
-    lastBeat = beat
   }
-  const wishes = [
-    'Duyên lành sẽ tới trong một chuyến đi.',
-    'Có người đang nhớ nụ cười của bạn.',
-    'Một tình bạn mới đang chờ bên sông.',
-    'Điều bạn mong sẽ sớm nở hoa.',
-    'Một lời chào sẽ mang lại bất ngờ.',
-  ]
-  title(el, p.id === 'well' && a > 1.18 ? wishes[plaza.serial % wishes.length] : p.name)
+  title(el, p.name)
 }
 function wardrobe() {
   if (selection) {
@@ -1388,7 +1369,7 @@ $('hud').addEventListener('pointermove', (e) => {
   const pitch = swipe.pitch + (dy * 1.04) / innerHeight
   if (plaza.bike) return lookAroundBike(plaza, yaw, pitch)
   plaza.orbit = yaw
-  plaza.pitchGoal = Math.min(0.47, Math.max(-0.155, pitch))
+  plaza.pitchGoal = Math.min(0.47, Math.max(-0.34, pitch))
   plaza.moved = true
 })
 $('hud').addEventListener('click', (e) => {

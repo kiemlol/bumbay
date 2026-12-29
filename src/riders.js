@@ -1,3 +1,4 @@
+import { vehicleLights } from './lamps.js'
 import { finishPaint } from './showroom.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -284,24 +285,20 @@ export function scooter(scene, chassis, kind = 0) {
     : null
   const front = chassis.getObjectByName('FrontWheel')
   const rear = chassis.getObjectByName('RearWheel')
-  let stopLight, headlight
+  const stopLights = new Set()
   const paint = new Set()
   chassis.traverse((n) => {
     if (!n.isMesh) return
     n.castShadow = n.receiveShadow = true
     const m = n.material
-    if (m.name === 'Brake') stopLight = m
-    if (m.name === 'Daylight') headlight = m
+    if (m.name === 'Brake') stopLights.add(m)
     // The plaza is lit by the moving sun and a hemisphere, with no HDRI.
     if (kind >= 2) {
       if (finishPaint(n)) paint.add(m)
     } else if (m.metalness > 0.4) m.metalness = 0.3
     if (m.name === 'Chrome') m.roughness = 0.24
   })
-  const beam = new T.SpotLight(0xffefcf, 0, 16, 0.54, 0.65, 1.52)
-  beam.position.set(0, [0.746, 1.053, 0.846, 0.952, 0.205][kind], [0.812, 0.61, 0.683, 0.6, 1.595][kind])
-  beam.target.position.set(0, 0, 2.54)
-  chassis.add(beam, beam.target)
+  const headlights = vehicleLights(chassis, steering, kind, paint)
   const shade = shadow(scene, (car ? 2.28 : 1.2) * bikeScale, (car ? 4.33 : 2.61) * bikeScale, 0.59)
   const display = kind === 1 ? needleGauge(steering) : speedometer(steering, car)
   const waist = [new V(), new V()]
@@ -329,11 +326,9 @@ export function scooter(scene, chassis, kind = 0) {
         front.rotation.x = rear.rotation.x = bike.roll
       }
       display(bike)
-      stopLight.emissiveIntensity = bike.brake ? 4 : 0.41
-      headlight.emissiveIntensity = 0.46 + night * 2.2
+      for (const stopLight of stopLights) stopLight.emissiveIntensity = bike.brake ? 4 : 0.41
+      headlights(night)
       for (const m of paint) m.envMapIntensity = 0.76 - night * 0.59
-      beam.intensity = night * 44
-      beam.visible = night > 0.03
     },
     rider(actor, bike, back, t) {
       poseRider(actor, bike, chassis, steering, waist, back, t)

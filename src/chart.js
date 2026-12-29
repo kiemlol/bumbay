@@ -1,5 +1,6 @@
+import { sandWeight, promenade } from './coast.js'
 import { swimArea } from './swim.js'
-import { coast, sites, decks, pads, ride, wheel, river } from './town.js'
+import { rails, coast, sites, decks, pads, ride, wheel, river } from './town.js'
 import { modes } from './rules.js'
 // Render the same surveyed plan that is laid over the terrain. Only the
 // icons, ferry and position pin need updating when the chart opens.
@@ -21,16 +22,34 @@ export function drawChart(canvas, plan, hero) {
     const im = c.getImageData(0, 0, n, n)
     for (let y = 0; y < n; y++)
       for (let x = 0; x < n; x++) {
-        const d = coast(x / 4 - 96, y / 4 - 133)
-        if (d < (y / 4 - 133 < -77 ? -6 : 0)) continue
+        const px = x / 4 - 96,
+          pz = y / 4 - 133
+        const d = coast(px, pz)
+        if (d < 0 && !(pz < promenade && sandWeight(px, pz) > 0.1) && !(pz < -77 && d >= -6)) continue
         const color =
-          d < 0 ? [255, 224, 159] : d < 1.12 ? [223, 252, 237] : d < 6 ? [66, 209, 205] : [37, 168, 199]
+          d < -2
+            ? [255, 229, 169]
+            : d < 0
+              ? [223, 179, 121]
+              : d < 1.12
+                ? [223, 252, 237]
+                : d < 6
+                  ? [66, 209, 205]
+                  : [37, 168, 199]
         im.data.set(color, 4 * (y * n + x))
       }
     c.putImageData(im, 0, 0)
     c.save()
     c.scale(4, 4)
     c.translate(96, 133)
+    c.beginPath()
+    for (const { x1, z1, x2, z2 } of rails) {
+      c.moveTo(x1, z1)
+      c.lineTo(x2, z2)
+    }
+    c.lineWidth = 0.62
+    c.strokeStyle = '#53778b'
+    c.stroke()
     for (const { x, start, end, half } of decks) {
       c.fillStyle = '#914934'
       c.fillRect(x - half, end, 2 * half, start - end)
@@ -116,6 +135,9 @@ export function drawChart(canvas, plan, hero) {
   c.font = '1000 35px Nunito'
   c.fillText('Đảo Dã Ngoại', 529, 113)
   c.fillText('Bến tàu', 571, 229)
+  c.font = '1000 24px Nunito'
+  c.fillText('Bãi cát Sao Mai', 346, 259)
+  c.font = '1000 35px Nunito'
   c.fillText('Sông Ngân', 347, (133 + river.z) * 4 + 11)
   c.fillText('San Hô', 520, 627)
   c.shadowBlur = c.shadowOffsetY = 0

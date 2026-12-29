@@ -1,20 +1,6 @@
 import * as T from 'three'
 import { group, box, tube, batch, white } from './art.js'
-import {
-  block,
-  bar,
-  bead,
-  disc,
-  roof,
-  lantern,
-  crest,
-  ink,
-  crimson,
-  tea,
-  timber,
-  brass,
-  lacquer,
-} from './craft.js'
+import { block, bar, bead, disc, crest, ink, crimson, tea, timber, brass, lacquer } from './craft.js'
 import { places, limit } from './plaza.js'
 import { sit } from './motion.js'
 import { reach } from './limbs.js'
@@ -117,92 +103,6 @@ function ride(root) {
     return seats[0]
   }
 }
-function wishing(root) {
-  const g = group(root)
-  for (let j = 0; j < 4; j++)
-    for (let i = 0; i < 16; i++) {
-      const a = ((i + j * 0.5) * tau) / 16
-      block(
-        g,
-        [0xab9092, 0xd5b9b1, 0xffd4b5, 0xe4cbb9][(i + j) % 4],
-        1.526 * sin(a),
-        0.178 + 0.331 * j,
-        1.526 * cos(a),
-        0.587,
-        0.309,
-        0.41
-      ).rotation.y = a
-    }
-  disc(g, 0x3ce0d5, 0, 1.03, 0, 1.431, 0.066, 1.4, 32)
-  for (let a of [-1, 1]) {
-    block(g, lacquer, a * 1.69, 1.98, 0, 0.267, 4.02, 0.273)
-    lantern(g, a * 1.31, 3.18, 0.04, 0.725)
-  }
-  bar(g, tea, [-1.94, 3.25, 0], [1.94, 3.25, 0], 0.101)
-  for (let j = -4; j <= 4; j++) bar(g, brass, [j * 0.066, 3.25, 0], [j * 0.066 + 0.05, 3.25, 0], 0.238)
-  disc(g, brass, 0, 2.826, 0.14, 0.033, 0.91)
-  disc(g, timber, 0, 2.064, 0.12, 0.386, 0.59, 0.295)
-  for (let i of [-1, 1]) disc(g, ink, 0, 2.064 + 0.189 * i, 0.12, 0.38 + i * 0.031, 0.069)
-  roof(g, 4.17, 4.98, 3.78, 1.27)
-  batch(g)
-  const coin = group(root)
-  disc(coin, brass, 0, 0, 0, 0.198, 0.059)
-  disc(coin, 0xfff6a6, 0, 0.037, 0, 0.117, 0.016)
-  const hearts = []
-  for (let j = 0; j < 12; j++) {
-    const h = group(root)
-    for (const k of [-1, 1]) bead(h, 0xff367b, k * 0.103, 0, 0, 0.147, 0.232, 0.093).rotation.z = -k * 0.683
-    hearts.push(batch(h))
-  }
-  return (a) => {
-    coin.visible = a >= 0 && a < 1.24
-    coin.position.set(-0.475, 1.49 + 6.6 * a - 5.74 * a * a, 2.28 - a * 1.91)
-    coin.rotation.x = a * 14
-    hearts.forEach((h, i) => {
-      const u = (a - 1.12 - i * 0.107) * 0.312
-      h.visible = u > 0 && u < 1
-      h.position.set(sin(i * 4 + u) * 1.63, 1.38 + u * 4.41, 1.77 + 0.54 * cos(i))
-      h.scale.setScalar(0.001 + Math.max(0, 1.33 * sin(u * PI)))
-    })
-  }
-}
-function drum(root) {
-  const g = group(root)
-  for (let s of [-1, 1]) {
-    for (let q of [-1, 1]) bar(g, tea, [s * 1.52, 0, q * 0.91], [s * 0.37, 1.95, q * 0.91], 0.168)
-    disc(g, white, 0, 2, s * 0.946, 1.267, 0.156, 1.265, 28).rotation.x = PI * 0.5
-    for (let i = 0; i < 26; i++)
-      bead(g, ink, 1.14 * sin((i * tau) / 26), 2 + 1.14 * cos((i * tau) / 26), s * 1.026, 0.051)
-  }
-  disc(g, crimson, 0, 2, 0, 1.286, 1.91, 1.286, 28).rotation.x = PI * 0.5
-  crest(g, 0, 2, 1.04, 0.77, lacquer)
-  batch(g)
-  const spark = new T.InstancedMesh(new T.SphereGeometry(1, 6, 4), new T.MeshBasicMaterial(), 228),
-    o = new T.Object3D()
-  root.add(spark)
-  spark.frustumCulled = false
-  for (let i = 0; i < 228; i++)
-    spark.setColorAt(i, new T.Color([0xff236c, 0xffad18, 0x2efffa, 0xffffff][i % 4]))
-  return (a) => {
-    spark.visible = a >= 0
-    if (a < 0) return
-    g.scale.z = 1 - 0.076 * Math.max(0, cos(7.8 * a)) ** 8
-    for (let i = 0; i < 228; i++) {
-      const j = i % 4,
-        u = ((a + 3 - j * 0.75) % 3) / 3,
-        r = u * 6.43 * Math.sin(i * 6.17)
-      o.position.set(
-        (j - 1.5) * 3 + r * sin(i * 2.4),
-        6.2 + (j % 2) * 1.5 + r * cos(i * 2.4) - 2.7 * u * u,
-        -2
-      )
-      o.scale.setScalar(0.124 * (1 - u))
-      o.updateMatrix()
-      spark.setMatrixAt(i, o.matrix)
-    }
-    spark.instanceMatrix.needsUpdate = true
-  }
-}
 export function buildBoardwalk(scene) {
   const props = []
   function add(g, x, z) {
@@ -228,8 +128,8 @@ export function buildBoardwalk(scene) {
   disc(bell, crimson, 0, -3.38, 0, 0.043, 1.57)
   bead(bell, brass, 0, -4.19, 0, 0.149)
   batch(bell)
-  const interact = places.map((p, i) => {
-    if (!['well', 'bench', 'drum', 'bell', 'ride'].includes(p.id)) return
+  const interact = places.map((p) => {
+    if (!['bench', 'bell', 'ride'].includes(p.id)) return
     const g = add(group(), p.x, p.z)
     if (p.id === 'ride') {
       g.rotation.y = PI
@@ -239,8 +139,6 @@ export function buildBoardwalk(scene) {
       return (a) => {
         bell.rotation.z = a > 0 ? 0.19 * sin(a * 6) * Math.exp(-a * 0.47) : 0
       }
-    if (p.id === 'well') return wishing(g)
-    if (p.id === 'drum') return drum(g)
     g.rotation.y = p.yaw
     bench(g)
     batch(g)
@@ -261,20 +159,11 @@ export function buildBoardwalk(scene) {
     )
   batch(cord)
   cord.position.set(tower.x, 0, tower.z + 3.45)
-  const sticks = [-1, 1].map(() => {
-    const p = group(scene)
-    bar(p, 0xf5c778, [0, 0, -0.146], [0, 0, 0.914], 0.047, 0.074)
-    bead(p, tea, 0, 0, 0.94, 0.121)
-    return batch(p)
-  })
-
   let seat
   return {
     update(t, plaza) {
       const { hero, active, elapsed } = plaza
       cord.visible = places[active]?.id === 'bell'
-      sticks.forEach((p) => (p.visible = places[active]?.id === 'drum'))
-
       for (const g of props) {
         g.visible =
           plaza.overview ||
@@ -306,7 +195,7 @@ export function buildBoardwalk(scene) {
         m.shade.material.opacity = 0.54 * k
         return
       }
-      if (!['well', 'drum', 'bell', 'ride'].includes(p.id)) return
+      if (!['bell', 'ride'].includes(p.id)) return
       m.root.rotation.y = PI
       m.parts.Face.rotation.x = 0.05
       if (p.id === 'ride') {
@@ -314,22 +203,9 @@ export function buildBoardwalk(scene) {
         seat.localToWorld(m.root.position.set(0, 1.797, 0.311))
         m.root.scale.setScalar(0.988)
         m.root.rotation.y = PI + a * 0.598
-      } else if (p.id === 'well') {
-        const u = Math.min(a * 3.1, 1)
-        m.parts.Arm1.rotation.x = -0.16 - 1.851 * Math.sin(PI * u)
-        m.pivot.rotation.x = 0.137 + 0.117 * sin(u * PI)
       } else if (p.id === 'bell') {
         for (let s of [-1, 1]) reach(m, s, new T.Vector3(s * 0.152, 1.03 + 0.227 * cos(a * 6), 0.807))
         m.pivot.rotation.x = 0.17 * sin(a * 6)
-      } else if (p.id === 'drum') {
-        for (let s of [-1, 1]) {
-          const k = cos(a * 3.9) * s
-          const paw = reach(m, s, new T.Vector3(s * 0.51, 1.5 - k * 0.112, 0.71 + k * 0.203))
-          const stick = sticks[(s + 1) / 2]
-          paw.getWorldPosition(stick.position)
-          stick.rotation.set(-0.698 + 0.654 * k, PI, 0, 'YXZ')
-        }
-        m.pivot.rotation.x = 0.231 * Math.cos(a * 7.8)
       }
     },
   }

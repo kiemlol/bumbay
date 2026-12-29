@@ -1,7 +1,8 @@
+import { beacon } from './lamps.js'
 import { waterworks } from './fountain.js'
 import * as T from 'three'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
-import { moorings, sites, wheel, places, stage, seaLevel } from './town.js'
+import { moorings, rails, sites, wheel, places, stage, seaLevel } from './town.js'
 import { surfaceAtlas, terrain, bay } from './landscape.js'
 import { group, box, batch, oval, ring, cyl, white } from './art.js'
 import { sit, perform } from './motion.js'
@@ -151,7 +152,33 @@ function finish(atlas, breeze, clock, u) {
 const foliage = /^(Shade|Cypress|Solstice)$/
 const minor = /^(Pebbles|Shell)$/
 const reflective = /^(Quay|Noel|Aurora|Canal|Crossing|Wharf|Light|Clock|Hotel|Reef|Shade|Solstice|Lamp)$/
+// Each Blender panel starts with a post and ends at the next one's post.
+// Reuse its centre post and baked shading at gates and bridge openings.
+function railEnds(scene, panel, paint) {
+  const ends = rails.filter(({ x2, z2 }) => !rails.some(({ x1, z1 }) => x1 === x2 && z1 === z2))
+  const { position } = panel.attributes
+  const onPost = (i) => Math.abs(position.getX(i)) < 0.19 && position.getY(i) > 0.01
+  const indices = [],
+    triangles = panel.index.array
+  for (let i = 0; i < triangles.length; i += 3) {
+    const a = triangles[i],
+      b = triangles[i + 1],
+      c = triangles[i + 2]
+    if (onPost(a) && onPost(b) && onPost(c)) indices.push(a, b, c)
+  }
+  const column = new T.BufferGeometry()
+  for (const [name, attribute] of Object.entries(panel.attributes)) column.setAttribute(name, attribute)
+  column.setIndex(indices)
+  const mesh = new T.InstancedMesh(column, paint, ends.length)
+  mesh.name = 'Quay • Gateposts'
+  mesh.castShadow = mesh.receiveShadow = true
+  mesh.layers.enable(2)
+  const matrix = new T.Matrix4()
+  ends.forEach(({ x2, z2 }, i) => mesh.setMatrixAt(i, matrix.makeTranslation(x2, 0, z2)))
+  scene.add(mesh)
+}
 export function instances(scene, library, paint, leaves) {
+  railEnds(scene, library.Quay, paint)
   const byName = {}
   const o = new T.Object3D()
   for (const site of [
@@ -391,6 +418,7 @@ export function buildTown(scene, renderer, library, u) {
     clock = { value: 0 }
   const walls = finish(atlas, false, clock, u),
     leaves = finish(atlas, true, clock, u)
+  const sweep = beacon(scene, u)
   const plan = terrain(scene, atlas, u)
   const display = instances(scene, library, walls, leaves)
   const rides = moving(scene, library, walls),
@@ -403,6 +431,7 @@ export function buildTown(scene, renderer, library, u) {
     animate(t, plaza, overview, camera) {
       const id = places[plaza.active]?.id
       clock.value = t
+      sweep(t, camera, overview)
       rides.update(t, plaza, id, overview, camera)
       fountain(t, plaza, id, overview, camera)
       party(plaza.elapsed, id)

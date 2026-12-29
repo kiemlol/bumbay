@@ -23,6 +23,7 @@ window.advance=(seconds,render=false)=>{
     day:plaza.dayMode,winter:plaza.winter,bike:plaza.bike,yaw:plaza.hero.a
   }
 }
+window.publicStops=places.filter(p=>!p.local).length
 window.resetPlaza=()=>enterPlaza(-1)
 window.bankTest=()=>{plaza.walkTo(-18,-.39)}
 """
@@ -78,7 +79,8 @@ with sync_playwright() as pw:
     step(0.04)
     print("Dance, stop, four taps, automatic flip and broken rhythm OK", flush=True)
     tap("#festival")
-    assert page.locator("[data-go]").count() == 18
+    assert page.locator("[data-go]").count() == page.evaluate("window.publicStops")
+    assert "Gara ô tô" in page.locator("#dialog").inner_text()
     assert "koi" not in page.locator("#dialog").inner_text().lower()
     tap("#close")
     tap("#roster")
@@ -117,21 +119,26 @@ with sync_playwright() as pw:
     tap("#ok")
     assert page.evaluate("JSON.parse(localStorage.getItem('BumpBay.Costumes'))[6].wear[1]") == 1
     assert step(0.06)["order"][0] == 6
-    tap("#wardrobe")
+    tap("#roster")
+    tap("#petDress")
     tap('[data-wear="5"]')
     tap('[data-cat="0"]')
     tap('[data-wear="5"]')
     for _ in range(4):
         tap("#turnR")
     tap("#saveOutfit")
+    tap("#ok")
     assert page.evaluate("JSON.parse(localStorage.getItem('BumpBay.Costumes'))[6].wear") == [5, 5, 0, 0]
     print("Eleven pets, Jet Jet hat and tee, rotation and saved outfit OK", flush=True)
-    tap("#scooter")
+    step(0.07)
+    tap("#phoneOpen")
+    tap('.bbApp[data-ph="garage"]')
     tap('[data-opt="vehicle"][data-i="1"]')
+    page.wait_for_selector("[data-seat]")
     assert page.locator("[data-seat]").count() == 4
-    photo = page.locator("#bikePreview").get_attribute("src")
-    tap("#bikeRight")
-    assert page.locator("#bikePreview").get_attribute("src") != photo
+    photo = page.locator(".carSurface").screenshot()
+    tap('[data-turn="1"]')
+    assert page.locator(".carSurface").screenshot() != photo
     tap('[data-seat="1"]')
     state = step(0.21, True)
     assert state["bike"]["kind"] == 1 and state["bike"]["passenger"] == 1 and state["bike"]["view"] == 0, (
@@ -263,13 +270,13 @@ with sync_playwright() as pw:
     tap("#wade")
     assert step(0.3).get("swim") == "enter"
     assert step(1.25, True).get("swim") == "float"
-    assert page.locator("#scooter").is_disabled()
+    assert page.locator("#phoneOpen").is_disabled()
     page.keyboard.down("w")
     assert step(0.96, True)["swim"] == "swim"
     page.keyboard.up("w")
     page.keyboard.press("b")
     state = step(3.6, True)
-    assert not state.get("swim") and page.locator("#scooter").is_enabled(), state
+    assert not state.get("swim") and page.locator("#phoneOpen").is_enabled(), state
     print("Bank prompt, entry, float, paddle, interlocks, auto-return by B OK", flush=True)
     page.set_viewport_size({"width": 844, "height": 390})
     for i in range(9):

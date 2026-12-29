@@ -206,7 +206,7 @@ stop('resort', 'Khu nghỉ Vịnh Bông', 'Đi dạo bãi biển', 'palmtree', -
 stop('sail', 'Bến Thuyền', 'Đi thuyền buồm', 'sailboat', 16, -71, 1.22, 3.2)
 export const shops = [
   ['Cafe', 6.1, 'Casino Vịnh Bông', 'Vào Casino', 'crown'],
-  ['Bakery', 15.35, 'Lò bánh Bơ', 'Nếm bánh mì', 'croissant'],
+  ['Garage', 15.35, 'Gara ô tô', 'Vào gara', 'car-front'],
   ['Bistro', 24.6, 'Bếp Vịnh', 'Thử cá nướng', 'fish'],
   ['Boutique', 33.85, 'Tiệm thời trang', 'Thử trang phục', 'shirt'],
   ['Gelato', 43.1, 'Kem Bông', 'Thưởng thức kem', 'ice-cream-cone'],
@@ -394,6 +394,8 @@ export const moorings = [
   [49, -65, 1.58],
 ]
 
+export const garagePlace = places.findIndex((p) => p.id === 'Garage')
+export const garageStop = places[garagePlace]
 // The café is a social interior, not another competitive mode.
 export const cafePlace = places.findIndex((p) => p.id === 'Cafe')
 export const cafePad = pads.length

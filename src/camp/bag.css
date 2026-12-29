@@ -13,7 +13,7 @@ body {
   --bag-top: calc(max(env(safe-area-inset-top), 10px) + clamp(63px, 5.9rem, 106px));
 }
 @media (orientation: portrait) {
-  body:has(#bagDock:not([hidden])) :is(#guideHint, #moment) {
+  body:has(#bagDock:not([hidden]) > button:not([hidden])) :is(#guideHint, #moment) {
     top: calc(var(--bag-top) + max(56px, 4.2rem));
   }
 }

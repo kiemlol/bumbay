@@ -1,3 +1,4 @@
+import { fleetState, purchase } from '../src/fleet.js'
 import { blank, change, letters, postKey } from '../src/phone/network.js'
 const maxBytes = 24000000
 const maxFile = 17 * 1024 * 1024
@@ -76,6 +77,31 @@ async function run(db, me, b, now) {
   if (b.owner !== undefined && b.owner !== me) return json({ error: 'Tài khoản đã thay đổi.' }, 403)
   const q = (s, ...v) => db.prepare(s).bind(...v)
   const all = async (...args) => (await q(...args).all()).results
+  if (type === 'fleet' || type === 'buyCar') {
+    // Per-player rows avoid serialising purchases behind feed and chat writes.
+    const id = 'garage:' + me
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const [row] = await all('SELECT revision,doc FROM phone_data WHERE id=?', id)
+      const sales = row ? JSON.parse(row.doc) : []
+      const next = type === 'fleet' ? sales : purchase(sales, b.kind)
+      if (!next) return json({ error: 'Xe không bán hoặc không đủ xu.' }, 400)
+      if (next !== sales) {
+        const doc = JSON.stringify(next)
+        const save = row
+          ? q(
+              'UPDATE phone_data SET doc=?,revision=revision+1,changed=? WHERE id=? AND revision=?',
+              doc,
+              now,
+              id,
+              row.revision
+            )
+          : q('INSERT OR IGNORE INTO phone_data VALUES(?,1,?,?)', id, now, doc)
+        if (!(await save.run()).meta.changes) continue
+      }
+      return json({ me, ...fleetState(next) })
+    }
+    return json({ error: 'Kho xe vừa thay đổi. Hãy thử lại.' }, 409)
+  }
   if (type === 'pulse') {
     const p = pose(b.pose)
     if (!p || !/^([0-9a-f]{24})$/.test(b.tab)) return json(null, 400)

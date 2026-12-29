@@ -97,7 +97,8 @@ with sync_playwright() as q:
     guard()
     assert dims() == portrait[::-1]
     shot("wide")
-    tap("#wardrobe")
+    tap("#roster")
+    tap("#petDress")
     tap('[data-wear="2"]')
     step(1)
     shot("dress")

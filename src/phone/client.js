@@ -1,3 +1,4 @@
+import { fleetState, purchase } from '../fleet.js'
 import { blank, change, letters, postKey } from './network.js'
 import { outbox } from './outbox.js'
 
@@ -250,7 +251,17 @@ export function connection(state, pet, save, notify) {
       })
     }
   }
+  async function fleet(kind, owner) {
+    if (!offline) return request({ type: kind === undefined ? 'fleet' : 'buyCar', kind, owner })
+    const key = 'bumpbay.garage.v1'
+    const sales = JSON.parse(localStorage.getItem(key) || '[]')
+    const next = kind === undefined ? sales : purchase(sales, kind)
+    if (!next) throw Error('Không thể mua xe này.')
+    if (next !== sales) localStorage.setItem(key, JSON.stringify(next))
+    return { me: 'offline', ...fleetState(next) }
+  }
   return {
+    fleet,
     sync,
     submit,
     retry: (id) => queue.resolve(id, true),

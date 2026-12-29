@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
 import {
   carSeat,
-  manta,
+  isCar,
   garageModels,
   bikeScale,
   bikeView,
@@ -160,7 +160,7 @@ function seatTail(actor, bike, back) {
 function poseRider(actor, bike, chassis, steering, waist, back, t) {
   const { parts, pivot, root } = actor
   cockpit(actor, bike, back)
-  const car = bike.kind === manta
+  const car = isCar(bike.kind)
   const seat = car ? bucket : back ? backSeat : frontSeat
   // Use exactly the same world scale as walking. Only contact points
   // need conversion from scooter space to each character's local frame.
@@ -275,7 +275,7 @@ export function scooter(scene, chassis, kind = 0) {
   chassis.visible = false
   chassis.scale.setScalar(bikeScale)
   const steering = chassis.getObjectByName('Steering')
-  const car = kind === manta
+  const car = isCar(kind)
   steering.userData.yoke = car
   const corners = car
     ? ['FrontLeft', 'FrontRight', 'RearLeft', 'RearRight'].map((name) => ({

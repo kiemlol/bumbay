@@ -1,6 +1,6 @@
 import { sandWeight, promenade } from './coast.js'
 import { swimArea } from './swim.js'
-import { rails, coast, sites, decks, pads, ride, wheel, river } from './town.js'
+import { rails, coast, sites, garageStop, decks, pads, ride, wheel, river } from './town.js'
 import { modes } from './rules.js'
 // Render the same surveyed plan that is laid over the terrain. Only the
 // icons, ferry and position pin need updating when the chart opens.
@@ -79,7 +79,7 @@ export function drawChart(canvas, plan, hero) {
           'VillaRose',
           'Light',
           'Boutique',
-          'Bakery',
+          'Garage',
           'Gelato',
           'Bistro',
         ].includes(model)
@@ -140,6 +140,13 @@ export function drawChart(canvas, plan, hero) {
   c.font = '1000 35px Nunito'
   c.fillText('Sông Ngân', 347, (133 + river.z) * 4 + 11)
   c.fillText('San Hô', 520, 627)
+  c.font = '1000 25px Nunito'
+  c.fillStyle = '#123952'
+  c.beginPath()
+  c.roundRect(612, (133 + garageStop.z) * 4 - 18, 126, 36, 14)
+  c.fill()
+  c.fillStyle = '#fff1ac'
+  c.fillText('Gara ô tô', 675, (133 + garageStop.z) * 4 + 8)
   c.shadowBlur = c.shadowOffsetY = 0
   c.font = '1000 26px Nunito'
   pads.forEach((p, i) => {

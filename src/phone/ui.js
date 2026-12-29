@@ -1,6 +1,7 @@
 import {
   createElement,
   Camera,
+  CarFront,
   Image,
   Images,
   UserRound,
@@ -66,6 +67,7 @@ import {
 } from 'lucide'
 const icons = {
   Camera,
+  CarFront,
   Image,
   Images,
   UserRound,

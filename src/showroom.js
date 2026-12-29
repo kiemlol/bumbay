@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { shadow } from './art.js'
-import { manta } from './scooter.js'
+import { decodeTown } from './scenery.js'
+import { isCar } from './scooter.js'
 
 // A small shared radiance map for polished bodywork. The dark horizon
 // separates the sky from the road and the vertical strips catch bevels.
@@ -61,123 +62,120 @@ export function finishPaint(mesh) {
   return false
 }
 
+// One small canvas shared by the handset, backpack and shop. Only draw
+// changes. The world renderer keeps its camera, shadows and colour buffer.
 export function showroom() {
+  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true })
+  const canvas = renderer.domElement
   const studio = new T.Scene()
   const key = new T.DirectionalLight(0xfff7ec, 1.84)
   const kicker = new T.DirectionalLight(0xd8edff, 1.7)
   key.position.set(-3, 6, 4)
   kicker.position.set(4, 3, -5)
-  studio.add(key, kicker, new T.HemisphereLight(0xf6f8ff, 0xfde7dc, 1.54))
-  const shades = [shadow(studio, 1.19, 2.29, 0.39), shadow(studio, 2.05, 3.8, 0.51)]
-  const contacts = [0, 1, 2, 3].map(() => shadow(studio, 0.35, 0.55, 0.6))
-  const camera = new T.PerspectiveCamera(28, 1, 0.018, 48)
-  const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0.018, 48)
-  const wall = new T.Color('#e7effa')
-  const ground = new T.Mesh(
-    new T.PlaneGeometry(120, 120),
-    new T.ShaderMaterial({
-      vertexShader: `varying vec3 pos;
-    void main(){pos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec3 pos;
-    void main(){
-      float r=length(pos.xy);
-      float grad=smoothstep(.0,10.,r);
-      vec3 ink=mix(vec3(.61,.69,.78),vec3(.80,.86,.95),grad);
-      gl_FragColor=vec4(ink,1.);
-      #include <colorspace_fragment>
-    }`,
-    })
-  )
-  ground.rotation.x = -Math.PI / 2
-  function compose(model, kind, yaw, angle, aspect = 1, zoom = 1, full = false, preset) {
-    const car = kind === manta
-    shades[0].visible = !car
-    shades[1].visible = car
-    for (const [i, p] of contacts.entries()) {
-      p.visible = car || i < 2
-      p.scale.x = car ? 1.45 : 0.83
-      p.position.set(car ? (i > 1 ? 0.654 : -0.654) : 0, 0.005, (i % 2 ? -1 : 1) * (car ? 0.97 : 0.674))
-    }
-    studio.background = full ? wall : null
-    if (full) studio.add(ground)
-    else ground.removeFromParent()
-    const focus = car ? 0.36 : kind < 2 ? 0.61 : 0.555
-    const distance = (car ? 7.37 : 4.63) * (full ? (Math.max(0.76, 1 / aspect) * 1.1) / zoom : 1)
-    camera.aspect = aspect
-    camera.updateProjectionMatrix()
-    camera.position.set(Math.sin(yaw) * Math.cos(angle), Math.sin(angle), Math.cos(yaw) * Math.cos(angle))
-    camera.position.multiplyScalar(distance)
-    camera.position.y += focus
-    camera.lookAt(0, focus, 0)
-    studio.add(model)
-    // Undistorted side, head-on and overhead elevations match the design sheets.
-    if (preset !== undefined) {
-      const top = preset === 4
-      const side = preset % 2 === 1
-      const length = car ? 3.1 : 2.1
-      const breadth = car ? 1.62 : 0.87
-      const h = top ? breadth : car ? 0.81 : 1.23
-      const w = side || top ? length : breadth
-      const half = Math.max(h / (aspect > 1 ? 1.3 : 1.48), w / (1.83 * aspect)) / zoom
-      Object.assign(flat, { left: -half * aspect, right: half * aspect, top: half, bottom: -half })
-      flat.updateProjectionMatrix()
-      const y = car ? 0.39 : kind < 2 ? 0.61 : 0.575
-      const z = car && (top || side) ? 0.14 : 0
-      flat.position.set(Math.sin(yaw) * Math.cos(angle), Math.sin(angle), Math.cos(yaw) * Math.cos(angle))
-      flat.position.multiplyScalar(6)
-      flat.position.y += y
-      flat.position.z += z
-      flat.lookAt(0, y, z)
-      return { studio, camera: flat }
-    }
-    return { studio, camera }
+  const stand = new T.Group()
+  studio.add(stand, key, kicker, new T.HemisphereLight(0xf6f8ff, 0xfde7dc, 1.54))
+  const shades = [shadow(stand, 1.19, 2.29, 0.39), shadow(stand, 2.12, 3.8, 0.55)]
+  const contacts = [0, 1, 2, 3].map(() => shadow(stand, 0.35, 0.55, 0.6))
+  const camera = new T.PerspectiveCamera(29, 1, 0.018, 48)
+  let hall, loading
+  async function load() {
+    const response = await fetch('./salon.bin?v=bay1')
+    if (!response.ok) throw Error('Không tải được sảnh')
+    const { Salon } = decodeTown(new Uint8Array(await response.arrayBuffer()))
+    hall = new T.Mesh(
+      Salon,
+      new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.63 })
+    )
+    studio.add(hall)
   }
-  return compose
-}
-
-// One-finger orbit, pinch and wheel zoom. Draw only changed frames.
-export function inspectVehicle(surface, slider, kind, yaw, buttons) {
-  const points = new Map()
-  const state = { kind, yaw, angle: 0.22, zoom: 1, dirty: true }
-  function zoom(value) {
-    state.zoom = T.MathUtils.clamp(value, 1, 2.65)
-    slider.value = state.zoom
-    state.dirty = true
+  return {
+    prepareHall() {
+      return (loading ??= load().catch((error) => {
+        loading = null
+        throw error
+      }))
+    },
+    attach(surface, model, kind, dealer) {
+      surface.append(canvas)
+      if (hall) hall.visible = dealer
+      const car = isCar(kind)
+      shades[0].visible = !car
+      shades[1].visible = car
+      for (const [i, p] of contacts.entries()) {
+        p.visible = car || i < 2
+        p.scale.x = car ? 1.45 : 0.83
+        p.position.set(car ? (i > 1 ? 0.654 : -0.654) : 0, 0.005, (i % 2 ? -1 : 1) * (car ? 0.97 : 0.674))
+      }
+      const focus = car ? (kind === 4 ? 0.32 : 0.49) : kind < 2 ? 0.61 : 0.555
+      let yaw = kind === 0 || car ? 0.86 : 1.3,
+        frame,
+        drag
+      function draw() {
+        frame = 0
+        const w = surface.clientWidth,
+          h = surface.clientHeight
+        if (!w || !h || canvas.parentElement !== surface) return
+        const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(960000 / (w * h)))
+        const width = Math.round(w * ratio),
+          height = Math.round(h * ratio)
+        if (canvas.width !== width || canvas.height !== height) renderer.setSize(width, height, false)
+        const angle = car ? (dealer ? 0.225 : 0.282) : 0.16
+        const distance =
+          Math.max(((car ? 3.94 : 2.53) * h) / w, car ? (dealer ? 2.47 : 2.2) : 1.94) /
+          (2 * Math.tan((camera.fov * Math.PI) / 360))
+        camera.aspect = w / h
+        camera.updateProjectionMatrix()
+        const aim = focus - (dealer ? 0 : 0.035)
+        camera.position.set(0, aim + Math.sin(angle) * distance, Math.cos(angle) * distance)
+        camera.lookAt(0, aim, 0)
+        stand.rotation.y = yaw
+        stand.add(model)
+        renderer.render(studio, camera)
+        stand.remove(model)
+      }
+      function turn(delta) {
+        yaw += delta
+        if (!frame) frame = requestAnimationFrame(draw)
+      }
+      const resize = new ResizeObserver(() => turn(0))
+      resize.observe(surface)
+      surface.onpointerdown = (e) => {
+        if (drag || e.button !== 0) return
+        surface.setPointerCapture(e.pointerId)
+        drag = { id: e.pointerId, x: e.clientX }
+      }
+      surface.onpointermove = (e) => {
+        if (drag?.id !== e.pointerId) return
+        turn(((e.clientX - drag.x) * Math.PI * 2) / surface.clientWidth)
+        drag.x = e.clientX
+      }
+      surface.onlostpointercapture = () => {
+        drag = null
+      }
+      surface.onkeydown = (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          turn(((e.key === 'ArrowRight' ? 1 : -1) * Math.PI) / 6)
+          e.preventDefault()
+        }
+      }
+      canvas.onwebglcontextrestored = () => turn(0)
+      draw()
+      return {
+        turn,
+        dispose() {
+          resize.disconnect()
+          cancelAnimationFrame(frame)
+          surface.onpointerdown =
+            surface.onpointermove =
+            surface.onlostpointercapture =
+            surface.onkeydown =
+              null
+          if (canvas.parentElement === surface) {
+            canvas.onwebglcontextrestored = null
+            canvas.remove()
+          }
+        },
+      }
+    },
   }
-  function select(i) {
-    state.preset = i
-    buttons.forEach((b, j) => b.setAttribute('aria-pressed', j === i))
-    if (i === undefined) return
-    state.yaw = ((i === 4 ? 1 : i) * Math.PI) / 2
-    state.angle = i === 4 ? Math.PI / 2 : 0
-    zoom(1)
-  }
-  select()
-  buttons.forEach((b, i) => (b.onclick = () => select(i)))
-  slider.oninput = () => zoom(+slider.value)
-  surface.onwheel = (e) => {
-    e.preventDefault()
-    zoom(state.zoom * Math.exp(-e.deltaY * 0.0015))
-  }
-  surface.onpointerdown = (e) => {
-    surface.setPointerCapture(e.pointerId)
-    points.set(e.pointerId, e)
-  }
-  surface.onpointermove = (e) => {
-    const prev = points.get(e.pointerId)
-    if (!prev) return
-    if (points.size === 1) {
-      if (state.preset !== undefined) select()
-      state.yaw -= (e.clientX - prev.clientX) * 0.011
-      state.angle = T.MathUtils.clamp(state.angle + (e.clientY - prev.clientY) * 0.009, 0.038, 1.57)
-      state.dirty = true
-    } else {
-      const other = [...points.values()].find((p) => p !== prev)
-      const gap = (p) => Math.hypot(other.clientX - p.clientX, other.clientY - p.clientY)
-      zoom((state.zoom * gap(e)) / Math.max(1, gap(prev)))
-    }
-    points.set(e.pointerId, e)
-  }
-  surface.onlostpointercapture = (e) => points.delete(e.pointerId)
-  return state
 }

@@ -9,7 +9,17 @@ import * as T from 'three'
 import { townHorizon, plazaFrame } from './framing.js'
 import { party, plazaSize } from './actors.js'
 import { pads, limit, places } from './plaza.js'
-import { cafePad, cafeEntrance, stage, fountain, deckHeight, seaLevel, bridges, coast } from './town.js'
+import {
+  cafePad,
+  cafeEntrance,
+  garageStop,
+  stage,
+  fountain,
+  deckHeight,
+  seaLevel,
+  bridges,
+  coast,
+} from './town.js'
 import { weather, hallDoors } from './season.js'
 import { buildBoardwalk } from './boardwalk.js'
 import { campScene } from './camp/scene.js'
@@ -238,7 +248,7 @@ export function createPort(renderer, crew, library, bikes) {
     } else if (activity?.id === 'show') {
       camera.position.set(stage.x, 4.53, stage.z + 10.08)
       camera.lookAt(stage.x, 3.25, stage.z + 1.5)
-    } else if (activity && ['Gelato', 'Cafe', 'Bistro', 'Bakery', 'picnic'].includes(activity.id)) {
+    } else if (activity && ['Gelato', 'Cafe', 'Bistro', 'picnic'].includes(activity.id)) {
       const shop = !!activity.offsetX
       camera.position.set(
         hero.x - (shop ? 8.3 + mobile * 1.5 : 0),
@@ -360,7 +370,7 @@ export function createPort(renderer, crew, library, bikes) {
     // the prompt and can sit over a hat on short landscape screens.
     markers.forEach((label, i) => {
       const p = places[i],
-        top = project(p.x, p.id === 'Cafe' ? 11.54 : p.h, p.z)
+        top = project(p.x, p.id === 'Cafe' ? 11.54 : p.id === 'Garage' ? 8.2 : p.h, p.z)
       label.hidden =
         overview ||
         !!activity ||
@@ -383,6 +393,12 @@ export function createPort(renderer, crew, library, bikes) {
         label.style.transform =
           'translate(-50%,-100%) translate(' + top.x.toFixed(2) + 'px,' + top.y.toFixed(2) + 'px)'
     })
+    const garage = project(garageStop.x - 3.22, 3.36, garageStop.z)
+    const gap = Math.hypot(hero.x - garageStop.at.x, hero.z - garageStop.at.z)
+    positions[cafePad + 1] =
+      !overview && !activity && !garage.behind && gap < 27 && camera.position.x < garageStop.at.x
+        ? { ...garage, w: Math.max(24, (innerHeight * 2.35) / (distance + gap)), id: 'Garage' }
+        : null
     const marquee = project(cafeEntrance.doorX, 4.55, cafeEntrance.z)
     const range = Math.hypot(hero.x - cafeEntrance.x, hero.z - cafeEntrance.z)
     positions[cafePad] =

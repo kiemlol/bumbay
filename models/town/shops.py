@@ -18,7 +18,6 @@ BLOOM = ("ff687e", "ffc04b", "ffeab6", "f04c67")
 # Label, plaster, joinery, canvas, main & shaded roof, roofline.
 HOUSES = {
     "Cafe": ("CÀ PHÊ", "ffe198", "176767", "30b5a0", "328e93", "236070", "hip"),
-    "Bakery": ("BÁNH MÌ", "ffc380", "993d37", "ee6646", "e5653e", "ad4239", "gable"),
     "Bistro": ("BẾP VỊNH", "a6e1d2", "225178", "338ec4", "257593", "21516c", "parapet"),
     "Boutique": ("TỦ ĐỒ", "ffc4ce", "853e68", "e96998", "a5558a", "693c6c", "mansard"),
     "Gelato": ("KEM", "ffebbb", "a94060", "fc7593", "ed715f", "bb4948", "round"),
@@ -219,19 +218,6 @@ def souvenir(name, c, fabric, shirt="ffd486"):
                 0.032,
                 5,
             )
-    elif name == "Bakery":
-        with transform(rot=(0, 0, -0.32)):
-            ell("e07a2b", (0, 0, 0), (0.539, 0.322, 0.282), 12, 6)
-            for a in (-0.273, 0, 0.273):
-                ell(
-                    "ffe18c",
-                    (a, 0.1, 0.206 if a == 0 else 0.166),
-                    (0.061, 0.19, 0.065),
-                    7,
-                    4,
-                    (0, 0, -0.377),
-                )
-        post(IVORY, (0, -0.392, 0), (0, -0.344, 0), 0.41, 0.462, n=12)
     elif name == "Bistro":
         ell("54cbd9", (0, 0, 0), (0.492, 0.304, 0.166), 12, 6)
         extrude(BRASS, [(0.235, 0), (0.626, -0.299), (0.537, 0), (0.626, 0.296)], 0, 0.176)
@@ -472,9 +458,7 @@ def body(name, text, plaster, c, fabric, width, depth, floors):
                         and (j % 2 == 0 or count == 2)
                     )
                     h = 2.58 if tall else 2.132
-                    arched = (name in ("Bistro", "Bakery", "Hotel", "Gelato") and face == 0) or (
-                        face != 0 and i == 1
-                    )
+                    arched = (name in ("Bistro", "Hotel", "Gelato") and face == 0) or (face != 0 and i == 1)
                     window(
                         xx,
                         bottom + 2.947 - h,
@@ -671,6 +655,8 @@ def roofline(style, plaster, c, canvas, roof, shade, w, d):
 
 
 def build():
+    from dealer import facade
+
     for name, scheme in HOUSES.items():
         text, plaster, joinery, canvas, roof, shade, style = scheme
         asset(name)
@@ -687,3 +673,5 @@ def build():
         )
         with transform((0, height, 0)):
             roofline(style, plaster, joinery, canvas, roof, shade, width, depth)
+        if name == "Cafe":
+            facade()

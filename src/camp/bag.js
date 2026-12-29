@@ -1,6 +1,7 @@
 import {
   createElement,
   Backpack,
+  CarFront,
   Fish,
   FishingRod,
   X,
@@ -26,7 +27,7 @@ const decimal = (n, places = 0) =>
   n.toLocaleString('vi-VN', { minimumFractionDigits: places, maximumFractionDigits: 2 })
 const pageSize = 4
 
-export function createBag(bag, studio) {
+export function createBag(bag, studio, openFleet) {
   const dock = document.createElement('div')
   dock.id = 'bagDock'
   dock.hidden = true
@@ -50,6 +51,7 @@ export function createBag(bag, studio) {
         <nav aria-label="Ngăn túi">
           <button data-pocket="rod">${icon(FishingRod)}Cần câu <b>${rods.length}</b></button>
           <button data-pocket="fish">${icon(Fish)}Cá đã câu <b id="bagCount"></b></button>
+          <button data-pocket="vehicles">${icon(CarFront)}Xe</button>
         </nav>
         <button class="bagClose" aria-label="Đóng túi đồ">${icon(X)}</button>
       </header>
@@ -64,6 +66,7 @@ export function createBag(bag, studio) {
           <button aria-label="Trang sau">${icon(ChevronRight)}</button>
         </div>
       </div>
+      <div class="bagFleet" hidden></div>
       <div class="bagEmpty" hidden>
         <div>${icon(Waves)}${icon(FishingRod)}</div>
         <h2>Chưa có cá trong túi</h2>
@@ -79,6 +82,8 @@ export function createBag(bag, studio) {
   const tabs = [...panel.querySelectorAll('[data-pocket]')]
   const empty = el('.bagEmpty')
   const arrows = pages.querySelectorAll('button')
+  const vehicles = el('.bagFleet')
+  let closeFleet
   let rod = true,
     selected = 0,
     spin = 0,
@@ -92,7 +97,11 @@ export function createBag(bag, studio) {
   const get = (i) => (rod ? rods[i] : bag.catches[bag.catches.length - 1 - i])
   const inHand = (item) => (rod ? item === bag.held?.rod : item === bag.held?.prize)
   function sync(visible) {
-    if (dock.hidden === visible) dock.hidden = !visible
+    if (dock.hidden === visible) {
+      dock.hidden = !visible
+      button.disabled = !visible
+      document.querySelector('#phoneOpen').disabled = !visible
+    }
     if (bag.held === lastHeld) return
     lastHeld = bag.held
     put.hidden = !lastHeld
@@ -103,7 +112,7 @@ export function createBag(bag, studio) {
     drag = null
     rect = null
     el('#bagCount').textContent = bag.catches.length
-    tabs.forEach((t, i) => t.setAttribute('aria-pressed', String(rod === (i === 0))))
+    tabs.forEach((t, i) => t.setAttribute('aria-pressed', String(i === (rod ? 0 : 1))))
     const n = count()
     empty.hidden = n > 0
     el('.bagContents').hidden = el('.bagInspect').hidden = !n
@@ -136,7 +145,22 @@ export function createBag(bag, studio) {
       <p>${rod ? m.hint : icon(Ruler) + item.cm + ' cm　' + icon(Weight) + decimal(item.kg, 2) + ' kg'}</p></div>
       <button id="bagUse" class="bagYellow">${inHand(item) ? icon(PackageOpen) + 'Cất' : rod ? icon(Hand) + 'Cầm cần' : icon(Sparkles) + 'Khoe'}</button>`
   }
+  function leaveVehicles() {
+    closeFleet?.()
+    closeFleet = undefined
+    vehicles.hidden = true
+    panel.classList.remove('hasFleet')
+  }
+  function showVehicles() {
+    if (closeFleet) return
+    tabs.forEach((t) => t.setAttribute('aria-pressed', t.dataset.pocket === 'vehicles'))
+    empty.hidden = el('.bagContents').hidden = el('.bagInspect').hidden = true
+    panel.classList.add('hasFleet')
+    vehicles.hidden = false
+    closeFleet = openFleet(vehicles, 'bag')
+  }
   function pocket(isRod) {
+    leaveVehicles()
     rod = isRod
     selected = rod
       ? bag.book.rod
@@ -154,6 +178,7 @@ export function createBag(bag, studio) {
     pocket(!bag.held?.prize)
   }
   function close() {
+    leaveVehicles()
     clearInput()
     panel.hidden = true
     document.body.classList.remove('inBag')
@@ -177,7 +202,7 @@ export function createBag(bag, studio) {
   button.onclick = open
   put.onclick = stow
   el('.bagClose').onclick = close
-  tabs.forEach((tab, i) => (tab.onclick = () => pocket(i === 0)))
+  tabs.forEach((tab, i) => (tab.onclick = () => (i === 2 ? showVehicles() : pocket(i === 0))))
   empty.querySelector('button').onclick = () => pocket(true)
   details.onclick = (e) => {
     if (e.target.closest('button')) take()
@@ -206,12 +231,14 @@ export function createBag(bag, studio) {
   }
   return {
     sync,
+    close,
     get active() {
       return !panel.hidden
     },
     key(code) {
       if (!panel.hidden) {
         if (code === 'Escape' || code === 'KeyI') close()
+        else if (closeFleet) return false
         else if (code === 'ArrowRight' || code === 'ArrowLeft')
           choose(selected + (code === 'ArrowRight' ? 1 : -1))
         else if (code === 'Enter' && !panel.contains(document.activeElement)) take()
@@ -225,6 +252,7 @@ export function createBag(bag, studio) {
       return true
     },
     draw(dt) {
+      if (closeFleet) return
       if (!rect || width !== innerWidth || height !== innerHeight) {
         width = innerWidth
         height = innerHeight

@@ -60,7 +60,7 @@ Chọn **Jet Jet** để xem bộ áo và mũ từ trước và sau. Kính đư�
 
 Chạm một thú bên cạnh, vuốt ngang trên nhân vật hoặc dải chân dung, bấm hai mũi tên hoặc dùng phím trái và phải. Dải này quay vòng qua đủ 11 thú. Chạm nhân vật ở giữa để xem lại động tác chào. Nút xoay cho xem cả mặt sau.
 
-Chọn **Phối đồ**, thử đồ rồi bấm **Áp dụng** để xem trên thú đang chọn. **Lưu nhân vật** xác nhận đội hình và trang phục. Dấu × hoặc Esc ở màn chọn thú hủy các thay đổi chưa lưu. Nếu mở **Tủ đồ** trực tiếp từ sảnh, **Lưu bộ đồ** vẫn lưu ngay như trước.
+Chọn **Phối đồ**, thử đồ rồi bấm **Áp dụng** để xem trên thú đang chọn. **Lưu nhân vật** xác nhận đội hình và trang phục. Dấu × hoặc Esc ở màn chọn thú hủy các thay đổi chưa lưu. Bạn cũng có thể đến **Tiệm thời trang** trên phố để thử và lưu bộ đồ.
 
 Trong chế độ hai người, dùng **Người 1** và **Người 2** để chọn từng vị trí. Khi chọn thú đã có trong đội, hai thú đổi chỗ.
 
@@ -96,9 +96,9 @@ Vào **Cài đặt**, chọn **Đêm**, rồi kéo dọc trên nền cảnh đ�
 
 ## Nhà xe
 
-Đứng ở khoảng đường trống, chọn **Nhà xe** hoặc nhấn **V**. Chọn **Xem 3D** để xoay và phóng to xe. [Ảnh từng góc và hướng dẫn dựng xe](GARAGE.md)
+Trên thanh dưới, chọn **Điện thoại → Nhà xe** hoặc **Túi đồ → Xe**. Phím **V** mở thẳng ứng dụng Nhà xe. Kéo ngang ngay trên mẫu để xoay xe. Chọn **Đến gara** để chạy tới cửa hàng cạnh Casino. [Ảnh từng góc và hướng dẫn dựng xe](GARAGE.md)
 
-Chọn **Lái Manta** để lái xe đua một chỗ. Với **Dream II**, **SH 150i**, **Satria F150** và **Lime R**, chọn **Đi một mình** hoặc một trong ba bạn thú. Nếu đang chơi hai người trên cùng máy, bạn thú của người chơi thứ hai có dấu **P2**. Người lái điều khiển xe, bạn ngồi sau đi cùng và xuống tại điểm đến. Ghế sau dùng nhân vật trong phiên chơi hiện tại, chưa có kết nối giữa hai thiết bị.
+Chọn **Lái xe** để lái Manta, Sóng Xanh hoặc Safari Nắng. Mỗi ô tô có một chỗ. Với **Dream II**, **SH 150i**, **Satria F150** và **Lime R**, chọn **Đi một mình** hoặc một trong ba bạn thú. Nếu đang chơi hai người trên cùng máy, bạn thú của người chơi thứ hai có dấu **P2**. Người lái điều khiển xe, bạn ngồi sau đi cùng và xuống tại điểm đến. Ghế sau dùng nhân vật trong phiên chơi hiện tại, chưa có kết nối giữa hai thiết bị.
 
 Trên xe máy, đuôi bám theo hông, có góc nâng và độ lùi riêng theo từng loài, trang phục và vị trí ngồi. Khi xuống xe, đuôi trở về tư thế đi bộ.
 
@@ -159,7 +159,7 @@ Dọc lan can có tám ghế ở bờ nam và sáu ghế ở bờ bắc. Đi và
 
 ## Câu tự do và đổi mùa
 
-Mở [Túi đồ](CAMP.md) bằng **I** hoặc nút dưới logo. Chọn **Cần câu → Cầm cần** rồi đi đến [bờ sông](rod-bank.jpg), bờ biển hoặc bến tàu. Bấm **Câu cá** (C). Giữ nút ném (J), rê ngang hoặc dùng A và D để ngắm rồi nhả. Khi hiện **Giật cần!**, giữ để kéo, nhả khi dây căng. Chọn **Câu tiếp** hoặc **Khoe** sau khi bắt được cá. Di chuyển để đổi chỗ, nhấn X để cất đồ đang cầm. Trên ba cầu và ở Đài Cá Voi, nút câu và phím tắt đều bị tắt.
+Mở [Túi đồ](CAMP.md) bằng **I** hoặc nút **Túi đồ** trên thanh dưới. Chọn **Cần câu → Cầm cần** rồi đi đến [bờ sông](rod-bank.jpg), bờ biển hoặc bến tàu. Bấm **Câu cá** (C). Giữ nút ném (J), rê ngang hoặc dùng A và D để ngắm rồi nhả. Khi hiện **Giật cần!**, giữ để kéo, nhả khi dây căng. Chọn **Câu tiếp** hoặc **Khoe** sau khi bắt được cá. Di chuyển để đổi chỗ, nhấn X để cất đồ đang cầm. Trên ba cầu và ở Đài Cá Voi, nút câu và phím tắt đều bị tắt.
 
 Nhân vật xoay về phía nước, nhấc cần rồi vung tay. Góc máy trở về hướng cũ khi cất cần, trừ khi người chơi đã kéo để xoay góc nhìn trong lúc câu.
 

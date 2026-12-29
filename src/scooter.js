@@ -1,16 +1,19 @@
-import { blocked, deckHeight, clearance, obstacles } from './town.js'
+import { blocked, deckHeight, clearance, obstacles, garageStop } from './town.js'
 
 // The asset is in metres. Distances and speeds in the simulation are in
 // plaza units, including the spacing between contacts on arched bridges.
 export const bikeScale = 2.05
 // Stable IDs preserve SH and Dream saves, camera presets and passenger slots.
 export const manta = 4
+export const isCar = (kind) => garageModels[kind]?.car === true
 export const garageModels = [
   { name: 'SH 150i', tab: 'SH', paint: '#f8fafb', file: './sh.bin?v=10-ride' },
   { name: 'Dream II', tab: 'Dream', paint: '#9c2750', file: './dream.bin?v=dream1' },
   { name: 'Satria F150', tab: 'Satria', paint: '#272732', file: './satria.bin?v=sport1' },
   { name: 'Lime R', tab: 'Lime R', paint: '#ceff04', file: './lime.bin?v=sport1' },
-  { name: 'Obsidian Manta', tab: 'Manta', paint: '#974cca', file: './manta.bin?v=sport1' },
+  { car: true, name: 'Obsidian Manta', tab: 'Manta', paint: '#974cca', file: './manta.bin?v=sport1' },
+  { car: true, name: 'Sóng Xanh', tab: 'Sóng', paint: '#0bc4be', file: './roadster.bin?v=bay1' },
+  { car: true, name: 'Safari Nắng', tab: 'Safari', paint: '#ff762c', file: './safari.bin?v=bay1' },
 ]
 export const carSeat = { x: 0, y: 0.388, z: -0.145 }
 const carAxle = 0.97 * bikeScale
@@ -52,7 +55,7 @@ carProbes.push([1.56 * bikeScale, 0])
 export function bikeFits(x, z, a, tandem, kind = 0) {
   const s = sin(a),
     c = cos(a)
-  if (kind === manta) {
+  if (isCar(kind)) {
     for (const [d, w] of carProbes) if (blocked(x + d * s + w * c, z + d * c - w * s, 0.054)) return false
     return true
   }
@@ -85,6 +88,14 @@ function parkingSpace(h, heading, tandem, kind) {
     }
     return fallback
   }
+  // Deliveries leave from the clear lane between the two streetlamps.
+  // A car at the shop threshold would hide the rear camera in a lamp post.
+  const entrance = garageStop.at
+  if (Math.hypot(h.x - entrance.x, h.z - entrance.z) < 1.5) {
+    const x = entrance.x - 4
+    const a = cos(heading) > 0 ? 0 : PI
+    if (bikeFits(x, entrance.z, a, tandem, kind)) return { x, z: entrance.z, a }
+  }
   const here = tryAt(h.x, h.z)
   if (here) return here
   for (let step = 1; step <= 9; step++) {
@@ -107,7 +118,7 @@ export function mount(g, passenger = 0, kind = 0) {
   if (
     !Number.isInteger(kind) ||
     !garageModels[kind] ||
-    (kind === manta && passenger !== 0) ||
+    (isCar(kind) && passenger !== 0) ||
     !Number.isInteger(passenger) ||
     passenger < 0 ||
     passenger > g.friends.length ||
@@ -150,7 +161,7 @@ export function mount(g, passenger = 0, kind = 0) {
     passenger,
     speed: 0,
     roll: 0,
-    differential: kind === manta ? [0, 0, 0, 0] : undefined,
+    differential: isCar(kind) ? [0, 0, 0, 0] : undefined,
     steer: 0,
     lean: 0,
     compression: 0,
@@ -263,7 +274,7 @@ export function lookAroundBike(g, yaw, pitch) {
 // Average each axle across its two contact patches, then fit an inclined
 // plane. Bank is from terrain alone, never the motorcycle's steering lean.
 export function wheelPlane(x, z, a, kind = 0) {
-  if (kind === manta) {
+  if (isCar(kind)) {
     const s = sin(a),
       c = cos(a)
     const at = (d, w) => deckHeight(x + d * s + w * c, z + d * c - w * s)
@@ -287,7 +298,7 @@ export function drive(g, input, dt) {
   const b = g.bike,
     h = g.hero
   g.time += dt
-  const car = b.kind === manta
+  const car = isCar(b.kind)
   const lever = input.z || 0
   const throttle = input.jump ? 1 : Math.max(-lever, 0)
   const reverse = lever > 0 && !throttle
@@ -387,7 +398,7 @@ export function roadPitch(hero, yaw, span, targetY, desired) {
 
 export function frameBike(camera, plaza, chassis, walking, delta) {
   const { hero, bike: b, viewAngle: yaw } = plaza
-  const car = b.kind === manta
+  const car = isCar(b.kind)
   if (b.view === bikeView.first) {
     // Eye level over the saddle. Leave space below the horizon for the
     // mirrors and instrument cluster on the compact, short-reach SH.

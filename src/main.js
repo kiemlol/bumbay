@@ -1,8 +1,8 @@
 import { beachWalk } from './coast.js'
 import { createPhone } from './phone/phone.js'
-import { inspectVehicle } from './showroom.js'
+import { garageUI } from './garage.js'
 import { waterEntry, launch, returnToLand } from './swim.js'
-import { garageModels, manta, mount, setBikeView, bikeView, lookAroundBike, speedKmh } from './scooter.js'
+import { mount, setBikeView, bikeView, lookAroundBike, speedKmh } from './scooter.js'
 import '@fontsource/nunito/1000.css'
 import '@fontsource/nunito/800.css'
 import '@fontsource/lilita-one/latin-400.css'
@@ -17,7 +17,7 @@ import { openCamp } from './camp/camp.js'
 import { createBag } from './camp/bag.js'
 import { journal } from './camp/lake.js'
 import { openCafe } from './cafe/lounge.js'
-import { cafePad, cafePlace, district } from './town.js'
+import { cafePad, cafePlace, district, garagePlace, garageStop } from './town.js'
 import { Plaza, pads, places } from './plaza.js'
 import {
   createIcons,
@@ -54,7 +54,6 @@ import {
   Biohazard,
   CarFront,
   Music2,
-  Motorbike,
   Camera,
   CircleStop,
   Fish,
@@ -71,7 +70,6 @@ import {
   Binoculars,
   Palmtree,
   Sailboat,
-  Croissant,
   IceCreamCone,
 } from 'lucide'
 import { initPhysics, PhysicsWorld } from './physics.js'
@@ -115,7 +113,6 @@ const icons = {
   Biohazard,
   CarFront,
   Music2,
-  Motorbike,
   Camera,
   CircleStop,
   Fish,
@@ -132,7 +129,6 @@ const icons = {
   Binoculars,
   Palmtree,
   Sailboat,
-  Croissant,
   IceCreamCone,
 }
 const icon = (s) => '<i data-lucide="' + s + '"></i>'
@@ -156,7 +152,35 @@ try {
   storage = window.localStorage
 } catch {}
 const bag = journal(storage)
-const bagUI = createBag(bag, () => view.bag())
+const openFleet = garageUI({
+  view: () => view,
+  account: (...args) => phone.fleet(...args),
+  canDrive: () => inPlaza && !area,
+  travel() {
+    dismissInventory()
+    travel(garagePlace)
+  },
+  companions() {
+    portraits = view.portraits(portraits ?? [], order.slice(1))
+    return order.map((id, i) => ({
+      name: nick[id] + (i === 1 && players === 2 ? ' · P2' : ''),
+      img: portraits[id],
+    }))
+  },
+  ride(seat, kind) {
+    if (!mount(plaza, seat, kind)) return false
+    dismissInventory()
+    close()
+    plazaDirty = true
+    drivingUI(true)
+    return true
+  },
+})
+const bagUI = createBag(bag, () => view.bag(), openFleet)
+function dismissInventory() {
+  if (phone.active) phone.close()
+  if (bagUI.active) bagUI.close()
+}
 const plaza = new Plaza(bag)
 let area,
   inPlaza = false,
@@ -192,6 +216,7 @@ function phoneArea() {
 }
 const phone = createPhone({
   world: phoneArea,
+  openFleet,
   device: (...args) => view.phoneView(...args),
   pet: () => order[0],
   style: () => clothes[order[0]],
@@ -256,11 +281,8 @@ $('audio').onclick = () => {
   save()
 }
 function close() {
-  if (inspection) {
-    document.body.classList.remove('viewingCar')
-    inspection = null
-    plazaDirty = true
-  }
+  closeSalon?.()
+  closeSalon = undefined
   if (selection) {
     view.endLineup()
     selection = lineup = null
@@ -287,11 +309,6 @@ function modal(key, name, content, dismiss = true) {
   refresh()
 }
 function leave() {
-  if (panel === 'inspect') {
-    close()
-    garage()
-    return
-  }
   if (panel === 'result') enterPlaza()
   else if (panel === 'wardrobe' && selection) roster()
   else if (playing && panel === 'help') pause()
@@ -324,7 +341,9 @@ function gallery() {
     $('bayMap').onclick = (e) => {
       const rect = e.currentTarget.getBoundingClientRect()
       close()
-      plaza.walkTo(...chartPoint((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height))
+      const [x, z] = chartPoint((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height)
+      if (Math.abs(x - garageStop.x) < 18 && Math.abs(z - garageStop.z) < 5) plaza.explore(garagePlace)
+      else plaza.walkTo(x, z)
     }
     $('overlook').onclick = () => overview(true)
     $('toFestival').onclick = festival
@@ -411,132 +430,11 @@ function travel(i) {
   plaza.explore(i)
 }
 let lastSerial = -1
-let vehicleChoice = 1
-let inspection
-function garage() {
-  if (plaza.swim || plaza.door || plaza.bike) return
-  portraits = view.portraits(portraits ?? [], order.slice(1))
-  let angle = 0
-  modal(
-    'garage',
-    'Nhà xe',
-    `
-    <div class="seg fleet">${garageModels
-      .map(
-        (item, i) =>
-          `<button data-opt="vehicle" data-i="${i}" aria-label="${item.name}" style="--paint:${item.paint}">${item.tab}</button>`
-      )
-      .join('')}</div>
-    <div class="turntable">
-      <div id="vehicleName"></div>
-      <button class="circle" id="bikeLeft" aria-label="Xoay xe sang trái">${icon('chevron-left')}</button>
-      <img id="bikePreview" hidden alt="">
-      <span id="loadStatus" role="status"></span>
-      <button class="circle" id="bikeRight" aria-label="Xoay xe sang phải">${icon('chevron-right')}</button>
-      <button id="expandBike" class="sub">${icon('maximize')} Xem 3D</button>
-    </div>
-    <div class="crewChoice">
-    <h3>${nick[order[0]]} lái xe · Ai ngồi sau?</h3>
-    <div class="choices">
-    ${order
-      .map((id, i) =>
-        i === 0
-          ? '<button class="pick beast solo" data-seat="0">' + icon('motorbike') + 'Đi một mình</button>'
-          : '<button class="pick beast pet' +
-            id +
-            '" data-seat="' +
-            i +
-            '"><img alt="" src="' +
-            portraits[id] +
-            '">' +
-            nick[id] +
-            (i === 1 && players === 2 ? ' · P2' : '') +
-            '</button>'
-      )
-      .join('')}
-    </div></div>
-    <button class="yellow" id="enterCar">${icon('car-front')} Lái Manta</button>
-    <p id="tripGuide">${touch ? 'Giữ Ga để chạy, kéo cần sang hai bên để rẽ hoặc kéo xuống để lùi.' : 'W để tăng ga, A/D để rẽ, S để lùi, J để phanh. Nhấn V để đổi góc nhìn, R để nhìn từ sau xe, E để xuống xe.'}</p>`
-  )
-  const photo = $('bikePreview')
-  const controls = document.querySelectorAll('#bikeLeft,#bikeRight,#expandBike,[data-seat],#enterCar')
-  function turn(d) {
-    angle = (angle + d + 8) % 8
-    photo.src = view.bikePreview(angle, vehicleChoice)
-  }
-  const select = async (kind) => {
-    vehicleChoice = kind
-    angle = 0
-    const car = kind === manta
-    const { name } = garageModels[kind]
-    document.querySelectorAll('[data-opt="vehicle"]').forEach((b) => {
-      const current = +b.dataset.i === kind
-      b.classList.toggle('selected', current)
-      b.setAttribute('aria-pressed', current)
-    })
-    $('vehicleName').textContent = name + (car ? ' · 1 chỗ' : ' · 2 chỗ')
-    photo.alt = name
-    document.querySelector('.crewChoice').hidden = car
-    $('enterCar').hidden = !car
-    controls.forEach((b) => (b.disabled = true))
-    photo.hidden = true
-    $('loadStatus').textContent = 'Đang đưa xe ra…'
-    try {
-      const pending = view.ensureVehicle(kind)
-      if (pending) await pending
-      if (!photo.isConnected || kind !== vehicleChoice) return
-      turn(0)
-      photo.hidden = false
-      $('loadStatus').textContent = ''
-      controls.forEach((b) => (b.disabled = false))
-    } catch (error) {
-      if (!photo.isConnected || kind !== vehicleChoice) return
-      $('loadStatus').textContent = 'Không tải được xe. Chạm tên xe để thử lại.'
-      console.error(error)
-    }
-  }
-  bindOptions('vehicle', select)
-  select(vehicleChoice)
-  $('bikeLeft').onclick = () => turn(-1)
-  $('bikeRight').onclick = () => turn(1)
-  $('expandBike').onclick = () => {
-    const kind = vehicleChoice
-    modal(
-      'inspect',
-      garageModels[kind].name,
-      `
-      <div id="vehicleSurface"></div>
-      <div class="elevations" role="group" aria-label="Xem thẳng từng mặt xe">
-        ${['Trước', 'Trái', 'Sau', 'Phải', 'Trên'].map((name, i) => `<button data-elevation="${i}" aria-pressed="false">${name}</button>`).join('')}
-      </div>
-      <div class="zoomControl">${icon('maximize')}<input aria-label="Phóng to" type="range" id="zoomCar" min="1" max="2.65" step=".01" value="1">
-      <button class="sub" id="resetOrbit">${icon('rotate-ccw')} Đặt lại</button></div>`
-    )
-    document.body.classList.add('viewingCar')
-    const init = () => {
-      $('zoomCar').value = '1'
-      inspection = inspectVehicle(
-        $('vehicleSurface'),
-        $('zoomCar'),
-        kind,
-        view.garageYaw(angle, kind),
-        document.querySelectorAll('[data-elevation]')
-      )
-    }
-    $('resetOrbit').onclick = init
-    init()
-  }
-  function ride(seat) {
-    if (!mount(plaza, seat, vehicleChoice)) {
-      title($('tripGuide'), 'Hãy đứng trên đường trống và kết thúc hoạt động hiện tại trước khi gọi xe.')
-      return
-    }
-    close()
-    plazaDirty = true
-    drivingUI(true)
-  }
-  document.querySelectorAll('[data-seat]').forEach((el) => (el.onclick = () => ride(+el.dataset.seat)))
-  $('enterCar').onclick = () => ride(0)
+let closeSalon
+function visitDealer() {
+  plaza.stop()
+  modal('dealer', 'Gara ô tô', '<div id="salon"></div>')
+  closeSalon = openFleet($('salon'), 'dealer')
 }
 function drivingUI(on) {
   document.body.classList.toggle('driving', on)
@@ -556,7 +454,6 @@ function getOff() {
   clearInput()
   drivingUI(false)
 }
-$('scooter').onclick = garage
 $('bikeView').onclick = nextView
 $('getOff').onclick = getOff
 $('dance').onclick = () => plaza.dance()
@@ -623,7 +520,6 @@ function festivities() {
     $('up').querySelector('span').textContent = action
     $('up').setAttribute('aria-label', action)
   }
-  $('scooter').disabled = !!swim
   if (swim) {
     $('action').hidden = $('strike').hidden = $('castLine').hidden = $('guideHint').hidden = true
     title($('wade'), swim.home ? 'Dừng lại' : 'Lên bờ')
@@ -698,6 +594,10 @@ function festivities() {
     return
   }
   if (lastSerial !== plaza.serial) {
+    if (p.id === 'Garage') {
+      visitDealer()
+      return
+    }
     if (p.id === 'Boutique') {
       plaza.stop()
       wardrobe()
@@ -1124,10 +1024,13 @@ function portUI(visible) {
   $('arena').hidden = visible || playing
   $('dance').hidden = $('wade').hidden = true
   document.body.classList.remove('swimming')
-  $('scooter').hidden = !visible
+  // Keep a single set of buttons and the same unread badge at camp.
+  const tools = [$('bagButton'), $('phoneOpen')]
+  tools.forEach((el) => el.classList.toggle('sub', visible))
+  $(visible ? 'map' : 'putAway').before(...tools)
   $('trip').hidden = true
   document.body.classList.remove('driving')
-  $('portalLabels').hidden = $('map').hidden = $('wardrobe').hidden = $('festival').hidden = !visible
+  $('portalLabels').hidden = $('map').hidden = $('festival').hidden = !visible
   document.body.classList.remove('passage')
   $('castLine').hidden = $('moment').hidden = $('action').hidden = true
   $('toPlaza').hidden = visible || playing
@@ -1313,7 +1216,6 @@ $('portalLabels').innerHTML = modes
   )
   .join('')
 $('festival').onclick = festival
-$('wardrobe').onclick = wardrobe
 $('action').onclick = () => (plaza.fishing ? plaza.stop() : plaza.use())
 $('wade').onclick = () => {
   if (plaza.swim?.home) {
@@ -1386,7 +1288,8 @@ $('hud').addEventListener('click', (e) => {
   )
     return
   const p = view.point(e.clientX, e.clientY)
-  if (p?.id === cafePad) travel(cafePlace)
+  if (p?.id === 'Garage') travel(garagePlace)
+  else if (p?.id === cafePad) travel(cafePlace)
   else if (p?.id !== undefined) chooseMode(p.id)
   else if (p) plaza.walkTo(p.x, p.z)
 })
@@ -1434,7 +1337,7 @@ initControls(
       }
       if (key === 'KeyV') {
         if (plaza.bike) nextView()
-        else garage()
+        else phone.openGarage()
         return true
       }
       if (plaza.bike) {
@@ -1548,11 +1451,6 @@ function frame(time) {
   if (area) {
     area.step(phone.active ? { x: 0, z: 0 } : readInputs(1)[0], t, delta)
     phone.after()
-    requestAnimationFrame(frame)
-    return
-  }
-  if (panel === 'inspect') {
-    view.showVehicle(inspection)
     requestAnimationFrame(frame)
     return
   }

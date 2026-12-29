@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "models:garage": "node models/garage.mjs",
     "models:sport": "node models/sport.mjs",
     "models:sh": "blender -b -t 4 --python-exit-code 1 -P models/sh.py -- web",
     "models:dream": "blender -b -t 3 --python-exit-code 1 -P models/dream.py -- web && blender -b -t 3 --python-exit-code 1 -P models/dream.py",

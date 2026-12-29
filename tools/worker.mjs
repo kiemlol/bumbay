@@ -7,9 +7,18 @@ import { localCafe } from '../server/local.js'
 
 const files = await readdir('dist')
 assert(
-  ['cafe.bin', 'palace.bin', 'lake.bin', 'manta.bin', 'satria.bin', 'lime.bin', 'index.html'].every((file) =>
-    files.includes(file)
-  )
+  [
+    'cafe.bin',
+    'palace.bin',
+    'lake.bin',
+    'manta.bin',
+    'salon.bin',
+    'safari.bin',
+    'roadster.bin',
+    'satria.bin',
+    'lime.bin',
+    'index.html',
+  ].every((file) => files.includes(file))
 )
 await mkdir('dist/client')
 for (const file of files) {
@@ -77,3 +86,18 @@ const { hub, me } = await user.json()
 assert.equal(hub.users[me].pet, 3)
 assert.equal(hub.posts.length, 2)
 console.log('Verified phone route, migration and authenticated profile')
+for (const type of ['buyCar', 'buyCar', 'fleet']) {
+  const response = await worker.fetch(
+    new Request(social.url, {
+      method: 'POST',
+      headers: social.headers,
+      body: JSON.stringify({ type, kind: 5, owner: me }),
+    }),
+    env
+  )
+  assert.equal(response.status, 200)
+  const inventory = await response.json()
+  assert.deepEqual(inventory.owned, [0, 1, 2, 3, 4, 5])
+  assert.equal(inventory.coins, 12100)
+}
+console.log('Verified garage ownership and idempotent payment on the Worker')

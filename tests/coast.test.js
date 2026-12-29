@@ -18,7 +18,7 @@ import {
 import { fishingSpot } from '../src/waterfront.js'
 import { launch, returnToLand, openWater } from '../src/swim.js'
 import { beacon, sweepPeriod } from '../src/lamps.js'
-import { garageModels, mount, manta } from '../src/scooter.js'
+import { garageModels, mount, isCar } from '../src/scooter.js'
 import { parseBike, scooter } from '../src/riders.js'
 
 const { Plaza, physics, dt } = await harness()
@@ -152,7 +152,9 @@ for (const [kind, vehicle] of garageModels.entries()) {
         lenses.push(node.material.name)
       })
       assert(
-        lenses.includes(['Smoked lens', 'Daylight', 'Reflector', 'Iris', 'Daylight'][kind]),
+        lenses.includes(
+          ['Smoked lens', 'Daylight', 'Reflector', 'Iris', 'Daylight', 'Daylight', 'Daylight'][kind]
+        ),
         lenses.join(',')
       )
       display.place(g, 0)
@@ -166,7 +168,7 @@ for (const [kind, vehicle] of garageModels.entries()) {
       assert.equal(beam.intensity, half * 2)
       assert.equal(glow.material.uniforms.power.value, 1)
       const offset = straight.distanceTo(beam.target.getWorldPosition(new Vector3()))
-      if (kind === manta || kind === 0) assert(offset < 0.001)
+      if (isCar(kind) || kind === 0) assert(offset < 0.001)
       else assert(offset > 0.5)
       display.place(g, 0)
       assert(!housing.visible && !beam.intensity)

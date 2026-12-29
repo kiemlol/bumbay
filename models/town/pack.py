@@ -54,6 +54,12 @@ def finish(obj, far):
     # Water keeps the nozzle, inner bowl and whale free of snow.
     if obj.name in ("Fountain", "Fountain_LOD"):
         fixture[(fixture == 0) & (np.hypot(pts[loops, 0], pts[loops, 1]) < 3.595)] = 4
+    if obj.name in ("Garage", "Garage_LOD"):
+        # The two exhibits are indoors. Use the existing alcove lighting
+        # for them while the snow collects on the exposed roof and sills.
+        x, depth, height = pts[loops].T
+        inside = (np.abs(x) > 1.34) & (depth < -2.22) & (height > 1.45) & (height < 3.79)
+        fixture[(fixture == 0) & inside] = 7
     if obj.name in ("Noel", "Noel_LOD"):
         fixture[fixture == 0] = 4
     # Box projection in local space, matching texel density on adjacent facets.

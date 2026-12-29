@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { lighthouse, seaLevel } from './town.js'
-import { manta } from './scooter.js'
+import { isCar } from './scooter.js'
 
 // Camera-facing optical scatter. Keep depth testing, so the driver,
 // bodywork or a wall can hide the glow. No full-screen bloom pass.
@@ -45,10 +45,12 @@ const optics = [
   { y: 0.83, z: 0.678, spread: 0.041, size: 0.46, lens: 'Reflector', gain: 1.52 },
   { y: 0.947, z: 0.598, spread: 0, size: 0.6, lens: 'Iris', gain: 2.1 },
   { y: 0.12, z: 1.566, spread: 0.51, size: 0.61 },
+  { y: 0.481, z: 1.404, spread: 0.527, size: 0.67 },
+  { y: 0.497, z: 1.462, spread: 0.449, size: 0.67 },
 ]
 export function vehicleLights(chassis, steering, kind, paint) {
   const spec = optics[kind]
-  const mount = kind === 0 || kind === manta ? chassis : steering
+  const mount = kind === 0 || isCar(kind) ? chassis : steering
   const origin = new T.Vector3(0, spec.y, spec.z)
   const tint = kind === 1 ? 0xffebbd : 0xd6efff
   const power = { value: 0 }
@@ -106,7 +108,7 @@ export function vehicleLights(chassis, steering, kind, paint) {
   housing.position.copy(origin)
   if (mount === steering) housing.position.sub(steering.position)
   for (const x of spec.spread ? [-spec.spread, spec.spread] : [0]) {
-    const glow = flare(spec.size, spec.size * (kind === manta ? 0.47 : 0.82), tint, power, true)
+    const glow = flare(spec.size, spec.size * (isCar(kind) ? 0.47 : 0.82), tint, power, true)
     glow.name = 'Lens glow'
     glow.position.x = x
     housing.add(glow)
@@ -120,7 +122,7 @@ export function vehicleLights(chassis, steering, kind, paint) {
   return (night) => {
     power.value = T.MathUtils.clamp(night, 0, 1)
     housing.visible = power.value > 0.001
-    beam.intensity = power.value * (kind === manta ? 28 : 35)
+    beam.intensity = power.value * (isCar(kind) ? 28 : 35)
   }
 }
 

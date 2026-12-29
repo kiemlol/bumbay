@@ -2,6 +2,8 @@
 
 Ở **Thị trấn Vịnh Bông** hoặc **Trại Hồ Thông**, đứng trên bờ và bấm **Điện thoại** cạnh Túi đồ. Trên bàn phím dùng **P** để mở hoặc cất. Vuốt trong khung ngắm để chỉnh góc, nhấn **Esc** để quay lại. Trong Camera và Ảnh, nút **×** ở góc trên bên phải đưa bạn về màn hình chính của điện thoại. Nếu đang quay, máy dừng và lưu đoạn video. Dùng mũi tên trái để quay lại nơi vừa mở thư viện. Nút **×** trên thanh dưới ở màn hình chính mới cất điện thoại.
 
+Ứng dụng [Nhà xe](GARAGE.md) hiển thị xe đã sở hữu. Kéo ngang để xoay mẫu xe rồi chọn người ngồi sau nếu đi xe máy. Chọn **Đến gara** để đi tới nơi trưng bày, xem giá và mua ô tô.
+
 <p>
 <img alt="Màn hình ứng dụng" src="phone/Phone.jpg" width="202">
 <img alt="Mẫu máy 3D trong Cài đặt" src="phone/Orange.jpg" width="202">

@@ -9,6 +9,7 @@ import { parseBike, scooter, releaseRider, grip } from '../src/riders.js'
 import {
   garageModels,
   mount,
+  isCar,
   manta,
   carSeat,
   riderSeat,
@@ -23,14 +24,14 @@ after(() => physics.clear())
 scene.add(await friends(readFileSync('public/friends.bin')))
 const cast = nick.map((_, id) => actor(scene, new Scene(), id))
 const unit = new Vector3(1, 1, 1)
-for (const kind of [2, 3, manta]) {
+for (const kind of [2, 3, manta, 5, 6]) {
   const entry = garageModels[kind]
   test(entry.name + ' · hardware, tyre contact, brakes, character fit and release', async () => {
     const bytes = readFileSync('public/' + entry.file.slice(2).split('?')[0])
     assert(bytes.length < 1600000)
     const model = await parseBike(bytes)
     const steering = model.getObjectByName('Steering')
-    const car = kind === manta
+    const car = isCar(kind)
     const display = scooter(new Scene(), model, kind)
     const rig = new Plaza()
     if (car) assert(!mount(rig, 1, kind))
@@ -124,7 +125,7 @@ test('Manta steering, both ends of its footprint and the three raised bridges', 
     assert(g.hero.z <= span.end)
   }
   const g = new Plaza()
-  assert(!mount(g, 0, 5))
+  assert(!mount(g, 0, garageModels.length))
   assert(!mount(g, 0, 2.5))
   assert(mount(g, 0, manta))
   Object.assign(g.hero, { x: 0, z: 16, a: Math.PI })

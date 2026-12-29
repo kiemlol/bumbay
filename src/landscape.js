@@ -123,7 +123,7 @@ export function streetPlan(n = 2048) {
     if (
       ![
         'Cafe',
-        'Bakery',
+        'Garage',
         'Gelato',
         'Boutique',
         'Bistro',
@@ -154,7 +154,7 @@ export function streetPlan(n = 2048) {
     c.translate(p.x, p.z)
     const s = [
       'Cafe',
-      'Bakery',
+      'Garage',
       'Gelato',
       'Boutique',
       'Bistro',

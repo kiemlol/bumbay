@@ -28,8 +28,9 @@ const apps = [
   app('album', 'Ảnh', Array.from({ length: 8 }, (_, i) => '<i style="--n:' + i + '"></i>').join('')),
   app('feed', 'Bumbook', 'b'),
   app('chats', 'BumChat', icon('MessageCircle')),
+  app('garage', 'Nhà xe', icon('CarFront')),
 ].join('')
-export function createPhone({ world, pet, portrait, device, style }) {
+export function createPhone({ world, pet, portrait, device, style, openFleet }) {
   const save = library()
   const s = {
     mode: '',
@@ -289,7 +290,10 @@ export function createPhone({ world, pet, portrait, device, style }) {
     lastClock = time()
     for (const el of root.querySelectorAll('[data-time]')) el.textContent = lastClock
   }
+  let closeFleet
   function go(next) {
+    closeFleet?.()
+    closeFleet = undefined
     viewer.close()
     if (screen === 'album') albumScroll = $('.bbRoll')?.scrollTop ?? 0
     countdown = 0
@@ -313,6 +317,9 @@ export function createPhone({ world, pet, portrait, device, style }) {
     else if (next === 'home') {
       page.innerHTML = home()
       badge()
+    } else if (next === 'garage') {
+      page.innerHTML = header('Nhà xe') + '<div class="phoneFleet"></div>'
+      closeFleet = openFleet($('.phoneFleet'), 'phone')
     } else if (next === 'settings') settings()
     else if (next === 'album') album()
     else if (next === 'item') detail(selected)
@@ -321,7 +328,7 @@ export function createPhone({ world, pet, portrait, device, style }) {
   }
   function open() {
     const o = world()
-    if (!o || root.hidden === false || opener.parentElement.hidden) return
+    if (!o || root.hidden === false || opener.disabled) return
     o.stop()
     clearInput()
     camera = 'rear'
@@ -345,6 +352,8 @@ export function createPhone({ world, pet, portrait, device, style }) {
     })
   }
   function close() {
+    closeFleet?.()
+    closeFleet = undefined
     lens.stop()
     countdown = 0
     choose = null
@@ -400,7 +409,7 @@ export function createPhone({ world, pet, portrait, device, style }) {
       s.inspect = false
       choose = null
       go('home')
-    } else if (a === 'camera' || a === 'settings') {
+    } else if (a === 'camera' || a === 'settings' || a === 'garage') {
       if (a === 'camera') {
         s.heading = world().yaw + Math.PI
         s.tilt = 0
@@ -596,6 +605,12 @@ export function createPhone({ world, pet, portrait, device, style }) {
   }
   return {
     state: s,
+    fleet: client.fleet,
+    close,
+    openGarage() {
+      open()
+      if (s.mode) go('garage')
+    },
     tick,
     after: () => {
       if (screen === 'camera' && !s.inspect) lens.render(document.querySelector('#world'))
@@ -605,7 +620,7 @@ export function createPhone({ world, pet, portrait, device, style }) {
     },
     key(key) {
       if (!s.mode) {
-        if (key === 'KeyP' && !opener.parentElement.hidden) {
+        if (key === 'KeyP' && !opener.disabled) {
           open()
           return true
         }

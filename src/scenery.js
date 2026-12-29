@@ -12,7 +12,7 @@ import { danceDuration, danceFade } from './dance.js'
 // Decode once, then share these buffers across all copies in town.
 export async function loadTown() {
   const [town, casino, lake] = await Promise.all(
-    ['./bay.bin?v=marquee1', './palace.bin?v=royal1', './lake.bin?v=islets1'].map(async (url) => {
+    ['./bay.bin?v=dealer1', './palace.bin?v=royal1', './lake.bin?v=islets1'].map(async (url) => {
       const response = await fetch(url)
       if (!response.ok) throw new Error('Vịnh Bông ' + response.status)
       return decodeTown(new Uint8Array(await response.arrayBuffer()))
@@ -334,7 +334,7 @@ function moving(scene, library, paint) {
 
 function refreshments(scene) {
   const snacks = {}
-  for (const id of ['Cafe', 'Bistro', 'Bakery', 'Gelato', 'picnic']) {
+  for (const id of ['Cafe', 'Bistro', 'Gelato', 'picnic']) {
     const g = group(scene)
     if (id === 'Cafe') {
       cyl(g, white, 0, 0, 0, 0.279, 0.437, 0.208)

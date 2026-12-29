@@ -135,20 +135,7 @@ export async function createView(canvas) {
         throw error
       }))
   }
-  const compose = showroom()
-  const angles = []
-  function garageYaw(i, kind) {
-    return -Math.PI / 2 + ((i + (kind === 0 || kind === 4 ? 1 : 0)) * Math.PI) / 4
-  }
-  function bikePreview(i, kind = 0) {
-    const displayBike = displays[kind]
-    i += 8 * kind
-    if (angles[i]) return angles[i]
-    const { studio, camera } = compose(displayBike, kind, garageYaw(i % 8, kind), kind === 4 ? 0.32 : 0.16)
-    const image = snapshot(buffer, studio, camera)
-    studio.remove(displayBike)
-    return (angles[i] = image)
-  }
+  let turntable
   function snapshot(target = buffer, stage = art, lens = cam, canvas) {
     const N = target.width
     renderer.setRenderTarget(target)
@@ -227,26 +214,14 @@ export async function createView(canvas) {
     },
     portraits,
     preview,
-    ensureVehicle,
-    bikePreview,
-    garageYaw,
-    showVehicle(state) {
-      if (!state.dirty && width === innerWidth && height === innerHeight) return
-      resize(2200000)
-      const model = displays[state.kind]
-      const { studio, camera } = compose(
-        model,
-        state.kind,
-        state.yaw,
-        state.angle,
-        width / height,
-        state.zoom,
-        true,
-        state.preset
-      )
-      renderer.render(studio, camera)
-      studio.remove(model)
-      state.dirty = false
+    async vehicle(kind, dealer) {
+      await ensureVehicle(kind)
+      turntable ??= showroom()
+      if (dealer) await turntable.prepareHall()
+      return turntable
+    },
+    displayModel(kind) {
+      return displays[kind]
     },
     burst(e) {
       effects.burst(e)

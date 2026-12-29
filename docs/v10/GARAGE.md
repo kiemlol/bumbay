@@ -1,6 +1,28 @@
 # Nhà xe ở Thị trấn Vịnh Bông
 
-Đứng ở chỗ trống trong thị trấn, mở **Nhà xe** hoặc nhấn **V**. Chọn một mẫu rồi mở **Xem 3D**. Dùng các nút **Trước**, **Trái**, **Sau**, **Phải**, **Trên** để nhìn thẳng từng mặt. Vuốt trên xe để xoay tự do. Dùng hai ngón tay, con lăn chuột hoặc thanh trượt để phóng to. **Đặt lại** đưa xe về góc xem ban đầu. Nút đóng đưa bạn về màn chọn xe.
+Ở thị trấn, chọn **Điện thoại → Nhà xe** hoặc nhấn **V**. Bạn cũng có thể mở **Túi đồ → Xe**. Kéo ngang ngay trên mẫu xe hoặc nhấn mũi tên để xoay. Cả hai mục dùng cùng kho xe. Khi đang ở trại, bạn có thể xem kho và xoay xe. Hãy về thị trấn để lái.
+
+## Gara ô tô
+
+Chọn **Đến gara** hoặc **Khám phá → Gara ô tô** để đi tới cửa hàng cạnh Casino. Khi tự đi bộ, đến gần cửa rồi chọn **Vào gara**. Chọn một trong ba thẻ dưới bục xoay, xem xe từ các góc rồi chọn **Mua xe → Xác nhận**. Màn hình xác nhận hiển thị cả số dư sau giao dịch. Xe đã có dùng được ngay với nút **Lái xe**.
+
+| Mẫu xe | Kiểu xe | Giá V10 |
+| --- | --- | --- |
+| Sóng Xanh | Mui trần xanh ngọc, sọc kem | 7.900 xu |
+| Safari Nắng | Địa hình cam, khung bảo vệ và bánh dự phòng | 11.900 xu |
+| Obsidian Manta | Xe đua một chỗ | Có sẵn |
+
+Mỗi tài khoản bắt đầu với **20.000 xu thử nghiệm** riêng cho gara. Số dư này độc lập với bàn bài. Bốn xe máy và Manta tiếp tục có sẵn. Bản Sites lưu các giao dịch theo tài khoản trong DB. Bản HTML ngoại tuyến lưu riêng trong trình duyệt.
+
+<p>
+<img alt="Cửa gara cạnh Casino" src="garage/storefront.png" width="218">
+<img alt="Sóng Xanh và bảng giá trên bục trưng bày" src="garage/song-xanh.png" width="218">
+<img alt="Bảy mẫu đã sở hữu trong Túi đồ" src="garage/inventory.png" width="218">
+</p>
+
+![Safari Nắng trong sảnh khi xoay ngang màn hình](garage/safari.png)
+
+Nguồn Blender nằm ở [Garage.blend](../../models/Garage.blend), [Roadster.blend](../../models/Roadster.blend) và [Safari.blend](../../models/Safari.blend). Chạy `npm run models:garage` từ thư mục gốc với Blender 4.3 và phông Noto Sans Bold để dựng lại. Lệnh cập nhật riêng mặt tiền và LOD trong thư viện thị trấn. Sảnh, xe và đèn được tải theo nhu cầu. Chạy `python tools/check-garage.py` khi Vite đang chạy tại cổng 3746 để kiểm tra trên trình duyệt cục bộ.
 
 Các ảnh dưới đây dùng lưới xe của bản web và ánh sáng trong Nhà xe. Chọn ảnh để xem kích thước đầy đủ.
 
@@ -35,7 +57,7 @@ Biến thể mini có một chỗ. Khoang lái rộng và thấp, có lòng gh�
 
 [Nhìn từ trên](garage/manta-top.jpg) · [Hông xe](garage/manta-side.jpg) · [Cánh trước](garage/manta-head.jpg) · [Cánh sau và đèn phanh](garage/manta-back.jpg) · [Ghế lái](garage/manta-seat.jpg) · [Nhìn từ sau vô-lăng](garage/manta-wheel.jpg)
 
-Chọn **Lái Manta**. Bánh trong cua đánh lái nhiều hơn bánh ngoài và quãng đường lăn được tính riêng cho bốn bánh. Khi đang lái, dùng **Góc nhìn** hoặc **V** để đổi giữa góc sau xe, trên cao và thứ nhất. [Các phím điều khiển](README.md#nhà-xe)
+Chọn **Manta → Lái xe**. Bánh trong cua đánh lái nhiều hơn bánh ngoài và quãng đường lăn được tính riêng cho bốn bánh. Khi đang lái, dùng **Góc nhìn** hoặc **V** để đổi giữa góc sau xe, trên cao và thứ nhất. [Các phím điều khiển](README.md#nhà-xe)
 
 ## Dựng xe và kiểm tra
 

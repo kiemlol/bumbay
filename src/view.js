@@ -18,13 +18,14 @@ import { createStage } from './stages.js'
 
 import { ocean } from './sea.js'
 import { actor, loadCrew, nick, party } from './actors.js'
-export async function createView(canvas) {
+export async function createView(canvas, performanceProbe = null) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
     alpha: false,
     powerPreference: 'high-performance',
   })
+  performanceProbe?.attach(renderer)
   renderer.outputColorSpace = T.SRGBColorSpace
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap

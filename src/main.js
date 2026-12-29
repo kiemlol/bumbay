@@ -76,6 +76,7 @@ import {
 } from 'lucide'
 import { initPhysics, PhysicsWorld } from './physics.js'
 import { createView } from './view.js'
+import { createPerformanceProbe, performanceRequested } from './performance-probe.js'
 import { nick, style } from './actors.js'
 import { modes, arenas, finishLine, dt, Match, tau } from './rules.js'
 import { initControls, clearInput, readInputs } from './input.js'
@@ -1498,7 +1499,26 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) motor(null)
   if (document.hidden && playing && !panel) pause()
 })
-function frame(time) {
+// Keep the original callback on the default path. Only an explicit URL
+// opt-in constructs a probe (and the user still has to press Start).
+const performanceProbe = performanceRequested(window.location.search) ? createPerformanceProbe() : null
+function probeScene() {
+  if (phone.state.browsing) return 'phone-browsing-24fps-cap'
+  if (bagUI.active) return 'bag'
+  if (panel) return 'panel:' + panel
+  if (area) return area.phoneArea ? 'camp-or-fishing' : 'cafe'
+  if (inPlaza) {
+    if (plaza.overview) return 'town:overview'
+    if (plaza.bike) return 'town:vehicle'
+    if (plaza.swim) return 'town:swim'
+    return 'town:on-foot'
+  }
+  return (playing ? 'match:' : 'lobby:') + game.id
+}
+const frame = performanceProbe
+  ? (time) => performanceProbe.frame(time, updateFrame, probeScene, phone.state.browsing)
+  : updateFrame
+function updateFrame(time) {
   // Give the phone UI and video decoder time between 3D renders. Keep the
   // fixed-step simulation clock and the live camera at their normal rates.
   if (phone.state.browsing && time - prev < 1000 / 24) {
@@ -1661,13 +1681,14 @@ function frame(time) {
   requestAnimationFrame(frame)
 }
 try {
-  const [scene] = await Promise.all([createView($('world')), initPhysics()])
+  const [scene] = await Promise.all([createView($('world'), performanceProbe), initPhysics()])
   view = scene
   volume()
   game = new Match(index, players, level)
   enterPlaza()
   await document.fonts.ready
   $('loading').hidden = true
+  performanceProbe?.mount()
   requestAnimationFrame(frame)
 } catch (e) {
   console.error(e)

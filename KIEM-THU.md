@@ -91,3 +91,11 @@ node tools/stress.mjs 16
 ```
 
 Mỗi công cụ đối chiếu nhận thư mục nguồn làm đối số đầu tiên. Các phép đo V8 dùng bản sao của nguồn V8, kèm cùng bộ công cụ đo từ V9. Dữ liệu chi tiết nằm trong thư mục `reports`.
+
+## Bổ sung V10 · Bộ đo hiệu năng thử nghiệm trên thiết bị thật
+
+Báo cáo trên là số liệu của V9, không phải kết quả FPS của V10 trên iPhone.
+Bản vá thêm bộ thu FPS, frame time, khung chậm, độ phân giải và JSON độc lập,
+chỉ bật qua `?perf=1` và thao tác Bắt đầu đo. Xem
+[hướng dẫn đo và đọc JSON](docs/v10/PERFORMANCE.md). Chưa đo trên iPhone thật;
+không kết luận FPS V10 hoặc thay đổi vật lý/đồ họa mặc định từ công cụ này.

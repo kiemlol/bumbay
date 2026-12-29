@@ -109,3 +109,79 @@ test('peers relay a bounded grip pose in the same zone without private phone con
   assert.equal((await call('a', pulse('1', 'lake', 3))).peers.length, 0)
   await call('a', pulse('1', 'casino', 3), 400)
 })
+
+test('binary files, lazy thumbnails, private access and lost send responses', async () => {
+  const db = localCafe()
+  const post = (who, action, file) => {
+    const headers = { 'oai-authenticated-user-id': who }
+    let body = JSON.stringify(action)
+    if (file) {
+      const form = new FormData()
+      form.append('message', body)
+      form.append('file', file, 'capture.mp4')
+      body = form
+    } else headers['Content-Type'] = 'application/json'
+    return phoneEndpoint(new Request('https://bay.test/api/phone', { method: 'POST', headers, body }), db)
+  }
+  const { me: to } = await (await post('receiver', { type: 'sync' })).json()
+  const thumb = 'data:image/jpeg;base64,AABBCCDD'
+  const bytes = Uint8Array.from({ length: 1100017 }, (_, i) => i % 256)
+  const file = new Blob([bytes], { type: 'video/mp4' })
+  const action = { type: 'send', to, tag: 'a'.repeat(32), w: 442, h: 960, seconds: 7.3, thumb }
+  const { mail, saved: id } = await (await post('me', action, file)).json()
+  assert.deepEqual(mail[0].media, { id, kind: 'video', w: 442, h: 960, seconds: 7.3, preview: true })
+  const retry = await (await post('me', action, file)).json()
+  assert.equal(retry.mail.length, 1)
+  assert.equal(retry.saved, id)
+  const read = { type: 'media', id, binary: true }
+  for (const preview of [true, false]) assert.equal((await post('other', { ...read, preview })).status, 404)
+  const preview = await post('receiver', { ...read, preview: true })
+  assert.equal(preview.headers.get('content-type'), 'image/jpeg')
+  assert.equal(Buffer.from(await preview.arrayBuffer()).toString('base64'), 'AABBCCDD')
+  const original = await post('receiver', read)
+  assert.equal(original.headers.get('content-type'), 'video/mp4')
+  assert.deepEqual(new Uint8Array(await original.arrayBuffer()), bytes)
+  const legacy = await (await post('me', { type: 'media', id })).json()
+  assert.equal(legacy.url, 'data:video/mp4;base64,' + Buffer.from(bytes).toString('base64'))
+  const invalid = await post('me', action, new Blob(['abc'], { type: 'text/html' }))
+  assert.equal(invalid.status, 400)
+  const shared = await (await post('me', { type: 'post', thumb }, file)).json()
+  const target = shared.hub.posts[0].id
+  const cover = { ...read, id: target, preview: true }
+  assert.equal((await post('other', cover)).status, 200)
+  await post('me', { type: 'delete', target })
+  assert.equal((await post('other', cover)).status, 404)
+  const prior = await (await post('me', { type: 'post', file: legacy.url })).json()
+  const old = await post('other', { ...read, id: prior.hub.posts[0].id })
+  assert.deepEqual(new Uint8Array(await old.arrayBuffer()), bytes)
+})
+
+test('phone sends only a reaction when the feed is current and reconciles concurrent edits', async () => {
+  const call = fixture()
+  const me = await call('owner')
+  const poll = await call('owner', { type: 'sync', version: me.version })
+  assert.equal(poll.hub, undefined)
+  assert.deepEqual(poll.mail, [])
+  const like = { type: 'like', target: 'welcome', liked: true, version: me.version }
+  const delta = await call('owner', like)
+  assert.deepEqual(delta.likes, [me.me])
+  assert.equal(delta.hub, undefined)
+  assert.equal(delta.mail, undefined)
+  const fresh = await call('visitor', { type: 'sync', version: delta.version })
+  assert.ok(fresh.hub.users[fresh.me])
+  await call('visitor', { type: 'comment', target: 'welcome', body: 'Xin chào' })
+  const changed = await call('owner', { ...like, version: delta.version, liked: false })
+  assert.equal(changed.hub.posts[0].comments.at(-1).body, 'Xin chào')
+  assert.deepEqual(changed.hub.posts[0].likes, [])
+  const tag = 'c'.repeat(32)
+  const sent = await call('owner', {
+    type: 'send',
+    to: fresh.me,
+    body: 'Đã thấy',
+    version: changed.version,
+    tag,
+  })
+  assert.equal(sent.hub, undefined)
+  assert.equal(sent.mail.at(-1).tag, tag)
+  assert.equal((await call('visitor')).mail.at(-1).tag, undefined)
+})

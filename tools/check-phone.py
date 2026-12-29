@@ -63,7 +63,10 @@ with sync_playwright() as pw:
     tap("#phoneOpen")
     tap(".bbDock [data-ph=settings]")
     tap('[data-ph="color:1"]')
-    assert js("document.querySelector('.bbProduct img').src.startsWith('data:image/png')")
+    wait("document.querySelector('.bbProduct canvas')?.width===576")
+    assert js(
+        "document.querySelector('.bbProduct canvas').getContext('2d').getImageData(288,288,1,1).data[3]>0"
+    )
     tap(".bbPrefs [data-ph=inspect]")
     assert frame()["mode"] == "social"
     tap(".bbResume")

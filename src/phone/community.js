@@ -1,9 +1,8 @@
 import { icon, btn, esc, date } from './ui.js'
 import { pair, locals } from './network.js'
 import { pets } from '../pets.js'
-import quay from './quay.jpg?inline'
-import lake from './lake.jpg?inline'
-const art = { lake, quay }
+import { random } from './client.js'
+import { previews } from './previews.js'
 const action = (cmd, i, label, cl = '', title = label) =>
   `<button type="button" class="${cl}" data-bb="${cmd}" aria-label="${esc(title)}" title="${esc(title)}">${i ? icon(i) : ''}${label}</button>`
 const symbol = (cmd, i, label) => action(cmd, i, '', 'bbSymbol', label)
@@ -11,14 +10,18 @@ const when = (at) => (at ? date(at) : 'Vịnh Bông')
 const chatViews = ['chats', 'peopleChat', 'chat']
 const accents = ['#1877ff', '#e06978', '#08957f', '#7950ea']
 const rowText = (body) => `<p class="bbBody">${esc(body)}</p>`
-export function community({ page, client, state, portrait, note, home, pick }) {
+export function community({ page, client, state, portrait, viewer, note, home, pick }) {
   let route,
     trail,
     active,
-    busy = false,
+    shown,
     stamp,
     failed = false,
     reading = false
+  const tiles = previews(page, client, viewer, portrait)
+  const { picture } = tiles
+  const likes = new Map(),
+    outbox = new Map()
   const data = () => client.data
   const person = (id) => data().hub.users[id]
   const name = (id) => esc(person(id)?.name ?? 'Cư dân')
@@ -30,19 +33,18 @@ export function community({ page, client, state, portrait, note, home, pick }) {
         ? 'Đang ở Vịnh Bông'
         : person(id)?.bio || 'Cư dân Vịnh Bông'
   const initials = (id) =>
-    `<span class="bbAvatar" style="--who:${accents[person(id)?.color ?? 0]}"><img src="${portrait(person(id)?.pet ?? 0)}" alt="">${state.online.includes(id) ? '<i></i>' : ''}</span>`
+    `<span class="bbAvatar" style="--who:${accents[person(id)?.color ?? 0]}"><img data-face="${person(id)?.pet ?? 0}" alt="">${state.online.includes(id) ? '<i></i>' : ''}</span>`
   const profile = (id) =>
     `<button type="button" data-bb="profile:${id}">${initials(id)}<span><b>${name(id)}</b><small>${esc(marker(id))}</small></span></button>`
   const postFor = (id) => data().hub.posts.find((p) => p.id === id)
   const friends = (id) => data().hub.links[pair(data().me, id)]
   const peer = (m) => (m.by === data().me ? m.to : m.by)
-  const messages = (id) => data().mail.filter((m) => peer(m) === id)
+  const messages = (id) =>
+    data()
+      .mail.filter((m) => peer(m) === id)
+      .concat([...outbox.values()].filter((m) => m.to === id))
   const count = (id) =>
     data().mail.filter((m) => m.to === data().me && !m.read && (!id || m.by === id)).length
-  const picture = (m) =>
-    m.kind === 'video'
-      ? `<video data-file="${m.id}" playsinline controls preload="metadata"></video>`
-      : `<img data-file="${m.id}" alt="Ảnh chia sẻ" loading="lazy">`
   const heading = (title, extra = '') =>
     `<div class="bbSocialTop">${symbol('back', 'ChevronLeft', 'Quay lại')}<h2>${title}</h2>${extra || btn('home', 'House', 'Về điện thoại')}</div>`
   const badge = (num) => (num ? `<sup>${num}</sup>` : '')
@@ -54,7 +56,7 @@ export function community({ page, client, state, portrait, note, home, pick }) {
   function go(tab, id, opt = {}, reset = false) {
     if (reset) trail = []
     else {
-      route.scroll = page.querySelector('.bbScroll')?.scrollTop
+      remember()
       trail.push(route)
     }
     route = { tab, id, body: '', ...opt }
@@ -86,20 +88,55 @@ export function community({ page, client, state, portrait, note, home, pick }) {
     if (!p) return '<p class="bbTip">Bài viết đã được gỡ.</p>'
     const { me } = data(),
       mine = me === p.by,
-      liked = p.likes.includes(me)
-    return `<article class="${embed ? 'bbEmbed' : 'bbPost'}">
+      { liked, total } = reaction(p)
+    return `<article class="${embed ? 'bbEmbed' : 'bbPost'}" ${embed ? '' : 'data-row="' + p.id + '"'}>
       <div class="bbAuthor"><button data-bb="profile:${p.by}">${initials(p.by)}<span><b>${name(p.by)}</b><small>${npc(p.by) ? 'Tự động · ' : ''}${when(p.at)}${p.edited ? ' · Đã sửa' : ''} ${icon('Globe2')}</small></span></button>
       ${mine && !embed ? symbol('edit:' + p.id, 'Pencil', 'Sửa bài') + symbol('remove:' + p.id, 'Trash2', 'Xóa bài') : ''}</div>
       ${p.body ? rowText(p.body) : ''}
-      ${p.media ? picture(p.media) : p.art ? `<img class="bbPhoto" src="${art[p.art]}" alt="Vịnh Bông">` : ''}
+      ${p.media || p.art ? picture(p.media || p.art) : ''}
       ${p.original ? post(postFor(p.original), true) : ''}
       ${
         embed
           ? ''
-          : `<div class="bbCounts"><span>${p.likes.length ? icon('ThumbsUp') + ' ' + p.likes.length : ''}</span><button data-bb="comments:${p.id}">${p.comments.length} bình luận</button></div>
+          : `<div class="bbCounts"><span>${likeCount(total)}</span><button data-bb="comments:${p.id}">${p.comments.length} bình luận</button></div>
       <nav class="bbReact">${action('like:' + p.id, 'ThumbsUp', 'Thích', liked ? 'sel' : '') + action('comments:' + p.id, 'MessageCircle', 'Bình luận') + action('share:' + p.id, 'Share2', 'Chia sẻ')}</nav>`
       }
     </article>`
+  }
+  function reaction(post) {
+    const prior = post.likes.includes(data().me)
+    const liked = likes.get(post.id)?.wanted ?? prior
+    return { liked, total: post.likes.length + Number(liked) - Number(prior) }
+  }
+  const likeCount = (n) => (n ? icon('ThumbsUp') + ' ' + n : '')
+  function paintLikes(id, post = postFor(id), button = page.querySelector(`[data-bb="like:${id}"]`)) {
+    if (!button || !post) return
+    const { liked, total } = reaction(post)
+    button.classList.toggle('sel', liked)
+    button.setAttribute('aria-pressed', liked)
+    const count = button.closest('.bbPost').querySelector('.bbCounts span')
+    if (count.textContent.trim() !== String(total || '')) count.innerHTML = likeCount(total)
+  }
+  async function toggleLike(id) {
+    const post = postFor(id)
+    if (!post) return
+    const pending = likes.get(id)
+    const next = pending || { wanted: post.likes.includes(data().me) }
+    next.wanted = !next.wanted
+    likes.set(id, next)
+    paintLikes(id)
+    if (pending) return
+    try {
+      // A rapid second tap changes the desired state, even in flight.
+      while (postFor(id) && postFor(id).likes.includes(data().me) !== next.wanted) {
+        await client.sync({ type: 'like', target: id, liked: next.wanted })
+      }
+    } catch {
+      if (active) note('Chưa lưu được lượt thích. Hãy thử lại.')
+    } finally {
+      likes.delete(id)
+      paintLikes(id)
+    }
   }
   function feed() {
     return `<div class="bbCreate"><button data-bb="profile:${data().me}">${initials(data().me)}</button><button data-bb="compose">Bạn đang nghĩ gì?</button>${symbol('album', 'Image', 'Đăng ảnh hoặc video')}</div>${data()
@@ -142,7 +179,7 @@ export function community({ page, client, state, portrait, note, home, pick }) {
     route.color ??= u.color
     return `<form data-form="custom" class="bbEdit"><label>Tên hiển thị<input name="name" maxlength="32" required value="${esc(route.name ?? u.name)}"></label>
       <label>Giới thiệu<textarea name="bio" maxlength="135" rows="2">${esc(route.bio ?? u.bio)}</textarea></label>
-      <b>Ảnh đại diện</b><div class="bbAnimal">${pets.map((pet, i) => `<button type="button" aria-label="${pet.nick}" aria-pressed="${route.pet === i}" data-bb="pet:${i}"><img src="${portrait(i)}" alt="${pet.nick}"></button>`).join('')}</div>
+      <b>Ảnh đại diện</b><div class="bbAnimal">${pets.map((pet, i) => `<button type="button" aria-label="${pet.nick}" aria-pressed="${route.pet === i}" data-bb="pet:${i}"><img data-face="${i}" alt="${pet.nick}"></button>`).join('')}</div>
       <b>Màu ảnh bìa</b><div class="bbColors">${accents.map((color, i) => `<button type="button" aria-label="Màu ${i + 1}" style="background:${color}" data-bb="color:${i}">${i === route.color ? icon('Check') : ''}</button>`).join('')}</div>
       <button class="bbPrimary">Lưu thay đổi</button></form>`
   }
@@ -202,7 +239,9 @@ export function community({ page, client, state, portrait, note, home, pick }) {
     const { me, hub } = data()
     const chats = tab !== 'people'
     const ids = Object.keys(hub.users).filter((id) => id !== me || chats)
-    const last = (id) => messages(id).at(-1)
+    const latest = new Map()
+    if (tab === 'chats') for (const m of [...data().mail, ...outbox.values()]) latest.set(peer(m), m)
+    const last = (id) => latest.get(id)
     ids.sort(
       (a, b) =>
         (tab === 'chats'
@@ -239,27 +278,88 @@ export function community({ page, client, state, portrait, note, home, pick }) {
     return `<label class="bbSearch">${icon('Search')}<input type="search" placeholder="Tìm kiếm" name="search" value="${esc(route.search)}"></label>
     <div class="bbDirectory">${tab === 'peopleChat' && route.file ? preview() : ''}${list}<p class="bbTip" hidden>Không tìm thấy người phù hợp.</p></div>`
   }
+  function threadInfo(id) {
+    return `<section class="bbThread">${initials(id)}<h3>${name(id)}</h3><small>${id === data().me ? 'Chỉ mình bạn xem được' : npc(id) ? 'Nhân vật tự động · Hỏi về câu cá, xe hoặc chụp ảnh' : esc(marker(id))}</small></section>`
+  }
+  function message(m, previous, last, old) {
+    const mine = m.by === data().me
+    const breakTime = !previous || m.at - previous.at > 300000
+    const version = [breakTime, !!m.failed, mine && last, !!m.read, person(m.by)?.pet].join('-')
+    // Messages are immutable. Only receipt state and group boundaries change.
+    if (old?.dataset.version === version) {
+      if (m.media) tiles.register(m.media)
+      return old
+    }
+    let receipt = ''
+    if (m.failed)
+      receipt = action('resend:' + m.id, 'RefreshCw', 'Gửi lại') + action('discard:' + m.id, 'X', 'Bỏ')
+    else if (m.pending) receipt = icon('Clock') + ' Đang gửi…'
+    else if (mine && last) receipt = icon('CheckCheck') + (m.read ? ' Đã xem' : ' Đã gửi')
+    return `<div class="bbMessage" data-row="${m.id}" data-version="${version}">
+        ${breakTime ? `<p class="bbWhen">${when(m.at)}</p>` : ''}
+        <div class="bbLine ${mine ? 'mine' : ''}">${!mine ? initials(m.by) : ''}
+          <div>${m.media ? picture(m.media) : ''}${m.body ? rowText(m.body) : ''}</div>
+        </div>
+        ${receipt ? `<small class="bbReceipt ${m.failed ? 'failed' : ''}">${receipt}</small>` : ''}
+      </div>`
+  }
   function chat(id) {
-    const { me } = data(),
-      all = messages(id)
-    return `<section class="bbThread">${initials(id)}<h3>${name(id)}</h3><small>${id === me ? 'Chỉ mình bạn xem được' : npc(id) ? 'Nhân vật tự động · Hỏi về câu cá, xe hoặc chụp ảnh' : esc(marker(id))}</small></section>
-    ${all
-      .map((m, i) => {
-        const mine = m.by === me,
-          breakTime = !i || m.at - all[i - 1].at > 300000
-        return (
-          (breakTime ? `<p class="bbWhen">${when(m.at)}</p>` : '') +
-          `<div class="bbLine ${mine ? 'mine' : ''}">
-      ${!mine ? initials(id) : ''}<div>${m.media ? picture(m.media) : ''}${m.body ? rowText(m.body) : ''}</div></div>
-      ${mine && i === all.length - 1 ? `<small class="bbReceipt">${icon('CheckCheck')} ${m.read ? 'Đã xem' : 'Đã gửi'}</small>` : ''}`
-        )
+    const all = messages(id)
+    return threadInfo(id) + all.map((m, i) => message(m, all[i - 1], i === all.length - 1)).join('')
+  }
+  function send(m) {
+    if (m && m.pending) return
+    const retry = !!m
+    if (!m) {
+      const { id: to, body, file } = route
+      const id = random(16)
+      m = {
+        id,
+        by: data().me,
+        to,
+        body: body.trim(),
+        at: Date.now(),
+        media: file ? { ...file, id } : null,
+        file,
+      }
+      outbox.set(id, m)
+      route.file = null
+      route.body = ''
+      const form = page.querySelector('.bbReply')
+      form.querySelector('input').value = ''
+      form.querySelector('input').placeholder = 'Tin nhắn'
+      form.querySelector('.bbAttached')?.remove()
+      form.querySelector('.bbSmile').hidden = true
+    }
+    m.pending = true
+    m.failed = false
+    if (retry) draw(true)
+    else {
+      // Append immediately, before starting any I/O. Even a 400-message
+      // thread keeps its input, open keyboard and previously decoded media.
+      const scroller = page.querySelector('.bbScroll')
+      const last = scroller.lastElementChild
+      const prior = outbox.get(last.dataset.row) || data().mail.findLast((row) => row.id === last.dataset.row)
+      if (prior && !prior.pending && !prior.failed) last.querySelector('.bbReceipt')?.remove()
+      scroller.insertAdjacentHTML('beforeend', message(m, prior, true))
+      scroller.scrollTop = scroller.scrollHeight
+      stamp = signature()
+    }
+    client
+      .sync({ type: 'send', to: m.to, body: m.body, tag: m.id }, m.file, () => outbox.delete(m.id))
+      .catch((e) => {
+        m.failed = true
+        m.pending = false
+        if (active) {
+          changed()
+          note(e.name === 'AbortError' ? 'Gửi quá lâu. Chạm Gửi lại để thử tiếp.' : e.message)
+        }
       })
-      .join('')}`
   }
   function entry(chat) {
     return `<form class="bbReply" data-form="${chat ? 'send' : 'comment'}">${chat ? preview() : ''}
       <div>${chat ? symbol('pick', 'Image', 'Gửi ảnh, video') : ''}
-      <input type="text" autocomplete="off" name="body" placeholder="${chat ? 'Tin nhắn' : 'Viết bình luận…'}" maxlength="${chat ? 1200 : 600}" value="${esc(route.body)}">
+      <input type="text" autocomplete="off" name="body" placeholder="${chat ? (route.file ? 'Thêm chú thích…' : 'Tin nhắn') : 'Viết bình luận…'}" maxlength="${chat ? 1200 : 600}" value="${esc(route.body)}">
       ${chat ? symbol('smile', 'Smile', 'Cảm xúc') : ''}<button aria-label="Gửi">${icon('Send')}</button></div>
       <div class="bbSmile" hidden>${['👋', '❤️', '😂', '🥰', '😮', '👍', '🎉', '🐟'].map((e) => action('emoji:' + e, '', e)).join('')}</div>
     </form>`
@@ -273,37 +373,58 @@ export function community({ page, client, state, portrait, note, home, pick }) {
     const empty = page.querySelector('.bbDirectory .bbTip')
     if (empty) empty.hidden = matched
   }
-  let observer
-  function fillMedia() {
-    observer?.disconnect()
-    // Avoid downloading every attachment on a long feed at once.
-    function load(el) {
-      client
-        .media(el.dataset.file)
-        .then((url) => {
-          if (el.isConnected) el.src = url
-        })
-        .catch(() => {
-          if (el.isConnected) el.replaceWith('Tệp không còn khả dụng')
-        })
+  // Remember a visible row, not just the number of pixels from the top.
+  // A newer post can arrive while the user is reading an older one.
+  function remember() {
+    const scroller = page.querySelector('.bbScroll')
+    if (!scroller || shown !== route) return
+    route.scroll = scroller.scrollTop
+    route.bottom = scroller.scrollHeight - scroller.clientHeight - route.scroll < 40
+    route.anchor = null
+    if (!route.scroll) return
+    const top = scroller.getBoundingClientRect().top
+    for (const el of scroller.querySelectorAll('[data-row]')) {
+      const box = el.getBoundingClientRect()
+      if (box.bottom > top) {
+        route.anchor = { id: el.dataset.row, offset: box.top - top }
+        break
+      }
     }
-    const root = page.querySelector('.bbScroll')
-    if (window.IntersectionObserver) {
-      observer = new IntersectionObserver(
-        (entries) => {
-          for (const e of entries)
-            if (e.isIntersecting && e.target.isConnected) {
-              observer.unobserve(e.target)
-              load(e.target)
-            }
-        },
-        { root, rootMargin: '320px' }
-      )
+  }
+  function restore(scroller, end) {
+    if (end) scroller.scrollTop = scroller.scrollHeight
+    else {
+      const row = route.anchor && scroller.querySelector(`[data-row="${route.anchor.id}"]`)
+      scroller.scrollTop = row
+        ? scroller.scrollTop +
+          row.getBoundingClientRect().top -
+          scroller.getBoundingClientRect().top -
+          route.anchor.offset
+        : route.scroll || 0
     }
-    for (const el of page.querySelectorAll('[data-file]')) {
-      if (observer) observer.observe(el)
-      else load(el)
+  }
+  function refreshChat(scroller) {
+    const all = messages(route.id)
+    const rows = new Map([...scroller.querySelectorAll('.bbMessage')].map((el) => [el.dataset.row, el]))
+    let at = scroller.querySelector('.bbThread')
+    if (
+      at.querySelector('h3').textContent !== person(route.id)?.name ||
+      +at.querySelector('img').dataset.face !== person(route.id)?.pet
+    ) {
+      at.outerHTML = threadInfo(route.id)
+      at = scroller.firstElementChild
+      page.querySelector('.bbMini').innerHTML = initials(route.id) + '<b>' + name(route.id) + '</b>'
     }
+    for (const [i, m] of all.entries()) {
+      const row = message(m, all[i - 1], i === all.length - 1, rows.get(m.id))
+      if (typeof row === 'string') at.insertAdjacentHTML('afterend', row)
+      else {
+        rows.delete(m.id)
+        if (at.nextElementSibling !== row) at.after(row)
+      }
+      at = at.nextElementSibling
+    }
+    for (const old of rows.values()) old.remove()
   }
   function read() {
     const to = route.id
@@ -314,7 +435,7 @@ export function community({ page, client, state, portrait, note, home, pick }) {
       .catch(() => {})
       .finally(() => (reading = false))
   }
-  function draw(keep = false) {
+  function draw(keep = false, end = false) {
     active = true
     if (!data()) {
       page.innerHTML =
@@ -332,7 +453,9 @@ export function community({ page, client, state, portrait, note, home, pick }) {
     const { me } = data(),
       { tab, id } = route
     const prev = page.querySelector('.bbScroll')
-    const pin = keep && prev && prev.scrollTop + prev.offsetHeight < prev.scrollHeight - 40
+    if (keep) remember()
+    tiles.reset()
+    const patch = keep && prev && shown === route && tab === 'chat'
     const cursor = document.activeElement?.name
     const caret = document.activeElement?.selectionStart
     const isChat = chatViews.includes(tab)
@@ -379,7 +502,7 @@ export function community({ page, client, state, portrait, note, home, pick }) {
         break
       case 'chat':
         top = `<div class="bbSocialTop">${symbol('back', 'ChevronLeft', 'Trở lại')}<button class="bbMini" data-bb="profile:${id}">${initials(id)}<b>${name(id)}</b></button>${btn('home', 'House', 'Về điện thoại')}</div>`
-        body = chat(id)
+        if (!patch) body = chat(id)
         bottom = entry(true)
         break
       case 'remove':
@@ -387,64 +510,88 @@ export function community({ page, client, state, portrait, note, home, pick }) {
         body = `<div class="bbEdit">${post(postFor(id), true)}<p>Xóa bài viết này và các bình luận?</p>${action('delete:' + id, 'Trash2', 'Xóa bài', 'bbDanger') + action('back', '', 'Hủy', 'bbSecondary')}</div>`
         break
     }
-    page.innerHTML = `<div class="bbCommunity ${isChat ? 'bbChat' : ''}">${top}<div class="bbScroll ${['feed', 'profile'].includes(tab) ? 'bbPaper' : ''}">${body}</div>${bottom}</div>`
-    fillMedia()
-    search()
-    const scroller = page.querySelector('.bbScroll')
-    if ((tab === 'chat' && !pin) || (tab === 'comments' && !keep)) {
-      const scroll = () => {
-        scroller.scrollTop = scroller.scrollHeight
-      }
-      scroll()
-      for (const el of scroller.querySelectorAll('[data-file]'))
-        el.addEventListener(el.tagName === 'IMG' ? 'load' : 'loadedmetadata', scroll, { once: true })
-    } else scroller.scrollTop = keep && prev ? prev.scrollTop : route.scroll || 0
-    if (keep && cursor) {
-      const input = page.querySelector('[name="' + cursor + '"]')
-      if (input) {
-        input.focus({ preventScroll: true })
-        if (caret != null) input.setSelectionRange(caret, caret)
+    if (patch) refreshChat(prev)
+    else {
+      page.innerHTML = `<div class="bbCommunity ${isChat ? 'bbChat' : ''}">${top}<div class="bbScroll ${['feed', 'profile'].includes(tab) ? 'bbPaper' : ''}">${body}</div>${bottom}</div>`
+      if (keep && cursor) {
+        const input = page.querySelector('[name="' + cursor + '"]')
+        if (input) {
+          input.focus({ preventScroll: true })
+          if (caret != null) input.setSelectionRange(caret, caret)
+        }
       }
     }
+    shown = route
+    search()
+    const scroller = page.querySelector('.bbScroll')
+    restore(scroller, end || (tab === 'chat' && route.bottom !== false) || (tab === 'comments' && !keep))
+    tiles.fill(scroller)
     stamp = signature()
     read()
   }
   function signature() {
-    const { mail, hub } = data()
+    const { hub, mail } = data()
+    if (route.tab === 'chat') {
+      const thread = messages(route.id)
+      return JSON.stringify([
+        person(route.id),
+        thread.length,
+        thread.at(-1)?.id,
+        thread.at(-1)?.read,
+        [...outbox.values()].map((m) => [m.id, m.failed]),
+      ])
+    }
+    if (['feed', 'profile'].includes(route.tab)) {
+      return JSON.stringify([hub.users, hub.links, hub.posts.map(({ likes, ...post }) => post), count()])
+    }
     return JSON.stringify([hub, mail.at(-1)?.id, mail.at(-1)?.read, count(), state.online])
   }
   function changed() {
-    if (!active || busy || !data()) return
-    if (!page.querySelector('.bbCommunity')) {
-      draw()
-      return
-    }
-    if (
-      ['edit', 'custom', 'compose', 'share', 'remove'].includes(route.tab) ||
-      [...page.querySelectorAll('video')].some((v) => !v.paused)
-    )
-      return
+    // A response may have been lost after the server stored the message.
+    if (outbox.size && data())
+      for (const m of data().mail) if (m.by === data().me && m.tag) outbox.delete(m.tag)
+    if (!active || !data()) return
+    if (!page.querySelector('.bbCommunity')) return draw()
+    if (['edit', 'custom', 'compose', 'share', 'remove'].includes(route.tab)) return
     if (stamp !== signature()) draw(true)
+    else {
+      if (['feed', 'profile'].includes(route.tab)) {
+        const posts = new Map(data().hub.posts.map((p) => [p.id, p]))
+        for (const button of page.querySelectorAll('[data-bb^="like:"]')) {
+          const id = button.dataset.bb.slice(5)
+          paintLikes(id, posts.get(id), button)
+        }
+      }
+      read()
+    }
   }
   async function commit(b, file, done) {
-    if (busy) return
     const current = route
-    busy = true
-    page.querySelector('.bbCommunity')?.setAttribute('aria-busy', 'true')
+    if (current.busy) return
+    current.busy = true
+    const form = page.querySelector('.bbCommunity')
+    form?.setAttribute('aria-busy', 'true')
     try {
       await client.sync(b, file)
-      if (active && route === current) done ? done() : draw(true)
+      if (active && route === current && done) done()
     } catch (e) {
       if (active) note(e.message)
     } finally {
-      busy = false
-      page.querySelector('.bbCommunity')?.removeAttribute('aria-busy')
+      current.busy = false
+      form?.removeAttribute('aria-busy')
     }
   }
   page.addEventListener('input', (e) => {
     if (!active || !e.target.name) return
     route[e.target.name] = e.target.value
     if (e.target.name === 'search') search()
+  })
+  page.addEventListener('pointerdown', (e) => {
+    if (
+      e.target.closest('.bbReply [aria-label="Gửi"]') &&
+      document.activeElement === page.querySelector('.bbReply input')
+    )
+      e.preventDefault()
   })
   page.addEventListener('submit', (e) => {
     if (!active || !e.target.dataset.form) return
@@ -466,13 +613,10 @@ export function community({ page, client, state, portrait, note, home, pick }) {
       )
     } else if (type === 'comment' || type === 'send') {
       if (!body.trim() && !file) return
-      const chat = type === 'send'
-      commit({ type, ...(chat ? { to: id } : { target: id }), body }, file, () => {
-        route.body = ''
-        route.file = null
-        draw(true)
-        const scroll = page.querySelector('.bbScroll')
-        scroll.scrollTop = scroll.scrollHeight
+      if (type === 'send') return send()
+      commit({ type, target: id, body }, null, () => {
+        if (route.body === body) route.body = ''
+        draw(true, true)
       })
     } else
       commit({ type: type === 'compose' ? 'post' : type, target: id, body }, file, () => {
@@ -488,13 +632,23 @@ export function community({ page, client, state, portrait, note, home, pick }) {
   })
   page.addEventListener('click', (e) => {
     const cmd = e.target.closest('[data-bb]')?.dataset.bb
-    if (!active || !cmd || busy) return
+    if (!active || !cmd) return
     const [key, id] = cmd.split(':')
     const attach = () => {
       const current = route
       pick((file) => (current.file = file))
     }
     switch (key) {
+      case 'view':
+        tiles.open(id, route.tab === 'chat' ? person(route.id).name : 'Bumbook')
+        break
+      case 'resend':
+        if (outbox.has(id)) send(outbox.get(id))
+        break
+      case 'discard':
+        if (outbox.get(id)?.failed) outbox.delete(id)
+        draw(true)
+        break
       case 'retry':
         failed = false
         draw()
@@ -541,7 +695,7 @@ export function community({ page, client, state, portrait, note, home, pick }) {
         })
         break
       case 'like':
-        commit({ type: key, target: id, liked: !postFor(id).likes.includes(data().me) })
+        toggleLike(id)
         break
       case 'uncomment':
         commit({ type: key, target: route.id, comment: id })
@@ -555,7 +709,10 @@ export function community({ page, client, state, portrait, note, home, pick }) {
         break
       case 'detach':
         route.file = null
-        draw(true)
+        if (route.tab === 'chat') {
+          page.querySelector('.bbAttached')?.remove()
+          page.querySelector('.bbReply input').placeholder = 'Tin nhắn'
+        } else draw(true)
         break
       case 'pet':
       case 'color':
@@ -581,9 +738,9 @@ export function community({ page, client, state, portrait, note, home, pick }) {
     back,
     changed,
     leave() {
+      if (active) remember()
       active = false
-      observer?.disconnect()
-      client.freeMedia()
+      tiles.reset()
     },
   }
 }

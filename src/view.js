@@ -149,7 +149,7 @@ export async function createView(canvas) {
     studio.remove(displayBike)
     return (angles[i] = image)
   }
-  function snapshot(target = buffer, stage = art, lens = cam) {
+  function snapshot(target = buffer, stage = art, lens = cam, canvas) {
     const N = target.width
     renderer.setRenderTarget(target)
     renderer.setClearColor(0, 0)
@@ -157,14 +157,16 @@ export async function createView(canvas) {
     const data = new Uint8Array(N * N * 4)
     renderer.readRenderTargetPixels(target, 0, 0, N, N, data)
     renderer.setRenderTarget(null)
-    const img = document.createElement('canvas')
-    img.width = img.height = N
+    const img = canvas ?? document.createElement('canvas')
+    if (img.width !== N || img.height !== N) img.width = img.height = N
     const c = img.getContext('2d')
+    c.save()
     c.putImageData(new ImageData(new Uint8ClampedArray(data.buffer), N), 0, 0)
     c.globalCompositeOperation = 'copy'
     c.scale(1, -1)
     c.drawImage(img, 0, -N)
-    return img.toDataURL('image/png')
+    c.restore()
+    if (!canvas) return img.toDataURL('image/png')
   }
   // The garage only needs the three companion portraits. Reuse the
   // same thumbnails when the player later opens the full roster.
@@ -179,10 +181,10 @@ export async function createView(canvas) {
     samples = 0,
     tier = 0
   return {
-    phoneView(finish, yaw, tilt, full) {
+    phoneView(finish, yaw, tilt, full, canvas) {
       devices ??= phoneStudio()
       const { stage, camera } = devices(finish, yaw, tilt)
-      return snapshot(full ? buffer : thumbnail, stage, camera)
+      return snapshot(full ? buffer : thumbnail, stage, camera, canvas)
     },
     bag() {
       return (bag ??= bagDisplay(renderer, resize, (scene, cam) => snapshot(thumbnail, scene, cam)))
@@ -201,7 +203,7 @@ export async function createView(canvas) {
       return cafe
     },
     drawPlaza(plaza, t, delta, order, players) {
-      if (delta > 0 && !document.hidden) {
+      if (delta > 0 && !document.hidden && !plaza.phone?.browsing) {
         cost += Math.min(delta, 0.08)
         if (++samples >= 90) {
           if (cost / samples > 0.032) tier = Math.min(budgets.length - 1, tier + 1)

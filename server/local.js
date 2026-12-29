@@ -54,7 +54,9 @@ export function installCafe(server) {
         db,
         true
       )
-      res.writeHead(reply.status, Object.fromEntries(reply.headers)).end(await reply.text())
+      res
+        .writeHead(reply.status, Object.fromEntries(reply.headers))
+        .end(Buffer.from(await reply.arrayBuffer()))
     } catch {
       res.writeHead(500).end()
     }

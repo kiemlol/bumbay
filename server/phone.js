@@ -1,5 +1,47 @@
 import { blank, change, letters } from '../src/phone/network.js'
 const maxBytes = 24000000
+const maxFile = 17 * 1024 * 1024
+const formats = ['image/jpeg', 'video/mp4', 'video/webm']
+
+// Keep existing D1 rows readable by older game builds. New clients transfer
+// binary files and only request the small, separately authorised poster in lists.
+function base64(bytes) {
+  if (bytes.toBase64) return bytes.toBase64()
+  let text = ''
+  for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  return btoa(text)
+}
+function decode(text) {
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(text)
+  const raw = atob(text)
+  const bytes = new Uint8Array(raw.length)
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
+  return bytes
+}
+function attachment(parts, binary) {
+  if (!parts.length) return json(null, 404)
+  if (!binary) return json({ url: parts.map((p) => p.data).join('') })
+  const first = /^data:(image\/jpeg|video\/(?:webm|mp4));base64,/.exec(parts[0].data)
+  if (!first) return json(null, 404)
+  // Old chunks were split at fixed character offsets including the prefix.
+  // Carry incomplete groups of four across those boundaries.
+  parts[0].data = parts[0].data.slice(first[0].length)
+  let tail = ''
+  const chunks = parts.map(({ data }) => {
+    const part = tail + data
+    const end = part.length - (part.length % 4)
+    tail = part.slice(end)
+    return decode(part.slice(0, end))
+  })
+  if (tail) chunks.push(decode(tail))
+  return new Response(new Blob(chunks), {
+    headers: {
+      'Content-Type': first[1],
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  })
+}
 const json = (data, status = 200) =>
   Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } })
 const clamp = (n, m) => (Number.isInteger(n) && n >= 0 && n <= m ? n : 0)
@@ -53,50 +95,87 @@ async function run(db, me, b, now) {
   }
   if (type === 'media') {
     if (!/^[0-9a-f-]{36}$/.test(b.id)) return json(null, 400)
+    const filter = b.preview ? 'part=-1' : 'part>=0'
     const parts = await all(
-      "SELECT data FROM phone_media WHERE id=? AND (audience='feed' OR owner=? OR audience=?) ORDER BY part",
+      `SELECT data FROM phone_media WHERE id=? AND (audience='feed' OR owner=? OR audience=?) AND ${filter} ORDER BY part`,
       b.id,
       me,
       me
     )
-    return parts.length ? json({ url: parts.map((p) => p.data).join('') }) : json(null, 404)
+    return attachment(parts, b.binary)
   }
   let media
-  const id = crypto.randomUUID(),
-    pieces = []
-  if (b.file) {
-    if (
-      !['send', 'post'].includes(type) ||
-      typeof b.file !== 'string' ||
-      b.file.length > maxBytes ||
-      !/^data:(image\/jpeg|video\/(webm|mp4));base64,[a-zA-Z0-9+/]+=*$/.test(b.file)
-    )
-      return json({ error: 'Chỉ đính kèm được ảnh và video từ thư viện, tối đa 17 MB.' }, 400)
-    media = { id, kind: b.file.startsWith('data:image') ? 'photo' : 'video' }
-    // Keep every row below the D1 value limit. A recipient can only
-    // retrieve an attachment through the same permission as the message.
-    for (let i = 0; i < b.file.length; i += 700000)
-      pieces.push(
-        q(
-          'INSERT INTO phone_media VALUES(?,?,?,?,?)',
-          id,
-          i,
-          me,
-          type === 'send' ? b.to : 'feed',
-          b.file.slice(i, i + 700000)
-        )
-      )
+  // Retrying an interrupted upload after a lost response must not send it
+  // twice. Scope the retry key to this sender, never accept a database id.
+  let id = crypto.randomUUID()
+  const tagged = type === 'send' && typeof b.tag === 'string' && /^[0-9a-f]{32}$/.test(b.tag)
+  if (tagged) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(me + '/' + b.tag))
+    const hex = Array.from(new Uint8Array(digest, 0, 16), (v) => v.toString(16).padStart(2, '0')).join('')
+    id = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
   }
-  async function result(hub) {
+  const pieces = []
+  if (b.file) {
+    const file = b.file
+    const binary = file instanceof Blob
+    const invalid = binary
+      ? !file.size || file.size > maxFile || !formats.includes(file.type)
+      : typeof file !== 'string' ||
+        file.length > maxBytes ||
+        !/^data:(image\/jpeg|video\/(webm|mp4));base64,[a-zA-Z0-9+/]+=*$/.test(file)
+    if (!['send', 'post'].includes(type) || invalid || (type === 'send' && !b.to))
+      return json({ error: 'Chỉ đính kèm được ảnh và video từ thư viện, tối đa 17 MB.' }, 400)
+    const mime = binary ? file.type : file.slice(5, file.indexOf(';'))
+    media = { id, kind: mime === 'image/jpeg' ? 'photo' : 'video' }
+    if (clamp(b.w, 4096) && clamp(b.h, 4096)) Object.assign(media, { w: b.w, h: b.h })
+    if (media.kind === 'video' && Number.isFinite(b.seconds) && b.seconds > 0 && b.seconds < 120)
+      media.seconds = b.seconds
+    const piece = (index, bytes) =>
+      pieces.push(
+        q('INSERT INTO phone_media VALUES(?,?,?,?,?)', id, index, me, type === 'send' ? b.to : 'feed', bytes)
+      )
+    if (
+      typeof b.thumb === 'string' &&
+      b.thumb.length <= 320000 &&
+      /^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(b.thumb)
+    ) {
+      media.preview = true
+      piece(-1, b.thumb)
+    }
+    if (binary) {
+      // Multiple of three, so only the final chunk can have padding.
+      for (let offset = 0; offset < file.size; offset += 525000) {
+        const chunk = new Uint8Array(await file.slice(offset, offset + 525000).arrayBuffer())
+        piece(offset, (offset ? '' : 'data:' + mime + ';base64,') + base64(chunk))
+      }
+    } else {
+      for (let i = 0; i < file.length; i += 700000) piece(i, file.slice(i, i + 700000))
+    }
+  }
+  // New clients can retain the public feed while reading private mail.
+  // Bind the cursor to the authenticated viewer, not a caller's user id.
+  let version
+  async function result(hub, saved) {
     const mail = await all(
       'SELECT doc,seen FROM phone_mail WHERE sender=? OR recipient=? ORDER BY sent DESC LIMIT 400',
       me,
       me
     )
-    return json({ me, hub, mail: mail.reverse().map((m) => ({ ...JSON.parse(m.doc), read: !!m.seen })) })
+    return json({
+      me,
+      version,
+      hub: version === b.version ? undefined : hub,
+      saved,
+      mail: mail.reverse().map(({ doc, seen }) => {
+        const m = JSON.parse(doc)
+        if (m.by !== me) delete m.tag
+        return { ...m, read: !!seen }
+      }),
+    })
   }
   for (let attempt = 0; attempt < 6; attempt++) {
-    const [row] = await all('SELECT doc,revision FROM phone_data WHERE id=?', 'square')
+    const [row] = await all('SELECT doc,revision,changed FROM phone_data WHERE id=?', 'square')
+    version = row && me + ':' + row.revision + ':' + row.changed
     const hub = row ? JSON.parse(row.doc) : blank()
     const register = !hub.users[me]
     if (register) {
@@ -115,14 +194,17 @@ async function run(db, me, b, now) {
       return result(hub)
     }
     if (type === 'send') {
+      if (tagged && (await all('SELECT id FROM phone_mail WHERE id=? AND sender=?', id, me)).length)
+        return result(hub, id)
       const items = letters(hub, me, b, now, id, media)
+      if (tagged) items[0].tag = b.tag
       await db.batch([
         ...pieces,
         ...items.map((m) =>
           q('INSERT INTO phone_mail VALUES (?,?,?,?,?,?)', m.id, m.by, m.to, m.at, +m.read, JSON.stringify(m))
         ),
       ])
-      return result(hub)
+      return result(hub, id)
     }
     if (type !== 'sync') change(hub, me, b, now, id, media)
     const doc = JSON.stringify(hub)
@@ -141,9 +223,15 @@ async function run(db, me, b, now) {
       : q('INSERT OR IGNORE INTO phone_data VALUES(?,1,?,?)', 'square', now, doc)
     const [saved] = await db.batch([save, ...pieces])
     if (saved.meta.changes) {
+      const current = !register && version === b.version
+      version = me + ':' + ((row?.revision || 0) + 1) + ':' + now
+      if (type === 'like' && current) {
+        const post = hub.posts.find((p) => p.id === b.target)
+        return json({ me, version, likes: post.likes })
+      }
       if (type === 'delete')
         await q("DELETE FROM phone_media WHERE owner=? AND audience='feed' AND id=?", me, b.target).run()
-      return result(hub)
+      return result(hub, id)
     }
     if (pieces.length) await q('DELETE FROM phone_media WHERE owner=? AND id=?', me, id).run()
   }
@@ -151,14 +239,25 @@ async function run(db, me, b, now) {
 }
 export async function phoneEndpoint(req, db, dev = false) {
   const origin = req.headers.get('origin')
+  const contentType = req.headers.get('content-type')?.split(';')[0]
   if (
     req.method !== 'POST' ||
     (origin && origin !== new URL(req.url).origin) ||
-    req.headers.get('content-type')?.split(';')[0] !== 'application/json'
+    !['application/json', 'multipart/form-data'].includes(contentType)
   )
     return json(null, 403)
   if (+req.headers.get('content-length') > maxBytes + 8000) return json(null, 413)
-  const b = await req.json().catch(() => null)
+  let b
+  if (contentType === 'multipart/form-data') {
+    try {
+      const form = await req.formData()
+      b = JSON.parse(form.get('message'))
+      b.file = form.get('file')
+      if (!(b.file instanceof Blob)) return json(null, 400)
+    } catch {
+      return json(null, 400)
+    }
+  } else b = await req.json().catch(() => null)
   if (!b || typeof b.type !== 'string' || (b.to !== undefined && typeof b.to !== 'string'))
     return json(null, 400)
   const identity = dev

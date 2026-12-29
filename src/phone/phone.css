@@ -525,15 +525,14 @@
 #bumPhone .bbTop h2 {
   font-size: min(19px, 5.1cqw);
 }
-#bumPhone .bbTop button,
-#bumPhone .bbViewer button {
+#bumPhone .bbTop button {
   background: #f1f4fa;
   width: 40px;
   height: 40px;
   border-radius: 25px;
   color: #242836;
 }
-#bumPhone :is(.bbRoll, .bbPrefs, .bbViewer, .bbScroll) {
+#bumPhone :is(.bbRoll, .bbPrefs, .bbScroll) {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -545,8 +544,7 @@
   margin-top: 4px;
 }
 #bumPhone .bbRoll p,
-#bumPhone .bbPrefs p,
-#bumPhone .bbViewer small {
+#bumPhone .bbPrefs p {
   font-size: 14px;
   color: var(--grey);
   padding: 8px 14px;
@@ -585,8 +583,7 @@
   height: 13px;
 }
 #bumPhone .bbRoll section,
-#bumPhone .bbPrefs,
-#bumPhone .bbViewer {
+#bumPhone .bbPrefs {
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -609,31 +606,6 @@
   color: white;
   border-radius: 24px;
 }
-#bumPhone .bbViewer :is(img, video) {
-  object-fit: contain;
-  width: 100%;
-  flex: 1;
-  min-height: 90px;
-  max-height: calc(100cqh - 217px);
-  border-radius: 13px;
-  background: #101217;
-}
-#bumPhone .bbViewer nav {
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
-  width: 100%;
-  gap: 6px;
-}
-#bumPhone .bbViewer button {
-  padding: 0 12px;
-  width: auto;
-  min-width: 42px;
-  color: var(--blue);
-}
-#bumPhone .bbViewer button:last-child {
-  color: #d21e2e;
-}
 #bumPhone .bbProduct {
   width: 100%;
   display: grid;
@@ -643,7 +615,7 @@
   border-radius: 26px;
   padding: 0 0 12px;
 }
-#bumPhone .bbProduct img {
+#bumPhone .bbProduct canvas {
   width: min(98%, 40cqh);
   aspect-ratio: 1;
   touch-action: none;
@@ -975,7 +947,7 @@
   #bumPhone .bbRoll > div {
     grid-template-columns: repeat(6, 1fr);
   }
-  #bumPhone .bbProduct img {
+  #bumPhone .bbProduct canvas {
     width: min(100%, 50cqh);
   }
   #bumPhone .bbPrefs {
@@ -990,19 +962,6 @@
   }
   #bumPhone .bbPrefs p:last-child {
     grid-column: 1/-1;
-  }
-  #bumPhone .bbViewer {
-    display: grid;
-    grid-template-columns: 2fr 1fr;
-    grid-template-rows: 1fr 1fr;
-    padding: 0 14px;
-  }
-  #bumPhone .bbViewer :is(img, video) {
-    grid-row: 1/3;
-    max-height: calc(100cqh - 105px);
-  }
-  #bumPhone .bbViewer nav {
-    flex-wrap: wrap;
   }
   #bumPhone .bbLensTop,
   #bumPhone .bbCameraControls {

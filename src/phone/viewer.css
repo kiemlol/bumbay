@@ -1,0 +1,168 @@
+#bumPhone .bbTheatre {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: #070911;
+  color: white;
+  isolation: isolate;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  animation: bbReveal 160ms ease-out;
+}
+@keyframes bbReveal {
+  from {
+    opacity: 0.25;
+    transform: scale(0.97);
+  }
+}
+#bumPhone .bbStage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: pointer;
+}
+#bumPhone .bbStage :is(img, video) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+#bumPhone video::-webkit-media-controls,
+#bumPhone video::-webkit-media-controls-start-playback-button {
+  display: none !important;
+}
+#bumPhone .bbTheatre :is(header, footer) {
+  display: flex;
+  position: absolute;
+  width: 100%;
+  padding-inline: 14px;
+  align-items: center;
+  justify-content: space-between;
+  transition: opacity 0.18s;
+}
+#bumPhone .bbTheatre header {
+  padding-block: clamp(36px, 6.1cqh, 54px) 24px;
+  background: linear-gradient(#000c, #0008 65%, transparent);
+}
+#bumPhone .bbTheatre strong {
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-inline: 9px;
+}
+#bumPhone .bbTheatre footer {
+  bottom: 0;
+  flex-direction: column;
+  gap: 7px;
+  padding-block: 28px max(20px, 4cqh);
+  background: linear-gradient(transparent, #000b 32%, #000e);
+}
+#bumPhone .bbTheatre footer:empty {
+  display: none;
+}
+#bumPhone .bbTheatre.quiet :is(header, footer) {
+  opacity: 0;
+  pointer-events: none;
+}
+#bumPhone .bbTheatre button {
+  height: 39px;
+  min-width: 39px;
+  flex: none;
+  padding: 0 9px;
+  background: #ffffff24;
+  border: 1px solid #ffffff1a;
+  border-radius: 24px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#bumPhone .bbTheatre button svg {
+  width: 20px;
+  height: 20px;
+}
+#bumPhone .bbTheatre nav,
+#bumPhone .bbTimeline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  justify-content: space-evenly;
+}
+#bumPhone .bbTimeline time,
+#bumPhone .bbTheatre small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#bumPhone .bbTheatre nav button:last-child {
+  color: #ff999f;
+}
+#bumPhone .bbTimeline input {
+  appearance: none;
+  background: linear-gradient(to right, #fff var(--played), #fff5 var(--played)) center / 100% 4px no-repeat;
+  margin: 0;
+  flex: 1;
+  height: 38px;
+  cursor: pointer;
+  accent-color: white;
+  touch-action: none;
+}
+#bumPhone .bbTimeline input::-webkit-slider-thumb {
+  appearance: none;
+  height: 14px;
+  width: 14px;
+  background: #fff;
+  border-radius: 50%;
+}
+#bumPhone .bbLoad {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  white-space: nowrap;
+  padding: 9px 14px;
+  border-radius: 24px;
+  background: #121624ce;
+}
+#bumPhone .watching .bbStatus {
+  color: white;
+  z-index: 6;
+  pointer-events: none;
+}
+#bumPhone .watching .bbHandle {
+  color: white;
+  z-index: 6;
+}
+@container (aspect-ratio > 1/1) {
+  #bumPhone .bbTheatre header {
+    padding: 28px 18px 6px;
+  }
+  #bumPhone .bbTheatre footer {
+    padding: 10px 22px 17px;
+    gap: 4px;
+  }
+  #bumPhone .bbTheatre footer:has(nav) {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  #bumPhone .bbTheatre nav {
+    width: auto;
+  }
+  #bumPhone .bbTimeline {
+    flex: 1;
+    min-width: 206px;
+  }
+  #bumPhone .bbTheatre small {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #bumPhone .bbTheatre {
+    animation: none;
+  }
+}

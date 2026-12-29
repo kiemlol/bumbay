@@ -27,6 +27,9 @@ export function library() {
         return false
       }
     },
+    async get(id) {
+      return memory.get(id) || transaction('readonly', (s) => s.get(id))
+    },
     async list() {
       const files = await transaction('readonly', (s) => s.getAll()).catch(() => [])
       return [...files, ...memory.values()].sort((a, b) => b.at - a.at)
@@ -36,13 +39,12 @@ export function library() {
     },
   }
 }
-export function encode(file) {
-  if (file.blob.size > 17 * 1024 * 1024) throw Error('Hãy chọn video nhỏ hơn 17 MB.')
+function dataURL(blob) {
   return new Promise((resolve, reject) => {
     const r = new FileReader()
     r.onload = () => resolve(r.result)
     r.onerror = () => reject(r.error)
-    r.readAsDataURL(file.blob)
+    r.readAsDataURL(blob)
   })
 }
 export async function download(item) {
@@ -69,8 +71,10 @@ const jpeg = (canvas, quality) =>
 const surface = () => document.createElement('canvas')
 function fit(canvas, w, h, limit) {
   const k = Math.min(1, limit / Math.max(w, h))
-  canvas.width = 2 * Math.max(1, Math.floor((w * k) / 2))
-  canvas.height = 2 * Math.max(1, Math.floor((h * k) / 2))
+  const width = 2 * Math.max(1, Math.floor((w * k) / 2))
+  const height = 2 * Math.max(1, Math.floor((h * k) / 2))
+  if (canvas.width !== width) canvas.width = width
+  if (canvas.height !== height) canvas.height = height
 }
 // Copy from WebGL immediately after rendering. Keep the recorder resolution
 // constant even on rotation and across changes in the renderer's pixel budget.
@@ -114,6 +118,7 @@ export function shutter(saved, warn, changed) {
     if (rolling) return stop()
     if (task || pending) return
     task = kind
+    return true
   }
   function fail(e) {
     release()
@@ -137,17 +142,17 @@ export function shutter(saved, warn, changed) {
     const at = Date.now()
     try {
       fit(frame, source.width, source.height, photo ? 2400 : 1280)
-      fit(preview, frame.width, frame.height, 320)
+      fit(preview, frame.width, frame.height, 800)
       copy(source, frame)
       copy(frame, preview)
-      const thumb = preview.toDataURL('image/jpeg', 0.82)
-      const item = { at, id: at.toString(36), kind, thumb, w: frame.width, h: frame.height }
+      const item = { at, id: at.toString(36), kind, w: frame.width, h: frame.height }
       if (photo) {
-        pending = true
-        jpeg(frame, 0.94)
-          .then((blob) => saved({ ...item, blob, ext: 'jpg' }))
-          .then(release)
-          .catch(fail)
+        // toBlob snapshots immediately. Encoding and IndexedDB can finish
+        // after switching lenses or taking the next picture.
+        task = ''
+        Promise.all([jpeg(frame, 0.94), jpeg(preview, 0.84).then(dataURL)])
+          .then(([blob, thumb]) => saved({ ...item, blob, thumb, ext: 'jpg' }))
+          .catch(() => warn('Không lưu được ảnh. Hãy thử lại.'))
       } else {
         if (!window.MediaRecorder || !frame.captureStream)
           throw Error('Trình duyệt này chưa hỗ trợ quay. Bạn vẫn có thể chụp ảnh.')
@@ -162,6 +167,9 @@ export function shutter(saved, warn, changed) {
           ...(mimeType ? { mimeType } : {}),
           videoBitsPerSecond: 2050000,
         })
+        const poster = jpeg(preview, 0.84)
+          .then(dataURL)
+          .catch(() => null)
         const parts = []
         let bytes = 0
         rolling.ondataavailable = ({ data }) => {
@@ -175,11 +183,15 @@ export function shutter(saved, warn, changed) {
           try {
             if (!bytes) throw Error('Đoạn quay quá ngắn. Hãy thử lại.')
             const type = (parts[0].type || rolling.mimeType).split(';')[0]
+            const seconds = (performance.now() - start) / 1000
+            const thumb = await poster
+            if (!thumb) throw Error('Không lưu được ảnh bìa video.')
             await saved({
               ...item,
+              thumb,
               blob: new Blob(parts, { type }),
               ext: type === 'video/mp4' ? 'mp4' : 'webm',
-              seconds: (performance.now() - start) / 1000,
+              seconds,
             })
             release()
           } catch (e) {

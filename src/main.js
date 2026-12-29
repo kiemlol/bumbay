@@ -1518,6 +1518,12 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && playing && !panel) pause()
 })
 function frame(time) {
+  // Give the phone UI and video decoder time between 3D renders. Keep the
+  // fixed-step simulation clock and the live camera at their normal rates.
+  if (phone.state.browsing && time - prev < 1000 / 24) {
+    requestAnimationFrame(frame)
+    return
+  }
   const delta = Math.min(0.166, (time - prev) * 0.001)
   prev = time
   if (bagUI.active) {

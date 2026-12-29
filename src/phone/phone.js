@@ -1,6 +1,7 @@
 import { icon, btn, time, date, duration } from './ui.js'
 import { library, download, shutter } from './media.js'
 import { connection } from './client.js'
+import { mediaViewer } from './viewer.js'
 import { community } from './community.js'
 import { clearInput } from '../input.js'
 import { sound } from '../effects.js'
@@ -14,10 +15,11 @@ function readFinish() {
     return 0
   }
 }
+const cases = ['#f58039', '#273954', '#d8d8de']
 const paint = ['Cam vũ trụ', 'Xanh đậm', 'Bạc']
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
 const thumb = (m) =>
-  `<img src="${m.thumb}" alt="">${m.kind === 'video' ? '<b>' + icon('Play') + duration(m.seconds) + '</b>' : ''}`
+  `<img decoding="async" loading="lazy" alt="">${m.kind === 'video' ? '<b>' + icon('Play') + duration(Math.ceil(m.seconds)) + '</b>' : ''}`
 function app(key, name, mark) {
   return `<button data-ph="${key}" class="bbApp"><span class="bbIcon a-${key}">${mark}${key === 'chats' ? '<i data-unread hidden></i>' : ''}</span>${name}</button>`
 }
@@ -31,6 +33,9 @@ export function createPhone({ world, pet, portrait, device, style }) {
   const save = library()
   const s = {
     mode: '',
+    get browsing() {
+      return !this.inspect && (this.mode === 'home' || this.mode === 'social')
+    },
     peers: [],
     online: [],
     tap: 0,
@@ -75,9 +80,9 @@ export function createPhone({ world, pet, portrait, device, style }) {
   let screen = '',
     folder = '',
     shots = [],
-    pick,
+    albumScroll = 0,
     selected,
-    shownUrl,
+    albumReady,
     choose,
     camera = 'rear',
     video = false,
@@ -89,7 +94,6 @@ export function createPhone({ world, pet, portrait, device, style }) {
     tapClock = 0,
     lastTap = 0,
     unread = 0,
-    loadID = 0,
     albumFrom = 'home'
   const note = (msg) => {
     notice.hidden = false
@@ -108,7 +112,9 @@ export function createPhone({ world, pet, portrait, device, style }) {
       pip.textContent = unread > 99 ? '99+' : unread
     }
   }
+  const viewer = mediaViewer(page)
   const social = community({
+    viewer,
     page,
     client,
     state: s,
@@ -117,17 +123,20 @@ export function createPhone({ world, pet, portrait, device, style }) {
     home: () => go('home'),
     pick: (cb) => {
       choose = cb
+      albumScroll = 0
       albumFrom = 'social'
       go('album')
     },
   })
   const lens = shutter(
     async (item) => {
-      const ok = await save.save(item)
       shots.unshift(item)
+      shots.sort((a, b) => b.at - a.at)
+      if (screen === 'camera') refreshThumb()
+      if (screen === 'album') album()
+      const ok = await save.save(item)
       if (ok) note(item.kind === 'photo' ? 'Đã lưu ảnh vào thư viện' : 'Đã lưu video vào thư viện')
       else note('Thiếu bộ nhớ. Hãy tải tệp về trước khi đóng trang.')
-      if (screen === 'camera') refreshThumb()
     },
     note,
     () => {
@@ -137,7 +146,10 @@ export function createPhone({ world, pet, portrait, device, style }) {
   )
   function refreshThumb() {
     const el = $('#lastShot')
-    if (el) el.innerHTML = shots.length ? thumb(shots[0]) : icon('Images')
+    if (el) {
+      el.innerHTML = shots.length ? thumb(shots[0]) : icon('Images')
+      if (shots.length) el.querySelector('img').src = shots[0].thumb
+    }
   }
   const home = () => `
     <div class="bbWall"><div></div><div></div><div></div></div>
@@ -156,21 +168,36 @@ export function createPhone({ world, pet, portrait, device, style }) {
   function settings() {
     page.innerHTML =
       header('Cài đặt') +
-      `<div class="bbPrefs"><div class="bbProduct"><img draggable="false" alt="Điện thoại 3D"><span>Vuốt để xoay máy</span></div>
+      `<div class="bbPrefs"><div class="bbProduct"><canvas role="img" aria-label="Điện thoại 3D"></canvas><span>Vuốt để xoay máy</span></div>
     <h2>iPhone 17 Pro Max</h2><p>${paint[s.finish]}</p>
     <div>${paint.map((x, i) => `<button aria-label="${x}" title="${x}" aria-pressed="${i === s.finish}" data-ph="color:${i}">${i === s.finish ? icon('Check') : ''}</button>`).join('')}</div>
     <button data-ph="inspect">${icon('Eye')} Xem trên tay</button>
     <p>Ảnh và video lưu trên trình duyệt này. Chỉ nội dung bạn đăng hoặc gửi mới được chia sẻ.</p></div>`
-    const preview = $('.bbProduct img')
+    const preview = $('.bbProduct canvas')
     let grip, queued
     const repaint = () => {
       queued = 0
-      if (preview.isConnected) preview.src = device(s.finish, turn, tip, !grip)
+      if (preview.isConnected) device(s.finish, turn, tip, !grip, preview)
     }
     const draw = () => {
       queued ||= requestAnimationFrame(repaint)
     }
-    repaint()
+    for (const button of page.querySelectorAll('.bbPrefs [data-ph^="color:"]')) {
+      button.onclick = () => {
+        s.finish = +button.dataset.ph.split(':')[1]
+        try {
+          localStorage.bayFinish = s.finish
+        } catch {}
+        root.style.setProperty('--case', cases[s.finish])
+        $('.bbPrefs h2 + p').textContent = paint[s.finish]
+        for (const b of button.parentElement.children) {
+          b.setAttribute('aria-pressed', b === button)
+          b.innerHTML = b === button ? icon('Check') : ''
+        }
+        draw()
+      }
+    }
+    draw()
     preview.onpointerdown = (e) => {
       preview.setPointerCapture(e.pointerId)
       grip = { x: e.clientX, y: e.clientY, yaw: turn, pitch: tip }
@@ -193,6 +220,7 @@ export function createPhone({ world, pet, portrait, device, style }) {
     } else go(albumFrom)
   }
   function album() {
+    albumScroll = $('.bbRoll')?.scrollTop ?? albumScroll
     page.innerHTML =
       header(choose ? 'Chọn từ thư viện' : 'Thư viện', 'returnAlbum') +
       `<div class="bbRoll">${
@@ -210,17 +238,19 @@ export function createPhone({ world, pet, portrait, device, style }) {
             icon('Images') +
             '<h2>Chưa có ảnh hay video</h2><p>Chụp một kỷ niệm ở Vịnh Bông.</p><button data-ph="camera">Mở Camera</button></section>'
       }</div>`
+    $('.bbRoll').scrollTop = albumScroll
+    for (const [i, img] of page.querySelectorAll('.bbRoll img').entries()) img.src = shots[i].thumb
   }
   function detail(m) {
-    selected = m
-    shownUrl = URL.createObjectURL(m.blob)
-    page.innerHTML =
-      header(date(m.at), 'albumList') +
-      `<div class="bbViewer">
-      ${m.kind === 'video' ? `<video src="${shownUrl}" playsinline controls></video>` : `<img src="${shownUrl}" alt="Ảnh trong game">`}
-      <small>${m.w} × ${m.h} · ${m.ext.toUpperCase()} · ${(m.blob.size / 1048576).toFixed(2)} MB</small>
-      <nav>${btn('export', 'Download', 'Lưu về thiết bị')}<button data-ph="postThis">${icon('Share2')}Đăng</button>${btn('sendThis', 'Send', 'Gửi tin nhắn')}${btn('remove', 'Trash2', 'Xóa')}</nav>
-    </div>`
+    viewer.open({
+      media: m,
+      source: () => m.blob,
+      title: date(m.at),
+      autoplay: false,
+      dismiss: () => go('album'),
+      footer: `<small>${m.w} × ${m.h} · ${m.ext.toUpperCase()} · ${(m.blob.size / 1048576).toFixed(2)} MB</small>
+      <nav>${btn('export', 'Download', 'Lưu về thiết bị')}<button data-ph="postThis">${icon('Share2')}Đăng</button>${btn('sendThis', 'Send', 'Gửi tin nhắn')}${btn('remove', 'Trash2', 'Xóa')}</nav>`,
+    })
   }
   function zoom(z) {
     s.zoom = clamp(z, 0.5, 8)
@@ -260,19 +290,16 @@ export function createPhone({ world, pet, portrait, device, style }) {
     for (const el of root.querySelectorAll('[data-time]')) el.textContent = lastClock
   }
   function go(next) {
-    loadID++
+    viewer.close()
+    if (screen === 'album') albumScroll = $('.bbRoll')?.scrollTop ?? 0
     countdown = 0
     if (next !== 'camera' && screen === 'camera') lens.stop()
-    if (shownUrl) {
-      URL.revokeObjectURL(shownUrl)
-      shownUrl = null
-    }
     if (screen === 'social' && next !== 'social') social.leave()
     screen = next
     const cam = next === 'camera'
     root.classList.toggle('lensOn', cam)
     root.classList.toggle('peek', s.inspect)
-    root.style.setProperty('--case', ['#f58039', '#273954', '#d8d8de'][s.finish])
+    root.style.setProperty('--case', cases[s.finish])
     s.mode = cam ? camera : next === 'home' ? 'home' : 'social'
     shell.classList.toggle('atHome', next === 'home')
     if (!cam) finder.replaceChildren()
@@ -309,8 +336,10 @@ export function createPhone({ world, pet, portrait, device, style }) {
     sound('click')
     go('home')
     client.sync().catch(() => {})
-    save.list().then((list) => {
-      shots = list
+    albumReady ??= save.list().then((list) => {
+      const taken = new Set(shots.map((m) => m.id))
+      shots.push(...list.filter((m) => !taken.has(m.id)))
+      shots.sort((a, b) => b.at - a.at)
       if (screen === 'album') album()
       refreshThumb()
     })
@@ -320,8 +349,8 @@ export function createPhone({ world, pet, portrait, device, style }) {
     countdown = 0
     choose = null
     social.leave()
-    if (shownUrl) URL.revokeObjectURL(shownUrl)
-    shownUrl = null
+    viewer.close()
+    client.freeMedia()
     screen = ''
     s.mode = ''
     s.inspect = false
@@ -348,14 +377,15 @@ export function createPhone({ world, pet, portrait, device, style }) {
     trigger()
   }
   function trigger() {
-    lens.request(video ? 'video' : 'photo')
+    if (!lens.request(video ? 'video' : 'photo')) return
     if (!video) {
       sound('click')
       $('#bbLive').animate([{ backgroundColor: '#ffffffcd' }, { backgroundColor: 'transparent' }], 210)
     }
   }
   function back() {
-    if (s.inspect) act('inspect')
+    if (viewer.active && screen !== 'item') viewer.close()
+    else if (s.inspect) act('inspect')
     else if (screen === 'home') close()
     else if (screen === 'album') returnAlbum()
     else if (screen === 'item') go('album')
@@ -387,14 +417,9 @@ export function createPhone({ world, pet, portrait, device, style }) {
         s.dolly = 1
       }
       go(screen)
-    } else if (a === 'color') {
-      s.finish = +n
-      try {
-        localStorage.bayFinish = n
-      } catch {}
-      go(screen)
     } else if (a === 'album' || a === 'cameraRoll') {
       choose = null
+      albumScroll = 0
       albumFrom = a === 'cameraRoll' ? 'camera' : 'home'
       go('album')
     } else if (a === 'albumList') go('album')
@@ -409,7 +434,8 @@ export function createPhone({ world, pet, portrait, device, style }) {
       } else go('item')
     } else if (a === 'export') download(selected).catch(() => note('Không thể tải tệp'))
     else if (a === 'remove') {
-      $('.bbViewer nav').innerHTML =
+      $('.bbTheatre video')?.pause()
+      $('.bbTheatre nav').innerHTML =
         '<button data-ph="albumList">Hủy</button><button class="bbRed" data-ph="confirmRemove">Xóa khỏi thư viện</button>'
     } else if (a === 'confirmRemove') {
       const m = selected
@@ -417,7 +443,7 @@ export function createPhone({ world, pet, portrait, device, style }) {
         .delete(m.id)
         .then(() => {
           shots = shots.filter((z) => z !== m)
-          if (screen === 'item') go('album')
+          if (screen === 'item' && selected === m) go('album')
         })
         .catch(() => note('Không xóa được tệp'))
     } else if (a === 'postThis' || a === 'sendThis') {
@@ -435,14 +461,21 @@ export function createPhone({ world, pet, portrait, device, style }) {
     else if (a === 'timer') {
       timer = timer === 0 ? 3 : timer === 3 ? 10 : 0
       countdown = 0
-      renderCamera()
+      $('.bbCount').textContent = ''
+      $('[data-ph=timer]').innerHTML = icon('Timer') + (timer ? timer + 's' : '')
     } else if (a === 'grid') {
       grid = !grid
-      renderCamera()
+      $('#bbLive').classList.toggle('grid', grid)
+      $('[data-ph=grid]').classList.toggle('sel', grid)
     } else if (a === 'photo' || a === 'video') {
+      if (lens.recording) return
       video = a === 'video'
       countdown = 0
-      renderCamera()
+      $('.bbCount').textContent = ''
+      $('.bbModes [data-ph=video]').classList.toggle('sel', video)
+      $('.bbModes [data-ph=photo]').classList.toggle('sel', !video)
+      $('#bbShutter').classList.toggle('movie', video)
+      $('#bbShutter').setAttribute('aria-label', video ? 'Quay video' : 'Chụp ảnh')
     }
   }
   opener.onclick = open
@@ -554,7 +587,11 @@ export function createPhone({ world, pet, portrait, device, style }) {
         trigger()
       }
     }
-    if (lens.recording && $('.bbREC span')) $('.bbREC span').textContent = duration(lens.seconds)
+    if (lens.recording) {
+      const counter = $('.bbREC span')
+      const stamp = duration(lens.seconds)
+      if (counter && counter.textContent !== stamp) counter.textContent = stamp
+    }
   }
   return {
     state: s,

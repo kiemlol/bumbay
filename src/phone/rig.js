@@ -1,3 +1,4 @@
+import { selfiePass } from './selfie.js'
 import * as T from 'three'
 import { makePhone } from './handset.js'
 import { reach } from '../limbs.js'
@@ -164,6 +165,7 @@ function frame(camera, m, phone, s) {
 }
 export function phoneRig(scene, crew) {
   const local = mount()
+  const selfie = selfiePass(scene)
   let localActor, phone
   // Visitors are visual peers, independent of the three local sparring partners.
   const roster = new Map(),
@@ -220,6 +222,10 @@ export function phoneRig(scene, crew) {
     draw(camera, s, hero, t, dt) {
       visitors(s, hero, t, dt)
       if (phone && s?.mode) frame(camera, localActor, phone, s)
+    },
+    render(renderer, camera, s) {
+      if (phone && s?.mode === 'selfie' && !s.inspect) selfie(renderer, camera, localActor, s.zoom)
+      else renderer.render(scene, camera)
     },
     clear() {
       local.hide()

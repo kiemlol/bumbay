@@ -402,7 +402,7 @@ export function createPort(renderer, crew, library, bikes) {
         label.style.transform = 'translate(-50%,-100%) translate(' + top.x + 'px,' + top.y + 'px)'
     })
     footprints(crewModels, t, !activity && !plaza.bike && !plaza.swim)
-    renderer.render(scene, camera)
+    phones.render(renderer, camera, plaza.phone)
   }
   return {
     render,

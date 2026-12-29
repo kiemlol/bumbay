@@ -13,6 +13,7 @@
 - Mở **Cài đặt** bằng biểu tượng bánh răng trong điện thoại. Vuốt mẫu 3D để xem cả hai mặt, cạnh máy và cổng sạc. Chọn Cam vũ trụ, Xanh đậm hoặc Bạc. Game nhớ lựa chọn trên trình duyệt.
 - Bấm **Xem nhân vật** hoặc biểu tượng con mắt trong Camera. Vuốt để xoay, chụm hai ngón hoặc cuộn chuột để xem gần. Bấm **Quay lại màn hình** để tiếp tục.
 - Tay phải cầm máy. Khi dùng ứng dụng, ngón trỏ bên trái chạm theo thao tác. Khi dùng camera, nhân vật đưa tay ra trước, nâng cao hơn lúc selfie. Khoảng cách cầm được điều chỉnh theo mõm và vòi.
+- Khi selfie, cánh tay phải đi ra mép dưới bên trái và bàn tay cầm máy nằm ngoài ảnh. Khung ngắm, ảnh lưu và video đều dùng cùng góc này. Chạm biểu tượng con mắt để nhìn từ bên ngoài với cánh tay có kích thước bình thường.
 - Các phiên đang ở cùng khu có thể thấy tối đa năm người chơi gần nhất. Đây là đồng bộ vị trí và tư thế bằng các bản cập nhật định kỳ. Người xem không đọc được nội dung riêng trên màn hình 3D. Những nhân vật này không tham gia vật lý đối kháng.
 
 ## Chụp, quay và lưu
@@ -40,6 +41,7 @@ Camera sử dụng cảnh Three.js trong game. Game không yêu cầu camera hay
 ## Phát triển và kiểm tra
 
 - Mẫu 3D và bộ điều khiển tay nằm trong `src/phone/handset.js` và `src/phone/rig.js`. Máy được dựng từ kích thước và bố cục cụm camera của [iPhone 17 Pro Max](https://www.apple.com/newsroom/2025/09/apple-unveils-iphone-17-pro-and-iphone-17-pro-max/), với dấu chân riêng của Bump Bay. Cùng mẫu đó được hiển thị trong Cài đặt qua bộ dựng hình của game.
+- `src/phone/selfie.js` dựng riêng tay phải từ lưới gốc trong lượt vẽ camera trước. Màu lông, chất liệu và tay áo dùng chung với nhân vật. Sau lượt vẽ, hàm hoàn trả trạng thái hiển thị kể cả khi có lỗi. `tests/selfie.test.js` kiểm tra 495 tổ hợp gồm 11 thú, 3 tỉ lệ màn hình, 5 mức zoom và 3 góc nghiêng.
 - `server/phone.js` dùng danh tính đã xác thực của Sites. Bảng tin dùng phiên bản ghi để xử lý cập nhật đồng thời. Máy chủ kiểm tra quyền riêng cho thư và tệp. Chạy cả hai migration trong `drizzle` theo thứ tự. Vite tạo SQLite trong bộ nhớ riêng, mất dữ liệu khi khởi động lại và nhận diện theo trình duyệt cho mục đích thử nghiệm.
 - `npm test` kiểm tra quy tắc, dữ liệu và quyền truy cập. Chạy `npm run dev -- --host 127.0.0.1 --port 3746` rồi `python tools/check-phone.py` và `python tools/check-winter-input.py http://127.0.0.1:3746/` để thử bằng Chromium cục bộ. Cần Python Playwright và Chromium.
 - `npm run offline` tạo bản HTML độc lập. `npm run worker` tạo bản trực tuyến, kiểm tra API điện thoại và cả hai tầng casino. Sao chép tệp HTML độc lập ra ngoài thư mục dist trước khi chạy lệnh thứ hai.

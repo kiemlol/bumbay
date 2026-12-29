@@ -29,6 +29,7 @@ window.fetch=async (path,opt)=>{
   if(path==='/api/phone'){
     const action=JSON.parse(opt.body instanceof FormData?opt.body.get('message'):opt.body)
     if(action.type==='media') loads.push(action.preview?'poster':'original')
+    if(action.type==='media' && !action.preview && window.holdOriginal) await holdOriginal
     if(action.type===window.delay){
       window.delay=''
       await new Promise(resolve=>window.resume=()=>{window.resume=null;resolve()})
@@ -245,6 +246,51 @@ with sync_playwright() as pw:
     js("resume()")
     wait("api({type:'sync'}).then(d=>d.hub.posts.length===5)")
     assert page.locator(".bbPost").count() == 5
+
+    other.wait_for_function("async () => (await api({type:'sync'})).hub.posts.length===5")
+    # Delay real originals after the viewer has signed in on another device.
+    # The first paint must use the post itself, including its actual poster.
+    other.evaluate("""() => {
+        window.holdOriginal=new Promise(done=>window.releaseOriginal=done)
+        window.loads=[]
+        refresh()
+    }""")
+    other.wait_for_function("loads.filter(x=>x==='original').length===2")
+    seen = other.evaluate("""() => {
+        document.querySelector('.bbApp[data-ph=feed]').click()
+        return [document.querySelectorAll('.bbPost').length, document.querySelector('#phonePage').innerText.slice(0,140),loads]
+    }""")
+    assert seen[0] == 5, seen
+    other.wait_for_function("document.querySelectorAll('.bbPost .bbTile img.ready').length>=3")
+    for movie in (False,True):
+        other.locator(".bbPost .bbTile"+(":has(time)" if movie else "")).first.tap()
+        if movie:
+            assert other.evaluate("document.querySelector('.bbStage video').poster.startsWith('blob:')")
+        else:
+            other.wait_for_function("document.querySelector('.bbStage img')?.naturalWidth>0")
+        assert not other.locator('.bbLoad').is_visible()
+        other.locator('[data-view=close]').tap()
+    other.evaluate("releaseOriginal()")
+    other.wait_for_function("""new Promise(resolve=>{
+        const req=indexedDB.open('bumbook-feed')
+        req.onsuccess=()=>{
+          const db=req.result
+          const poll=()=>{
+            const n=db.transaction('files').objectStore('files').count()
+            n.onsuccess=()=>{if(n.result>=6){resolve(true);db.close()}else setTimeout(poll,60)}
+          }
+          poll()
+        }
+    })""")
+    other.reload()
+    other.wait_for_function("window.step!==undefined")
+    other.locator('.bbApp[data-ph=feed]').tap()
+    other.locator(".bbPost .bbTile:has(time)").first.tap()
+    other.wait_for_function("document.querySelector('.bbStage video')?.readyState>=2")
+    assert not other.locator('.bbLoad').is_visible()
+    assert other.evaluate("loads.length===0"), "Published files fetched again on reload"
+    other.keyboard.press("Escape")
+    print("Cold feed, delayed first taps and reload without re-downloading OK",flush=True)
     wait("document.querySelector('.bbPost .bbTile .ready')")
     snap("feed")
     tile = page.locator(".bbPost .bbTile").first.bounding_box()

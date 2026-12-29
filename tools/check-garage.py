@@ -10,6 +10,7 @@ url = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:3746/"
 assert urlparse(url).hostname in ("localhost", "127.0.0.1")
 out = os.getenv("GARAGE_SCREENSHOTS")
 harness = """
+window.preparedCars=()=>Array.from({length:7},(_,id)=>!!view.displayModel(id)?.isObject3D)
 const draw=view.drawPlaza
 window.moveTime=(seconds,render=false)=>{
  view.drawPlaza=()=>{}
@@ -89,6 +90,8 @@ with sync_playwright() as pw:
         page.wait_for_timeout(250)
         assert el.screenshot() != start, "rotation failed"
 
+    loaded = js("preparedCars()")
+    assert all(loaded), ("Missing vehicle before first tap", loaded)
     print(js("moveTime(.3)"), flush=True)
     assert js(
         "[...document.querySelectorAll('#foot button')].filter(b=>!b.hidden).map(b=>b.textContent.trim())"
@@ -101,6 +104,15 @@ with sync_playwright() as pw:
     shot("garage")
     drag()
     shot("spin")
+    for kind in [2, 3, 4, 0, 1]:
+        assert js("""id=>{
+          document.querySelector('[data-opt=vehicle][data-i="'+id+'"]').click()
+          return document.querySelector('.carLoading').hidden &&
+            !!document.querySelector('.carSurface canvas') &&
+            document.querySelector('[data-opt=vehicle][aria-pressed=true]').dataset.i==String(id)
+        }""", kind), kind
+        page.wait_for_function("document.querySelector('.carSurface canvas').width > 8")
+
     wide(True)
     shot("garage-wide")
     tap("[data-visit]")

@@ -1,3 +1,4 @@
+import { feedCache } from './feed-cache.js'
 import { fleetState, purchase } from '../fleet.js'
 import { blank, change, letters, postKey } from './network.js'
 import { outbox } from './outbox.js'
@@ -31,7 +32,22 @@ export function connection(state, pet, save, notify) {
     nextSocial = 0,
     last = '',
     failures = 0
-  let running, area
+  let running, area, inventory, garageRead
+  const disk = feedCache()
+  let published = new Set(),
+    canStream = false,
+    warmed = ''
+  function prime() {
+    if (globalThis.document?.hidden) return
+    // Revisit the top of the feed even if a long scroll has evicted it.
+    warmed = ''
+    warmFeed()
+    sync()
+      .then(() => {
+        if (!cachedFleet()) fleet().catch(() => {})
+      })
+      .catch(() => {})
+  }
   const queue = outbox({ upload: sync, refresh, online: !offline })
   function refresh() {
     view = queue.project()
@@ -52,7 +68,14 @@ export function connection(state, pet, save, notify) {
     queue.hasSaved().then((count) => {
       if (count && !data) resume()
     })
-    window.addEventListener('online', resume)
+    window.addEventListener('online', () => {
+      resume()
+      prime()
+    })
+    globalThis.document?.addEventListener('visibilitychange', prime)
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) prime()
+    })
   }
   // Store blobs, not live players or DOM URLs. A view owns its object URL,
   // so eviction and navigation cannot interrupt active playback.
@@ -74,6 +97,10 @@ export function connection(state, pet, save, notify) {
   }
   function freeMedia() {
     generation++
+    warmed = ''
+    pending.clear()
+    for (const task of prefetch.values()) task.abort()
+    prefetch.clear()
     used = 0
     files.clear()
     inflight.clear()
@@ -99,9 +126,9 @@ export function connection(state, pet, save, notify) {
       } catch {}
     return data
   }
-  async function request(b, file) {
+  async function request(b, file, cancel) {
     if (offline) return local(b)
-    const control = new AbortController(),
+    const control = cancel ?? new AbortController(),
       timer = setTimeout(() => control.abort(), file || (b.binary && !b.preview) ? 90000 : 11000)
     try {
       const payload = { key: session, pet: pet(), ...b }
@@ -147,6 +174,7 @@ export function connection(state, pet, save, notify) {
           b.media = { id, kind, w, h, seconds, preview: true }
         }
         const next = await request({ ...b, version: data?.version }, file)
+        const changed = !!next.hub
         if (!next.hub) {
           if (!data || next.me !== data.me) throw Error('Hãy mở lại điện thoại')
           next.hub = data.hub
@@ -156,15 +184,34 @@ export function connection(state, pet, save, notify) {
             next.mail = data.mail
           }
         }
+        if (data && data.me !== next.me) {
+          freeMedia()
+          published = new Set()
+        }
+        if (next.streaming !== undefined) canStream = next.streaming
+        if (changed && !offline) {
+          const ids = new Set(next.hub.posts.flatMap((p) => (p.media ? [p.media.id] : [])))
+          for (const id of published)
+            if (!ids.has(id)) {
+              for (const key of [id, 'thumb:' + id]) {
+                used -= files.get(key)?.size || 0
+                files.delete(key)
+              }
+            }
+          published = ids
+          disk.prune(next.me, ids)
+        }
         if (file && next.saved) {
           cache(next.saved, file.blob)
           cache('thumb:' + next.saved, file.thumb)
+          if (published.has(next.saved)) disk.put(next.me, next.saved, false, file.blob)
         }
         data = next
         nextSocial = Date.now() + (state.mode ? 2600 : 13000)
         onSaved?.()
         queue.accept(data)
         refresh()
+        if (changed) warmFeed()
         return data
       })
       .finally(() => {
@@ -176,7 +223,7 @@ export function connection(state, pet, save, notify) {
     running = job
     return job
   }
-  function media(id, preview = false) {
+  function media(id, preview = false, cancel) {
     const local = queue.file(id)
     if (local) return Promise.resolve(preview ? local.thumb : local.blob)
     const key = preview ? 'thumb:' + id : id
@@ -187,21 +234,108 @@ export function connection(state, pet, save, notify) {
       return Promise.resolve(found.value)
     }
     if (inflight.has(key)) return inflight.get(key)
-    const epoch = generation
-    const job = (
-      offline
-        ? save.get(id).then((item) => (preview ? item?.thumb : item?.blob))
-        : request({ type: 'media', id, preview, binary: true })
-    )
-      .then((value) => {
-        if (!value) throw Error('Tệp đã xóa')
-        return generation === epoch ? cache(key, value) : value
-      })
-      .finally(() => {
-        if (inflight.get(key) === job) inflight.delete(key)
-      })
+    const epoch = generation,
+      owner = data?.me,
+      post = published.has(id)
+    async function read() {
+      let value
+      if (offline) {
+        const item = await save.get(id)
+        value = preview ? item?.thumb : item?.blob
+      } else {
+        if (post) value = await disk.get(owner, id, preview)
+        if (!value) {
+          value = await request({ type: 'media', id, preview, binary: true }, undefined, cancel)
+          if (post && generation === epoch && published.has(id)) disk.put(owner, id, preview, value)
+        }
+      }
+      if (!value || generation !== epoch || (post && !published.has(id))) throw Error('Tệp đã xóa')
+      return cache(key, value)
+    }
+    const job = read().finally(() => {
+      if (inflight.get(key) === job) inflight.delete(key)
+    })
     inflight.set(key, job)
     return job
+  }
+  // Only warm the leading posts and the next visible attachment, never
+  // download an entire feed of videos. Normal reads share the same promises.
+  const pending = new Map(),
+    prefetch = new Map()
+  let active = 0
+  function pump() {
+    if (globalThis.document?.hidden) return
+    while (active < 2 && pending.size) {
+      const [key, task] = pending.entries().next().value
+      pending.delete(key)
+      if (!published.has(task.id) || files.has(key)) continue
+      active++
+      const control = new AbortController()
+      prefetch.set(key, control)
+      media(task.id, task.poster, control)
+        .catch(() => {})
+        .finally(() => {
+          if (prefetch.get(key) === control) prefetch.delete(key)
+          active--
+          pump()
+        })
+    }
+  }
+  function warmMedia(m, poster = false) {
+    if (!published.has(m.id) || !globalThis.document || document.hidden) return
+    const network = navigator.connection
+    if (network?.saveData || /2g/.test(network?.effectiveType)) return
+    if (
+      !poster &&
+      (m.bytes > 4 * 1024 * 1024 || (m.kind === 'video' && (!m.preview || (!m.bytes && m.seconds > 12))))
+    )
+      return
+    const key = poster ? 'thumb:' + m.id : m.id
+    if (!files.has(key) && !inflight.has(key)) {
+      if (pending.size >= 6) pending.delete(pending.keys().next().value)
+      pending.set(key, { id: m.id, poster })
+      pump()
+    }
+  }
+  function warmFeed() {
+    if (offline || !data || !globalThis.document || document.hidden) return
+    const posts = data.hub.posts
+    const first = new Map()
+    for (const post of posts.slice(0, 8)) {
+      const m = post.media || (post.original && posts.find((p) => p.id === post.original)?.media)
+      if (m) first.set(m.id, m)
+      if (first.size === 4) break
+    }
+    const signature = [...first.keys()].join('/')
+    if (warmed === signature) return pump()
+    warmed = signature
+    pending.clear()
+    for (const m of first.values()) if (m.preview) warmMedia(m, true)
+    let photos = 2,
+      videos = 1
+    for (const m of first.values()) if (m.kind === 'video' ? videos-- > 0 : photos-- > 0) warmMedia(m)
+  }
+  function source(m) {
+    // Hosted video can start with just a byte range. No authentication
+    // material is ever put in a URL. Private messages still use POST.
+    if (m.kind === 'video' && canStream && published.has(m.id) && !files.has(m.id) && !queue.file(m.id)) {
+      const stream = '/api/phone?video=' + encodeURIComponent(m.id)
+      const warming = prefetch.get(m.id)
+      const job = inflight.get(m.id)
+      if (!job) return stream
+      if (warming) {
+        // Give an almost-complete local read a chance, then cancel the
+        // speculative transfer before handing off to native byte ranges.
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => {
+            resolve(stream)
+            warming.abort()
+          }, 250)
+          job.then(resolve, reject).finally(() => clearTimeout(timer))
+        })
+      }
+    }
+    return media(m.id)
   }
   function update(zone, p, style) {
     if (offline || document.hidden) return
@@ -251,7 +385,21 @@ export function connection(state, pet, save, notify) {
       })
     }
   }
+  function cachedFleet() {
+    return inventory?.me === data?.me ? inventory : undefined
+  }
   async function fleet(kind, owner) {
+    if (kind === undefined) {
+      garageRead ??= account()
+        .then((row) => (inventory = row))
+        .finally(() => {
+          garageRead = undefined
+        })
+      return garageRead
+    }
+    return (inventory = await account(kind, owner))
+  }
+  async function account(kind, owner) {
     if (!offline) return request({ type: kind === undefined ? 'fleet' : 'buyCar', kind, owner })
     const key = 'bumpbay.garage.v1'
     const sales = JSON.parse(localStorage.getItem(key) || '[]')
@@ -262,10 +410,14 @@ export function connection(state, pet, save, notify) {
   }
   return {
     fleet,
+    cachedFleet,
     sync,
     submit,
     retry: (id) => queue.resolve(id, true),
     discard: (id) => queue.resolve(id, false),
+    prime,
+    warmMedia,
+    source,
     thumbnail: (id) => queue.file(id)?.thumb ?? files.get('thumb:' + id)?.value,
     media,
     freeMedia,

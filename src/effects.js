@@ -79,15 +79,27 @@ export function fx(scene) {
 }
 // Brief synthesized Foley. All sound is gated by the sound toggle and a user gesture.
 let ctx,
+  prepared,
   enabled = true
 const last = {}
 export function soundOn(v) {
   enabled = v
+  // Construct the audio graph during startup. Only publish it to sound()
+  // from a gesture, including Safari's first tap after an interruption.
+  if (enabled && !ctx && !prepared && window.AudioContext) {
+    try {
+      prepared = new AudioContext()
+    } catch {}
+  }
 }
 export function unlock() {
   if (!enabled || !window.AudioContext) return
-  ctx ??= new AudioContext()
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+  try {
+    ctx ??= prepared ?? new AudioContext()
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {})
+  } catch {
+    // Audio may be unavailable in a suspended web view. Keep input usable.
+  }
 }
 const cues = {
   bell: [925, 882, 1.47, 0.09],

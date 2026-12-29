@@ -4,6 +4,8 @@ import { bagDisplay } from './camp/display.js'
 import { campScene } from './camp/scene.js'
 import { cafeScene } from './cafe/scene.js'
 import { dressingRoom } from './studio.js'
+import { garageModels } from './scooter.js'
+import { clothes } from './wardrobe.js'
 import { loadBike } from './riders.js'
 import { loadTown } from './scenery.js'
 import { steerKart } from './motion.js'
@@ -17,7 +19,24 @@ import { fx } from './effects.js'
 import { createStage } from './stages.js'
 
 import { ocean } from './sea.js'
-import { actor, loadCrew, nick, party } from './actors.js'
+import { actor, loadCrew, nick, party, style } from './actors.js'
+// Still thumbnails are baked by tools/menu-icons.py from the live meshes.
+// A new item with no thumbnail or a custom outfit uses the live turntable.
+const menu = import.meta.glob('./menu/*.webp', { eager: true, query: '?inline', import: 'default' })
+const still = (key) => menu['./menu/' + key + '.webp']
+// Object URLs keep the DOM small even in a long conversation. The lifetime
+// of these immutable game assets is the lifetime of this game document.
+function prepareIcons() {
+  for (const [key, src] of Object.entries(menu)) {
+    if (!src.startsWith('data:')) continue
+    const raw = atob(src.split(',')[1])
+    const bytes = new Uint8Array(raw.length)
+    for (let i = 0; i < bytes.length; i++) bytes[i] = raw.charCodeAt(i)
+    const image = new Image()
+    image.src = menu[key] = URL.createObjectURL(new Blob([bytes], { type: 'image/webp' }))
+    image.decode().catch(() => {})
+  }
+}
 export async function createView(canvas) {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -49,11 +68,32 @@ export async function createView(canvas) {
   let stage, stageId
   const effects = fx(scene)
   const footprints = footfalls(scene)
-  const [crew, library, bike, dream] = await Promise.all([loadCrew(), loadTown(), loadBike(), loadBike(1)]),
-    pick = party(crew, scene)
-  const bikes = [bike, dream],
-    displays = bikes.map((b) => b.clone())
-  const port = createPort(renderer, crew, library, bikes)
+  // Start all catalogues alongside the town. A missing optional archive must
+  // not prevent entering town. Failed entries remain retryable in the picker.
+  const world = Promise.all([loadCrew(), loadTown()])
+  prepareIcons()
+  const bikes = [],
+    displays = [],
+    loads = []
+  let port
+  const turntable = showroom()
+  const deadline = new AbortController()
+  const fleet = Promise.allSettled([
+    ...garageModels.map((_, kind) => ensureVehicle(kind, deadline.signal)),
+    turntable.prepareHall(deadline.signal),
+  ])
+  const [crew, library] = await world
+  const pick = party(crew, scene)
+  port = createPort(renderer, crew, library, bikes)
+  // Cloning before registering the road model preserves the showroom scale.
+  for (const [i, model] of bikes.entries()) if (model) finishDisplay(i)
+  // Slow map downloads and decoding time are not failed vehicle loads.
+  // Start the stall guard only when the world itself is ready.
+  const timeout = setTimeout(() => deadline.abort(), 15000)
+  const results = await fleet
+  clearTimeout(timeout)
+  for (const result of results)
+    if (result.status === 'rejected') console.warn('Không tải trước được xe hoặc sảnh', result.reason)
   const p = new T.Vector3()
   function pin(el, x, y, z) {
     p.set(x, y, z).project(camera)
@@ -100,7 +140,10 @@ export async function createView(canvas) {
   const format = { colorSpace: T.SRGBColorSpace, samples: 2 }
   const buffer = new T.WebGLRenderTarget(576, 576, format)
   const thumbnail = new T.WebGLRenderTarget(320, 320, format)
+  let outfitKey, outfitImage
   function preview(id, set, turn = 0.16, full = true) {
+    const key = full && JSON.stringify([id, set ?? clothes[id], turn, style.legs])
+    if (key && key === outfitKey) return outfitImage
     const a = modelFor(id)
     a.pose({ x: 0, y: 0, z: 0, a: turn, i: 0, vx: 0, vz: 0 }, id === 6 ? 0.92 : 1.52, 0.01, true, set)
     a.parts.Face.rotation.set(-0.09, 0, 0.026)
@@ -111,31 +154,37 @@ export async function createView(canvas) {
     cam.lookAt(0, full ? 1.95 : 2.49, 0)
     const image = snapshot(full ? buffer : thumbnail)
     a.hide()
+    if (full) {
+      outfitKey = key
+      outfitImage = image
+    }
     return image
   }
-  const loads = []
-  // Only fetch the extra Blender archives on first selection. Keep the
-  // steering and brake materials in the studio independent of the road.
-  function ensureVehicle(kind) {
+  function finishDisplay(kind) {
+    // Road headlights, brake lamps and steering must never alter the preview.
+    const materials = new Map()
+    displays[kind].traverse((n) => {
+      if (!n.isMesh) return
+      if (!materials.has(n.material)) materials.set(n.material, n.material.clone())
+      n.material = materials.get(n.material)
+      n.castShadow = n.receiveShadow = false
+    })
+  }
+  function ensureVehicle(kind, signal) {
     if (displays[kind]) return
-    return (loads[kind] ??= loadBike(kind)
+    return (loads[kind] ??= loadBike(kind, signal)
       .then((model) => {
         const display = model.clone()
-        port.addVehicle(kind, model)
-        display.traverse((n) => {
-          if (!n.isMesh) return
-          n.material = n.material.clone()
-          n.castShadow = n.receiveShadow = false
-        })
+        if (port) port.addVehicle(kind, model)
         bikes[kind] = model
         displays[kind] = display
+        if (port) finishDisplay(kind)
       })
       .catch((error) => {
         loads[kind] = undefined
         throw error
       }))
   }
-  let turntable
   function snapshot(target = buffer, stage = art, lens = cam, canvas) {
     const N = target.width
     renderer.setRenderTarget(target)
@@ -158,7 +207,10 @@ export async function createView(canvas) {
   // The garage only needs the three companion portraits. Reuse the
   // same thumbnails when the player later opens the full roster.
   function portraits(saved = [], ids = nick.keys()) {
-    for (const i of ids) saved[i] ??= preview(i, undefined, i % 2 ? -0.21 : 0.21, false)
+    for (const i of ids) {
+      if (!clothes[i].wear.some(Boolean)) saved[i] ??= still('pet' + i)
+      saved[i] ??= preview(i, undefined, i % 2 ? -0.21 : 0.21, false)
+    }
     return saved
   }
   // Use a sustained sample to avoid reallocating the drawing buffer
@@ -168,13 +220,23 @@ export async function createView(canvas) {
     samples = 0,
     tier = 0
   return {
+    async prepare(id, finish, rod) {
+      const vehicles = turntable.prepareModels(displays)
+      devices = phoneStudio()
+      devices(finish, 0, 0)
+      preview(id, clothes[id], 0.158)
+      studio = dressingRoom(renderer, art, modelFor, library)
+      for (const neighbour of [(id + 1) % nick.length, (id + nick.length - 1) % nick.length])
+        modelFor(neighbour).hide()
+      await Promise.all([vehicles, studio.prepare(id), this.bag().prepare(rod)])
+    },
     phoneView(finish, yaw, tilt, full, canvas) {
       devices ??= phoneStudio()
       const { stage, camera } = devices(finish, yaw, tilt)
       return snapshot(full ? buffer : thumbnail, stage, camera, canvas)
     },
     bag() {
-      return (bag ??= bagDisplay(renderer, resize, (scene, cam) => snapshot(thumbnail, scene, cam)))
+      return (bag ??= bagDisplay(renderer, resize, (scene, cam) => snapshot(thumbnail, scene, cam), still))
     },
     waterfront() {
       return port.waterfront()
@@ -214,11 +276,9 @@ export async function createView(canvas) {
     },
     portraits,
     preview,
-    async vehicle(kind, dealer) {
-      await ensureVehicle(kind)
-      turntable ??= showroom()
-      if (dealer) await turntable.prepareHall()
-      return turntable
+    vehicle(kind, dealer) {
+      if (displays[kind] && (!dealer || turntable.hallReady)) return turntable
+      return Promise.all([ensureVehicle(kind), dealer && turntable.prepareHall()]).then(() => turntable)
     },
     displayModel(kind) {
       return displays[kind]

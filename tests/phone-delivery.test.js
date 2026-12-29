@@ -194,3 +194,40 @@ test('outbox resumes only for the same authenticated profile, keeps blobs and dr
   assert.equal(fresh.project().hub.posts.length, 2)
   assert.equal(records.size, 0)
 })
+
+test('Warm a published clip, hand a stalled transfer to range playback and discard a removed post', async (t) => {
+  globalThis.document = new EventTarget()
+  t.after(() => delete globalThis.document)
+  const { client, api, run } = setup(t)
+  const result = await api('author', {
+    type: 'post',
+    file: 'data:video/mp4;base64,AAAA',
+    thumb: clip.thumb,
+    seconds: 3,
+  })
+  const { id, media } = result.hub.posts[0]
+  let count = 0
+  const waiting = Promise.withResolvers()
+  globalThis.fetch = (_, options) => {
+    const action = JSON.parse(options.body)
+    if (action.type === 'media' && !action.preview) {
+      count++
+      waiting.resolve(options.signal)
+      return new Promise((resolve, reject) => {
+        options.signal.addEventListener('abort', () => reject(Error('cancelled')))
+      })
+    }
+    return run('viewer', options)
+  }
+  await client.sync()
+  const signal = await waiting.promise
+  await client.media(id, true)
+  assert.ok(client.thumbnail(id) instanceof Blob)
+  assert.equal(await client.source(media), '/api/phone?video=' + id)
+  assert.ok(signal.aborted)
+  assert.equal(count, 1)
+  await api('author', { type: 'delete', target: id })
+  await client.sync()
+  assert.equal(client.thumbnail(id), undefined)
+  assert.ok(!client.data.hub.posts.some((p) => p.id === id))
+})

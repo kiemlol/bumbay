@@ -12,7 +12,8 @@ import './plaza.css'
 import './selection.css'
 import { PetSelection, bindLineup } from './selection.js'
 import { clothes, emptySet, applySet, catalog, swatches } from './wardrobe.js'
-import { drawChart, directory, chartPoint } from './chart.js'
+import shore from './menu/shore.png?inline'
+import { drawChart, prepareChart, directory, chartPoint } from './chart.js'
 import { openCamp } from './camp/camp.js'
 import { createBag } from './camp/bag.js'
 import { journal } from './camp/lake.js'
@@ -131,8 +132,16 @@ const icons = {
   Sailboat,
   IceCreamCone,
 }
-const icon = (s) => '<i data-lucide="' + s + '"></i>'
-const refresh = () => createIcons({ icons })
+// Lucide preserves data-lucide on its output. Re-scanning the document on
+// every modal would replace even the icons already drawn under the panel.
+const symbols = document.createElement('div')
+symbols.innerHTML = Object.keys(icons)
+  .map((name) => '<i data-lucide="' + name.replace(/([a-z])([A-Z0-9])/g, '$1-$2').toLowerCase() + '"></i>')
+  .join('')
+createIcons({ icons, root: symbols })
+const markup = Object.fromEntries([...symbols.children].map((node) => [node.dataset.lucide, node.outerHTML]))
+const icon = (name) => markup[name] ?? ''
+createIcons({ icons })
 const $ = (id) => document.getElementById(id)
 const tags = [0, 1, 2, 3].map((i) => $('player' + i))
 const touch = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0
@@ -155,6 +164,7 @@ const bag = journal(storage)
 const openFleet = garageUI({
   view: () => view,
   account: (...args) => phone.fleet(...args),
+  cached: () => phone.cachedFleet(),
   canDrive: () => inPlaza && !area,
   travel() {
     dismissInventory()
@@ -263,7 +273,6 @@ function volume() {
   soundOn(audio)
   $('audio').innerHTML = icon(audio ? 'volume-2' : 'volume-x')
   $('audio').setAttribute('aria-label', audio ? 'Tắt âm thanh' : 'Bật âm thanh')
-  refresh()
 }
 document.addEventListener('pointerdown', unlock)
 document.addEventListener('keydown', unlock)
@@ -294,6 +303,7 @@ function close() {
   clearInput()
 }
 function modal(key, name, content, dismiss = true) {
+  const replacing = !!panel
   panel = key
   clearInput()
   $('screen').hidden = false
@@ -305,8 +315,9 @@ function modal(key, name, content, dismiss = true) {
     (dismiss ? '<button class="circle back" id="close" aria-label="Đóng">' + icon('x') + '</button>' : '') +
     content
   if (dismiss) $('close').onclick = leave
-  $('dialog').scrollTop = 0
-  refresh()
+  // Setting scrollTop after injecting a new panel forces a synchronous
+  // style/layout pass. Only a transition between two open panels needs it.
+  if (replacing) $('dialog').scrollTop = 0
 }
 function leave() {
   if (panel === 'result') enterPlaza()
@@ -443,7 +454,6 @@ function drivingUI(on) {
   $('up').setAttribute('aria-label', on ? 'Ga' : 'Nhảy')
   $('strike').innerHTML = icon(on ? 'circle-stop' : 'zap') + '<span>' + (on ? 'Phanh' : 'Đấm') + '</span>'
   $('strike').title = on ? 'Phanh · J' : 'Đấm · F hoặc J · Đấm 4 lần liền để tự đá lộn vòng'
-  refresh()
 }
 function nextView() {
   if (plaza.bike) setBikeView(plaza)
@@ -1071,7 +1081,6 @@ function enterPlaza(at = returnPad) {
   $('strike').hidden = false
   $('strike').innerHTML = icon('zap') + '<span>Đấm</span>'
   $('strike').title = 'Đấm · F hoặc J · Đấm 4 lần liền để tự đá lộn vòng'
-  refresh()
 }
 function home(i = index) {
   playing = false
@@ -1086,7 +1095,6 @@ function home(i = index) {
     document.body.classList.remove('playing')
     for (const name of ['mobile', 'stick', 'up']) $(name).hidden = false
     $('up').innerHTML = icon('arrow-big-up') + '<span>Nhảy</span>'
-    refresh()
     area = openCamp(
       view,
       order[0],
@@ -1168,7 +1176,6 @@ function start() {
         .join('') +
       '</div>'
   ).join('')
-  refresh()
   board()
   sound('count')
 }
@@ -1398,9 +1405,16 @@ window.addEventListener('blur', () => {
   if (playing && !panel) pause()
 })
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) motor(null)
-  if (document.hidden && playing && !panel) pause()
+  if (document.hidden) {
+    motor(null)
+    if (playing && !panel) pause()
+  } else {
+    // Time spent in the background is not a physics backlog.
+    prev = performance.now()
+    acc = 0
+  }
 })
+let preparing = -1
 function frame(time) {
   // Give the phone UI and video decoder time between 3D renders. Keep the
   // fixed-step simulation clock and the live camera at their normal rates.
@@ -1408,7 +1422,7 @@ function frame(time) {
     requestAnimationFrame(frame)
     return
   }
-  const delta = Math.min(0.166, (time - prev) * 0.001)
+  const delta = Math.max(0, Math.min(0.166, (time - prev) * 0.001))
   prev = time
   if (bagUI.active) {
     bagUI.draw(delta)
@@ -1504,6 +1518,13 @@ function frame(time) {
       }
       if (inPlaza) {
         $('guideHint').hidden = plaza.moved || plaza.active >= 0 || !!plaza.door
+        // Start preparing the destination during the approach to the door.
+        const entering = plaza.door?.i ?? (plaza.progress > 0.1 ? plaza.near : plaza.destination)
+        if (entering !== preparing) {
+          preparing = entering
+          if (entering === cafePad) view.cafe().catch(() => {})
+          else if (modes[entering]?.id === 'fish') view.camp()
+        }
         festivities()
       }
     }
@@ -1559,12 +1580,26 @@ function frame(time) {
   requestAnimationFrame(frame)
 }
 try {
+  phone.prime()
+  const mask = new Image()
+  mask.src = shore
+  const coastline = mask.decode().then(
+    () => mask,
+    () => undefined
+  )
   const [scene] = await Promise.all([createView($('world')), initPhysics()])
   view = scene
   volume()
   game = new Match(index, players, level)
   enterPlaza()
+  const ready = view.prepare(order[0], phone.state.finish, bag.book.rod)
   await document.fonts.ready
+  prepareChart(view.plan, await coastline)
+  await ready
+  portraits = view.portraits()
+  view.drawPlaza(plaza, t, 0, order, players)
+  await new Promise(requestAnimationFrame)
+  prev = performance.now()
   $('loading').hidden = true
   requestAnimationFrame(frame)
 } catch (e) {

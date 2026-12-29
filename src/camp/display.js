@@ -4,7 +4,7 @@ import { tackle } from './tackle.js'
 
 // One renderer for the town, the lake and the bag. Icons are small stills
 // of the same meshes, rendered only once for each distinct item.
-export function bagDisplay(renderer, resize, snapshot) {
+export function bagDisplay(renderer, resize, snapshot, still) {
   const scene = new T.Scene()
   const camera = new T.OrthographicCamera(-2, 2, 2, -2, 0.1, 28)
   camera.position.z = 10
@@ -67,6 +67,8 @@ export function bagDisplay(renderer, resize, snapshot) {
     camera.updateProjectionMatrix()
   }
   function icon(rod, id) {
+    const src = still?.((rod ? 'rod' : 'fish') + id)
+    if (src) return src
     const item = product(rod, id)
     if (item.icon) return item.icon
     display(item)
@@ -102,5 +104,9 @@ export function bagDisplay(renderer, resize, snapshot) {
     }
     renderer.render(scene, camera)
   }
-  return { icon, draw }
+  function prepare(rod = 0) {
+    display(product(true, rod))
+    return renderer.compileAsync(scene, camera)
+  }
+  return { icon, draw, prepare }
 }

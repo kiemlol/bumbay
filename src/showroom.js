@@ -78,8 +78,8 @@ export function showroom() {
   const contacts = [0, 1, 2, 3].map(() => shadow(stand, 0.35, 0.55, 0.6))
   const camera = new T.PerspectiveCamera(29, 1, 0.018, 48)
   let hall, loading
-  async function load() {
-    const response = await fetch('./salon.bin?v=bay1')
+  async function load(signal) {
+    const response = await fetch('./salon.bin?v=bay1', { signal, cache: 'force-cache' })
     if (!response.ok) throw Error('Không tải được sảnh')
     const { Salon } = decodeTown(new Uint8Array(await response.arrayBuffer()))
     hall = new T.Mesh(
@@ -89,11 +89,28 @@ export function showroom() {
     studio.add(hall)
   }
   return {
-    prepareHall() {
-      return (loading ??= load().catch((error) => {
+    get hallReady() {
+      return !!hall
+    },
+    prepareHall(signal) {
+      return (loading ??= load(signal).catch((error) => {
         loading = null
         throw error
       }))
+    },
+    async prepareModels(displays) {
+      // Upload shared geometry, environment maps and shader variants once.
+      // Only a tiny offscreen draw is needed to initialise the GPU buffers.
+      const models = displays.filter(Boolean)
+      renderer.setSize(8, 8, false)
+      camera.position.set(0, 1, 6)
+      for (const model of models) stand.add(model)
+      try {
+        await renderer.compileAsync(studio, camera)
+        renderer.render(studio, camera)
+      } finally {
+        for (const model of models) stand.remove(model)
+      }
     },
     attach(surface, model, kind, dealer) {
       surface.append(canvas)
@@ -137,7 +154,13 @@ export function showroom() {
         yaw += delta
         if (!frame) frame = requestAnimationFrame(draw)
       }
-      const resize = new ResizeObserver(() => turn(0))
+      // ResizeObserver runs after layout and before paint, including the
+      // first insertion. Drawing here avoids a forced layout and a second
+      // full draw for every change of vehicle.
+      const resize = new ResizeObserver(() => {
+        cancelAnimationFrame(frame)
+        draw()
+      })
       resize.observe(surface)
       surface.onpointerdown = (e) => {
         if (drag || e.button !== 0) return
@@ -159,7 +182,6 @@ export function showroom() {
         }
       }
       canvas.onwebglcontextrestored = () => turn(0)
-      draw()
       return {
         turn,
         dispose() {

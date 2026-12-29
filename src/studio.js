@@ -85,6 +85,7 @@ export function greet(a, t, delta, offset, wave, spin, outfit, spacing) {
 export function dressingRoom(renderer, art, getActor, library) {
   const canvas = renderer.domElement
   const { room, bag, safety } = lockers(art, library)
+  room.visible = false
   const camera = new T.PerspectiveCamera(29, 1, 0.1, 30)
   const still = document.createElement('canvas')
   still.id = 'frozenBay'
@@ -156,5 +157,15 @@ export function dressingRoom(renderer, art, getActor, library) {
     }
     renderer.render(art, camera)
   }
-  return { exit, render }
+  async function prepare(id) {
+    const a = getActor(id)
+    room.visible = a.root.visible = true
+    try {
+      await renderer.compileAsync(art, camera)
+    } finally {
+      room.visible = false
+      a.hide()
+    }
+  }
+  return { exit, render, prepare }
 }

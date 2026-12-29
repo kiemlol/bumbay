@@ -1,5 +1,8 @@
+import { playback } from './playback.js'
 import { fleetState, purchase } from '../src/fleet.js'
 import { blank, change, letters, postKey } from '../src/phone/network.js'
+const validAttachment = (id) =>
+  typeof id === 'string' && /^(?:[0-9a-f-]{36}|[0-9a-f]{32}-[0-9a-f]{32})$/.test(id)
 const maxBytes = 24000000
 const maxFile = 17 * 1024 * 1024
 const formats = ['image/jpeg', 'video/mp4', 'video/webm']
@@ -70,7 +73,7 @@ function pose(data) {
     record: !!p.record,
   }
 }
-async function run(db, me, b, now) {
+async function run(db, me, b, now, streaming) {
   const { type } = b
   // A queued upload belongs to the player who tapped Send, even if the
   // browser has since signed in to a different account.
@@ -123,8 +126,7 @@ async function run(db, me, b, now) {
     return json({ peers: peers.filter((r) => r.zone === p.zone), online: peers.map((r) => r.user) })
   }
   if (type === 'media') {
-    if (typeof b.id !== 'string' || !/^(?:[0-9a-f-]{36}|[0-9a-f]{32}-[0-9a-f]{32})$/.test(b.id))
-      return json(null, 400)
+    if (!validAttachment(b.id)) return json(null, 400)
     const filter = b.preview ? 'part=-1' : 'part>=0'
     const parts = await all(
       `SELECT data FROM phone_media WHERE id=? AND (audience='feed' OR owner=? OR audience=?) AND ${filter} ORDER BY part`,
@@ -159,6 +161,7 @@ async function run(db, me, b, now) {
       return json({ error: 'Chỉ đính kèm được ảnh và video từ thư viện, tối đa 17 MB.' }, 400)
     const mime = binary ? file.type : file.slice(5, file.indexOf(';'))
     media = { id, kind: mime === 'image/jpeg' ? 'photo' : 'video' }
+    if (type === 'post' && binary) media.bytes = file.size
     if (clamp(b.w, 4096) && clamp(b.h, 4096)) Object.assign(media, { w: b.w, h: b.h })
     if (media.kind === 'video' && Number.isFinite(b.seconds) && b.seconds > 0 && b.seconds < 120)
       media.seconds = b.seconds
@@ -195,6 +198,7 @@ async function run(db, me, b, now) {
     )
     return json({
       me,
+      streaming,
       version,
       hub: version === b.version ? undefined : hub,
       saved,
@@ -272,12 +276,22 @@ async function run(db, me, b, now) {
 }
 export async function phoneEndpoint(req, db, dev = false) {
   const origin = req.headers.get('origin')
+  const url = new URL(req.url)
+  if (origin && origin !== url.origin) return json(null, 403)
+  if (req.method === 'GET' && !dev && url.searchParams.has('video')) {
+    if (!req.headers.get('oai-authenticated-user-id')) return json(null, 401)
+    const site = req.headers.get('sec-fetch-site')
+    if (site && site !== 'same-origin' && site !== 'none') return json(null, 403)
+    const id = url.searchParams.get('video')
+    if (!validAttachment(id)) return json(null, 400)
+    try {
+      return await playback(db, id, req.headers.get('range'), decode)
+    } catch {
+      return json(null, 503)
+    }
+  }
   const contentType = req.headers.get('content-type')?.split(';')[0]
-  if (
-    req.method !== 'POST' ||
-    (origin && origin !== new URL(req.url).origin) ||
-    !['application/json', 'multipart/form-data'].includes(contentType)
-  )
+  if (req.method !== 'POST' || !['application/json', 'multipart/form-data'].includes(contentType))
     return json(null, 403)
   if (+req.headers.get('content-length') > maxBytes + 8000) return json(null, 413)
   let b
@@ -302,7 +316,7 @@ export async function phoneEndpoint(req, db, dev = false) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('bay-phone/' + identity))
   const me = Array.from(new Uint8Array(bytes, 0, 16), (v) => v.toString(16).padStart(2, '0')).join('')
   try {
-    return await run(db, me, b, Date.now())
+    return await run(db, me, b, Date.now(), !dev)
   } catch (e) {
     if (
       [

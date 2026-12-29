@@ -15,7 +15,11 @@ import { garageModels, isCar, manta } from './scooter.js'
 import { carPrices, fleetState } from './fleet.js'
 import './garage.css'
 
-const icon = (type) => createElement(type).outerHTML
+const icons = new Map()
+function icon(type) {
+  if (!icons.has(type)) icons.set(type, createElement(type).outerHTML)
+  return icons.get(type)
+}
 const cost = (n) => n.toLocaleString('vi-VN') + ' xu'
 const sale = [...Object.keys(carPrices).map(Number), manta]
 const styles = { 4: 'Xe đua', 5: 'Mui trần', 6: 'Địa hình' }
@@ -36,7 +40,7 @@ function badge(kind) {
    ${[26, 94].map((x) => `<circle fill="#19324d" cx="${x}" cy="32" r="12"/><circle fill="#dee9e9" cx="${x}" cy="32" r="7"/><circle fill="#56728c" cx="${x}" cy="32" r="4"/>`).join('')}</svg>`
 }
 
-export function garageUI({ view, account, ride, travel, companions, canDrive }) {
+export function garageUI({ view, account, cached, ride, travel, companions, canDrive }) {
   let preferred = 1
   return function open(container, mode) {
     const dealer = mode === 'dealer'
@@ -48,7 +52,7 @@ export function garageUI({ view, account, ride, travel, companions, canDrive }) 
         <button class="turn" aria-label="Xoay trái" data-turn="-1">${icon(ChevronLeft)}</button>
         <button class="turn" aria-label="Xoay phải" data-turn="1">${icon(ChevronRight)}</button>
         <span class="spinHint">${icon(Rotate3d)} Kéo để xoay</span>
-        <div class="carLoading" role="status">Đang đưa xe ra…</div>
+        <div class="carLoading" hidden role="status">Đang đưa xe ra…</div>
       </div>
       <section class="fleetControls">
         <div class="fleetHeading"></div>
@@ -66,7 +70,7 @@ export function garageUI({ view, account, ride, travel, companions, canDrive }) 
       loading = el('.carLoading'),
       prompt = el('.salePrompt')
     let kind = dealer ? sale[0] : preferred,
-      inventory = fleetState(),
+      inventory = cached?.() ?? fleetState(),
       turntable,
       request = 0,
       ready = false,
@@ -131,20 +135,33 @@ export function garageUI({ view, account, ride, travel, companions, canDrive }) 
         'aria-label',
         garageModels[id].name + ' · Kéo ngang hoặc dùng phím mũi tên để xoay'
       )
-      loading.hidden = false
-      loading.textContent = 'Đang đưa xe ra…'
-      controls()
+      loading.hidden = true
+      let delay
       try {
-        const studio = await view().vehicle(id, dealer)
+        let studio = view().vehicle(id, dealer)
+        if (studio.then) {
+          // Only needed for a retry after a failed startup download.
+          controls()
+          loading.textContent = 'Đang đưa xe ra…'
+          delay = setTimeout(() => {
+            if (live() && serial === request) loading.hidden = false
+          }, 300)
+          studio = await studio
+        }
         if (!live() || request !== serial) return
-        turntable = studio.attach(surface, view().displayModel(id), id, dealer)
         ready = true
         loading.hidden = true
         controls()
+        turntable = studio.attach(surface, view().displayModel(id), id, dealer)
       } catch (error) {
         if (!live() || request !== serial) return
+        ready = false
+        controls()
+        loading.hidden = false
         loading.innerHTML = '<button data-load>' + icon(RefreshCw) + ' Tải lại xe</button>'
         console.error(error)
+      } finally {
+        clearTimeout(delay)
       }
     }
     async function sync() {

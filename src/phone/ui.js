@@ -140,8 +140,13 @@ export const esc = (s) =>
   )
 export const btn = (action, i, title, cl = '') =>
   `<button type="button" data-ph="${action}" aria-label="${title}" title="${title}" class="${cl}">${icon(i)}</button>`
-export const date = (ms) =>
-  new Date(ms).toLocaleString('vi-VN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const postedAt = new Intl.DateTimeFormat('vi-VN', {
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+export const date = (ms) => postedAt.format(ms)
 export const pad = (n) => String(n).padStart(2, '0')
 export const duration = (t) => pad(Math.floor(t / 60)) + ':' + pad(Math.floor(t % 60))
 export const time = () => {

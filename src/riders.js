@@ -28,16 +28,25 @@ const wheelAxis = new V(0, 0.2, -0.98).normalize()
 const backSeat = new V().copy(pillionSeat)
 const steeringAxis = new V(0, 1, -0.344).normalize()
 
-export async function loadBike(kind = 0) {
-  const response = await fetch(garageModels[kind].file)
+export async function loadBike(kind = 0, signal) {
+  const response = await fetch(garageModels[kind].file, { signal, cache: 'force-cache' })
   if (!response.ok) throw Error('Tải xe ' + response.status)
   const bytes = new Uint8Array(await response.arrayBuffer())
   return parseBike(bytes)
 }
 export async function parseBike(bytes) {
-  const buffer = bytes[0] === 31 ? gunzipSync(bytes) : bytes
+  // Decode the seven archives off the JS thread where supported. Skip a
+  // second multi-megabyte copy when the GLB already spans its own buffer.
+  let buffer = bytes
+  if (bytes[0] === 31) {
+    if (typeof DecompressionStream === 'function') {
+      const decoded = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+      buffer = new Uint8Array(await new Response(decoded).arrayBuffer())
+    } else buffer = gunzipSync(bytes)
+  }
+  const whole = buffer.byteOffset === 0 && buffer.buffer.byteLength === buffer.byteLength
   const { scene } = await new GLTFLoader().parseAsync(
-    buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength),
+    whole ? buffer.buffer : buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength),
     ''
   )
   return scene

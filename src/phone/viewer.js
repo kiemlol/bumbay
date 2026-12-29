@@ -95,7 +95,17 @@ export function mediaViewer(page) {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) player?.pause()
   })
-  function open({ media, source, title, footer = '', dismiss = close, autoplay = true }) {
+  function open(options) {
+    const {
+      media,
+      source,
+      title,
+      footer = '',
+      dismiss = close,
+      autoplay = true,
+      preview = media.thumb,
+      pendingPreview,
+    } = options
     close()
     const video = media.kind === 'video'
     const modal = document.createElement('section')
@@ -106,7 +116,7 @@ export function mediaViewer(page) {
     modal.innerHTML = `<div class="bbStage"></div>
       <header>${control('close', 'Đóng', 'ChevronLeft')}<strong>${esc(title)}</strong>
       ${video ? control('sound', 'Bật tiếng', 'VolumeX') : control('zoom', 'Phóng to', 'ZoomIn')}</header>
-      <div class="bbLoad" role="status">Đang tải…</div>
+      <div class="bbLoad" role="status" hidden>Đang tải…</div>
       <footer>${
         video
           ? `<div class="bbTimeline">
@@ -121,7 +131,30 @@ export function mediaViewer(page) {
       exit = $('[data-view=close]')
     const before = document.activeElement
     const element = video ? inlineVideo() : document.createElement('img')
-    let url, cleanup, hiddenTimer
+    let url,
+      posterUrl,
+      cleanup,
+      hiddenTimer,
+      stall,
+      finished = false
+    function waiting() {
+      clearTimeout(stall)
+      stall = setTimeout(() => {
+        if (modal.isConnected) status.hidden = false
+      }, 1800)
+    }
+    function ready() {
+      finished = true
+      clearTimeout(stall)
+      status.hidden = true
+    }
+    function poster(file) {
+      if (!file || finished || !modal.isConnected) return
+      const src = typeof file === 'string' ? file : (posterUrl = URL.createObjectURL(file))
+      status.classList.add('hasPoster')
+      if (video) element.poster = src
+      else element.src = src
+    }
     const hide = () => modal.classList.add('quiet')
     function reveal() {
       clearTimeout(hiddenTimer)
@@ -140,9 +173,12 @@ export function mediaViewer(page) {
     function failed() {
       if (!modal.isConnected) return
       reveal()
+      finished = true
+      clearTimeout(stall)
       status.hidden = false
+      status.classList.remove('hasPoster')
       status.innerHTML = 'Không mở được tệp.' + control('retry', 'Thử lại', 'RefreshCw')
-      $('[data-view=retry]').onclick = () => open({ media, source, title, footer, dismiss, autoplay })
+      $('[data-view=retry]').onclick = () => open(options)
     }
     element.onerror = failed
     if (video) {
@@ -187,13 +223,8 @@ export function mediaViewer(page) {
       element.onloadedmetadata = progress
       element.ontimeupdate = element.ondurationchange = progress
       element.onplay = element.onpause = element.onended = paint
-      element.onwaiting = () => (status.hidden = false)
-      element.oncanplay =
-        element.onloadeddata =
-        element.onplaying =
-          () => {
-            status.hidden = true
-          }
+      element.onwaiting = waiting
+      element.oncanplay = element.onloadeddata = element.onplaying = ready
       element.onseeked = reveal
       zone.onclick = () => (element.paused ? resume() : toggle())
       progress()
@@ -205,14 +236,20 @@ export function mediaViewer(page) {
         if (e.clientY - y > 75) dismiss()
       }
     } else {
-      element.alt = title
+      element.alt = ''
       element.draggable = false
-      element.onload = () => {
-        status.hidden = true
-      }
       cleanup = photoGestures(zone, element, $('[data-view=zoom]'), dismiss, toggle)
     }
+    // Reuse the actual tile while the original is being read or decoded.
+    // Keep a viewer-owned URL so refreshing the feed cannot blank playback.
+    waiting()
+    if (preview) poster(preview)
+    else if (pendingPreview)
+      pendingPreview()
+        .then(poster)
+        .catch(() => {})
     dispose = () => {
+      clearTimeout(stall)
       clearTimeout(hiddenTimer)
       cleanup?.()
       modal.remove()
@@ -220,21 +257,50 @@ export function mediaViewer(page) {
       page.inert = false
       element.onerror = null
       if (video) {
-        element.onpause = null
+        element.onpause = element.onwaiting = null
         element.pause()
         element.removeAttribute('src')
         element.load()
       }
       if (url) URL.revokeObjectURL(url)
+      if (posterUrl) URL.revokeObjectURL(posterUrl)
       if (before?.isConnected && before.tagName === 'BUTTON') before.focus({ preventScroll: true })
     }
     Promise.resolve()
       .then(source)
-      .then((file) => {
+      .then(async (file) => {
         if (!modal.isConnected) return
         if (!file) return failed()
-        element.src = typeof file === 'string' ? file : (url = URL.createObjectURL(file))
-        if (video && autoplay && !document.hidden) element.play().catch(() => reveal())
+        const src = typeof file === 'string' ? file : (url = URL.createObjectURL(file))
+        if (!video) {
+          // Decode off the visible image. Setting src while decoding would
+          // temporarily remove the old pixels in some WebKit versions.
+          const full = new Image()
+          full.src = src
+          await full.decode()
+          if (!modal.isConnected) return
+          element.alt = title
+          element.src = src
+          ready()
+          return
+        }
+        function play(src) {
+          element.src = src
+          if (autoplay && !document.hidden) element.play().catch(() => reveal())
+        }
+        // If an intermediary cannot serve range reads, fall back once to
+        // the authenticated file API without closing the visible poster.
+        if (typeof file === 'string' && options.fallback)
+          element.onerror = async () => {
+            element.onerror = failed
+            try {
+              const blob = await options.fallback()
+              if (modal.isConnected) play((url = URL.createObjectURL(blob)))
+            } catch {
+              failed()
+            }
+          }
+        play(src)
       })
       .catch(failed)
   }

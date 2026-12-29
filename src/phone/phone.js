@@ -102,7 +102,13 @@ export function createPhone({ world, pet, portrait, device, style, openFleet }) 
     clearTimeout(toastTimer)
     toastTimer = setTimeout(() => (notice.hidden = true), 2680)
   }
+  let profile
   const client = connection(s, pet, save, (data) => {
+    if (profile && data.me !== profile && s.mode) {
+      choose = null
+      go('home')
+    }
+    profile = data.me
     unread = data.mail.filter((m) => m.to === data.me && m.by !== data.me && !m.read).length
     badge()
     social.changed()
@@ -342,7 +348,10 @@ export function createPhone({ world, pet, portrait, device, style, openFleet }) 
     document.body.classList.add('onPhone')
     sound('click')
     go('home')
-    client.sync().catch(() => {})
+    prime()
+  }
+  function prime() {
+    client.prime()
     albumReady ??= save.list().then((list) => {
       const taken = new Set(shots.map((m) => m.id))
       shots.push(...list.filter((m) => !taken.has(m.id)))
@@ -359,7 +368,6 @@ export function createPhone({ world, pet, portrait, device, style, openFleet }) 
     choose = null
     social.leave()
     viewer.close()
-    client.freeMedia()
     screen = ''
     s.mode = ''
     s.inspect = false
@@ -605,7 +613,9 @@ export function createPhone({ world, pet, portrait, device, style, openFleet }) 
   }
   return {
     state: s,
+    prime,
     fleet: client.fleet,
+    cachedFleet: client.cachedFleet,
     close,
     openGarage() {
       open()

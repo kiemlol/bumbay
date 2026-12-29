@@ -336,6 +336,7 @@ export function community({ page, client, state, portrait, viewer, note, home, p
       delete last.dataset.version
     }
     scroller.insertAdjacentHTML('beforeend', message(m, prior, true))
+    if (m.media) tiles.load(scroller.lastElementChild.querySelector('[data-file]'))
     scroller.scrollTop = scroller.scrollHeight
     stamp = signature()
   }
@@ -422,8 +423,17 @@ export function community({ page, client, state, portrait, viewer, note, home, p
     active = true
     if (!data()) {
       page.innerHTML =
-        heading('Vịnh Bông') +
-        `<div class="bbTip">${failed ? 'Mất kết nối với Vịnh Bông.' : 'Đang kết nối…'}${failed ? action('retry', 'RefreshCw', 'Thử lại', 'bbSecondary') : ''}</div>`
+        heading(chatViews.includes(route.tab) ? 'BumChat' : 'Bumbook') +
+        (failed
+          ? '<div class="bbTip">Mất kết nối với Vịnh Bông.' +
+            action('retry', 'RefreshCw', 'Thử lại', 'bbSecondary') +
+            '</div>'
+          : '<div class="bbTip" role="status"></div>')
+      const status = page.querySelector('[role=status]')
+      if (status)
+        setTimeout(() => {
+          if (status.isConnected) status.textContent = 'Đang kết nối…'
+        }, 1500)
       if (!failed)
         client.sync().catch(() => {
           if (active && !data()) {

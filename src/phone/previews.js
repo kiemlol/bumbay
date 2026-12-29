@@ -44,21 +44,30 @@ async function legacyPoster(file, target) {
 
 export function previews(page, client, viewer, portrait) {
   const files = new Map()
+  const posters = new Map()
   let observer, frame
   const register = (m) => files.set(m.id, m)
   function picture(m) {
     if (typeof m === 'string') m = { id: m, kind: 'photo', w: 880, h: 568, src: art[m] }
     register(m)
     const movie = isVideo(m)
-    const thumb = m.thumb || client.thumbnail(m.id)
     return `<button type="button" class="bbTile" data-bb="view:${esc(m.id)}" aria-label="${movie ? 'Xem video' : 'Xem ảnh'}" style="--ratio:${ratio(m)}">
-      <img data-file="${esc(m.id)}" decoding="async" alt="" ${typeof thumb === 'string' ? `class="ready" src="${esc(thumb)}"` : ''}>
+      <img data-file="${esc(m.id)}" decoding="async" alt="">
       ${movie ? `<span>${icon('Play')}</span><time>${m.seconds ? duration(Math.ceil(m.seconds)) : ''}</time>` : ''}
     </button>`
   }
   function open(id, title) {
     const media = files.get(id)
-    if (media) viewer.open({ media, title, source: () => media.src || media.blob || client.media(id) })
+    if (!media) return
+    const preview = media.src || media.thumb || client.thumbnail(id) || posters.get(id)
+    viewer.open({
+      media,
+      title,
+      preview,
+      pendingPreview: !preview && media.preview ? () => client.media(id, true) : undefined,
+      source: () => media.src || media.blob || client.source(media),
+      fallback: () => client.media(id),
+    })
   }
   async function load(img) {
     const m = files.get(img.dataset.file),
@@ -66,11 +75,16 @@ export function previews(page, client, viewer, portrait) {
     if (!m || !img.isConnected) return
     let url
     try {
-      let file = m.src || m.thumb || (await client.media(m.id, !!m.preview))
+      const cached = m.src || m.thumb || client.thumbnail(m.id)
+      let file = cached || (await client.media(m.id, !!m.preview))
       if (!img.isConnected) return
-      if (file.type?.startsWith('video/')) file = await legacyPoster(file, tile)
+      if (file.type?.startsWith('video/')) {
+        file = await legacyPoster(file, tile)
+        if (img.isConnected) posters.set(m.id, file)
+      } else if (img.isConnected && file instanceof Blob && file.size < 256000) posters.set(m.id, file)
       if (!img.isConnected) return
       img.src = typeof file === 'string' ? file : (url = URL.createObjectURL(file))
+      if (cached) img.classList.add('ready')
       await img.decode()
       if (!img.isConnected) return
       if (!m.w || !m.h) {
@@ -104,8 +118,10 @@ export function previews(page, client, viewer, portrait) {
     observer?.disconnect()
     cancelAnimationFrame(frame)
     files.clear()
+    posters.clear()
   }
   function fill(root) {
+    cancelAnimationFrame(frame)
     frame = requestAnimationFrame(faces)
     if (window.IntersectionObserver) {
       const watcher = new IntersectionObserver(
@@ -113,17 +129,23 @@ export function previews(page, client, viewer, portrait) {
           for (const entry of entries)
             if (entry.isIntersecting && entry.target.isConnected) {
               watcher.unobserve(entry.target)
-              load(entry.target)
+              const m = files.get(entry.target.dataset.file)
+              if (!entry.target.hasAttribute('src')) load(entry.target)
+              if (m) client.warmMedia(m)
             }
         },
         { root, rootMargin: '180px' }
       )
       observer = watcher
     }
-    for (const el of page.querySelectorAll('[data-file]:not([src])')) {
-      if (observer) observer.observe(el)
-      else load(el)
+    for (const el of page.querySelectorAll('[data-file]')) {
+      // Assign cached poster bytes before the first paint. Only uncached
+      // off-screen rows need to wait for the intersection observer.
+      const m = files.get(el.dataset.file)
+      if (!el.hasAttribute('src') && (!observer || m?.src || m?.thumb || client.thumbnail(el.dataset.file)))
+        load(el)
+      observer?.observe(el)
     }
   }
-  return { picture, register, open, reset, fill }
+  return { picture, register, open, reset, fill, load }
 }

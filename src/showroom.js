@@ -64,7 +64,7 @@ export function finishPaint(mesh) {
 
 // One small canvas shared by the handset, backpack and shop. Only draw
 // changes. The world renderer keeps its camera, shadows and colour buffer.
-export function showroom() {
+export function showroom(still) {
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true })
   const canvas = renderer.domElement
   const studio = new T.Scene()
@@ -113,7 +113,18 @@ export function showroom() {
       }
     },
     attach(surface, model, kind, dealer) {
-      surface.append(canvas)
+      // An exact first frame from this same camera is already decoded.
+      // Keep it on screen until the first real turn, so browsing the list
+      // does not insert, resize and composite a WebGL surface on every tap.
+      const src = !dealer && still?.('vehicle' + kind)
+      let cover = null
+      if (src) {
+        cover = new Image()
+        cover.alt = ''
+        cover.draggable = false
+        cover.src = src
+        surface.append(cover)
+      } else surface.append(canvas)
       if (hall) hall.visible = dealer
       const car = isCar(kind)
       shades[0].visible = !car
@@ -131,15 +142,20 @@ export function showroom() {
         frame = 0
         const w = surface.clientWidth,
           h = surface.clientHeight
-        if (!w || !h || canvas.parentElement !== surface) return
+        if (!w || !h || (cover ?? canvas).parentElement !== surface) return
         const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(960000 / (w * h)))
         const width = Math.round(w * ratio),
           height = Math.round(h * ratio)
         if (canvas.width !== width || canvas.height !== height) renderer.setSize(width, height, false)
         const angle = car ? (dealer ? 0.225 : 0.282) : 0.16
+        // Match object-fit: contain even in a narrow portrait pane. Changing
+        // the lens instead of moving the camera preserves perspective.
+        const span = car ? 3.94 : 2.53
+        const heightAtAim = car ? (dealer ? 2.47 : 2.2) : 1.94
         const distance =
-          Math.max(((car ? 3.94 : 2.53) * h) / w, car ? (dealer ? 2.47 : 2.2) : 1.94) /
+          (dealer ? Math.max((span * h) / w, heightAtAim) : heightAtAim) /
           (2 * Math.tan((camera.fov * Math.PI) / 360))
+        camera.zoom = dealer ? 1 : Math.min(1, (w * heightAtAim) / (h * span))
         camera.aspect = w / h
         camera.updateProjectionMatrix()
         const aim = focus - (dealer ? 0 : 0.035)
@@ -149,6 +165,10 @@ export function showroom() {
         stand.add(model)
         renderer.render(studio, camera)
         stand.remove(model)
+        if (cover) {
+          cover.replaceWith(canvas)
+          cover = null
+        }
       }
       function turn(delta) {
         yaw += delta
@@ -158,9 +178,11 @@ export function showroom() {
       // first insertion. Drawing here avoids a forced layout and a second
       // full draw for every change of vehicle.
       const resize = new ResizeObserver(() => {
+        if (cover) return
         cancelAnimationFrame(frame)
         draw()
       })
+      if (cover) cover.onerror = () => turn(0)
       resize.observe(surface)
       surface.onpointerdown = (e) => {
         if (drag || e.button !== 0) return
@@ -186,6 +208,10 @@ export function showroom() {
         turn,
         dispose() {
           resize.disconnect()
+          if (cover) {
+            cover.onerror = null
+            cover.remove()
+          }
           cancelAnimationFrame(frame)
           surface.onpointerdown =
             surface.onpointermove =

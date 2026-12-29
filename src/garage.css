@@ -135,7 +135,12 @@
 .dealer .carStudio {
   background: linear-gradient(#1c445c, #3d6b78);
 }
+.carSurface img {
+  object-fit: contain;
+  pointer-events: none;
+}
 .carSurface,
+.carSurface img,
 .carSurface canvas {
   position: absolute;
   inset: 0;

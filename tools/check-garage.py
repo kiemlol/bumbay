@@ -70,7 +70,7 @@ with sync_playwright() as pw:
         assert not errors, errors
 
     def ready():
-        page.locator(".carSurface canvas").wait_for()
+        page.locator(".carSurface :is(canvas,img)").wait_for()
         page.locator(".carLoading").wait_for(state="hidden")
 
     def wide(on):
@@ -88,6 +88,7 @@ with sync_playwright() as pw:
             cdp.send("Input.dispatchTouchEvent", dict(type=ev, touchPoints=pts))
         cdp.detach()
         page.wait_for_timeout(250)
+        page.locator(".carSurface canvas").wait_for()
         assert el.screenshot() != start, "rotation failed"
 
     loaded = js("preparedCars()")
@@ -108,10 +109,10 @@ with sync_playwright() as pw:
         assert js("""id=>{
           document.querySelector('[data-opt=vehicle][data-i="'+id+'"]').click()
           return document.querySelector('.carLoading').hidden &&
-            !!document.querySelector('.carSurface canvas') &&
+            !!document.querySelector('.carSurface img') &&
             document.querySelector('[data-opt=vehicle][aria-pressed=true]').dataset.i==String(id)
         }""", kind), kind
-        page.wait_for_function("document.querySelector('.carSurface canvas').width > 8")
+        page.wait_for_function("document.querySelector('.carSurface img')?.naturalWidth >= 1000")
 
     wide(True)
     shot("garage-wide")

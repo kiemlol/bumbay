@@ -1598,7 +1598,7 @@ try {
   await ready
   portraits = view.portraits()
   view.drawPlaza(plaza, t, 0, order, players)
-  await new Promise(requestAnimationFrame)
+  await view.firstFrame()
   prev = performance.now()
   $('loading').hidden = true
   requestAnimationFrame(frame)

@@ -76,7 +76,7 @@ export async function createView(canvas) {
     displays = [],
     loads = []
   let port
-  const turntable = showroom()
+  const turntable = showroom(still)
   const deadline = new AbortController()
   const fleet = Promise.allSettled([
     ...garageModels.map((_, kind) => ensureVehicle(kind, deadline.signal)),
@@ -220,6 +220,23 @@ export async function createView(canvas) {
     samples = 0,
     tier = 0
   return {
+    async firstFrame() {
+      // requestAnimationFrame alone does not mean the town has finished on
+      // the GPU. Poll once per frame without a blocking readPixels/finish.
+      const gl = renderer.getContext()
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+      if (!sync) return new Promise(requestAnimationFrame)
+      gl.flush()
+      const started = performance.now()
+      try {
+        do {
+          await new Promise(requestAnimationFrame)
+          if (gl.isContextLost() || gl.clientWaitSync(sync, 0, 0) !== gl.TIMEOUT_EXPIRED) break
+        } while (performance.now() - started < 2500)
+      } finally {
+        gl.deleteSync(sync)
+      }
+    },
     async prepare(id, finish, rod) {
       const vehicles = turntable.prepareModels(displays)
       devices = phoneStudio()

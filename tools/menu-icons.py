@@ -22,6 +22,7 @@ await build({configFile:false, publicDir:false, plugins:[{
     if(id.endsWith('/src/view.js')) return src.replace(/const still = .*/, 'const still = () => undefined')
     if(id.endsWith('/src/main.js')) return `
       import { createView } from './view.js'
+      import { garageModels, isCar } from './scooter.js'
       import { nick } from './actors.js'
       import { rods, species } from './camp/lake.js'
       import { coastMask } from './chart.js'
@@ -41,6 +42,25 @@ await build({configFile:false, publicDir:false, plugins:[{
         for(const i of nick.keys()) await save('pet'+i,view.preview(i,undefined,i%2?-.21:.21,false))
         for(const {id} of rods) await save('rod'+id,view.bag().icon(true,id))
         for(const {id} of species) await save('fish'+id,view.bag().icon(false,id))
+        // Fit the same projection as the live turntable at its native aspect.
+        const target=document.createElement('div')
+        target.style.cssText='position:fixed;inset:0 auto auto 0;width:1024px'
+        document.body.append(target)
+        for (const i of garageModels.keys()) {
+          const table=await view.vehicle(i,false)
+          target.style.height=(isCar(i)?572:785)+'px'
+          const display=table.attach(target,view.displayModel(i),i,false)
+          result['vehicle'+i]=await new Promise(resolve=>{
+            const observer=new ResizeObserver(()=>{
+              observer.disconnect()
+              const canvas=target.querySelector('canvas')
+              resolve(canvas.toDataURL('image/webp',.95))
+            })
+            observer.observe(target)
+          })
+          display.dispose()
+        }
+        target.remove()
         return result
       }`
   }

@@ -1,4 +1,4 @@
-import { blank, change, letters } from '../src/phone/network.js'
+import { blank, change, letters, postKey } from '../src/phone/network.js'
 const maxBytes = 24000000
 const maxFile = 17 * 1024 * 1024
 const formats = ['image/jpeg', 'video/mp4', 'video/webm']
@@ -71,6 +71,9 @@ function pose(data) {
 }
 async function run(db, me, b, now) {
   const { type } = b
+  // A queued upload belongs to the player who tapped Send, even if the
+  // browser has since signed in to a different account.
+  if (b.owner !== undefined && b.owner !== me) return json({ error: 'Tài khoản đã thay đổi.' }, 403)
   const q = (s, ...v) => db.prepare(s).bind(...v)
   const all = async (...args) => (await q(...args).all()).results
   if (type === 'pulse') {
@@ -94,7 +97,8 @@ async function run(db, me, b, now) {
     return json({ peers: peers.filter((r) => r.zone === p.zone), online: peers.map((r) => r.user) })
   }
   if (type === 'media') {
-    if (!/^[0-9a-f-]{36}$/.test(b.id)) return json(null, 400)
+    if (typeof b.id !== 'string' || !/^(?:[0-9a-f-]{36}|[0-9a-f]{32}-[0-9a-f]{32})$/.test(b.id))
+      return json(null, 400)
     const filter = b.preview ? 'part=-1' : 'part>=0'
     const parts = await all(
       `SELECT data FROM phone_media WHERE id=? AND (audience='feed' OR owner=? OR audience=?) AND ${filter} ORDER BY part`,
@@ -108,8 +112,10 @@ async function run(db, me, b, now) {
   // Retrying an interrupted upload after a lost response must not send it
   // twice. Scope the retry key to this sender, never accept a database id.
   let id = crypto.randomUUID()
-  const tagged = type === 'send' && typeof b.tag === 'string' && /^[0-9a-f]{32}$/.test(b.tag)
-  if (tagged) {
+  const tagged = typeof b.tag === 'string' && /^[0-9a-f]{32}$/.test(b.tag)
+  const taggedPost = tagged && (type === 'post' || type === 'share')
+  if (taggedPost) id = postKey(me, b.tag)
+  if (tagged && type === 'send') {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(me + '/' + b.tag))
     const hex = Array.from(new Uint8Array(digest, 0, 16), (v) => v.toString(16).padStart(2, '0')).join('')
     id = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
@@ -188,6 +194,7 @@ async function run(db, me, b, now) {
       }
     }
     if (type === 'sync' && !register) return result(hub)
+    if (taggedPost && hub.posts.some((post) => post.id === id && post.by === me)) return result(hub, id)
     if (type === 'read') {
       if (typeof b.to !== 'string') return json(null, 400)
       await q('UPDATE phone_mail SET seen=1 WHERE recipient=? AND sender=? AND seen=0', me, b.to).run()

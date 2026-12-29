@@ -1,5 +1,8 @@
 import { pets } from '../pets.js'
 
+// A post can be liked, opened or shared locally before its upload returns.
+// The server derives the same public key from the authenticated author.
+export const postKey = (author, tag) => author + '-' + tag
 export const locals = ['mai', 'bun']
 export const person = (name, pet, bio = '', color = 0) => ({ name, pet, bio, color })
 export const pair = (a, b) => [a, b].sort().join(':')

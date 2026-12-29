@@ -50,8 +50,9 @@ export function previews(page, client, viewer, portrait) {
     if (typeof m === 'string') m = { id: m, kind: 'photo', w: 880, h: 568, src: art[m] }
     register(m)
     const movie = isVideo(m)
+    const thumb = m.thumb || client.thumbnail(m.id)
     return `<button type="button" class="bbTile" data-bb="view:${esc(m.id)}" aria-label="${movie ? 'Xem video' : 'Xem ảnh'}" style="--ratio:${ratio(m)}">
-      <img data-file="${esc(m.id)}" decoding="async" alt="" ${m.thumb ? `class="ready" src="${m.thumb}"` : ''}>
+      <img data-file="${esc(m.id)}" decoding="async" alt="" ${typeof thumb === 'string' ? `class="ready" src="${esc(thumb)}"` : ''}>
       ${movie ? `<span>${icon('Play')}</span><time>${m.seconds ? duration(Math.ceil(m.seconds)) : ''}</time>` : ''}
     </button>`
   }

@@ -1,4 +1,5 @@
-import { blank, change, letters } from './network.js'
+import { blank, change, letters, postKey } from './network.js'
+import { outbox } from './outbox.js'
 
 export function random(n) {
   return Array.from(crypto.getRandomValues(new Uint8Array(n)), (v) => v.toString(16).padStart(2, '0')).join(
@@ -22,6 +23,7 @@ export function connection(state, pet, save, notify) {
     session = key()
   const offline = !/^https?:$/.test(location.protocol)
   let data,
+    view,
     busy = false,
     pulsing = false,
     nextPulse = 0,
@@ -29,6 +31,28 @@ export function connection(state, pet, save, notify) {
     last = '',
     failures = 0
   let running, area
+  const queue = outbox({ upload: sync, refresh, online: !offline })
+  function refresh() {
+    view = queue.project()
+    if (view) notify(view)
+  }
+  function submit(input, file) {
+    const row = queue.submit(input, file, random(16))
+    view = queue.project()
+    return row
+  }
+  if (!offline) {
+    // Resume unfinished uploads even when the player returns to the game
+    // without reopening the handset. Load only the authenticated owner's jobs.
+    const resume = () => {
+      if (data) queue.reconnect()
+      else if (!busy) sync().catch(() => {})
+    }
+    queue.hasSaved().then((count) => {
+      if (count && !data) resume()
+    })
+    window.addEventListener('online', resume)
+  }
   // Store blobs, not live players or DOM URLs. A view owns its object URL,
   // so eviction and navigation cannot interrupt active playback.
   const files = new Map(),
@@ -63,7 +87,7 @@ export function connection(state, pet, save, notify) {
       data = cached || { me, hub: blank(), mail: [] }
       change(data.hub, me, { type: 'register', pet: pet() })
     }
-    const id = random(16)
+    const id = b.tag && ['post', 'share'].includes(b.type) ? postKey(me, b.tag) : random(16)
     if (b.type === 'send') data.mail.push(...letters(data.hub, me, b, Date.now(), id, b.media))
     else if (b.type === 'read') {
       for (const m of data.mail) if (m.by === b.to && m.to === me) m.read = true
@@ -98,7 +122,11 @@ export function connection(state, pet, save, notify) {
         return await r.blob()
       }
       const d = await r.json().catch(() => null)
-      if (!r.ok || !d) throw Error(d?.error || 'Không kết nối được với Vịnh Bông.')
+      if (!r.ok || !d) {
+        const error = Error(d?.error || 'Không kết nối được với Vịnh Bông.')
+        error.status = r.status
+        throw error
+      }
       return d
     } finally {
       clearTimeout(timer)
@@ -112,7 +140,7 @@ export function connection(state, pet, save, notify) {
     const job = (running || Promise.resolve())
       .catch(() => {})
       .then(async () => {
-        if (file?.blob.size > 17 * 1024 * 1024) throw Error('Hãy chọn video nhỏ hơn 17 MB.')
+        if (b.owner && b.owner !== data?.me) throw Error('Tài khoản đã thay đổi.')
         if (file && offline) {
           const { id, kind, w, h, seconds } = file
           b.media = { id, kind, w, h, seconds, preview: true }
@@ -134,7 +162,8 @@ export function connection(state, pet, save, notify) {
         data = next
         nextSocial = Date.now() + (state.mode ? 2600 : 13000)
         onSaved?.()
-        notify(data)
+        queue.accept(data)
+        refresh()
         return data
       })
       .finally(() => {
@@ -147,6 +176,8 @@ export function connection(state, pet, save, notify) {
     return job
   }
   function media(id, preview = false) {
+    const local = queue.file(id)
+    if (local) return Promise.resolve(preview ? local.thumb : local.blob)
     const key = preview ? 'thumb:' + id : id
     const found = files.get(key)
     if (found) {
@@ -221,11 +252,15 @@ export function connection(state, pet, save, notify) {
   }
   return {
     sync,
+    submit,
+    retry: (id) => queue.resolve(id, true),
+    discard: (id) => queue.resolve(id, false),
+    thumbnail: (id) => queue.file(id)?.thumb ?? files.get('thumb:' + id)?.value,
     media,
     freeMedia,
     update,
     get data() {
-      return data
+      return view
     },
     offline,
   }

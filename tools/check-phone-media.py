@@ -105,7 +105,12 @@ def capture():
         js("step()")
     tap("#bbShutter")
     page.locator("#lastShot b").wait_for()
-    tap(".bbLensTop [data-ph=home]")
+    tap(".bbLensTop [data-ph=home]:last-child")
+    assert page.locator(".bbHome").is_visible()
+    tap(".bbApp[data-ph=album]")
+    page.locator(".bbRoll button").first.wait_for()
+    tap(".bbTop [data-ph=home]:last-child")
+    assert page.locator(".bbHome").is_visible()
 
 
 def attach(index):
@@ -147,12 +152,15 @@ with sync_playwright() as pw:
     js("window.delay='send'")
     tap('[aria-label="Gửi"]')
     wait("window.resume && document.querySelector('.bbLine .bbTile img.ready')")
+    assert page.locator(".bbReceipt").inner_text().strip() == "Đã gửi"
     tap(".bbTile")
     wait("document.querySelector('.bbStage img')?.naturalHeight===780")
     tap("[data-view=close]")
     page.fill(".bbReply input", "Tin tiếp theo")
     tap('[aria-label="Gửi"]')
     assert page.locator(".bbLine").count() == 2
+    assert page.locator(".bbReceipt").count() == 1
+    assert page.locator(".bbReceipt").inner_text().strip() == "Đã gửi"
     page.fill(".bbReply input", "Bản nháp")
     js("resume()")
     wait("document.querySelector('.bbReceipt')?.innerText.includes('Đã gửi')")
@@ -163,6 +171,9 @@ with sync_playwright() as pw:
     tap('[aria-label="Gửi"]')
     wait("!!window.resume")
     assert page.locator(".bbLine .bbTile img.ready").count() == 2
+    assert page.locator(".bbReceipt").inner_text().strip() == "Đã gửi"
+    assert other.evaluate("api({type:'sync'}).then(d=>d.mail.length)") == 2
+    snap("chat-before-sync")
     tap(".bbTile:has(time)")
     assert_video()
     js("resume()")
@@ -190,6 +201,7 @@ with sync_playwright() as pw:
     tap('[data-bb^="resend:"]')
     wait("document.querySelector('.bbReceipt')?.innerText.includes('Đã gửi')")
     assert page.locator(".bbLine").count() == 4
+    wait("api({type:'sync'}).then(d=>d.mail.length===4)")
     print("Sender, queued messages, failure/retry, gallery and video OK", flush=True)
 
     first = page
@@ -208,11 +220,31 @@ with sync_playwright() as pw:
     page = first
     tap(".bbSocialTop [data-ph=home]")
     tap(".bbApp[data-ph=feed]")
-    for index in (1, 0, 1):
-        tap("[data-bb=compose]")
+    tap("[data-bb=compose]")
+    page.fill(".bbEdit textarea", "Ngắm tuyết")
+    tap("[data-bb=pick]")
+    tap(".bbTop [data-ph=home]:last-child")
+    assert page.locator(".bbHome").is_visible()
+    tap(".bbApp[data-ph=feed]")
+    assert page.locator(".bbEdit textarea").input_value() == "Ngắm tuyết"
+    js("window.delay='post'")
+    for number, index in enumerate((1, 0, 1)):
+        if number:
+            tap("[data-bb=compose]")
         attach(index)
         tap(".bbEdit .bbPrimary")
         page.locator(".bbPaper").wait_for()
+        assert not page.locator('.bbCommunity[aria-busy="true"]').count()
+        assert page.locator(".bbPost .bbTile img.ready").count() >= number + 1
+        assert js("!!window.resume")
+        if number == 1:
+            snap("post-before-sync")
+            tap(".bbPost .bbTile:has(time)")
+            assert_video()
+    assert other.evaluate("api({type:'sync'}).then(d=>d.hub.posts.length)") == 2
+    js("resume()")
+    wait("api({type:'sync'}).then(d=>d.hub.posts.length===5)")
+    assert page.locator(".bbPost").count() == 5
     wait("document.querySelector('.bbPost .bbTile .ready')")
     snap("feed")
     tile = page.locator(".bbPost .bbTile").first.bounding_box()
@@ -274,6 +306,48 @@ with sync_playwright() as pw:
     tap("[data-ph=confirmRemove]")
     page.locator(".bbRoll").wait_for()
     assert page.locator(".bbRoll button").count() == 1
+    print("Recipient, posters, crop, scroll, reactions, rotation, search, profile and gallery OK",flush=True)
+
+    # A failed post stays local with a working preview and a retry button.
+    tap(".bbTop [data-ph=home]:last-child")
+    tap(".bbApp[data-ph=feed]")
+    tap("[data-bb=compose]")
+    page.fill(".bbEdit textarea", "Ảnh mùa đông")
+    attach(0)
+    js("window.delay='post'; window.fail=true")
+    tap(".bbEdit .bbPrimary")
+    wait("!!window.resume")
+    assert page.locator(".bbPost .bbBody").first.inner_text()=="Ảnh mùa đông"
+    js("resume()")
+    page.locator(".bbPostError").wait_for()
+    tap(".bbPostError [data-bb^='resend:']")
+    wait("api({type:'sync'}).then(d=>d.hub.posts.length===6)")
+    assert not page.locator(".bbPostError").count()
+
+    # Interrupted video upload. Verify durable storage before simulating
+    # the browser leaving the game without allowing the request through.
+    tap("[data-bb=compose]")
+    page.fill(".bbEdit textarea", "Tải lại trang")
+    attach(0)
+    js("window.delay='post'")
+    tap(".bbEdit .bbPrimary")
+    wait("!!window.resume")
+    wait("""new Promise(resolve=>{
+        const req=indexedDB.open('bumphone-outbox')
+        req.onsuccess=()=>{
+          const db=req.result
+          const jobs=db.transaction('uploads').objectStore('uploads').getAll()
+          jobs.onsuccess=()=>{resolve(jobs.result.some(x=>x.action.body==='Tải lại trang' && x.file.blob.size>0));db.close()}
+        }
+    })""")
+    assert other.evaluate("api({type:'sync'}).then(d=>d.hub.posts.length)") == 6
+    page.reload()
+    wait("window.step!==undefined")
+    wait("api({type:'sync'}).then(d=>d.hub.posts.length===7)")
+    tap(".bbApp[data-ph=feed]")
+    page.locator(".bbPost .bbBody").first.wait_for()
+    assert page.locator(".bbPost .bbBody").first.inner_text()=="Tải lại trang"
+    assert page.locator(".bbPost").count()==7
     assert not errors, errors
-    print("Recipient, posters, crop, scroll, reactions, rotation, search, profile and gallery OK")
+    print("Failed post, retry and IndexedDB reload OK")
     browser.close()

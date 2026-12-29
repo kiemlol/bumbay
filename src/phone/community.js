@@ -1,7 +1,6 @@
 import { icon, btn, esc, date } from './ui.js'
 import { pair, locals } from './network.js'
 import { pets } from '../pets.js'
-import { random } from './client.js'
 import { previews } from './previews.js'
 const action = (cmd, i, label, cl = '', title = label) =>
   `<button type="button" class="${cl}" data-bb="${cmd}" aria-label="${esc(title)}" title="${esc(title)}">${i ? icon(i) : ''}${label}</button>`
@@ -13,6 +12,7 @@ const rowText = (body) => `<p class="bbBody">${esc(body)}</p>`
 export function community({ page, client, state, portrait, viewer, note, home, pick }) {
   let route,
     trail,
+    draft,
     active,
     shown,
     stamp,
@@ -20,8 +20,7 @@ export function community({ page, client, state, portrait, viewer, note, home, p
     reading = false
   const tiles = previews(page, client, viewer, portrait)
   const { picture } = tiles
-  const likes = new Map(),
-    outbox = new Map()
+  const likes = new Map()
   const data = () => client.data
   const person = (id) => data().hub.users[id]
   const name = (id) => esc(person(id)?.name ?? 'Cư dân')
@@ -39,16 +38,23 @@ export function community({ page, client, state, portrait, viewer, note, home, p
   const postFor = (id) => data().hub.posts.find((p) => p.id === id)
   const friends = (id) => data().hub.links[pair(data().me, id)]
   const peer = (m) => (m.by === data().me ? m.to : m.by)
-  const messages = (id) =>
-    data()
-      .mail.filter((m) => peer(m) === id)
-      .concat([...outbox.values()].filter((m) => m.to === id))
+  const messages = (id) => data().mail.filter((m) => peer(m) === id)
   const count = (id) =>
-    data().mail.filter((m) => m.to === data().me && !m.read && (!id || m.by === id)).length
+    data().mail.filter((m) => m.to === data().me && m.by !== data().me && !m.read && (!id || m.by === id))
+      .length
   const heading = (title, extra = '') =>
     `<div class="bbSocialTop">${symbol('back', 'ChevronLeft', 'Quay lại')}<h2>${title}</h2>${extra || btn('home', 'House', 'Về điện thoại')}</div>`
   const badge = (num) => (num ? `<sup>${num}</sup>` : '')
+  function suspendPicker() {
+    draft = { app: chatViews.includes(route.tab) ? 'chats' : 'feed', owner: data().me, route, trail }
+  }
   function start(tab, file) {
+    if (draft?.app === tab && draft.owner === data()?.me && !file) {
+      route = draft.route
+      trail = draft.trail
+      draft = null
+      return
+    }
     trail = []
     failed = false
     route = { tab, file, body: '' }
@@ -84,6 +90,9 @@ export function community({ page, client, state, portrait, viewer, note, home, p
         )
         .join('')}</nav>`
   }
+  function retryActions(id, label) {
+    return action('resend:' + id, 'RefreshCw', label) + action('discard:' + id, 'X', 'Bỏ')
+  }
   function post(p, embed = false) {
     if (!p) return '<p class="bbTip">Bài viết đã được gỡ.</p>'
     const { me } = data(),
@@ -91,14 +100,16 @@ export function community({ page, client, state, portrait, viewer, note, home, p
       { liked, total } = reaction(p)
     return `<article class="${embed ? 'bbEmbed' : 'bbPost'}" ${embed ? '' : 'data-row="' + p.id + '"'}>
       <div class="bbAuthor"><button data-bb="profile:${p.by}">${initials(p.by)}<span><b>${name(p.by)}</b><small>${npc(p.by) ? 'Tự động · ' : ''}${when(p.at)}${p.edited ? ' · Đã sửa' : ''} ${icon('Globe2')}</small></span></button>
-      ${mine && !embed ? symbol('edit:' + p.id, 'Pencil', 'Sửa bài') + symbol('remove:' + p.id, 'Trash2', 'Xóa bài') : ''}</div>
+      ${mine && !embed && !p.failed ? symbol('edit:' + p.id, 'Pencil', 'Sửa bài') + symbol('remove:' + p.id, 'Trash2', 'Xóa bài') : ''}</div>
       ${p.body ? rowText(p.body) : ''}
       ${p.media || p.art ? picture(p.media || p.art) : ''}
       ${p.original ? post(postFor(p.original), true) : ''}
       ${
         embed
           ? ''
-          : `<div class="bbCounts"><span>${likeCount(total)}</span><button data-bb="comments:${p.id}">${p.comments.length} bình luận</button></div>
+          : p.failed
+            ? `<div role="alert" class="bbReceipt failed bbPostError">Chưa đăng được bài. ${retryActions(p.id, 'Đăng lại')}</div>`
+            : `<div class="bbCounts"><span>${likeCount(total)}</span><button data-bb="comments:${p.id}">${p.comments.length} bình luận</button></div>
       <nav class="bbReact">${action('like:' + p.id, 'ThumbsUp', 'Thích', liked ? 'sel' : '') + action('comments:' + p.id, 'MessageCircle', 'Bình luận') + action('share:' + p.id, 'Share2', 'Chia sẻ')}</nav>`
       }
     </article>`
@@ -240,7 +251,7 @@ export function community({ page, client, state, portrait, viewer, note, home, p
     const chats = tab !== 'people'
     const ids = Object.keys(hub.users).filter((id) => id !== me || chats)
     const latest = new Map()
-    if (tab === 'chats') for (const m of [...data().mail, ...outbox.values()]) latest.set(peer(m), m)
+    if (tab === 'chats') for (const m of data().mail) latest.set(peer(m), m)
     const last = (id) => latest.get(id)
     ids.sort(
       (a, b) =>
@@ -291,10 +302,9 @@ export function community({ page, client, state, portrait, viewer, note, home, p
       return old
     }
     let receipt = ''
-    if (m.failed)
-      receipt = action('resend:' + m.id, 'RefreshCw', 'Gửi lại') + action('discard:' + m.id, 'X', 'Bỏ')
-    else if (m.pending) receipt = icon('Clock') + ' Đang gửi…'
-    else if (mine && last) receipt = icon('CheckCheck') + (m.read ? ' Đã xem' : ' Đã gửi')
+    if (m.failed) receipt = 'Chưa gửi được. ' + retryActions(m.id, 'Gửi lại')
+    else if (mine && last)
+      receipt = icon('CheckCheck') + (m.read && m.to !== data().me ? ' Đã xem' : ' Đã gửi')
     return `<div class="bbMessage" data-row="${m.id}" data-version="${version}">
         ${breakTime ? `<p class="bbWhen">${when(m.at)}</p>` : ''}
         <div class="bbLine ${mine ? 'mine' : ''}">${!mine ? initials(m.by) : ''}
@@ -307,54 +317,27 @@ export function community({ page, client, state, portrait, viewer, note, home, p
     const all = messages(id)
     return threadInfo(id) + all.map((m, i) => message(m, all[i - 1], i === all.length - 1)).join('')
   }
-  function send(m) {
-    if (m && m.pending) return
-    const retry = !!m
-    if (!m) {
-      const { id: to, body, file } = route
-      const id = random(16)
-      m = {
-        id,
-        by: data().me,
-        to,
-        body: body.trim(),
-        at: Date.now(),
-        media: file ? { ...file, id } : null,
-        file,
-      }
-      outbox.set(id, m)
-      route.file = null
-      route.body = ''
-      const form = page.querySelector('.bbReply')
-      form.querySelector('input').value = ''
-      form.querySelector('input').placeholder = 'Tin nhắn'
-      form.querySelector('.bbAttached')?.remove()
-      form.querySelector('.bbSmile').hidden = true
+  function send() {
+    const { id: to, body, file } = route
+    const m = client.submit({ type: 'send', to, body }, file)
+    route.file = null
+    route.body = ''
+    const form = page.querySelector('.bbReply')
+    form.querySelector('input').value = ''
+    form.querySelector('input').placeholder = 'Tin nhắn'
+    form.querySelector('.bbAttached')?.remove()
+    form.querySelector('.bbSmile').hidden = true
+    // Keep the keyboard and decoded tiles in place, even in a long chat.
+    const scroller = page.querySelector('.bbScroll')
+    const last = scroller.lastElementChild
+    const prior = data().mail.findLast((row) => row.id === last.dataset.row)
+    if (prior && !prior.failed) {
+      last.querySelector('.bbReceipt')?.remove()
+      delete last.dataset.version
     }
-    m.pending = true
-    m.failed = false
-    if (retry) draw(true)
-    else {
-      // Append immediately, before starting any I/O. Even a 400-message
-      // thread keeps its input, open keyboard and previously decoded media.
-      const scroller = page.querySelector('.bbScroll')
-      const last = scroller.lastElementChild
-      const prior = outbox.get(last.dataset.row) || data().mail.findLast((row) => row.id === last.dataset.row)
-      if (prior && !prior.pending && !prior.failed) last.querySelector('.bbReceipt')?.remove()
-      scroller.insertAdjacentHTML('beforeend', message(m, prior, true))
-      scroller.scrollTop = scroller.scrollHeight
-      stamp = signature()
-    }
-    client
-      .sync({ type: 'send', to: m.to, body: m.body, tag: m.id }, m.file, () => outbox.delete(m.id))
-      .catch((e) => {
-        m.failed = true
-        m.pending = false
-        if (active) {
-          changed()
-          note(e.name === 'AbortError' ? 'Gửi quá lâu. Chạm Gửi lại để thử tiếp.' : e.message)
-        }
-      })
+    scroller.insertAdjacentHTML('beforeend', message(m, prior, true))
+    scroller.scrollTop = scroller.scrollHeight
+    stamp = signature()
   }
   function entry(chat) {
     return `<form class="bbReply" data-form="${chat ? 'send' : 'comment'}">${chat ? preview() : ''}
@@ -538,7 +521,7 @@ export function community({ page, client, state, portrait, viewer, note, home, p
         thread.length,
         thread.at(-1)?.id,
         thread.at(-1)?.read,
-        [...outbox.values()].map((m) => [m.id, m.failed]),
+        thread.map((m) => [m.id, !!m.failed]),
       ])
     }
     if (['feed', 'profile'].includes(route.tab)) {
@@ -547,9 +530,6 @@ export function community({ page, client, state, portrait, viewer, note, home, p
     return JSON.stringify([hub, mail.at(-1)?.id, mail.at(-1)?.read, count(), state.online])
   }
   function changed() {
-    // A response may have been lost after the server stored the message.
-    if (outbox.size && data())
-      for (const m of data().mail) if (m.by === data().me && m.tag) outbox.delete(m.tag)
     if (!active || !data()) return
     if (!page.querySelector('.bbCommunity')) return draw()
     if (['edit', 'custom', 'compose', 'share', 'remove'].includes(route.tab)) return
@@ -613,22 +593,33 @@ export function community({ page, client, state, portrait, viewer, note, home, p
       )
     } else if (type === 'comment' || type === 'send') {
       if (!body.trim() && !file) return
-      if (type === 'send') return send()
+      if (type === 'send') {
+        try {
+          send()
+        } catch (e) {
+          note(e.message)
+        }
+        return
+      }
       commit({ type, target: id, body }, null, () => {
         if (route.body === body) route.body = ''
         draw(true, true)
       })
-    } else
-      commit({ type: type === 'compose' ? 'post' : type, target: id, body }, file, () => {
-        note(
-          type === 'edit'
-            ? 'Đã sửa bài viết'
-            : type === 'share'
-              ? 'Đã chia sẻ bài viết'
-              : 'Đã đăng lên Bumbook'
-        )
+    } else if (type === 'compose' || type === 'share') {
+      try {
+        client.submit({ type: type === 'compose' ? 'post' : 'share', target: id, body }, file)
+      } catch (e) {
+        note(e.message)
+        return
+      }
+      go('feed', null, {}, true)
+      note(type === 'share' ? 'Đã chia sẻ bài viết' : 'Đã đăng lên Bumbook')
+    } else if (type === 'edit') {
+      commit({ type, target: id, body }, null, () => {
+        note('Đã sửa bài viết')
         go('feed', null, {}, true)
       })
+    }
   })
   page.addEventListener('click', (e) => {
     const cmd = e.target.closest('[data-bb]')?.dataset.bb
@@ -643,11 +634,10 @@ export function community({ page, client, state, portrait, viewer, note, home, p
         tiles.open(id, route.tab === 'chat' ? person(route.id).name : 'Bumbook')
         break
       case 'resend':
-        if (outbox.has(id)) send(outbox.get(id))
+        client.retry(id)
         break
       case 'discard':
-        if (outbox.get(id)?.failed) outbox.delete(id)
-        draw(true)
+        client.discard(id)
         break
       case 'retry':
         failed = false
@@ -734,6 +724,7 @@ export function community({ page, client, state, portrait, viewer, note, home, p
   })
   return {
     start,
+    suspendPicker,
     draw,
     back,
     changed,

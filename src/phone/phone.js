@@ -102,7 +102,7 @@ export function createPhone({ world, pet, portrait, device, style }) {
     toastTimer = setTimeout(() => (notice.hidden = true), 2680)
   }
   const client = connection(s, pet, save, (data) => {
-    unread = data.mail.filter((m) => m.to === data.me && !m.read).length
+    unread = data.mail.filter((m) => m.to === data.me && m.by !== data.me && !m.read).length
     badge()
     social.changed()
   })
@@ -162,7 +162,7 @@ export function createPhone({ world, pet, portrait, device, style }) {
       <div class="bbDock">${btn('settings', 'Settings', 'Cài đặt')}${btn('close', 'X', 'Cất điện thoại')}${btn('camera', 'Camera', 'Mở camera')}</div>
     </div>`
   const header = (title, back = 'home') =>
-    `<div class="bbTop">${btn(back, 'ChevronLeft', 'Quay lại')}<h2>${title}</h2>${btn('close', 'X', 'Cất điện thoại')}</div>`
+    `<div class="bbTop">${btn(back, 'ChevronLeft', 'Quay lại')}<h2>${title}</h2>${btn('home', 'X', 'Về màn hình chính')}</div>`
   let turn = -0.36,
     tip = 0.09
   function settings() {
@@ -272,7 +272,7 @@ export function createPhone({ world, pet, portrait, device, style }) {
           ${btn('grid', 'Grid3x3', 'Lưới căn hình', grid ? 'sel' : '')}
           ${btn('inspect', 'Eye', 'Xem nhân vật')}`
         }
-        ${btn('close', 'X', 'Cất điện thoại')}
+        ${btn('home', 'X', 'Về màn hình chính')}
       </div>
       <i class="bbFocus"></i><strong class="bbCount"></strong>
       <div class="bbCameraControls">
@@ -396,6 +396,7 @@ export function createPhone({ world, pet, portrait, device, style }) {
     const [a, n] = code.split(':')
     if (a === 'close') return close()
     if (a === 'home') {
+      if (screen === 'album' && choose) social.suspendPicker()
       s.inspect = false
       choose = null
       go('home')

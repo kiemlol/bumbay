@@ -70,7 +70,7 @@ with sync_playwright() as pw:
     tap(".bbPrefs [data-ph=inspect]")
     assert frame()["mode"] == "social"
     tap(".bbResume")
-    tap(".bbTop [data-ph=home]")
+    tap(".bbTop [data-ph=home]:first-child")
     tap(".bbApp[data-ph=camera]")
     assert frame()["mode"] == "rear"
     tap("[data-ph=flip]")
@@ -117,12 +117,26 @@ with sync_playwright() as pw:
     tap("#phoneOpen")
     tap(".bbApp[data-ph=album]")
     page.locator('.bbRoll [data-ph="item:1"]').wait_for()
-    tap(".bbTop [data-ph=close]")
+    tap(".bbTop [data-ph=home]:last-child")
+    assert frame()["mode"] == "home"
+    tap(".bbDock [data-ph=close]")
     page.set_viewport_size({"width": 844, "height": 390})
     js("checkCamp();checkPhone()")
     tap("#phoneOpen")
     tap(".bbApp[data-ph=camera]")
     assert frame()["mode"] == "rear"
+    tap("[data-ph=video]")
+    tap("#bbShutter")
+    assert frame()["recording"]
+    page.wait_for_timeout(450)
+    frame()
+    tap(".bbLensTop [data-ph=home]:last-child")
+    assert frame()["mode"] == "home"
+    tap(".bbApp[data-ph=album]")
+    page.locator('.bbRoll [data-ph="item:2"]').wait_for()
+    assert page.locator(".bbRoll button b").count() == 2
+    tap(".bbTop [data-ph=home]:last-child")
+    assert frame()["mode"] == "home"
     page.keyboard.press("p")
     assert frame()["mode"] == ""
     assert not errors, errors

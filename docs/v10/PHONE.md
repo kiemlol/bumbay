@@ -1,0 +1,46 @@
+# Điện thoại ở Vịnh Bông
+
+Ở **Thị trấn Vịnh Bông** hoặc **Trại Hồ Thông**, đứng trên bờ và bấm **Điện thoại** cạnh Túi đồ. Trên bàn phím dùng **P** để mở hoặc cất. Vuốt trong khung ngắm để chỉnh góc, nhấn **Esc** để quay lại. Chạm thanh trắng dưới cùng của máy để về màn hình chính.
+
+<p>
+<img alt="Màn hình ứng dụng" src="phone/Phone.jpg" width="202">
+<img alt="Mẫu máy 3D trong Cài đặt" src="phone/Orange.jpg" width="202">
+<img alt="Bắp cầm điện thoại selfie" src="phone/SelfieHand.jpg" width="202">
+</p>
+
+## Máy và tư thế cầm
+
+- Mở **Cài đặt** bằng biểu tượng bánh răng trong điện thoại. Vuốt mẫu 3D để xem cả hai mặt, cạnh máy và cổng sạc. Chọn Cam vũ trụ, Xanh đậm hoặc Bạc. Game nhớ lựa chọn trên trình duyệt.
+- Bấm **Xem nhân vật** hoặc biểu tượng con mắt trong Camera. Vuốt để xoay, chụm hai ngón hoặc cuộn chuột để xem gần. Bấm **Quay lại màn hình** để tiếp tục.
+- Tay phải cầm máy. Khi dùng ứng dụng, ngón trỏ bên trái chạm theo thao tác. Khi dùng camera, nhân vật đưa tay ra trước, nâng cao hơn lúc selfie. Khoảng cách cầm được điều chỉnh theo mõm và vòi.
+- Các phiên đang ở cùng khu có thể thấy tối đa năm người chơi gần nhất. Đây là đồng bộ vị trí và tư thế bằng các bản cập nhật định kỳ. Người xem không đọc được nội dung riêng trên màn hình 3D. Những nhân vật này không tham gia vật lý đối kháng.
+
+## Chụp, quay và lưu
+
+Camera sử dụng cảnh Three.js trong game. Game không yêu cầu camera hay micro của thiết bị.
+
+1. Mở **Camera**, bấm biểu tượng đảo camera ở cạnh nút chụp để selfie. Chọn mức thu phóng từ 0,5× đến 8×, hoặc dùng hai ngón. Có thể bật lưới và hẹn giờ 3 hoặc 10 giây.
+2. Chọn **Ảnh** hoặc **Video** rồi bấm nút tròn hoặc phím cách. Bấm lần nữa để dừng quay. Máy quay video không tiếng tối đa 60 giây, tối đa 1280 px ở cạnh dài, tùy hỗ trợ MediaRecorder của trình duyệt.
+3. Mở ảnh thu nhỏ hoặc ứng dụng **Ảnh**. Chọn một tệp để xem, tải về thiết bị, đăng bài, gửi riêng hoặc xóa. Trên thiết bị hỗ trợ chia sẻ tệp, dùng bảng chia sẻ hệ thống để lưu.
+4. Thư viện lưu trong IndexedDB của trình duyệt hiện tại. Xóa dữ liệu trang cũng xóa thư viện. Nên tải những ảnh quan trọng về máy. Việc xóa khỏi thư viện không thu hồi bản đã đăng hoặc đã gửi trên máy chủ.
+
+## Bumbook và BumChat
+
+- Trong **Bumbook**, chạm ô **Bạn đang nghĩ gì?**, viết bài, chọn ảnh hoặc video và bấm **Đăng bài**. Bài đăng hiện với người có quyền vào game. Có thể sửa, gỡ, thích, bình luận và chia sẻ bài gốc. Mục **Cá nhân** cho phép chọn tên, ảnh đại diện, màu ảnh bìa và giới thiệu.
+- Dùng **Bạn bè** để tìm hồ sơ, kết bạn hoặc mở cuộc trò chuyện. Mục **Thông báo** liệt kê tương tác với bài của bạn và lời mời kết bạn.
+- **BumChat** hỗ trợ tin nhắn riêng giữa hai tài khoản, ảnh, video, biểu tượng cảm xúc, số tin chưa đọc và trạng thái đã xem. Có cuộc trò chuyện để lưu riêng cho mình. Mai Hải Đăng và Bún Hồ Thông là hai nhân vật tự động.
+- Hai ứng dụng dùng hồ sơ game. Chỉ tệp được chọn để đăng hoặc gửi mới được tải lên, giới hạn 17 MiB. Màn hình chat đọc 400 tin gần nhất của tài khoản. Bản thử trực tuyến hiện chỉ mở cho chủ sở hữu. Bản HTML ngoại tuyến lưu dữ liệu tại chỗ và chỉ hỗ trợ trò chuyện với chính mình hoặc nhân vật tự động.
+
+<p>
+<img alt="Ảnh selfie" src="phone/Selfie.jpg" width="202">
+<img alt="Ảnh trong bài đăng" src="phone/Bumbook.jpg" width="202">
+<img alt="Tin nhắn riêng" src="phone/BumChat.jpg" width="202">
+</p>
+
+## Phát triển và kiểm tra
+
+- Mẫu 3D và bộ điều khiển tay nằm trong `src/phone/handset.js` và `src/phone/rig.js`. Máy được dựng từ kích thước và bố cục cụm camera của [iPhone 17 Pro Max](https://www.apple.com/newsroom/2025/09/apple-unveils-iphone-17-pro-and-iphone-17-pro-max/), với dấu chân riêng của Bump Bay. Cùng mẫu đó được hiển thị trong Cài đặt qua bộ dựng hình của game.
+- `server/phone.js` dùng danh tính đã xác thực của Sites. Bảng tin dùng phiên bản ghi để xử lý cập nhật đồng thời. Máy chủ kiểm tra quyền riêng cho thư và tệp. Chạy cả hai migration trong `drizzle` theo thứ tự. Vite tạo SQLite trong bộ nhớ riêng, mất dữ liệu khi khởi động lại và nhận diện theo trình duyệt cho mục đích thử nghiệm.
+- `npm test` kiểm tra quy tắc, dữ liệu và quyền truy cập. Chạy `npm run dev -- --host 127.0.0.1 --port 3746` rồi `python tools/check-phone.py` và `python tools/check-winter-input.py http://127.0.0.1:3746/` để thử bằng Chromium cục bộ. Cần Python Playwright và Chromium.
+- `npm run offline` tạo bản HTML độc lập. `npm run worker` tạo bản trực tuyến, kiểm tra API điện thoại và cả hai tầng casino. Sao chép tệp HTML độc lập ra ngoài thư mục dist trước khi chạy lệnh thứ hai.
+- Đã kiểm tra trên Chromium WebGL2 với khung dọc, ngang và hai phiên cục bộ độc lập. Chưa kiểm chứng trên iPhone thật hoặc giữa hai tài khoản Sites thật.

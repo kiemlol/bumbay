@@ -63,3 +63,17 @@ for (const floor of [1, 2]) {
 assert.equal((await post(1, 'sync')).game, 'tien')
 assert.equal((await post(2, 'sync')).game, 'xi')
 console.log('Verified the worker and separate casino floors with the local schema')
+
+// Verify that the production bundle, including the trusted identity boundary,
+// still works with the previous casino schema plus the phone migration.
+const social = new Request('https://bay.local/api/phone', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', 'oai-authenticated-user-id': 'phone-test' },
+  body: JSON.stringify({ type: 'sync', pet: 3 }),
+})
+const user = await worker.fetch(social, env)
+assert.equal(user.status, 200)
+const { hub, me } = await user.json()
+assert.equal(hub.users[me].pet, 3)
+assert.equal(hub.posts.length, 2)
+console.log('Verified phone route, migration and authenticated profile')

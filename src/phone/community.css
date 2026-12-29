@@ -1,0 +1,614 @@
+#bumPhone .bbCommunity {
+  --light: #eff2f6;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+#bumPhone .bbCommunity[aria-busy='true'] {
+  opacity: 0.72;
+  cursor: progress;
+}
+#bumPhone .bbCommunity[aria-busy='true'] button {
+  pointer-events: none;
+}
+#bumPhone .bbCommunity b {
+  font-weight: 650;
+}
+#bumPhone .bbCommunity small {
+  color: var(--grey);
+  line-height: 1.36;
+  font-size: 12.5px;
+}
+#bumPhone .bbSocialTop {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 8px;
+  border-bottom: 1px solid var(--light);
+}
+#bumPhone .bbSocialTop h2 {
+  font-size: 18px;
+  flex: 1;
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#bumPhone .bbSocialTop button,
+#bumPhone .bbSymbol,
+#bumPhone .bbReply button {
+  width: 37px;
+  height: 37px;
+  background: var(--light);
+  border-radius: 50%;
+  flex: none;
+}
+#bumPhone .bbSocialTop button svg,
+#bumPhone .bbSymbol svg {
+  width: 20px;
+  height: 20px;
+}
+#bumPhone .bbSocialTop .bbBrand,
+#bumPhone .bbSocialTop .bbChatBrand {
+  background: none;
+  font:
+    1000 29px/1.03 'Nunito',
+    sans-serif;
+  color: var(--blue);
+  letter-spacing: -1.45px;
+  width: auto;
+  text-align: left;
+  margin-right: auto;
+  justify-content: flex-start;
+}
+#bumPhone .bbSocialTop .bbBrand {
+  font-size: min(8.25cqw, 31px);
+}
+#bumPhone .bbSocialTop > div {
+  position: relative;
+}
+#bumPhone .bbCommunity sup {
+  position: absolute;
+  top: -2px;
+  right: 0;
+  background: #f3364c;
+  font-size: 11px;
+  color: white;
+  text-align: center;
+  line-height: 17px;
+  min-width: 17px;
+  border-radius: 30px;
+  font-weight: 700;
+}
+#bumPhone .bbTabs,
+#bumPhone .bbReact,
+#bumPhone .bbCounts,
+#bumPhone .bbCreate,
+#bumPhone .bbAuthor,
+#bumPhone .bbComment,
+#bumPhone .bbContact,
+#bumPhone .bbReply > div,
+#bumPhone .bbSearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#bumPhone .bbTabs {
+  padding: 3px 6px 0;
+  gap: 2px;
+  border-bottom: 1px solid #dbe0e5;
+}
+#bumPhone .bbTabs button {
+  flex: 1;
+  flex-direction: column;
+  position: relative;
+  font-size: 11px;
+  font-weight: 550;
+  gap: 2px;
+  min-height: 49px;
+  color: #636976;
+  border-bottom: 3px solid transparent;
+}
+#bumPhone .bbTabs .sel {
+  color: var(--blue);
+  border-color: currentColor;
+}
+#bumPhone .bbTabs button svg {
+  width: 21px;
+  height: 21px;
+}
+#bumPhone .bbTabs .sel svg {
+  fill: #d7eaff;
+}
+#bumPhone .bbPaper {
+  background: #e3e6ea;
+}
+#bumPhone .bbCreate,
+#bumPhone .bbPost,
+#bumPhone .bbProfile {
+  background: white;
+  margin: 0 0 8px;
+  padding: 12px;
+}
+#bumPhone .bbCreate button:nth-child(2) {
+  justify-content: flex-start;
+  border: 1px solid #d4dbe4;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: 25px;
+  font-size: 14px;
+  flex: 1;
+}
+#bumPhone .bbCreate .bbSymbol {
+  background: none;
+  color: #1da969;
+}
+#bumPhone .bbCreate .bbSymbol svg {
+  width: 25px;
+  height: 25px;
+}
+#bumPhone .bbAvatar {
+  display: block;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  flex: none;
+  background: linear-gradient(145deg, #ffffffa6, #fff1), var(--who);
+  box-shadow: inset 0 0 0 1px #0001;
+}
+#bumPhone .bbAvatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+#bumPhone .bbAvatar i {
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  border: 2px solid white;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #00cd75;
+}
+#bumPhone .bbPost {
+  padding: 11px 0 0;
+}
+#bumPhone .bbAuthor {
+  margin: 0 12px 9px;
+  min-width: 0;
+}
+#bumPhone .bbAuthor button:first-child,
+#bumPhone .bbContact button:first-child,
+#bumPhone .bbSocialTop .bbMini {
+  flex: 1;
+  width: auto;
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 15px;
+  gap: 10px;
+  background: none;
+  border-radius: 0;
+}
+#bumPhone :is(.bbAuthor, .bbContact) button:first-child span:not(.bbAvatar),
+#bumPhone .bbMini b {
+  flex: 1;
+  min-width: 0;
+}
+#bumPhone :is(.bbAuthor, .bbContact) button b,
+#bumPhone :is(.bbAuthor, .bbContact) button small,
+#bumPhone .bbMini b {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#bumPhone .bbAuthor button small svg,
+#bumPhone .bbEdit small svg,
+#bumPhone .bbReceipt svg {
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+}
+#bumPhone .bbAuthor .bbSymbol {
+  width: 30px;
+  height: 32px;
+  color: var(--grey);
+  background: none;
+}
+#bumPhone .bbAuthor .bbSymbol svg {
+  width: 17px;
+  height: 17px;
+}
+#bumPhone .bbBody {
+  line-height: 1.42;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+#bumPhone :is(.bbPost, .bbEmbed) > .bbBody {
+  padding: 0 13px 10px;
+}
+#bumPhone :is(.bbPhoto, [data-file]) {
+  width: 100%;
+  object-fit: contain;
+  max-height: 60cqh;
+  background: #eff3f8;
+}
+#bumPhone .bbCounts {
+  margin: 0 12px;
+  justify-content: space-between;
+  color: #696e77;
+  font-size: 13px;
+  height: 35px;
+}
+#bumPhone .bbCounts span {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+#bumPhone .bbCounts svg {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: white;
+  background: var(--blue);
+  padding: 3px;
+  fill: white;
+}
+#bumPhone .bbReact {
+  margin: 0 10px;
+  border-top: 1px solid #e1e4ea;
+  gap: 2px;
+}
+#bumPhone .bbReact button {
+  flex: auto;
+  min-height: 43px;
+  color: #565e6b;
+  font-size: clamp(11px, 3.45cqw, 14px);
+  font-weight: 600;
+}
+#bumPhone .bbReact svg {
+  width: 18px;
+  height: 18px;
+}
+#bumPhone .bbReact .sel {
+  color: var(--blue);
+}
+#bumPhone .bbReact .sel svg {
+  fill: var(--blue);
+}
+#bumPhone .bbEmbed {
+  border-radius: 14px;
+  background: white;
+  margin: 10px;
+  overflow: hidden;
+  border: 1px solid #dde1e7;
+  padding-top: 10px;
+}
+#bumPhone .bbProfile {
+  text-align: center;
+  overflow: hidden;
+}
+#bumPhone .bbCover {
+  margin: -12px -12px 0;
+  height: clamp(80px, 20cqh, 155px);
+  background:
+    radial-gradient(ellipse at 22% 135%, #fff4 48%, transparent 49%),
+    radial-gradient(ellipse at 89% 114%, #ffffff56 48%, transparent 49%),
+    radial-gradient(circle at 75% 39%, #fff5b9 7%, transparent 7.5%),
+    linear-gradient(165deg, transparent, #ffffff57), var(--who);
+}
+#bumPhone .bbProfile > .bbAvatar {
+  width: 95px;
+  height: 95px;
+  margin: -53px auto 7px;
+  border: 4px solid white;
+}
+#bumPhone .bbProfile h2 {
+  font-size: 22px;
+}
+#bumPhone .bbProfile p {
+  padding: 7px;
+  font-size: 14px;
+}
+#bumPhone .bbProfile > div:not(.bbCover) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+}
+#bumPhone .bbFriends .bbAvatar {
+  width: 33px;
+  height: 33px;
+}
+#bumPhone .bbPrimary,
+#bumPhone .bbSecondary,
+#bumPhone .bbDanger {
+  background: var(--app);
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 9px 14px;
+  min-height: 40px;
+  border-radius: 12px;
+}
+#bumPhone .bbSecondary {
+  background: var(--light);
+  color: var(--night);
+}
+#bumPhone .bbDanger {
+  background: #e33346;
+}
+#bumPhone .bbPrimary svg,
+#bumPhone .bbSecondary svg {
+  width: 18px;
+  height: 18px;
+}
+#bumPhone .bbEdit {
+  display: grid;
+  gap: 13px;
+  padding: 13px 16px;
+}
+#bumPhone .bbEdit label {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#bumPhone .bbEdit :is(input, textarea) {
+  border: 1px solid #c6ceda;
+  border-radius: 12px;
+  line-height: 1.45;
+  width: 100%;
+  padding: 9px 12px;
+  background: white;
+  font-weight: 400;
+}
+#bumPhone .bbEdit :is(input, textarea):focus {
+  border-color: var(--app);
+}
+#bumPhone .bbEdit .bbAuthor {
+  margin: 0;
+}
+#bumPhone .bbAnimal,
+#bumPhone .bbColors {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 7px;
+}
+#bumPhone .bbAnimal button,
+#bumPhone .bbColors button {
+  background: #eaf5ff;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  color: white;
+}
+#bumPhone .bbAnimal button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--blue);
+}
+#bumPhone .bbAnimal img {
+  width: 100%;
+}
+#bumPhone .bbColors {
+  grid-template-columns: repeat(4, 34px);
+  gap: 14px;
+}
+#bumPhone .bbAttached {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  border-radius: 10px;
+  background: #10121f;
+  margin: 5px 0;
+  overflow: hidden;
+}
+#bumPhone .bbAttached img {
+  max-height: 24cqh;
+  object-fit: contain;
+  max-width: 100%;
+}
+#bumPhone .bbAttached .bbSymbol {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  color: #242731;
+}
+#bumPhone .bbAttached > svg {
+  position: absolute;
+  top: 40%;
+  color: white;
+  fill: white;
+}
+#bumPhone .bbComment {
+  padding: 5px 11px;
+  align-items: flex-start;
+  font-size: 14px;
+}
+#bumPhone .bbComment > div {
+  border-radius: 19px;
+  background: var(--light);
+  padding: 9px 14px;
+}
+#bumPhone .bbComment .bbAvatar,
+#bumPhone .bbMini .bbAvatar {
+  width: 34px;
+  height: 34px;
+}
+#bumPhone .bbComment .bbSymbol {
+  color: #666;
+  background: none;
+}
+#bumPhone .bbComment .bbSymbol svg {
+  width: 15px;
+}
+#bumPhone .bbReply {
+  flex: none;
+  padding: 7px 11px;
+  border-top: 1px solid var(--light);
+  color: var(--app);
+}
+#bumPhone .bbReply input,
+#bumPhone .bbSearch {
+  padding: 10px 13px;
+  border-radius: 22px;
+  background: var(--light);
+  color: var(--night);
+  flex: 1;
+}
+#bumPhone .bbReply button {
+  background: none;
+  width: 29px;
+  font-size: 20px;
+}
+#bumPhone .bbReply .bbSmile {
+  justify-content: space-around;
+  gap: 1px;
+  flex-wrap: wrap;
+}
+#bumPhone .bbReply .bbAttached img {
+  max-height: 13cqh;
+}
+#bumPhone .bbAlert {
+  display: flex;
+  gap: 10px;
+  text-align: left;
+  padding: 12px 14px;
+  justify-content: flex-start;
+  width: 100%;
+}
+#bumPhone .bbTip {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #737989;
+  padding: 45px 15px;
+  text-align: center;
+}
+#bumPhone .bbTip button {
+  margin: 14px auto;
+}
+#bumPhone .bbSearch {
+  margin: 10px 12px;
+  padding: 8px 11px;
+  color: var(--grey);
+}
+#bumPhone .bbSearch input {
+  width: 100%;
+  color: var(--night);
+}
+#bumPhone .bbContact {
+  position: relative;
+  padding: 9px 13px;
+}
+#bumPhone .bbContact .bbAvatar {
+  width: 51px;
+  height: 51px;
+}
+#bumPhone .bbContact small {
+  font-size: 13px;
+}
+#bumPhone .bbContact sup {
+  position: static;
+}
+#bumPhone .bbContact .bbPrimary {
+  font-size: 12px;
+  padding: 8px;
+}
+#bumPhone .bbChat {
+  --app: #7251f8;
+}
+
+#bumPhone .bbSocialTop .bbChatBrand {
+  color: var(--app);
+}
+#bumPhone .bbChat .bbSocialTop button {
+  color: var(--app);
+}
+#bumPhone .bbThread {
+  text-align: center;
+  padding: 16px 13px;
+}
+#bumPhone .bbThread .bbAvatar {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 7px;
+}
+#bumPhone .bbWhen {
+  font-size: 11.5px;
+  text-align: center;
+  color: var(--grey);
+  margin: 12px 0;
+}
+#bumPhone .bbLine {
+  display: flex;
+  align-items: flex-end;
+  padding: 3px 11px;
+  gap: 6px;
+}
+#bumPhone .bbLine.mine {
+  justify-content: flex-end;
+}
+#bumPhone .bbLine > div {
+  max-width: 77%;
+}
+#bumPhone .bbLine .bbBody {
+  padding: 8px 13px;
+  border-radius: 20px 20px 20px 6px;
+  background: var(--light);
+}
+#bumPhone .bbLine.mine .bbBody {
+  color: white;
+  background: linear-gradient(130deg, #644cfa, #8646e9);
+  border-radius: 20px 20px 6px 20px;
+}
+#bumPhone .bbLine [data-file] {
+  border-radius: 17px;
+  margin-bottom: 4px;
+}
+#bumPhone .bbLine .bbAvatar {
+  width: 27px;
+  height: 27px;
+}
+#bumPhone .bbReceipt {
+  display: block;
+  text-align: right;
+  padding: 3px 11px 8px;
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #bumPhone .bbPaper {
+    padding: 0 7cqw;
+  }
+  #bumPhone .bbTabs button {
+    min-height: 30px;
+    flex-direction: row;
+    gap: 5px;
+  }
+  #bumPhone .bbSocialTop {
+    padding: 0 13px 4px;
+  }
+  #bumPhone .bbSocialTop button {
+    height: 32px;
+  }
+  #bumPhone .bbReply {
+    padding: 4px 10px;
+  }
+  #bumPhone .bbDirectory {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #bumPhone .bbAnimal {
+    grid-template-columns: repeat(11, 1fr);
+  }
+  #bumPhone .bbScroll:has(.bbThread) {
+    padding: 0 9cqw;
+  }
+}

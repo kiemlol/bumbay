@@ -1,3 +1,4 @@
+import { phoneRig } from './phone/rig.js'
 import { paddle } from './paddling.js'
 import { frameBike } from './scooter.js'
 import { scooter, releaseRider } from './riders.js'
@@ -38,6 +39,7 @@ export function createPort(renderer, crew, library, bikes) {
   const updateBoardwalk = buildBoardwalk(scene)
   const footprints = footfalls(scene)
   const pick = party(crew, scene)
+  const phones = phoneRig(scene, crew)
   const vec = new T.Vector3(),
     ray = new T.Raycaster(),
     floor = new T.Plane(new T.Vector3(0, 1, 0), 0)
@@ -256,6 +258,7 @@ export function createPort(renderer, crew, library, bikes) {
     }
     if (plaza.bike) frameBike(camera, plaza, model, walking, delta)
     const held =
+      !plaza.phone?.mode &&
       !line &&
       !activity &&
       !plaza.swim &&
@@ -326,8 +329,13 @@ export function createPort(renderer, crew, library, bikes) {
         const paw = actor.parts[i === 0 ? 'Arm1' : 'Arm-1']
         paw.rotation.z += (i === 0 ? 1 : -1) * weight * (1.98 + 0.25 * sin(u * 12))
       }
+      if (!i) {
+        if (held || line || activity || plaza.bike || plaza.swim) phones.clear()
+        else phones.pose(actor, plaza.phone, t, delta)
+      }
       actor.skin()
     })
+    phones.draw(camera, plaza.phone, hero, t, delta)
     camera.updateMatrixWorld()
     const subject = vec.set(cx, 1.5, cz).applyMatrix4(camera.matrixWorldInverse)
     townHorizon(scene.fog, -subject.z, overview)

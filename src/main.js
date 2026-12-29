@@ -1,3 +1,4 @@
+import { createPhone } from './phone/phone.js'
 import { inspectVehicle } from './showroom.js'
 import { waterEntry, launch, returnToLand } from './swim.js'
 import { garageModels, manta, mount, setBikeView, bikeView, lookAroundBike, speedKmh } from './scooter.js'
@@ -174,6 +175,35 @@ let playing = false,
   selection,
   lineup,
   endDelay = 0
+function phoneArea() {
+  if (area) return area.phoneArea?.()
+  if (
+    !inPlaza ||
+    panel ||
+    plaza.bike ||
+    plaza.door ||
+    plaza.swim ||
+    plaza.fishing ||
+    plaza.stowing ||
+    plaza.overview ||
+    plaza.active >= 0 ||
+    plaza.exitTime ||
+    plaza.hero.dance
+  )
+    return null
+  return { zone: 'port', hero: plaza.hero, yaw: plaza.viewAngle, stop: () => plaza.stop() }
+}
+const phone = createPhone({
+  world: phoneArea,
+  device: (...args) => view.phoneView(...args),
+  pet: () => order[0],
+  style: () => clothes[order[0]],
+  portrait: (id) => {
+    if (!portraits?.[id]) portraits = view.portraits(portraits ?? [], [id])
+    return portraits[id]
+  },
+})
+plaza.phone = phone.state
 try {
   const st = JSON.parse(localStorage.getItem('bumpbay'))
   if (st) {
@@ -1173,10 +1203,18 @@ function home(i = index) {
     for (const name of ['mobile', 'stick', 'up']) $(name).hidden = false
     $('up').innerHTML = icon('arrow-big-up') + '<span>Nhảy</span>'
     refresh()
-    area = openCamp(view, order[0], bag, bagUI, () => {
-      area = null
-      enterPlaza(returnPad)
-    })
+    area = openCamp(
+      view,
+      order[0],
+      bag,
+      bagUI,
+      () => {
+        area = null
+        enterPlaza(returnPad)
+      },
+      null,
+      phone.state
+    )
     return
   }
   $('toPlaza').hidden = false
@@ -1381,9 +1419,11 @@ $('mode').onclick = gallery
 $('help').onclick = help
 $('play').onclick = start
 initControls(
-  () => (panel || bagUI.active || plaza.overview ? 0 : inPlaza ? 1 : playing ? players : 0),
+  () => (panel || phone.active || bagUI.active || plaza.overview ? 0 : inPlaza ? 1 : playing ? players : 0),
   (key) => {
     if (!view) return false
+    if (!panel && !bagUI.active && phone.key(key)) return true
+    if (phone.active) return false
     if (!panel && !plaza.overview && bagUI.key(key)) return true
     if (bagUI.active) return false
     if (area) return area.key(key)
@@ -1485,6 +1525,8 @@ function frame(time) {
     requestAnimationFrame(frame)
     return
   }
+  const place = phoneArea()
+  if (place || phone.active) phone.tick(place, delta)
   if (!panel) t += delta
   motor(inPlaza && !panel && document.hasFocus() ? plaza.bike : null)
   if (inPlaza && !panel && plaza.fishing && !area) {
@@ -1517,7 +1559,8 @@ function frame(time) {
     )
   }
   if (area) {
-    area.step(readInputs(1)[0], t, delta)
+    area.step(phone.active ? { x: 0, z: 0 } : readInputs(1)[0], t, delta)
+    phone.after()
     requestAnimationFrame(frame)
     return
   }
@@ -1542,7 +1585,7 @@ function frame(time) {
     if (!panel) {
       acc += delta
       while (acc >= dt) {
-        const keys = readInputs(1)[0]
+        const keys = phone.active ? { x: 0, z: 0 } : readInputs(1)[0]
         if (bag.held && !plaza.bike) keys.hit = keys.tap = false
         if (!plaza.bike && !plaza.hero.flip && keys.jump && plaza.hero.on && !plaza.hero.preload)
           sound('jump')
@@ -1582,6 +1625,7 @@ function frame(time) {
     if (inPlaza) {
       physics.interpolate(acc / dt)
       if (plazaDirty || !panel || panel === 'settings') view.drawPlaza(plaza, t, delta, order, players)
+      phone.after()
       plazaDirty = false
       requestAnimationFrame(frame)
       return

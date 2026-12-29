@@ -1,3 +1,4 @@
+import { phoneRig } from '../phone/rig.js'
 import * as T from 'three'
 import { party } from '../actors.js'
 import { group, ring } from '../art.js'
@@ -69,6 +70,7 @@ export function campScene(renderer, crew, resize, library, port) {
     camera = port?.camera ?? new T.PerspectiveCamera(54, 1, 0.079, 128)
   const update = port ? null : trail(scene, library),
     pick = port ? null : party(crew, scene)
+  const phones = port ? null : phoneRig(scene, crew)
   const rigs = new Map(),
     models = new Map()
   const marker = group(scene)
@@ -265,9 +267,13 @@ export function campScene(renderer, crew, resize, library, port) {
       t,
       catchWidth
     )
-    if (h === 'roam' && !p.swim && state.bag?.held) carry(a, p, state.bag.held, t, climate.period === 3)
-    if (!actor) a.skin()
-    else baseView.copy(camera, false)
+    if (h === 'roam' && !state.phone?.mode && !p.swim && state.bag?.held)
+      carry(a, p, state.bag.held, t, climate.period === 3)
+    if (!actor) {
+      if (on || show || (!state.phone?.mode && state.bag?.held)) phones.clear()
+      else phones.pose(a, state.phone, t, dt)
+      a.skin()
+    } else baseView.copy(camera, false)
 
     const bankHeight = port ? (p.ground ?? 0) : 0
     const waterDrop = port ? bankHeight - l.depth - 0.423 : 0
@@ -336,6 +342,7 @@ export function campScene(renderer, crew, resize, library, port) {
       camera.fov = lerp(camera.fov, baseView.fov, back)
       return
     }
+    phones.draw(camera, state.phone, p, t, dt)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     update(

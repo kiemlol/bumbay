@@ -1,0 +1,229 @@
+import * as T from 'three'
+import { makePhone } from './handset.js'
+import { reach } from '../limbs.js'
+import { actor } from '../actors.js'
+import { gait, ramp } from '../balance.js'
+import { pets } from '../pets.js'
+import { Plaza } from '../plaza.js'
+
+const v = (...args) => new T.Vector3(...args)
+const { sin, cos, exp, PI } = Math
+const up = v(0, 1, 0)
+const mix = T.MathUtils.lerp
+const wrap = (x) => Math.atan2(sin(x), cos(x))
+const fur = [
+  0xfff3dd, 0xfcb6c8, 0x393341, 0xfff3d3, 0xfaf2d9, 0xffb665, 0x5b3735, 0x939aa6, 0xe6ba88, 0xa2b1d0,
+  0x69bb81,
+]
+const lensMode = (s) => s.mode === 'selfie' || s.mode === 'rear'
+
+// Use the same shoulder-local IK on the local rig and on visitors.
+// +Z is the muzzle direction. The animal's right hand is on its -X side.
+function attach(m, side, target, k, elbow) {
+  const arm = m.parts['Arm' + side],
+    palm = m.parts['Paw' + side]
+  const world = m.root.localToWorld(target)
+  if (k < 1) world.lerp(palm.getWorldPosition(v()), 1 - k)
+  return reach(m, side, arm.parent.worldToLocal(world), undefined, { elbowPole: elbow })
+}
+const pointGeometry = new T.CapsuleGeometry(0.067, 1, 6, 12)
+function mount() {
+  const finger = new T.Mesh(pointGeometry, new T.MeshStandardMaterial({ roughness: 0.89 }))
+  let handset,
+    origin,
+    style,
+    opening = 0,
+    extension = 0,
+    selfie = 0,
+    was,
+    tapTime = -1
+  function hide() {
+    if (handset) handset.root.visible = false
+    finger.visible = false
+    opening = 0
+  }
+  function pose(m, s, t, dt) {
+    const active = !!s?.mode
+    if (!active && !opening) return
+    if (origin !== m.root || style !== s?.finish) {
+      handset?.root.removeFromParent()
+      origin = m.root
+      style = s?.finish ?? 0
+      handset = makePhone(style)
+      origin.add(handset.root, finger)
+      finger.material.color.setHex(fur[m.id])
+      finger.name = 'Fingertip'
+      opening = 0
+    }
+    const { root } = handset
+    opening = T.MathUtils.clamp(opening + dt * (active ? 3.8 : -5), 0, 1)
+    if (!opening) {
+      hide()
+      return
+    }
+    const k = ramp(opening)
+    const looking = active && lensMode(s)
+    const damp = 1 - exp(-12 * dt)
+    extension = mix(extension, looking ? 1 : 0, damp)
+    selfie = mix(selfie, s?.mode === 'selfie' ? 1 : 0, damp)
+    if (was !== s?.tap) {
+      tapTime = t
+      was = s?.tap
+    }
+    const phase = t - tapTime
+    const tap = phase < 0.36 ? sin((PI * phase) / 0.36) ** 2 : 0
+    const browse = 1 - extension
+    const breathing = sin(2.56 * t)
+    const angle = Math.atan(s?.tilt || 0) * extension
+    const lift = 0.017 * breathing - 0.014 * tap + 0.26 * angle
+    // Allow the bill, trunk or the crocodile's upper jaw to pass above
+    // the display without changing the animal's silhouette.
+    const long = ramp(pets[m.id].snout, 0.7, 1.16)
+    const clearance = m.id === 9 ? 0.19 : m.id === 10 ? 0.3 : 0.115 * long + 0.04
+    m.pivot.rotation.x += k * (0.044 * browse - 0.042 * extension)
+    const handle = v(
+      -0.339 - 0.235 * extension - 0.143 * selfie - long * (0.076 + 0.13 * extension),
+      1.34 + lift - 0.078 * long * browse + 0.392 * extension + 0.239 * selfie,
+      0.808 + 0.222 * extension + clearance + 0.17 * Math.max(0, angle)
+    )
+
+    const right = attach(m, -1, handle, k, v(-0.72, -1, -0.06))
+    const wrist = origin.worldToLocal(right.getWorldPosition(v()))
+    // The phone rests against the lower corner of the paw. Rotate about
+    // the actual grip, so raising the camera never leaves the phone behind.
+    root.rotation.set(
+      0.34 * browse + 0.073 - 0.082 * selfie + 0.012 * breathing - angle * (0.38 - 0.6 * selfie),
+      -0.229 * browse - 0.295 * selfie,
+      0.083 * browse - 0.047 * selfie + 0.03 * tap,
+      'YXZ'
+    )
+    root.position.copy(wrist).add(v(0.134, 0.247, 0.106).applyQuaternion(root.quaternion))
+    root.visible = true
+    root.scale.setScalar(k)
+    handset.update(s.record ? 'record' : s.mode)
+    const press = v(0.037 + 0.096 * sin(t * 2.3), -0.045 + 0.142 * cos(2.19 * t), -0.026 - 0.107 * (1 - tap))
+      .multiplyScalar(k)
+      .applyQuaternion(root.quaternion)
+      .add(root.position)
+    const left = attach(m, 1, press.clone().add(v(0.338, -0.142, -0.184)), k * browse, v(0.74, -1, -0.07))
+    finger.visible = k * browse > 0.68
+    if (finger.visible) {
+      const start = origin.worldToLocal(left.getWorldPosition(v()))
+      const axis = press.clone().sub(start)
+      // A rounded, tapered-looking fabric tip emerges directly from the
+      // mitten. The cap touches the display at the peak of each input.
+      const length = Math.max(0.01, axis.length() - 0.18)
+      axis.normalize()
+      finger.position.copy(start).addScaledVector(axis, 0.146 + length / 2)
+      finger.quaternion.setFromUnitVectors(up, axis)
+      finger.scale.set(1, length, 1).multiplyScalar(ramp(k * browse, 0.68, 1))
+    }
+    m.parts.Face.rotation.x +=
+      k * ((0.234 - 0.136 * long) * browse + 0.037 * extension - 0.078 * selfie - 0.13 * angle)
+    m.parts.Face.rotation.y -= k * (0.145 + 0.119 * selfie)
+    return root
+  }
+  return { pose, hide }
+}
+
+function frame(camera, m, phone, s) {
+  const a = m.root.rotation.y
+  const target = v(0, 1.91, 0)
+  if (s.inspect || !lensMode(s)) {
+    const angle = a + s.orbit
+    const radius = (camera.aspect < 0.86 ? 6.29 : 6.02) * (s.inspect ? s.dolly : 1)
+    camera.fov = camera.aspect < 0.86 ? 54 : 43
+    camera.position
+      .copy(m.root.position)
+      .add(v(sin(angle) * radius, 2.39 + (s.inspect ? s.elevation : 0), cos(angle) * radius))
+    target.add(m.root.position)
+    if (!s.inspect && camera.aspect > 1.25) target.add(v(cos(angle) * 1.29, 0, -sin(angle) * 1.29))
+    camera.lookAt(target)
+    return
+  }
+  const self = s.mode === 'selfie'
+  phone.visible = false
+  // Start on the matching physical lens. A virtual extension gives a usable
+  // selfie framing around short arms, large muzzles and tall ears.
+  const loc = phone.localToWorld(self ? v(0, 0.38, -0.033) : v(-0.133, 0.375, 0.065))
+  const bump = pets[m.id].snout
+  if (self) {
+    camera.fov = camera.aspect < 0.85 ? 77 : 52
+    const portrait = Math.min(1, Math.max(0, (0.96 - camera.aspect) * 2))
+    target.set(0.028, 2.21 + s.tilt * 0.34, 0.08)
+    m.root.localToWorld(target)
+    camera.position.copy(loc).add(v(sin(a), 0, cos(a)).multiplyScalar(1.13 + 0.82 * portrait + 0.56 * bump))
+    camera.position.y += 0.43 + s.tilt * 1.34
+    camera.lookAt(target)
+  } else {
+    camera.fov = camera.aspect < 0.85 ? 75 : 54
+    camera.position.copy(loc)
+    camera.lookAt(loc.clone().add(v(sin(a), s.tilt - 0.084, cos(a))))
+  }
+  camera.fov = (2 * Math.atan(Math.tan((camera.fov * PI) / 360) / s.zoom) * 180) / PI
+}
+export function phoneRig(scene, crew) {
+  const local = mount()
+  let localActor, phone
+  // Visitors are visual peers, independent of the three local sparring partners.
+  const roster = new Map(),
+    pool = new Map()
+  function retire(id, g) {
+    g.mount.hide()
+    g.model.hide()
+    const reuse = pool.get(g.model.id) ?? []
+    reuse.push(g)
+    pool.set(g.model.id, reuse)
+    roster.delete(id)
+  }
+  function visitors(s, hero, t, dt) {
+    const distance = (p) => Math.hypot(p.x - hero.x, p.z - hero.z)
+    const visible = (s?.peers || [])
+      .filter((p) => distance(p) < 32 && distance(p) > 0.8)
+      .sort((a, b) => distance(a) - distance(b))
+      .slice(0, 5)
+    for (const [id, g] of roster) if (!visible.some((p) => p.id === id && p.pet === g.model.id)) retire(id, g)
+    for (const p of visible) {
+      let g = roster.get(p.id)
+      if (!g) {
+        g = pool.get(p.pet)?.pop() ?? { model: actor(crew, scene, p.pet), mount: mount() }
+        g.h = Object.assign(new Plaza().hero, { x: p.x, z: p.z, y: p.y, a: p.a })
+        roster.set(p.id, g)
+      }
+      const { h, model } = g
+      const k = 1 - exp(-dt * 6)
+      const dx = (p.x - h.x) * k,
+        dz = (p.z - h.z) * k
+      h.x += dx
+      h.z += dz
+      h.y = mix(h.y, p.y, k)
+      h.a += wrap(p.a - h.a) * k
+      h.vx = dx / Math.max(0.01, dt)
+      h.vz = dz / Math.max(0.01, dt)
+      h.run = Math.min(1, Math.hypot(h.vx, h.vz) / 6)
+      gait(h, dx, dz, Math.max(0.001, dt), 1.118)
+      model.pose(h, t, dt, !h.run, p)
+      model.root.scale.setScalar(p.zone === 'lake' ? 1.092 : 1.118)
+      g.mount.pose(model, p, t, dt)
+      model.skin()
+    }
+  }
+  return {
+    pose(m, s, t, dt) {
+      if (s?.mode) m.root.rotation.y = s.heading
+      if (localActor !== m) {
+        local.hide()
+        localActor = m
+      }
+      phone = local.pose(m, s, t, dt)
+    },
+    draw(camera, s, hero, t, dt) {
+      visitors(s, hero, t, dt)
+      if (phone && s?.mode) frame(camera, localActor, phone, s)
+    },
+    clear() {
+      local.hide()
+      phone = null
+    },
+  }
+}

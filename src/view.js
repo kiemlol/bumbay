@@ -1,3 +1,4 @@
+import { phoneStudio } from './phone/handset.js'
 import { showroom } from './showroom.js'
 import { bagDisplay } from './camp/display.js'
 import { campScene } from './camp/scene.js'
@@ -95,7 +96,7 @@ export async function createView(canvas) {
   art.children[0].castShadow = false
   const cache = []
   const modelFor = (id) => (cache[id] ??= actor(crew, art, id))
-  let studio, cafe, camp, bag
+  let studio, cafe, camp, bag, devices
   const format = { colorSpace: T.SRGBColorSpace, samples: 2 }
   const buffer = new T.WebGLRenderTarget(576, 576, format)
   const thumbnail = new T.WebGLRenderTarget(320, 320, format)
@@ -178,6 +179,11 @@ export async function createView(canvas) {
     samples = 0,
     tier = 0
   return {
+    phoneView(finish, yaw, tilt, full) {
+      devices ??= phoneStudio()
+      const { stage, camera } = devices(finish, yaw, tilt)
+      return snapshot(full ? buffer : thumbnail, stage, camera)
+    },
     bag() {
       return (bag ??= bagDisplay(renderer, resize, (scene, cam) => snapshot(thumbnail, scene, cam)))
     },

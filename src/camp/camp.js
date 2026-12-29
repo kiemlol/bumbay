@@ -41,7 +41,7 @@ const pct = (n) => Math.round(n * 100) + '%'
 const states = ['roam', 'aim', 'wait', 'bite', 'fight', 'caught', 'show']
 const sizes = (p) => p.cm + ' cm · ' + p.kg.toLocaleString('vi-VN', { minimumFractionDigits: 2 }) + ' kg'
 
-export function openCamp(view, pet, diary, bagUI, exit, town) {
+export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
   const plaza = town?.plaza
   const scene = town ? view.waterfront() : view.camp()
   scene.reset()
@@ -56,6 +56,7 @@ export function openCamp(view, pet, diary, bagUI, exit, town) {
   const l = plaza?.fishing ?? new Angler()
   if (diary.held?.rod) l.rod = diary.held.rod
   const state = {
+    phone,
     pet,
     hero: p,
     line: l,
@@ -482,5 +483,20 @@ export function openCamp(view, pet, diary, bagUI, exit, town) {
     else scene.draw(state, t, elapsed)
   }
   paint()
-  return { step, key }
+  return {
+    step,
+    key,
+    phoneArea: () =>
+      !town && !state.modal && l.state === 'roam' && !p.swim
+        ? {
+            zone: 'lake',
+            hero: p,
+            yaw: state.orbit,
+            stop() {
+              auto = false
+              p.vx = p.vz = 0
+            },
+          }
+        : null,
+  }
 }

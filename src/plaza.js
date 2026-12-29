@@ -648,16 +648,18 @@ export class Plaza {
     }
     this.camX += (h.x - this.camX) * (1 - Math.exp(-dt * 8))
     this.camZ += (h.z - this.camZ) * (1 - Math.exp(-dt * 7))
-    const near = entrances.findIndex(
-      (p, i) =>
-        this.tour < 0 &&
-        this.active < 0 &&
-        !this.route.length &&
-        (this.destination < 0 || this.destination === i) &&
-        (p.side
-          ? Math.abs(h.z - p.z) < 1.18 && h.x <= p.doorX && h.x > p.x - 1.1
-          : Math.abs(h.x - p.x) < 1.38 && (h.z - p.doorZ) * p.front >= 0 && (h.z - p.z) * p.front < 1.25)
-    )
+    const near = this.phone?.mode
+      ? -1
+      : entrances.findIndex(
+          (p, i) =>
+            this.tour < 0 &&
+            this.active < 0 &&
+            !this.route.length &&
+            (this.destination < 0 || this.destination === i) &&
+            (p.side
+              ? Math.abs(h.z - p.z) < 1.18 && h.x <= p.doorX && h.x > p.x - 1.1
+              : Math.abs(h.x - p.x) < 1.38 && (h.z - p.doorZ) * p.front >= 0 && (h.z - p.z) * p.front < 1.25)
+        )
     if (near < 0 && !this.route.length) this.destination = -1
     if (near !== this.near) {
       this.near = near

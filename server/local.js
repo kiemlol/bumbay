@@ -1,3 +1,4 @@
+import { phoneEndpoint } from './phone.js'
 import { DatabaseSync } from 'node:sqlite'
 import { readFileSync } from 'node:fs'
 import { endpoint } from './cafe.js'
@@ -6,6 +7,7 @@ import { endpoint } from './cafe.js'
 export function localCafe() {
   const db = new DatabaseSync(':memory:')
   db.exec(readFileSync(new URL('../drizzle/0000_cafe.sql', import.meta.url), 'utf8'))
+  db.exec(readFileSync(new URL('../drizzle/0001_phone.sql', import.meta.url), 'utf8'))
   return {
     prepare(sql) {
       const stmt = db.prepare(sql)
@@ -30,6 +32,33 @@ export function localCafe() {
 }
 export function installCafe(server) {
   const db = localCafe()
+  server.middlewares.use('/api/phone', async (req, res) => {
+    try {
+      const parts = []
+      let size = 0
+      for await (const chunk of req) {
+        size += chunk.length
+        if (size > 24008000) {
+          res.writeHead(413).end()
+          return
+        }
+        parts.push(chunk)
+      }
+      const reqURL = 'http' + (req.socket.encrypted ? 's' : '') + '://' + req.headers.host + '/api/phone'
+      const reply = await phoneEndpoint(
+        new Request(reqURL, {
+          method: req.method,
+          headers: req.headers,
+          body: parts.length ? Buffer.concat(parts) : undefined,
+        }),
+        db,
+        true
+      )
+      res.writeHead(reply.status, Object.fromEntries(reply.headers)).end(await reply.text())
+    } catch {
+      res.writeHead(500).end()
+    }
+  })
   server.middlewares.use('/api/cafe', async (req, res) => {
     try {
       let data = ''

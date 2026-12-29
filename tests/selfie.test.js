@@ -76,6 +76,9 @@ test('Selfie lens crops the distal paw, keeps the sleeve and restores the extern
                   const p = sleeve.geometry.attributes.position
                   const lens = new T.Matrix4().multiplyMatrices(camera.matrixWorldInverse, sleeve.matrixWorld)
                   const v = new T.Vector3()
+                  const portrait = aspect < 0.6 && zoom === 1 && tilt === 0
+                  const shoulder = new T.Box3(),
+                    forearm = new T.Box3()
                   let visible = 0,
                     hiddenPaw = 0
                   for (let k = 0; k < p.count; k++) {
@@ -84,10 +87,45 @@ test('Selfie lens crops the distal paw, keeps the sleeve and restores the extern
                     v.applyMatrix4(camera.projectionMatrix)
                     const inFrame = depth >= camera.near && Math.abs(v.x) < 1 && Math.abs(v.y) < 1
                     if (inFrame) visible++
-                    if (source.geometry.attributes.position.getY(k) < -0.85) {
+                    const along = -source.geometry.attributes.position.getY(k)
+                    if (portrait) {
+                      if (Math.abs(along - 0.16) < 0.005) shoulder.expandByPoint(v)
+                      if (Math.abs(along - 0.47) < 0.005) forearm.expandByPoint(v)
+                    }
+                    if (along > 0.85) {
                       assert.equal(inFrame, false, [name, aspect, zoom, tilt, k].join(' '))
                       hiddenPaw++
                     }
+                  }
+                  if (portrait) {
+                    // Both are full cross sections before cropping. The nearer
+                    // one must be visibly wider and pass below the face.
+                    const upper = shoulder.getSize(v).x
+                    const ratio = forearm.getSize(v).x / upper
+                    assert.ok(upper > 0 && ratio > 1.28 && ratio < 1.9, name)
+                    assert.ok(forearm.max.x < 0 && forearm.max.y < shoulder.max.y, name)
+                    assert.ok(forearm.min.x < shoulder.min.x, name)
+                  }
+                  if (zoom === 1 && tilt === 0) {
+                    // Project the real ear vertices at the neutral selfie angle.
+                    m.parts.Face.traverseVisible((o) => {
+                      if (!o.isMesh || !o.name.startsWith('Ear')) return
+                      const verts = o.geometry.attributes.position
+                      const matrix = new T.Matrix4().multiplyMatrices(
+                        camera.matrixWorldInverse,
+                        o.matrixWorld
+                      )
+                      const bounds = new T.Box3()
+                      for (let j = 0; j < verts.count; j++) {
+                        v.fromBufferAttribute(verts, j)
+                        if (o.isSkinnedMesh) o.applyBoneTransform(j, v)
+                        bounds.expandByPoint(v.applyMatrix4(matrix).applyMatrix4(camera.projectionMatrix))
+                      }
+                      assert.ok(
+                        bounds.min.x >= -1 && bounds.max.x <= 1 && bounds.max.y <= 1,
+                        [name, aspect, bounds.min.x, bounds.max.x, bounds.max.y].join(' ')
+                      )
+                    })
                   }
                   assert.ok(hiddenPaw > 0)
                   if (zoom <= 1 && tilt === 0) assert.ok(visible > 0, name)
@@ -102,6 +140,33 @@ test('Selfie lens crops the distal paw, keeps the sleeve and restores the extern
         }
       }
       assert.deepEqual(saved, source.geometry.attributes.position.array)
+      if (name === 'Croc') {
+        // Switch outfits on a cached lens mesh. Its fabric pattern must
+        // still sample original bind coordinates right through the cuff.
+        state.zoom = 1
+        state.tilt = 0
+        for (const top of [5, 4, 0]) {
+          m.dress({ wear: [0, top, 0, 0], colors: [0, 1, 0, 0] })
+          const rest = source.geometry.attributes.nap
+          const originalNap = rest.array.slice()
+          frame()
+          rig.render({ render() {} }, camera, state)
+          const nap = mesh().geometry.attributes.nap
+          assert.notEqual(nap, rest)
+          let fabric = 0,
+            fur = 0
+          for (let i = 0; i < nap.count; i++) {
+            assert.equal(nap.getW(i), rest.getW(i))
+            if (rest.getW(i) < 0.25) {
+              assert.equal(nap.getY(i), rest.getY(i))
+              fabric++
+            } else if (nap.getY(i) < rest.getY(i)) fur++
+          }
+          assert.equal(fabric > 0, top !== 0)
+          assert.ok(fur > 0)
+          assert.deepEqual(rest.array, originalNap)
+        }
+      }
       for (const [mode, inspect] of [
         ['selfie', true],
         ['rear', false],

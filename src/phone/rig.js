@@ -149,9 +149,19 @@ function frame(camera, m, phone, s) {
   const loc = phone.localToWorld(self ? v(0, 0.38, -0.033) : v(-0.133, 0.375, 0.065))
   const bump = pets[m.id].snout
   if (self) {
-    camera.fov = camera.aspect < 0.85 ? 77 : 52
-    const portrait = Math.min(1, Math.max(0, (0.96 - camera.aspect) * 2))
-    target.set(0.028, 2.21 + s.tilt * 0.34, 0.08)
+    const portrait = T.MathUtils.clamp((0.96 - camera.aspect) * 2, 0, 1)
+    // Leave room for lateral ears on narrow viewports and upright ears
+    // in landscape. Keep the lens on the same side as the physical grip.
+    const ears = pets[m.id]
+    const breadth =
+      T.MathUtils.smoothstep(ears.earX, 0.55, 0.74) * (1 - T.MathUtils.smoothstep(camera.aspect, 1, 1.3))
+    const height = T.MathUtils.smoothstep(ears.earY, 0.65, 0.93) * (1 - portrait)
+    camera.fov = 52 + 20 * portrait + 7 * breadth + 9 * height
+    target.set(
+      0.028 - 0.06 * portrait - 0.135 * breadth,
+      2.21 + 0.2 * portrait + 0.19 * height + s.tilt * 0.34,
+      0.08
+    )
     m.root.localToWorld(target)
     camera.position.copy(loc).add(v(sin(a), 0, cos(a)).multiplyScalar(1.13 + 0.82 * portrait + 0.56 * bump))
     camera.position.y += 0.43 + s.tilt * 1.34

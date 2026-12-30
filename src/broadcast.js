@@ -45,6 +45,7 @@ export function broadcast(audio, clock, onBlocked = () => {}) {
     unlocked = false,
     metadata = false,
     join = true,
+    resuming = false,
     pending
   let nextCheck = 0,
     retry = 0,
@@ -80,7 +81,7 @@ export function broadcast(audio, clock, onBlocked = () => {}) {
     }
   }
 
-  function play(ms) {
+  function play(ms, gesture = false) {
     if (
       !unlocked ||
       !active ||
@@ -96,7 +97,18 @@ export function broadcast(audio, clock, onBlocked = () => {}) {
       audio.load()
       join = true
     }
-    if (join) position(ms)
+    if (join) {
+      position(ms)
+      // WebKit can emit playing for the old buffer before the seek has
+      // landed. On automatic resume, let the fresh range arrive first.
+      // Never postpone a first gesture which grants playback permission.
+      if (!gesture && audio.seeking && !resuming) {
+        resuming = true
+        retry = ms + 1800
+        return
+      }
+    }
+    resuming = false
     retry = ms + 2500
     // A paused/replaced play may reject after its replacement is already
     // audible. Only the current request can ask for another user gesture.
@@ -118,6 +130,11 @@ export function broadcast(audio, clock, onBlocked = () => {}) {
       }
     )
   }
+  audio.addEventListener('seeked', () => {
+    if (!resuming || audio.seeking) return
+    retry = 0
+    play(performance.now())
+  })
   audio.addEventListener('loadedmetadata', () => {
     metadata = true
     // With autoplay blocked the clock keeps moving while the element is
@@ -136,6 +153,7 @@ export function broadcast(audio, clock, onBlocked = () => {}) {
     tune(row) {
       station = row
       metadata = false
+      resuming = false
       join = true
       pending = stalled = drifting = undefined
       retry = recoverAfter = 0
@@ -144,19 +162,21 @@ export function broadcast(audio, clock, onBlocked = () => {}) {
     },
     // Try once on arrival, then only in a real gesture if playback was denied.
     wake() {
+      if (resuming && unlocked) return
       if (audio.paused && !audio.error) {
         retry = 0
         pending = null
       }
       if (active && audio.preload !== 'auto') audio.preload = 'auto'
       unlocked = true
-      play(performance.now())
+      play(performance.now(), true)
     },
     tick(live, ms) {
       if (active !== live) {
         active = live
         audio.preload = live ? 'auto' : 'none'
         join = true
+        resuming = false
         retry = 0
         pending = stalled = drifting = undefined
         if (!live) audio.pause()

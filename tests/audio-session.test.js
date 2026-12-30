@@ -20,6 +20,7 @@ class Player extends EventTarget {
   set currentTime(t) {
     this.jumps.push(Number(t.toFixed(4)))
     this.head = t
+    if (this.asyncSeek) this.seeking = true
   }
   set playbackRate(value) {
     assert.fail('The station must not reconfigure the decoder rate: ' + value)
@@ -144,16 +145,22 @@ test('No decoder restart during a short mute, room change, dance or multiple for
   assert.equal(audio.calls, 1)
   assert.deepEqual(audio.jumps, [11])
   hide(true)
-  assert.ok(audio.muted && audio.paused)
+  assert.ok(audio.muted && !audio.paused)
+  advance(1500)
+  hide(false)
+  assert.equal(audio.calls, 1)
+  assert.deepEqual(audio.jumps, [11])
+  hide(true)
+  audio.pause() // Mobile OS suspends the decoder while timers are frozen.
   advance(12000)
   request.mock.mockImplementationOnce(() => new Promise(() => {}))
   hide(false)
   assert.equal(audio.paused, false)
   await turn()
-  assert.equal(request.mock.callCount(), 2)
+  assert.equal(request.mock.callCount(), 3)
   assert.equal(audio.calls, 2)
   assert.equal(audio.muted, false)
-  assert.deepEqual(audio.jumps, [11, 24.15])
+  assert.deepEqual(audio.jumps, [11, 25.65])
   audio.dispatchEvent(new Event('waiting'))
   // A cold range load and a delayed first frame must not trigger the
   // second seek or time-stretcher switch during the first few seconds.
@@ -167,6 +174,43 @@ test('No decoder restart during a short mute, room change, dance or multiple for
   advance(10000)
   radio.tick(true, false, 0)
   assert.ok(audio.paused)
+})
+
+test('A frozen or long-hidden phone waits for the new range before resuming exactly once', async (t) => {
+  const audio = new Player()
+  const { radio, hide, advance } = page(t, audio)
+  const ready = radio.prime(true)
+  audio.dispatchEvent(new Event('loadedmetadata'))
+  await ready
+  audio.asyncSeek = true
+  hide(true)
+  advance(3000)
+  audio.head -= 3 // The OS froze the decoder without a pause event.
+  hide(false)
+  radio.wake()
+  assert.ok(audio.paused && audio.seeking)
+  assert.equal(audio.calls, 1)
+  assert.deepEqual(audio.jumps, [11, 14])
+  audio.seeking = false
+  audio.dispatchEvent(new Event('seeked'))
+  audio.dispatchEvent(new Event('seeked'))
+  await turn()
+  assert.equal(audio.calls, 2)
+  assert.equal(audio.paused, false)
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  hide(true)
+  advance(8000)
+  t.mock.timers.tick(8000)
+  assert.ok(audio.paused && audio.muted)
+  advance(5500)
+  hide(false)
+  assert.ok(audio.seeking)
+  assert.equal(audio.calls, 2)
+  // A browser that never dispatches seeked must not strand the listener.
+  advance(2000)
+  radio.tick(true, true, 0)
+  assert.equal(audio.calls, 3)
+  assert.deepEqual(audio.jumps, [11, 14, 27.5])
 })
 
 test('A stored mute survives loading and phone sleep until the player explicitly enables sound', async (t) => {

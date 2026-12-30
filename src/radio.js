@@ -1,5 +1,5 @@
 import { tracks } from './station.js'
-import { broadcast, stationClock } from './broadcast.js'
+import { broadcast, phaseError, stationClock } from './broadcast.js'
 
 // Stream only the active song. A shared start timestamp makes the playhead
 // independent of joining, muting, fishing, returning from a room and looping.
@@ -16,6 +16,7 @@ export function townRadio(session = {}) {
     onPermission,
     background = document.hidden,
     sleeping,
+    pauseTimer,
     muteUntil = 0,
     duck = 0,
     canDuck = true,
@@ -59,6 +60,7 @@ export function townRadio(session = {}) {
       return
     }
     station = row
+    if (background) pauseHidden()
     player.tune(row)
     levels = null
     // The animated cabinet reads a tiny bass envelope. No live analyser or
@@ -134,15 +136,23 @@ export function townRadio(session = {}) {
   for (const name of ['pointerdown', 'touchend', 'keydown', 'click'])
     document.addEventListener(name, wake, { capture: true, passive: true })
 
+  function pauseHidden() {
+    clearTimeout(pauseTimer)
+    pauseTimer = null
+    player.tick(false, performance.now())
+  }
   function visibility(hidden) {
     if (background === hidden) return
     background = hidden
     muteUntil = 0
-    route()
     if (hidden) {
-      const ms = performance.now()
-      sleeping = { server: clock.at(ms), wall: Date.now() }
-      player.tick(false, ms)
+      route()
+      sleeping = { server: clock.at(performance.now()), wall: Date.now(), head: audio.currentTime }
+      // Brief tab switches need no new HTTP range. Silence immediately,
+      // then stop streaming if the player stays away.
+      if (enabled && !audio.paused && !audio.seeking && audio.readyState >= 3)
+        pauseTimer = setTimeout(pauseHidden, 8000)
+      else pauseHidden()
       return
     }
     // performance.now() may stop while a phone sleeps. Carry the shared
@@ -152,8 +162,19 @@ export function townRadio(session = {}) {
     if (sleeping) {
       const elapsed = Date.now() - sleeping.wall
       if (elapsed >= 0) clock.sample(sleeping.server + elapsed, null, resumed)
+      if (pauseTimer != null) {
+        // iOS can freeze a muted tab without firing a pause event. Only
+        // reuse a decoder that actually advanced during the interruption.
+        const lost = phaseError(elapsed / 1000, audio.currentTime - sleeping.head, audio.duration)
+        if (audio.paused || !Number.isFinite(lost) || Math.abs(lost) > 0.45) pauseHidden()
+        else {
+          clearTimeout(pauseTimer)
+          pauseTimer = null
+        }
+      }
       sleeping = null
     }
+    route()
     nextSync = 0
     if (enabled && location.protocol.startsWith('http')) {
       player.tick(true, resumed)
@@ -223,7 +244,7 @@ export function townRadio(session = {}) {
     stop() {
       enabled = false
       route()
-      player.tick(false, performance.now())
+      pauseHidden()
     },
     show(modal, icon) {
       modal(
@@ -258,7 +279,7 @@ export function townRadio(session = {}) {
     tick(inTown, soundEnabled, dancing) {
       const ms = performance.now()
       // Keep a healthy decoder warm for a quick off/on, with zero output.
-      // A long mute, a paused browser or a hidden page stops streaming.
+      // A long mute or a paused browser stops streaming.
       if (enabled && !soundEnabled && !audio.paused) muteUntil = ms + 8000
       if (soundEnabled) muteUntil = 0
       enabled = soundEnabled
@@ -269,9 +290,8 @@ export function townRadio(session = {}) {
       }
       if ((inTown || enabled) && !background && location.protocol.startsWith('http') && ms >= nextSync)
         request()
-      const active = !background && (enabled || (ms < muteUntil && !audio.paused))
       route()
-      player.tick(active, ms)
+      if (!background) player.tick(enabled || (ms < muteUntil && !audio.paused), ms)
       duckForDance(dancing || 0)
       return station
         ? {

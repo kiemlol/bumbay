@@ -1,0 +1,34 @@
+[Unit]
+Description=Bump Bay multiplayer server
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=bump-bay
+StateDirectoryMode=0700
+UMask=0077
+Environment=NODE_ENV=production BAY_DATABASE=/var/lib/bump-bay/game.sqlite
+EnvironmentFile=/etc/bump-bay/server.env
+WorkingDirectory=/opt/bump-bay/current
+ExecStart=/usr/local/bin/node server/vm.js
+Restart=on-failure
+RestartSec=4
+TimeoutStopSec=15
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+MemoryHigh=1600M
+MemoryMax=2400M
+
+[Install]
+WantedBy=multi-user.target

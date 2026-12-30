@@ -1,0 +1,132 @@
+import { test } from 'node:test'
+import { once } from 'node:events'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { randomBytes } from 'node:crypto'
+import { WebSocket } from 'ws'
+import { bayServer } from '../server/vm.js'
+const origin = 'https://bay.test'
+const invite = 'BAYTESTA1234'
+async function fixture(t) {
+  const dir = mkdtempSync(join(process.cwd(), 'vm-test-'))
+  writeFileSync(join(dir, 'index.html'), 'ready for players')
+  const secret = randomBytes(32).toString('hex')
+  let app, url
+  async function start() {
+    if (app) await app.close()
+    app = bayServer({ origin, invite, secret, root: dir, database: join(dir, 'state.db') })
+    app.server.listen(0, '127.0.0.1')
+    await once(app.server, 'listening')
+    url = 'http://127.0.0.1:' + app.server.address().port
+  }
+  await start()
+  t.after(async () => {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
+  function post(route, body, cookie = '', extra = {}) {
+    return fetch(url + route, {
+      method: 'POST',
+      headers: { origin, cookie, 'content-type': 'application/json', ...extra },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    })
+  }
+  async function joinGame() {
+    const r = await post('/api/join', invite)
+    assert.equal(r.status, 204)
+    const sc = r.headers.get('set-cookie')
+    assert.match(sc, /HttpOnly.*Secure/)
+    return sc.split(';')[0]
+  }
+  return {
+    start,
+    post,
+    joinGame,
+    get: (p, cookie = '') => fetch(url + p, { headers: { cookie } }),
+    socket: (cookie, site = origin) =>
+      new WebSocket(url.replace('http', 'ws') + '/api/live', { headers: { cookie, origin: site } }),
+  }
+}
+test('VM protects the game, handles logins, ignores injected identity and restores player saves', async (t) => {
+  const { get, post, joinGame, start } = await fixture(t)
+  assert.match(await (await get('/')).text(), /Mã mời/)
+  assert.equal((await get('/healthz')).status, 200)
+  assert.equal((await post('/api/join', 'invalid')).status, 403)
+  assert.equal((await post('/api/join', invite, '', { origin: 'https://elsewhere.test' })).status, 403)
+  const forge = { 'oai-authenticated-user-id': 'same-visitor' }
+  assert.equal((await post('/api/phone', { type: 'sync' }, '', forge)).status, 401)
+  const a = await joinGame(),
+    b = await joinGame()
+  assert.equal(await (await get('/', a)).text(), 'ready for players')
+  assert.equal((await get('/index.html', a + 'X')).status, 200)
+  assert.match(await (await get('/index.html', a + 'X')).text(), /Mã mời/)
+  assert.equal((await get('/server/vm.js', a)).status, 404)
+  const sync = async (who) => (await post('/api/phone', { type: 'sync' }, who, forge)).json()
+  const me = (await sync(a)).me
+  assert.notEqual(me, (await sync(b)).me)
+  const car = async (who) => (await post('/api/phone', { type: 'fleet' }, who)).json()
+  await post('/api/phone', { type: 'buyCar', kind: 5 }, a)
+  assert.ok((await car(a)).owned.includes(5))
+  assert.ok(!(await car(b)).owned.includes(5))
+  const chat = await post('/api/phone', { type: 'send', body: 'Chào Bơ', to: (await sync(b)).me }, a)
+  assert.equal(chat.status, 200)
+  const visit = { type: 'sync', pose: { x: 2, z: 2 }, floor: 1, token: 'a'.repeat(48) }
+  await post('/api/cafe', visit, a)
+  assert.equal((await (await post('/api/cafe', visit, b)).json()).visitors.length, 2)
+  await start()
+  assert.equal((await sync(a)).me, me)
+  assert.ok((await sync(b)).mail.some((m) => m.body === 'Chào Bơ'))
+  assert.ok((await car(a)).owned.includes(5))
+})
+test(
+  'Same-zone WebSockets and fallback see the same bounded visitor, never credentials',
+  { timeout: 6000 },
+  async (t) => {
+    const { socket, post, joinGame } = await fixture(t)
+    const a = await joinGame(),
+      b = await joinGame()
+    for (const bad of [socket(''), socket(a, 'https://elsewhere.test')]) {
+      const [, res] = await once(bad, 'unexpected-response')
+      assert.equal(res.statusCode, 403)
+      res.resume()
+    }
+    const s = socket(a)
+    await once(s, 'open')
+    const packet = (tab, zone, x) => ({
+      type: 'pulse',
+      tab: tab.repeat(24),
+      pose: { x, y: 0, z: 0, a: 0, pet: 3, zone, secret: 'x', mode: 'selfie', punch: 1.5 },
+    })
+    s.send(JSON.stringify(packet('a', 'port', 1)))
+    await once(s, 'message')
+    const fallback = async (zone) => (await post('/api/phone', packet('b', zone, 4), b)).json()
+    assert.equal((await fallback('lake')).peers.length, 0)
+    const event = new Promise((resolve) =>
+      s.on('message', (bytes) => {
+        const m = JSON.parse(bytes)
+        if (m.peers.length) resolve(m)
+      })
+    )
+    const { peers } = await fallback('port')
+    assert.equal(peers[0].punch, 1)
+    assert.equal(peers[0].secret, undefined)
+    assert.equal((await event).peers[0].x, 4)
+    s.send(JSON.stringify(packet('a', 'elsewhere', 3)))
+    const [status] = await once(s, 'close')
+    assert.equal(status, 1008)
+  }
+)
+
+test('Concurrent arrivals have separate clear ground and cannot read the guest session of a neighbour', async (t) => {
+  const { post, joinGame } = await fixture(t)
+  const { blocked } = await import('../src/town.js')
+  assert.equal((await post('/api/arrival', '')).status, 401)
+  const users = await Promise.all(Array.from({ length: 40 }, () => joinGame()))
+  const spots = await Promise.all(users.map(async (who) => (await post('/api/arrival', '', who)).json()))
+  for (const [i, spot] of spots.entries()) {
+    assert.deepEqual(Object.keys(spot).sort(), ['x', 'z'])
+    assert.equal(blocked(spot.x, spot.z, 1), false)
+    assert.ok(spots.slice(0, i).every((q) => Math.hypot(q.x - spot.x, q.z - spot.z) > 1.95))
+  }
+})

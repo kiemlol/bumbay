@@ -50,7 +50,7 @@ const json = (data, status = 200) =>
   Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } })
 const clamp = (n, m) => (Number.isInteger(n) && n >= 0 && n <= m ? n : 0)
 const costume = [5, 5, 4, 4]
-function pose(data) {
+export function pose(data) {
   const p = data || {}
   if (
     !['port', 'lake'].includes(p.zone) ||
@@ -274,12 +274,22 @@ async function run(db, me, b, now, streaming) {
   }
   return json({ error: 'Bảng tin vừa thay đổi, hãy thử lại.' }, 409)
 }
-export async function phoneEndpoint(req, db, dev = false) {
+export async function phoneUser(identity) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('bay-phone/' + identity))
+  return Array.from(new Uint8Array(bytes, 0, 16), (v) => v.toString(16).padStart(2, '0')).join('')
+}
+export async function phoneEndpoint(
+  req,
+  db,
+  dev = false,
+  account = req.headers.get('oai-authenticated-user-id'),
+  presence
+) {
   const origin = req.headers.get('origin')
   const url = new URL(req.url)
   if (origin && origin !== url.origin) return json(null, 403)
   if (req.method === 'GET' && !dev && url.searchParams.has('video')) {
-    if (!req.headers.get('oai-authenticated-user-id')) return json(null, 401)
+    if (!account) return json(null, 401)
     const site = req.headers.get('sec-fetch-site')
     if (site && site !== 'same-origin' && site !== 'none') return json(null, 403)
     const id = url.searchParams.get('video')
@@ -307,15 +317,11 @@ export async function phoneEndpoint(req, db, dev = false) {
   } else b = await req.json().catch(() => null)
   if (!b || typeof b.type !== 'string' || (b.to !== undefined && typeof b.to !== 'string'))
     return json(null, 400)
-  const identity = dev
-    ? /^[a-f0-9]{48}$/.test(b.key)
-      ? b.key
-      : null
-    : req.headers.get('oai-authenticated-user-id')
+  const identity = dev ? (/^[a-f0-9]{48}$/.test(b.key) ? b.key : null) : account
   if (!identity) return json({ error: 'Bạn cần đăng nhập để dùng mạng xã hội.' }, 401)
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('bay-phone/' + identity))
-  const me = Array.from(new Uint8Array(bytes, 0, 16), (v) => v.toString(16).padStart(2, '0')).join('')
+  const me = await phoneUser(identity)
   try {
+    if (presence && b.type === 'pulse') return presence(me, b)
     return await run(db, me, b, Date.now(), !dev)
   } catch (e) {
     if (

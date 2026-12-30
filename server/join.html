@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#73d8fc">
+<link rel="icon" href="/mark.svg">
+<title>Vào Vịnh Bông · Bump Bay</title>
+<style>
+/* FONTS */
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100svh;color:#102940;font:800 18px/1.25 'Baloo 2',system-ui;text-align:center;display:grid;place-items:center;background:linear-gradient(#5cc3fb,#bef5ff 55%,#fff5d6 55.2%,#fff5d6 58%,#52dadc 58.2%,#109ece);padding:26px 15px 36px}
+.sea{position:fixed;bottom:0;left:0;width:100%;height:55%;z-index:-1}
+main{width:min(100%,358px)}
+.logo{width:82%;max-height:88px;transform:rotate(-4deg);margin-bottom:5px}
+form{position:relative;background:#fffdf1;border:3px solid;border-radius:26px;padding:24px 23px 25px;box-shadow:inset 0 -6px #c9e6eb,0 6px #102940,0 14px 24px #12689655}
+img{display:block;margin:0 auto -17px;width:124px;position:relative;filter:drop-shadow(0 5px 0 #142d412b)}
+h1{font-size:29px;margin:0 0 5px}
+label{display:block;font-size:17px;color:#40617c;margin:0 0 18px}
+input,button{font:inherit;color:inherit;width:100%;border:2.5px solid #102940;border-radius:16px;min-height:53px;appearance:none}
+input{font-family:ui-monospace,monospace;text-transform:uppercase;background:#ebf8fc;box-shadow:inset 0 3px #cce3ef;text-align:center;letter-spacing:1px;padding:8px 4px}
+input:focus-visible,button:focus-visible{outline:4px solid #07add7;outline-offset:2px}
+button{margin-top:16px;cursor:pointer;background:linear-gradient(#fff477,#ffca11);box-shadow:inset 0 -5px #f69a13,0 4px #102940;min-height:54px;font-size:20px}
+button:active{transform:translateY(3px);box-shadow:inset 0 -3px #f69a13,0 1px #102940}
+p{font-size:15px;margin:12px 0 0;color:#ac3948}
+p:empty{display:none}
+@media(max-height:550px){img{display:none}.logo{height:58px}body{padding:10px 16px 20px}form{padding:14px 22px 20px}label{margin-bottom:10px}}
+</style>
+</head>
+<body>
+<svg class="sea" viewBox="0 0 1000 460" preserveAspectRatio="none" aria-hidden="true">
+<path fill="#8cdad8" d="M0 94q66-78 141 0q37-39 115 9h477q30-30 79-18q72-91 188-30v62H0Z"/>
+<path fill="#ffefc2" d="M0 100Q95 68 240 118H743Q930 60 1000 88V164H0Z"/>
+<path fill="#51d9db" stroke="#eeffff" stroke-width="9" d="M-10 141Q108 111 231 151T490 149T771 141T1020 140V471H-10Z"/>
+<path fill="#27bed7" d="M0 220Q120 172 255 211T555 213T790 212T1000 228V460H0Z"/>
+<path d="M35 305h100m16-14h44m613-103h56m43 178h70M257 398h90m40 24h56" stroke="#c7fffa" stroke-linecap="round" stroke-width="9"/>
+</svg>
+<main>
+<!-- LOGO -->
+<img src="AVATAR" alt="" width="124" height="124">
+<form>
+<h1>Thị trấn Vịnh Bông</h1>
+<label for="invite">Nhập mã mời để chơi cùng bạn bè</label>
+<input id="invite" required placeholder="Mã mời" autocomplete="off" autocapitalize="characters" maxlength="80" spellcheck="false">
+<p role="alert" aria-live="polite"></p>
+<button type="submit">Vào thị trấn</button>
+</form>
+</main>
+<script>
+const form=document.querySelector('form'),button=form.querySelector('button'),code=form.querySelector('input'),note=form.querySelector('p')
+form.onsubmit=async e=>{
+  e.preventDefault()
+  if(button.disabled)return
+  button.disabled=true
+  button.textContent='Đang vào vịnh…'
+  note.textContent=''
+  try {
+    const r=await fetch('/api/join',{method:'POST',body:code.value.trim()})
+    if(r.status===204){location.replace('/');return}
+    note.textContent=r.status===403?'Mã mời chưa đúng. Bạn kiểm tra lại nhé.':r.status===429?'Vui lòng thử lại sau một phút.':'Chưa vào được vịnh. Vui lòng thử lại.'
+  } catch {note.textContent='Mất kết nối. Vui lòng thử lại.'}
+  button.textContent='Vào thị trấn'
+  button.disabled=false
+}
+const key=new URLSearchParams(location.hash.slice(1)).get('invite')
+if(key){history.replaceState(null,'','/');code.value=key;form.requestSubmit()}
+</script>
+</body>
+</html>

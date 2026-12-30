@@ -1,35 +1,8 @@
 import { phoneEndpoint } from './phone.js'
-import { DatabaseSync } from 'node:sqlite'
-import { readFileSync } from 'node:fs'
+import { openBayDatabase } from './database.js'
 import { endpoint } from './cafe.js'
 
-// Local test/dev adapter for the same prepared statements and transactions as D1.
-export function localCafe() {
-  const db = new DatabaseSync(':memory:')
-  db.exec(readFileSync(new URL('../drizzle/0000_cafe.sql', import.meta.url), 'utf8'))
-  db.exec(readFileSync(new URL('../drizzle/0001_phone.sql', import.meta.url), 'utf8'))
-  return {
-    prepare(sql) {
-      const stmt = db.prepare(sql)
-      return {
-        bind(...args) {
-          return { all: () => ({ results: stmt.all(...args) }), run: () => ({ meta: stmt.run(...args) }) }
-        },
-      }
-    },
-    batch(queries) {
-      db.exec('BEGIN')
-      try {
-        const out = queries.map((q) => q.run())
-        db.exec('COMMIT')
-        return out
-      } catch (e) {
-        db.exec('ROLLBACK')
-        throw e
-      }
-    },
-  }
-}
+export const localCafe = () => openBayDatabase()
 export function installCafe(server) {
   const db = localCafe()
   server.middlewares.use('/api/phone', async (req, res) => {

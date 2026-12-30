@@ -1431,6 +1431,10 @@ function frame(time) {
   }
   const place = phoneArea()
   if (place || phone.active) phone.tick(place, delta)
+  else if (import.meta.env?.MODE === 'vm') {
+    if (panel && inPlaza && !area) phone.tick({ zone: 'port', hero: plaza.hero }, delta)
+    else phone.leaveZone()
+  }
   if (!panel) t += delta
   motor(inPlaza && !panel && document.hasFocus() ? plaza.bike : null)
   if (inPlaza && !panel && plaza.fishing && !area) {
@@ -1580,6 +1584,14 @@ function frame(time) {
   requestAnimationFrame(frame)
 }
 try {
+  const vmBuild = import.meta.env?.MODE === 'vm'
+  if (vmBuild && location.hash.startsWith('#invite='))
+    history.replaceState(null, '', location.pathname + location.search)
+  const arriving = vmBuild
+    ? fetch('/api/arrival', { method: 'POST', signal: AbortSignal.timeout(4000) })
+        .then((r) => (r.status === 503 ? 'full' : r.ok ? r.json() : null))
+        .catch(() => null)
+    : null
   phone.prime()
   const mask = new Image()
   mask.src = shore
@@ -1596,12 +1608,21 @@ try {
   await document.fonts.ready
   prepareChart(view.plan, await coastline)
   await ready
-  portraits = view.portraits()
-  view.drawPlaza(plaza, t, 0, order, players)
-  await view.firstFrame()
-  prev = performance.now()
-  $('loading').hidden = true
-  requestAnimationFrame(frame)
+  const spot = await arriving
+  if (spot === 'full') {
+    $('loading').innerHTML = '<span>Thị trấn đã đủ 40 người chơi. Vui lòng tải lại sau ít phút.</span>'
+  } else {
+    if (spot && Number.isFinite(spot.x) && Number.isFinite(spot.z)) {
+      plaza.prevCamX = plaza.camX = plaza.hero.x = spot.x
+      plaza.prevCamZ = plaza.camZ = plaza.hero.z = spot.z
+    }
+    portraits = view.portraits()
+    view.drawPlaza(plaza, t, 0, order, players)
+    await view.firstFrame()
+    prev = performance.now()
+    $('loading').hidden = true
+    requestAnimationFrame(frame)
+  }
 } catch (e) {
   console.error(e)
   $('loading').innerHTML = '<span>Không thể tải cảnh 3D. Hãy bật WebGL 2 rồi tải lại.</span>'

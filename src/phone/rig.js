@@ -203,7 +203,16 @@ export function phoneRig(scene, crew) {
         roster.set(p.id, g)
       }
       const { h, model } = g
-      const k = 1 - exp(-dt * 6)
+      const live = p.on !== undefined
+      const k = 1 - exp(-dt * (live ? 13 : 6))
+      if (live) {
+        h.on = p.on
+        h.sprinting = p.sprinting
+        h.punch = p.punch
+        h.hand = p.hand
+        h.vy = p.vy
+        if (p.on) h.ground = p.y
+      }
       const dx = (p.x - h.x) * k,
         dz = (p.z - h.z) * k
       h.x += dx

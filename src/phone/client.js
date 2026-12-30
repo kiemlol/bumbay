@@ -1,3 +1,4 @@
+import { realtime } from './live.js'
 import { feedCache } from './feed-cache.js'
 import { fleetState, purchase } from '../fleet.js'
 import { blank, change, letters, postKey } from './network.js'
@@ -34,6 +35,7 @@ export function connection(state, pet, save, notify) {
     failures = 0
   let running, area, inventory, garageRead
   const disk = feedCache()
+  const live = import.meta.env?.MODE === 'vm' && !offline ? realtime(state, tab) : null
   let published = new Set(),
     canStream = false,
     warmed = ''
@@ -344,31 +346,39 @@ export function connection(state, pet, save, notify) {
       state.peers = []
     }
     const now = Date.now()
-    if (!pulsing && zone && (now > nextPulse || last !== zone + state.mode)) {
+    const makePose = () => ({
+      ...(live && { punch: p.punch, hand: p.hand, sprinting: p.sprinting, on: p.on, vy: p.vy }),
+      x: p.x,
+      y: p.y,
+      z: p.z,
+      a: state.mode ? state.heading : p.a,
+      zone,
+      pet: pet(),
+      wear: style.wear,
+      colors: style.colors,
+      mode: state.mode,
+      finish: state.finish,
+      tilt: state.tilt,
+      tap: state.tap,
+      record: state.record,
+    })
+    if (
+      !live?.send(now, zone, makePose) &&
+      !pulsing &&
+      zone &&
+      (now > nextPulse || last !== zone + state.mode)
+    ) {
       pulsing = true
       last = zone + state.mode
-      const pose = {
-        x: p.x,
-        y: p.y,
-        z: p.z,
-        a: state.mode ? state.heading : p.a,
-        zone,
-        pet: pet(),
-        wear: style.wear,
-        colors: style.colors,
-        mode: state.mode,
-        finish: state.finish,
-        tilt: state.tilt,
-        tap: state.tap,
-        record: state.record,
-      }
-      request({ type: 'pulse', tab, pose })
+      request({ type: 'pulse', tab, pose: makePose() })
         .then((r) => {
+          if (live?.connected) return
           state.peers = zone === area ? r.peers : []
           state.online = r.online
           failures = 0
         })
         .catch(() => {
+          if (live?.connected) return
           failures++
           state.peers = []
           state.online = []
@@ -410,6 +420,12 @@ export function connection(state, pet, save, notify) {
   }
   return {
     fleet,
+    leaveZone: () => {
+      if (live && area) {
+        area = null
+        live.stop()
+      }
+    },
     cachedFleet,
     sync,
     submit,

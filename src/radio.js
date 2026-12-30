@@ -134,7 +134,13 @@ export function townRadio(session = {}) {
       // main thread. Let the decoder start first, bounded on a slow network.
       return new Promise((resolve) => {
         const events = new AbortController()
-        const timer = setTimeout(finish, 1200)
+        // A pending play can still be reading a long AAC index. Give it
+        // time to complete the first range request before compiling 3D.
+        // Do not extend the deadline for a blocked or missing stream.
+        let timer = setTimeout(() => {
+          if (audio.paused || audio.error || document.hidden) finish()
+          else timer = setTimeout(finish, 2000)
+        }, 1200)
         function finish() {
           clearTimeout(timer)
           events.abort()

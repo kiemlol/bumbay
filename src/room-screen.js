@@ -219,6 +219,7 @@ export function roomScreen(kind) {
   const logo = document.querySelector('.logo svg')
   if (logo)
     find('.roomBrand').innerHTML = logo.outerHTML
+      .replaceAll('bayBrand', 'roomBrandMark')
       .replaceAll('word', 'roomWord')
       .replaceAll('lemon', 'roomLemon')
   const status = find('[role=status]')

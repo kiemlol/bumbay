@@ -5,17 +5,28 @@ import './radio.css'
 
 // Stream only the active song. A shared start timestamp makes the playhead
 // independent of joining, muting, fishing, returning from a room and looping.
-export function townRadio(session) {
+export function townRadio(session = {}) {
   const audio = new Audio()
   const clock = stationClock()
-  const player = broadcast(audio, clock)
   let station,
     lastSync = -Infinity,
     resumed = 0,
     applied,
     bus,
+    enabled = false,
+    audible = false,
+    prompt,
     pending = false,
     error = ''
+  const player = broadcast(audio, clock, () => prompt?.(enabled))
+  audio.addEventListener(
+    'playing',
+    () => {
+      prompt?.(false)
+      prompt = null
+    },
+    { once: true }
+  )
   function status() {
     const panel = document.getElementById('radioList')
     if (!panel) return
@@ -75,22 +86,55 @@ export function townRadio(session) {
       status()
     }
   }
+  function route() {
+    const on = enabled && audible && !document.hidden
+    if (bus) bus.listen(on)
+    else if (audio.muted === on) audio.muted = !on
+  }
   function wake() {
+    if (!enabled) return
     bus ??= connectMusic(audio)
+    route()
     player.wake()
+    prompt?.(false)
   }
   // Registered after the game AudioContext unlock handler.
   for (const name of ['pointerdown', 'touchend', 'keydown', 'click']) document.addEventListener(name, wake)
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) player.tick(false, performance.now())
-    else {
+    if (document.hidden) {
+      route()
+      player.tick(false, performance.now())
+    } else {
       // performance.now() may stop while a phone sleeps.
       resumed = performance.now()
       clock.reset()
       lastSync = -Infinity
+      if (enabled && location.protocol.startsWith('http')) {
+        route()
+        player.tick(true, resumed)
+        request()
+      }
     }
   })
   return {
+    attach(liveSession) {
+      session = liveSession
+    },
+    prime(soundEnabled, onPrompt) {
+      if (!location.protocol.startsWith('http')) return
+      enabled = soundEnabled
+      audible = true
+      prompt = onPrompt
+      prompt?.(enabled)
+      player.tick(enabled && !document.hidden, performance.now())
+      if (enabled) player.wake()
+      request()
+    },
+    stop() {
+      enabled = false
+      route()
+      player.tick(false, performance.now())
+    },
     show(modal, icon) {
       modal(
         'radioPanel',
@@ -121,27 +165,32 @@ export function townRadio(session) {
       status()
       request()
     },
-    tick(inTown, enabled, dancing) {
+    tick(inTown, soundEnabled, dancing) {
+      enabled = soundEnabled
+      audible = inTown
       const ms = performance.now()
       if (session.radio !== applied) {
         applied = session.radio
         apply(applied)
       }
       if (
-        inTown &&
+        (inTown || enabled) &&
         !document.hidden &&
         location.protocol.startsWith('http') &&
         ms - lastSync > (station ? (import.meta.env?.MODE === 'vm' ? 30000 : 3000) : 4800)
       )
         request()
-      const active = inTown && enabled && !document.hidden
+      // The station keeps its timestamp, decoder and buffered data across
+      // doors. Only a real mute or backgrounding suspends playback.
+      const active = enabled && !document.hidden
+      route()
       player.tick(active, ms)
       bus?.duck(dancing)
       return station
         ? {
             track: station.track,
             time: Math.max(0, ((clock.at(ms) || station.started) - station.started) * 0.001),
-            energy: active && !audio.paused ? bus?.energy() : 0,
+            energy: audible && active && !audio.paused ? bus?.energy() : 0,
           }
         : null
     },

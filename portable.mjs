@@ -46,6 +46,8 @@ page = page
     return '<script type="module">' + js + '</script>'
   })
   .replaceAll('./mark.svg', svg)
+  .replaceAll('./bay-welcome.webp', data('dist/bay-welcome.webp', 'image/webp'))
+  .replaceAll('./bay-welcome-wide.webp', data('dist/bay-welcome-wide.webp', 'image/webp'))
 const licenses = [
   'three',
   '@dimforge/rapier3d-compat',
@@ -73,5 +75,6 @@ assert(page.includes(lime))
 assert(page.includes(dream))
 assert(page.includes(bike))
 assert(!page.includes('url(/assets'))
+assert(!page.includes('./bay-welcome'))
 write('dist/BumpBay.html', page)
 console.log('Offline game packed into dist/BumpBay.html')

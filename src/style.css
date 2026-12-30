@@ -258,27 +258,12 @@ button svg {
 [hidden] {
   display: none !important;
 }
-#loading,
 #screen {
   position: fixed;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-#loading {
-  background: linear-gradient(#80f8ef, #46cbff);
-  gap: 1rem;
-  font-size: 1.4rem;
-}
-#loading img {
-  width: 3.5rem;
-  animation: bob 0.66s infinite alternate ease-in-out;
-}
-@keyframes bob {
-  to {
-    transform: translateY(-1rem) rotate(-12deg);
-  }
 }
 #screen {
   background: rgba(8, 34, 54, 0.49);

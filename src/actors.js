@@ -1,3 +1,4 @@
+import { readBytes } from './load-bytes.js'
 import { pets } from './pets.js'
 import { seatLegs } from './leg.js'
 import { framePosition } from './display.js'
@@ -31,12 +32,31 @@ export async function friends(bytes) {
     await new GLTFLoader().parseAsync(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), '')
   ).scene
 }
-export async function loadCrew() {
+export async function loadCrew(progress = () => {}) {
+  const portions = [0, 0]
+  const loaded = (i, value) => {
+    portions[i] = value
+    progress((portions[0] + portions[1]) / 2)
+  }
   const [crew, added] = await Promise.all([
-    new GLTFLoader().loadAsync('./crew.glb?v=lagoon3'),
+    new GLTFLoader()
+      .loadAsync('./crew.glb?v=lagoon3', (e) => {
+        if (e.total) loaded(0, 0.85 * Math.min(1, e.loaded / e.total))
+      })
+      .then((model) => {
+        loaded(0, 1)
+        return model
+      }),
     fetch('./friends.bin?v=lagoon3')
-      .then((r) => r.arrayBuffer())
-      .then((b) => friends(new Uint8Array(b))),
+      .then((r) => {
+        if (!r.ok) throw Error('Không tải được nhân vật')
+        return readBytes(r, (part) => loaded(1, 0.85 * part))
+      })
+      .then(friends)
+      .then((model) => {
+        loaded(1, 1)
+        return model
+      }),
   ])
   crew.scene.add(added)
   return crew.scene

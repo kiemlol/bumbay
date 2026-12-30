@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover" />
     <meta name="theme-color" content="#1ad7eb" />
     <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="/src/launch.css" />
     <title>Bump Bay • Thị trấn Vịnh Bông</title>
   </head>
   <body>
@@ -31,56 +32,58 @@
               <stop offset="1" stop-color="#ffb11d" />
             </linearGradient>
           </defs>
-          <use href="#word" y="7" stroke="#102940" stroke-width="18" />
-          <use href="#word" stroke="#102940" stroke-width="18" />
-          <text
-            x="112"
-            y="87"
-            font-family="Lilita One"
-            text-anchor="middle"
-            letter-spacing="-3"
-            font-size="81"
-            transform="rotate(-3 100 56)"
-            fill="#7cccee"
-          >
-            BUMP
-          </text>
-          <text
-            x="112"
-            y="82"
-            font-family="Lilita One"
-            text-anchor="middle"
-            letter-spacing="-3"
-            font-size="81"
-            transform="rotate(-3 100 56)"
-            fill="#fffdf2"
-          >
-            BUMP
-          </text>
-          <text
-            x="302"
-            y="87"
-            font-family="Lilita One"
-            text-anchor="middle"
-            letter-spacing="-3"
-            font-size="81"
-            transform="rotate(3 302 56)"
-            fill="#e97314"
-          >
-            BAY
-          </text>
-          <text
-            x="302"
-            y="82"
-            font-family="Lilita One"
-            text-anchor="middle"
-            letter-spacing="-3"
-            font-size="81"
-            transform="rotate(3 302 56)"
-            fill="url(#lemon)"
-          >
-            BAY
-          </text>
+          <g id="bayBrand">
+            <use href="#word" y="7" stroke="#102940" stroke-width="18" />
+            <use href="#word" stroke="#102940" stroke-width="18" />
+            <text
+              x="112"
+              y="87"
+              font-family="Lilita One"
+              text-anchor="middle"
+              letter-spacing="-3"
+              font-size="81"
+              transform="rotate(-3 100 56)"
+              fill="#7cccee"
+            >
+              BUMP
+            </text>
+            <text
+              x="112"
+              y="82"
+              font-family="Lilita One"
+              text-anchor="middle"
+              letter-spacing="-3"
+              font-size="81"
+              transform="rotate(-3 100 56)"
+              fill="#fffdf2"
+            >
+              BUMP
+            </text>
+            <text
+              x="302"
+              y="87"
+              font-family="Lilita One"
+              text-anchor="middle"
+              letter-spacing="-3"
+              font-size="81"
+              transform="rotate(3 302 56)"
+              fill="#e97314"
+            >
+              BAY
+            </text>
+            <text
+              x="302"
+              y="82"
+              font-family="Lilita One"
+              text-anchor="middle"
+              letter-spacing="-3"
+              font-size="81"
+              transform="rotate(3 302 56)"
+              fill="url(#lemon)"
+            >
+              BAY
+            </text>
+          </g>
         </svg>
       </div>
       <button id="streetView" class="sub" hidden>Trở về mặt đất</button>
@@ -159,7 +162,43 @@
         id="dialog"
       ></section>
     </div>
-    <div id="loading"><img src="./mark.svg" alt="" /><span>Đang chuẩn bị…</span></div>
-    <script type="module" src="/src/main.js"></script>
+    <div id="loading" aria-label="Bump Bay">
+      <picture>
+        <source media="(min-aspect-ratio: 6/5)" srcset="./bay-welcome-wide.webp" />
+        <img fetchpriority="high" src="./bay-welcome.webp" alt="" />
+      </picture>
+      <div class="arrivalBrand">
+        <svg viewBox="0 0 380 115" aria-hidden="true"><use href="#bayBrand" /></svg>
+        <i></i><i></i><i></i>
+      </div>
+      <div class="arrivalDock">
+        <div class="arrivalInfo">
+          <span role="status">Đang kết nối Vịnh Bông</span>
+          <strong>1%</strong>
+        </div>
+        <div role="progressbar" aria-label="Tiến trình vào game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="1">
+          <div class="arrivalRail"><div></div></div>
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <circle cx="24" cy="25" r="21" fill="#122944" stroke="#122944" stroke-width="4"/>
+            <circle cx="24" cy="23" r="20" fill="#fffbe8" stroke="#122944" stroke-width="3"/>
+            <g fill="#ff9761" stroke="#172c45" stroke-width="2" transform="rotate(15 24 23)">
+              <path d="M24 20c-5 0-6 4-10 8-3 4 0 9 5 7 4-2 6-2 10 0 5 2 8-3 5-7-4-4-5-8-10-8Z"/>
+              <ellipse cx="13" cy="20" rx="3.1" ry="4.2" transform="rotate(-27 13 20)"/>
+              <ellipse cx="20" cy="13.5" rx="3.1" ry="4.2"/>
+              <ellipse cx="28" cy="13.5" rx="3.1" ry="4.2"/>
+              <ellipse cx="35" cy="20" rx="3.1" ry="4.2" transform="rotate(27 35 20)"/>
+            </g>
+          </svg>
+        </div>
+        <button type="button" id="welcomeSound" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M16 9q3 3 0 6m3-9q6 6 0 12"/>
+          </svg>
+          Chạm để bật nhạc
+        </button>
+        <button type="button" class="retryBay" hidden>Thử lại</button>
+      </div>
+    </div>
+    <script type="module" src="/src/entry.js"></script>
   </body>
 </html>

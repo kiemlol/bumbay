@@ -144,3 +144,70 @@ test('A moving peer keeps a single decoder and fades away on leaving earshot', (
   move(10, 6)
   assert.deepEqual(offsets, [4, 6])
 })
+
+test('Autoplay starts on the shared verse during loading. The first tap does not seek again', async (t) => {
+  let now = 500
+  t.mock.method(performance, 'now', () => now)
+  const audio = new Stream()
+  const play = t.mock.method(audio, 'play')
+  const clock = stationClock()
+  const radio = broadcast(audio, clock)
+  radio.tick(true, now)
+  radio.wake()
+  assert.equal(audio.preload, 'auto')
+  assert.equal(play.mock.callCount(), 0)
+  clock.sample(started + 25000, null, now)
+  radio.tune({ started, track: 'chill' })
+  audio.emit('loadedmetadata')
+  assert.equal(play.mock.callCount(), 1)
+  assert.equal(audio.paused, false)
+  await new Promise((resolve) => setImmediate(resolve))
+  now += 3000
+  audio.head += 3
+  radio.wake()
+  radio.wake()
+  radio.tick(true, now)
+  assert.equal(play.mock.callCount(), 1)
+  assert.deepEqual(audio.jumps, [25])
+  radio.tick(false, now)
+  assert.equal(audio.paused, true)
+  assert.equal(audio.preload, 'none')
+})
+
+test('Blocked autoplay waits for the gesture and joins the current verse without a retry delay', async (t) => {
+  let now = 1000
+  t.mock.method(performance, 'now', () => now)
+  const audio = new Stream()
+  const play = t.mock.method(audio, 'play')
+  play.mock.mockImplementationOnce(async () => {
+    throw new DOMException('Gesture required', 'NotAllowedError')
+  })
+  const clock = stationClock()
+  clock.sample(started + 102000, null, now)
+  const radio = broadcast(audio, clock)
+  radio.tick(true, now)
+  radio.wake()
+  radio.tune({ started, track: 'chill' })
+  audio.emit('loadedmetadata')
+  await new Promise((resolve) => setImmediate(resolve))
+  now += 1250
+  radio.tick(true, now)
+  assert.equal(play.mock.callCount(), 1)
+  assert.ok(audio.paused)
+  radio.wake()
+  assert.equal(audio.currentTime, 13.25)
+  assert.equal(audio.paused, false)
+  assert.equal(play.mock.callCount(), 2)
+})
+
+test('A resolved startup wait cannot trigger a corrective seek when the town renders later', (t) => {
+  let now = 1000
+  t.mock.method(performance, 'now', () => now)
+  const { radio, audio } = listen(now, 10000)
+  audio.emit('waiting')
+  now += 120
+  audio.emit('playing')
+  now += 5000
+  radio.tick(true, now)
+  assert.deepEqual(audio.jumps, [10])
+})

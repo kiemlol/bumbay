@@ -15,7 +15,7 @@ import { framePosition } from './display.js'
 import { renderScale, setHorizon } from './framing.js'
 import { createPort } from './port.js'
 import { clamp, lanePoint } from './rules.js'
-import { fx } from './effects.js'
+import { fx } from './particles.js'
 import { createStage } from './stages.js'
 
 import { ocean } from './sea.js'
@@ -37,7 +37,7 @@ function prepareIcons() {
     image.decode().catch(() => {})
   }
 }
-export async function createView(canvas) {
+export async function createView(canvas, progress = () => {}) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -70,7 +70,10 @@ export async function createView(canvas) {
   const footprints = footfalls(scene)
   // Start all catalogues alongside the town. A missing optional archive must
   // not prevent entering town. Failed entries remain retryable in the picker.
-  const world = Promise.all([loadCrew(), loadScene('town')])
+  const world = Promise.all([
+    loadCrew((part) => progress('crew', part)),
+    loadScene('town', (part) => progress('town', part)),
+  ])
   prepareIcons()
   const bikes = [],
     displays = [],
@@ -78,13 +81,20 @@ export async function createView(canvas) {
   let port
   const turntable = showroom(still)
   const deadline = new AbortController()
-  const fleet = Promise.allSettled([
-    ...garageModels.map((_, kind) => ensureVehicle(kind, deadline.signal)),
-    turntable.prepareHall(deadline.signal),
-  ])
+  let prepared = 0
+  const fleet = Promise.allSettled(
+    [
+      ...garageModels.map((_, kind) => ensureVehicle(kind, deadline.signal)),
+      turntable.prepareHall(deadline.signal),
+    ].map((task) =>
+      Promise.resolve(task).finally(() => progress('fleet', ++prepared / (garageModels.length + 1)))
+    )
+  )
   const [crew, library] = await world
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   const pick = party(crew, scene)
   port = createPort(renderer, crew, library, bikes)
+  progress('scene')
   // Cloning before registering the road model preserves the showroom scale.
   for (const [i, model] of bikes.entries()) if (model) finishDisplay(i)
   // Slow map downloads and decoding time are not failed vehicle loads.

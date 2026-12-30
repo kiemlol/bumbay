@@ -1,14 +1,23 @@
+import { readBytes } from './load-bytes.js'
 import * as T from 'three'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
 
 // Corner splits preserve hard edges, texture seams and baked Blender AO.
 // Decode once, then share these buffers across all copies in town.
-export async function loadTown(base = location.href) {
+export async function loadTown(base = location.href, progress = () => {}) {
+  const portions = [0, 0]
+  const update = (i, fraction) => {
+    portions[i] = fraction
+    progress(portions[0] * 0.96 + portions[1] * 0.04)
+  }
   const [town, casino] = await Promise.all(
-    ['./bay.bin?v=dealer1', './palace.bin?v=royal1'].map(async (url) => {
+    ['./bay.bin?v=dealer1', './palace.bin?v=royal1'].map(async (url, i) => {
       const response = await fetch(new URL(url, base))
       if (!response.ok) throw new Error('Vịnh Bông ' + response.status)
-      return decodeTown(new Uint8Array(await response.arrayBuffer()))
+      const bytes = await readBytes(response, (fraction) => update(i, fraction * 0.9))
+      const models = decodeTown(bytes)
+      update(i, 1)
+      return models
     })
   )
   town.Cafe = town.Cafe_LOD = casino.Palace
@@ -20,26 +29,7 @@ export async function roomMeshes(area, base, progress) {
   const path = area === 'camp' ? './lake.bin?v=islets1' : './cafe.bin?v=royal2'
   const response = await fetch(new URL(path, base), { signal: AbortSignal.timeout(30000) })
   if (!response.ok) throw Error('Không tải được cảnh ' + response.status)
-  const total = Number(response.headers.get('content-length'))
-  let bytes
-  if (!response.body || !total || total > 32000000 || response.headers.has('content-encoding')) {
-    bytes = new Uint8Array(await response.arrayBuffer())
-  } else {
-    const stream = response.body.getReader()
-    bytes = new Uint8Array(total)
-    let offset = 0,
-      previous = 0
-    while (true) {
-      const { done, value } = await stream.read()
-      if (done) break
-      bytes.set(value, offset)
-      offset += value.length
-      const fraction = Math.floor((40 * offset) / total)
-      if (fraction > previous) progress(8 + fraction)
-      previous = fraction
-    }
-    if (offset !== total) throw Error('Dữ liệu chưa đầy đủ')
-  }
+  const bytes = await readBytes(response, (fraction) => progress(8 + Math.floor(40 * fraction)))
   progress(50)
   return decodeTown(bytes)
 }

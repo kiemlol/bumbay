@@ -1,0 +1,260 @@
+/* Linked from the document, so the artwork paints while the game module loads. */
+#loading {
+  --center: 50%;
+  --logo: min(77vw, 45vh);
+  --meter: min(81vw, 51vh);
+  --safe-bottom: max(3.9vh, calc(env(safe-area-inset-bottom) + 11px));
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: none;
+  background: linear-gradient(#318df0, #b3e6ff 42%, #17bbcf 60%, #035778);
+  color: #fffdf4;
+  font:
+    1000 clamp(14px, min(4.05vw, 2.1vh), 25px)/1.25 'Nunito',
+    system-ui,
+    sans-serif;
+}
+#loading[hidden],
+#loading [hidden] {
+  display: none;
+}
+#loading picture,
+#loading picture img,
+#loading::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#loading picture img {
+  object-fit: cover;
+  object-position: 50% 48%;
+}
+#loading::after {
+  content: '';
+  background: linear-gradient(0deg, #052b58d9 0%, #003f6b75 13%, transparent 26%);
+  z-index: 1;
+}
+.arrivalBrand {
+  position: absolute;
+  z-index: 2;
+  width: var(--logo);
+  left: var(--center);
+  top: max(7.7vh, calc(env(safe-area-inset-top) + 21px));
+  transform: translateX(-50%) rotate(-5deg);
+  filter: drop-shadow(0 0.34em 0 #13305c38) drop-shadow(0 0.72em 0.8em #07356c30);
+}
+.arrivalBrand svg {
+  width: 100%;
+  display: block;
+  overflow: visible;
+}
+.arrivalBrand i {
+  position: absolute;
+  width: 7%;
+  aspect-ratio: 0.8;
+  background: #fffde9;
+  clip-path: polygon(50% 0, 62% 34%, 100% 49%, 64% 61%, 50% 100%, 36% 61%, 0 49%, 38% 34%);
+  left: -4%;
+  top: 1%;
+}
+.arrivalBrand i:nth-of-type(2) {
+  left: 96%;
+  top: 77%;
+  width: 6%;
+  animation-delay: -0.95s;
+}
+.arrivalBrand i:last-child {
+  left: 103%;
+  top: 69%;
+  width: 3%;
+  animation-delay: -0.63s;
+}
+.arrivalDock {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  bottom: var(--safe-bottom);
+  left: var(--center);
+  width: var(--meter);
+  transform: translateX(-50%);
+}
+.arrivalInfo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.42em;
+  padding: 0 0.35em 0.8em;
+  text-shadow:
+    0 2px 0 #063954,
+    0 1px 6px #052c55;
+}
+.arrivalInfo strong {
+  color: #ffec78;
+  font-weight: 1000;
+  font-variant-numeric: tabular-nums;
+  font-size: 1.14em;
+}
+.arrivalDock [role='progressbar'] {
+  --loaded: 1%;
+  position: relative;
+  margin-bottom: 3.25em;
+}
+.arrivalRail {
+  box-sizing: border-box;
+  padding: 3px;
+  height: clamp(22px, 1.48em, 34px);
+  border: 3px solid #102940;
+  border-radius: 5em;
+  background: #fffdf2;
+  box-shadow:
+    0 3px #102940,
+    0 6px 12px #05326548,
+    inset 0 -3px #bbe3eb;
+}
+.arrivalRail div {
+  position: relative;
+  width: var(--loaded);
+  height: 100%;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(-62deg, transparent 0 10px, #fff5 11px 17px),
+    linear-gradient(#ffec76, #ffd029 53%, #ff9b19 96%);
+  border-radius: 5em;
+  transition: width 0.15s ease-out;
+}
+.arrivalRail div::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(107deg, transparent 32%, #fff9, transparent 68%);
+}
+.arrivalDock [role='progressbar'] svg {
+  position: absolute;
+  width: clamp(34px, 2.3em, 55px);
+  left: clamp(0.7em, var(--loaded), 100% - 0.7em);
+  top: 50%;
+  translate: -50% -50%;
+  filter: drop-shadow(0 4px 4px #00324e42);
+  transition: left 0.15s ease-out;
+}
+#loading button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  color: #fffdf4;
+  font: inherit;
+  font-size: 0.86em;
+  border: 1.5px solid #ffffff85;
+  background: #063657a8;
+  padding: 0.44em 1.15em;
+  border-radius: 99px;
+  box-shadow: 0 2px 4px #012e4f2e;
+  margin: auto;
+  cursor: pointer;
+}
+#loading #welcomeSound {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: max-content;
+}
+#loading button svg {
+  width: 1.32em;
+  height: 1.32em;
+}
+#loading .retryBay {
+  color: #122944;
+  background: #ffdb32;
+  border: 2px solid;
+  box-shadow: 0 3px #122944;
+  font-size: 1em;
+}
+@media (min-aspect-ratio: 3/4) and (max-aspect-ratio: 6/5) {
+  #loading {
+    --logo: min(58vw, 42vh);
+    --safe-bottom: 3vh;
+  }
+  .arrivalBrand {
+    top: max(env(safe-area-inset-top), 3.5vh);
+  }
+  #loading picture img {
+    object-position: 50% 48%;
+  }
+}
+@media (min-aspect-ratio: 6/5) {
+  #loading {
+    --center: calc(23% + env(safe-area-inset-left) * 0.45);
+    --logo: min(36vw, 72vh);
+    --meter: min(34vw, 75vh);
+    --safe-bottom: max(9vh, calc(env(safe-area-inset-bottom) + 12px));
+    font-size: clamp(12px, min(1.66vw, 3.48vh), 26px);
+  }
+  #loading picture img {
+    object-position: 85% 46%;
+  }
+  #loading::after {
+    background: radial-gradient(ellipse 55% 53% at 14% 91%, #012a5783, transparent);
+  }
+  .arrivalBrand {
+    top: 12vh;
+  }
+}
+@media (min-aspect-ratio: 6/5) and (max-aspect-ratio: 3/2) {
+  #loading {
+    --center: 21%;
+    --logo: 33vw;
+    --meter: 34vw;
+  }
+  #loading picture img {
+    object-position: 86% 45%;
+  }
+}
+@media (max-height: 400px) {
+  #loading {
+    --safe-bottom: max(5vh, calc(env(safe-area-inset-bottom) + 6px));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .arrivalRail div::after {
+    animation: arrivalShine 1.8s ease-in-out infinite;
+  }
+  .arrivalBrand i {
+    animation: arrivalGlint 1.25s ease-in-out infinite alternate;
+  }
+  .arrivalDock [role='progressbar'] svg {
+    animation: arrivalPaw 0.76s ease-in-out infinite alternate;
+  }
+}
+@keyframes arrivalGlint {
+  from {
+    transform: scale(0.48);
+    opacity: 0.53;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes arrivalShine {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes arrivalPaw {
+  from {
+    transform: rotate(-12deg);
+  }
+  to {
+    transform: rotate(9deg);
+  }
+}

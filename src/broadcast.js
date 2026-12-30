@@ -37,7 +37,7 @@ export function phaseError(target, position, duration) {
 // A single native streaming decoder owns the playhead. A seek invalidates
 // Safari's byte-range buffer. Never issue another seek in response to its
 // own "playing" or "seeked" events, or to each server heartbeat.
-export function broadcast(audio, clock) {
+export function broadcast(audio, clock, onBlocked = () => {}) {
   audio.loop = true
   audio.preload = 'none'
   audio.preservesPitch = true
@@ -61,8 +61,8 @@ export function broadcast(audio, clock) {
     if (join) {
       if (audio.seeking) return
       join = false
-      // The first audible sample should be in the same verse for late
-      // arrivals and players returning from another room.
+      // Seek once for a new track, a late arrival or a sleeping phone.
+      // A room change never interrupts the decoder or takes this path.
       if (Math.abs(target - audio.currentTime) > 0.055) audio.currentTime = target
       nextCheck = ms + 1800
       return
@@ -105,7 +105,11 @@ export function broadcast(audio, clock) {
     audio
       .play()
       .catch((e) => {
-        if (e.name === 'NotAllowedError') unlocked = false
+        if (e.name === 'NotAllowedError') {
+          unlocked = false
+          retry = 0
+          onBlocked()
+        }
       })
       .finally(() => {
         pending = false
@@ -118,6 +122,11 @@ export function broadcast(audio, clock) {
   audio.addEventListener('waiting', () => {
     if (active && !join && !audio.seeking) stalled ??= performance.now()
   })
+  audio.addEventListener('playing', () => {
+    // A short wait that already ended must not arm a seek when a later
+    // frame is delayed by shader compilation or a room transition.
+    if (stalled != null && performance.now() - stalled < 1600) stalled = undefined
+  })
   return {
     tune(row) {
       station = row
@@ -129,21 +138,32 @@ export function broadcast(audio, clock) {
       audio.src = './radio/' + row.track + '.m4a'
       play(performance.now())
     },
+    // Try once on arrival, then only in a real gesture if playback was
+    // denied. The browser can still buffer the live position while paused.
     wake() {
-      if (!unlocked) retry = 0
+      if (!unlocked) {
+        retry = 0
+        if (audio.paused && station && metadata && audio.duration > 0) {
+          // A tap immediately after preloading should not throw away the
+          // new range for a fraction of a second of drift.
+          const target = trackTime(clock.at(performance.now()), station.started, audio.duration)
+          if (Math.abs(phaseError(target, audio.currentTime, audio.duration)) > 0.25) join = true
+        }
+      }
       unlocked = true
       play(performance.now())
     },
     tick(live, ms) {
       if (active !== live) {
         active = live
+        audio.preload = live ? 'auto' : 'none'
         join = true
         retry = 0
         stalled = undefined
         speed(1)
         if (!live) audio.pause()
       }
-      if (!active || !station || !unlocked) return
+      if (!active || !station) return
       if (audio.paused) play(ms)
       else position(ms)
     },

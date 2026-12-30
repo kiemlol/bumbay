@@ -1,15 +1,12 @@
+import { startup, radio, settings as savedSettings } from './startup.js'
 import { roomScreen } from './room-screen.js'
-import { townRadio } from './radio.js'
 import { beachWalk } from './coast.js'
 import { createPhone } from './phone/phone.js'
 import { garageUI } from './garage.js'
 import { waterEntry, launch, returnToLand } from './swim.js'
 import { mount, setBikeView, bikeView, lookAroundBike, speedKmh } from './scooter.js'
-import '@fontsource/nunito/1000.css'
 import '@fontsource/nunito/800.css'
-import '@fontsource/lilita-one/latin-400.css'
 import '@fontsource/baloo-2/800.css'
-import './style.css'
 import './plaza.css'
 import './selection.css'
 import { PetSelection, bindLineup } from './selection.js'
@@ -247,11 +244,11 @@ const phone = createPhone({
 })
 plaza.phone = phone.state
 try {
-  const st = JSON.parse(localStorage.getItem('bumpbay'))
+  const st = savedSettings
   if (st) {
     plaza.winter = st.winter !== false
     if ([0, 1, 2, 3].includes(st.dayMode)) plaza.dayMode = st.dayMode
-    audio = st.audio
+    audio = st.audio !== false
     level = st.level
     style.legs = st.legs === 1 ? 1 : 0
     if (
@@ -284,8 +281,7 @@ function volume() {
   $('audio').innerHTML = icon(audio ? 'volume-2' : 'volume-x')
   $('audio').setAttribute('aria-label', audio ? 'Tắt âm thanh' : 'Bật âm thanh')
 }
-for (const name of ['pointerdown', 'touchend', 'keydown', 'click']) document.addEventListener(name, unlock)
-const radio = townRadio(phone.state)
+radio.attach(phone.state)
 document.addEventListener(
   'click',
   (e) => {
@@ -297,6 +293,7 @@ $('audio').onclick = () => {
   audio = !audio
   volume()
   unlock()
+  radio.tick(inPlaza && (!area || !!plaza.fishing), audio, 0)
   save()
 }
 function close() {
@@ -1451,7 +1448,7 @@ initControls(
           ? players
           : 0,
   (key) => {
-    if (!view || enteringRoom) return false
+    if (!view || enteringRoom || !$('loading').hidden) return false
     if (!panel && !bagUI.active && phone.key(key)) return true
     if (phone.active) return false
     if (!panel && !plaza.overview && bagUI.key(key)) return true
@@ -1778,6 +1775,8 @@ function frame(time) {
   requestAnimationFrame(frame)
 }
 try {
+  startup.update('client')
+  volume()
   const vmBuild = import.meta.env?.MODE === 'vm'
   if (vmBuild && location.hash.startsWith('#invite='))
     history.replaceState(null, '', location.pathname + location.search)
@@ -1793,31 +1792,39 @@ try {
     () => mask,
     () => undefined
   )
-  const [scene] = await Promise.all([createView($('world')), initPhysics()])
+  const [scene] = await Promise.all([
+    createView($('world'), startup.update),
+    initPhysics().then(() => startup.update('physics')),
+  ])
   view = scene
-  volume()
   game = new Match(index, players, level)
   enterPlaza()
-  const ready = view.prepare(order[0], phone.state.finish, bag.book.rod)
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  const ready = view.prepare(order[0], phone.state.finish, bag.book.rod).then(() => startup.update('models'))
   await document.fonts.ready
   prepareChart(view.plan, await coastline)
+  startup.update('chart')
   await ready
   const spot = await arriving
   if (spot === 'full') {
-    $('loading').innerHTML = '<span>Thị trấn đã đủ 40 người chơi. Vui lòng tải lại sau ít phút.</span>'
+    radio.stop()
+    startup.fail('Thị trấn đã đủ 40 người chơi. Vui lòng thử lại sau ít phút.')
   } else {
     if (spot && Number.isFinite(spot.x) && Number.isFinite(spot.z)) {
       plaza.prevCamX = plaza.camX = plaza.hero.x = spot.x
       plaza.prevCamZ = plaza.camZ = plaza.hero.z = spot.z
     }
     portraits = view.portraits()
+    plaza.radio = radio.tick(true, audio, 0)
     view.drawPlaza(plaza, t, 0, order, players)
+    startup.update('draw')
     await view.firstFrame()
+    await startup.finish()
     prev = performance.now()
-    $('loading').hidden = true
     requestAnimationFrame(frame)
   }
 } catch (e) {
   console.error(e)
-  $('loading').innerHTML = '<span>Không thể tải cảnh 3D. Hãy bật WebGL 2 rồi tải lại.</span>'
+  radio.stop()
+  startup.fail('Không thể tải cảnh 3D. Kiểm tra kết nối và bật WebGL 2 rồi thử lại.')
 }

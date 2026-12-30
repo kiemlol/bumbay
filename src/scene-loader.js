@@ -6,7 +6,7 @@ import { bakeTrail } from './camp/trail.js'
 export async function loadScene(area, report = () => {}, reef) {
   const base = document.baseURI
   async function local() {
-    if (area === 'town') return loadTown(base)
+    if (area === 'town') return loadTown(base, report)
     const library = await roomMeshes(area, base, report)
     await report(55)
     return { library, kit: reef && bakeTrail(reef) }

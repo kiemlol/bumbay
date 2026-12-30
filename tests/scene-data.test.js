@@ -21,7 +21,14 @@ test('Town requests only exteriors. Room progress measures streamed bytes and tr
     })
     return new Response(body, { headers: { 'Content-Length': String(bytes.byteLength) } })
   })
-  await loadTown(base)
+  const town = []
+  await loadTown(base, (part) => town.push(part))
+  assert.ok(town[0] > 0 && town[0] < 1)
+  assert.equal(town.at(-1), 1)
+  assert.deepEqual(
+    town,
+    town.toSorted((a, b) => a - b)
+  )
   assert.deepEqual(names, ['/bay.bin', '/palace.bin'])
   const progress = []
   const library = await roomMeshes('camp', base, (n) => progress.push(n))

@@ -342,7 +342,7 @@ export function campScene(renderer, crew, resize, library, port) {
       camera.fov = lerp(camera.fov, baseView.fov, back)
       return
     }
-    phones.draw(camera, state.phone, p, t, dt)
+    phones.draw(camera, state.phone)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     update(
@@ -361,7 +361,7 @@ export function campScene(renderer, crew, resize, library, port) {
       camera,
       l.bearing
     )
-    phones.render(renderer, camera, state.phone)
+    phones.render(renderer, camera, state.phone, t, dt)
   }
   return {
     draw,

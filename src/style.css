@@ -794,3 +794,49 @@ kbd {
   border-radius: 0.8rem;
   box-shadow: 0 3px 10px #0002;
 }
+
+/* Presence has its own footprint. Keep the sound and settings hitboxes fixed. */
+#population {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.34rem;
+  height: 2.74rem;
+  min-width: 4.36rem;
+  padding: 0 0.53rem 0.1rem;
+  color: var(--ink);
+  font: 800 1.29rem/1 'Baloo 2', sans-serif;
+  background: var(--cream);
+  border: 0.21rem solid var(--ink);
+  border-radius: 2rem;
+  box-shadow: inset 0 -0.2rem #bae0ee, 0 0.19rem var(--ink), 0 0.39rem 0.17rem #076e9240;
+  font-variant-numeric: tabular-nums;
+}
+#population svg {
+  width: 1.58rem;
+  height: 1.58rem;
+  fill: #74c6ff;
+  stroke-width: 2.6;
+}
+#population::after {
+  content: '';
+  position: absolute;
+  top: -0.23rem;
+  right: -0.12rem;
+  width: 0.67rem;
+  height: 0.67rem;
+  border-radius: 50%;
+  background: #31ed88;
+  border: 0.15rem solid var(--ink);
+}
+body:not(.plaza) #population {
+  position: absolute;
+  top: 4.3rem;
+  right: 0;
+}
+@media (max-width: 400px) {
+  .plaza .logo {
+    max-width: calc(100vw - 16.45rem);
+  }
+}

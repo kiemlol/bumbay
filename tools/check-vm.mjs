@@ -1,6 +1,7 @@
 // Run on the VM with its own settings. All traffic stays on loopback.
 // Exercise presence only. Do not create demo profiles, posts, or transactions.
 import { WebSocket } from 'ws'
+import { peerFrames } from '../src/remote.js'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -28,12 +29,16 @@ async function connect(i) {
     origin,
     headers: { Cookie: r.headers.get('set-cookie').split(';')[0] },
   })
+  const unpack = peerFrames()
   const c = { i, tab: randomBytes(12).toString('hex'), ws, peak: 0, frames: 0 }
   clients.push(c)
   ws.on('message', (data) => {
-    const { peers, online } = JSON.parse(data)
+    const msg = JSON.parse(data)
+    const { online } = msg
+    const peers = unpack(msg)
     if (online) c.peak = Math.max(c.peak, online.length)
-    if (peers.length > 5 || peers.some((p) => p.zone !== 'port')) errors.push('room')
+    c.seen = Math.max(c.seen || 0, peers.length)
+    if (peers.length > count - 1 || peers.some((p) => p.zone !== 'port')) errors.push('room')
     total += data.length
     if (!peers.length) return
     const now = performance.now()
@@ -51,6 +56,7 @@ function send(t) {
     const r = 6 + (i % 3)
     ws.send(
       JSON.stringify({
+        wire: 2,
         tab,
         pose: {
           zone: 'port',
@@ -82,7 +88,7 @@ try {
   const time = (performance.now() - t0) / 1000
   const stats = {
     open: clients.filter((c) => c.ws.readyState === 1).length,
-    allPeersDiscovered: clients.every((c) => c.peak === count - 1),
+    allPeersDiscovered: clients.every((c) => c.peak === count - 1 && c.seen === count - 1),
     seconds: +time.toFixed(2),
     sent,
     received: messages,

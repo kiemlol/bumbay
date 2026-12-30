@@ -52,6 +52,7 @@ const clamp = (n, m) => (Number.isInteger(n) && n >= 0 && n <= m ? n : 0)
 const costume = [5, 5, 4, 4]
 export function pose(data) {
   const p = data || {}
+  if (p.zone === 'away') return { zone: 'away' }
   if (
     !['port', 'lake'].includes(p.zone) ||
     ![p.x, p.y, p.z, p.a].every((v) => Number.isFinite(v) && Math.abs(v) < 500)
@@ -116,14 +117,19 @@ async function run(db, me, b, now, streaming) {
       JSON.stringify(p)
     ).run()
     const nearby = await all(
-      "SELECT id,doc FROM phone_data WHERE id LIKE 'here:%' AND id<>? AND changed>? ORDER BY changed DESC LIMIT 32",
+      "SELECT id,doc FROM phone_data WHERE id LIKE 'here:%' AND id<>? AND changed>? ORDER BY changed DESC LIMIT 64",
       uid,
       now - 7700
     )
     if (Math.random() < 0.025)
       await q("DELETE FROM phone_data WHERE id LIKE 'here:%' AND changed<?", now - 60000).run()
     const peers = nearby.map((r) => ({ ...JSON.parse(r.doc), id: r.id.slice(-24), user: r.id.split(':')[1] }))
-    return json({ peers: peers.filter((r) => r.zone === p.zone), online: peers.map((r) => r.user) })
+    const online = [...new Set(peers.map((r) => r.user).filter((id) => id !== me))]
+    return json({
+      peers: p.zone === 'away' ? [] : peers.filter((r) => r.zone === p.zone && r.user !== me),
+      online,
+      count: online.length + 1,
+    })
   }
   if (type === 'media') {
     if (!validAttachment(b.id)) return json(null, 400)

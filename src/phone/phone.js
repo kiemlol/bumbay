@@ -614,7 +614,9 @@ export function createPhone({ world, pet, portrait, device, style, openFleet }) 
   return {
     state: s,
     prime,
-    leaveZone: client.leaveZone,
+    presence(place) {
+      client.update(place?.zone || 'away', place?.hero, style())
+    },
     fleet: client.fleet,
     cachedFleet: client.cachedFleet,
     close,

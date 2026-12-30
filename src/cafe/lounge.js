@@ -69,7 +69,7 @@ const setHTML = (el, s) => {
   }
 }
 
-export function openCafe(view, pet, outfit, exit) {
+export function openCafe(view, pet, outfit, exit, presence) {
   const root = document.createElement('div')
   root.id = 'may'
   root.innerHTML =
@@ -1002,6 +1002,7 @@ export function openCafe(view, pet, outfit, exit) {
       me,
       floor,
       state,
+      visitors: channel.visitors(presence?.peers),
       idx,
       watch,
       selected,
@@ -1017,5 +1018,5 @@ export function openCafe(view, pet, outfit, exit) {
     })
     for (const [id, el] of labels) if (!visible.has(id)) el.hidden = true
   }
-  return { step, key }
+  return { step, key, presence: () => ({ zone: 'casino' + floor, hero: me }) }
 }

@@ -18,7 +18,7 @@ export function visitor(id, input) {
   return {
     id,
     pet,
-    name: pets[pet].nick + ' ' + ((parseInt(id.slice(0, 6), 16) % 900) + 100),
+    name: pets[pet].nick + ' ' + ((parseInt(id.replace(/^v-/, '').slice(0, 6), 16) % 900) + 100),
     wear: [5, 5, 4, 4].map((m, i) => integer(input.wear?.[i], 0, m)),
     colors: [0, 1, 2, 3].map((i) => integer(input.colors?.[i], 0, 7)),
     x: clamp(input.x, -21.9, 21.9),

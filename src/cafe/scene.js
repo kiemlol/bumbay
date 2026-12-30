@@ -226,6 +226,9 @@ export async function cafeScene(renderer, crew, resize) {
     eye = new T.Vector3(),
     aim = new T.Vector3(),
     look = new T.Vector3()
+  const frustum = new T.Frustum(),
+    vp = new T.Matrix4(),
+    bounds = new T.Sphere(new T.Vector3(), 2.65)
   const pool = [],
     guests = new Map()
   // Stage the two-sided print while entering the lounge. Reuse the
@@ -259,6 +262,7 @@ export async function cafeScene(renderer, crew, resize) {
     me,
     floor,
     state,
+    visitors = state?.visitors || [],
     idx,
     watch,
     door,
@@ -288,13 +292,17 @@ export async function cafeScene(renderer, crew, resize) {
       focus = key
       ready = false
     }
-    const roster = new Map(state?.visitors.map((p) => [p.id, p]))
+    const roster = new Map(visitors.map((p) => [p.id, p]))
     const used = new Set(),
       seated = new Set()
     function person(p, i = -1, t = null) {
       const self = p.id === state?.id || p === me
       if (i >= 0) seated.add(p.id)
-      if (!self && dist(center, i >= 0 ? layout[i] : p) > 26) return
+      if (!self) {
+        const pos = i >= 0 ? chair(i, p.chair) : p
+        bounds.center.set(pos.x, (pos.y || 0) + 1.8, pos.z)
+        if (!frustum.intersectsSphere(bounds)) return
+      }
       let m = guests.get(p.id)
       if (m && m.id !== p.pet) {
         m.hide()
@@ -348,6 +356,7 @@ export async function cafeScene(renderer, crew, resize) {
     camera.fov += 4.2 * clamp(1 - (clock - switched) / 0.26, 0, 1) ** 3
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     walls(camera.position, door, center, floor)
     surfaces.forEach(({ render, menu }, i) => {
       const t = state?.tables[i]
@@ -364,7 +373,7 @@ export async function cafeScene(renderer, crew, resize) {
         tag(null, project(x, t ? 4.69 : 2.36, z), t, i)
     })
     if (idx < 0) person(me)
-    for (const p of state?.visitors || []) if (p.id !== state.id && !seated.has(p.id)) person(p)
+    if (state) for (const p of visitors) if (p.id !== state.id && !seated.has(p.id)) person(p)
     for (const [id, m] of guests)
       if (!used.has(id)) {
         m.hide()

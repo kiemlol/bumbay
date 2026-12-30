@@ -295,6 +295,9 @@ export function createPort(renderer, crew, library, bikes) {
       tackle.reset()
       casting = false
     }
+    // Riders bypass the normal on-foot pose. Drop the grip before a vehicle
+    // reuses the same character root, even on the very first driving frame.
+    if (plaza.bike) phones.clear()
     const crewModels = pick(order)
     crewModels.forEach((actor, i) => {
       if (plaza.bike) {
@@ -352,12 +355,12 @@ export function createPort(renderer, crew, library, bikes) {
         paw.rotation.z += (i === 0 ? 1 : -1) * weight * (1.98 + 0.25 * sin(u * 12))
       }
       if (!i) {
-        if (held || line || activity || plaza.bike || plaza.swim) phones.clear()
+        if (held || line || activity || plaza.swim) phones.clear()
         else phones.pose(actor, plaza.phone, t, delta)
       }
       actor.skin()
     })
-    phones.draw(camera, plaza.phone, hero, t, delta)
+    phones.draw(camera, plaza.phone)
     camera.updateMatrixWorld()
     const subject = vec.set(cx, 1.5, cz).applyMatrix4(camera.matrixWorldInverse)
     townHorizon(scene.fog, -subject.z, overview)
@@ -430,7 +433,7 @@ export function createPort(renderer, crew, library, bikes) {
         label.style.transform = 'translate(-50%,-100%) translate(' + top.x + 'px,' + top.y + 'px)'
     })
     footprints(crewModels, t, !activity && !plaza.bike && !plaza.swim)
-    phones.render(renderer, camera, plaza.phone)
+    phones.render(renderer, camera, plaza.phone, t, delta)
   }
   return {
     render,

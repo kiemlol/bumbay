@@ -7,16 +7,21 @@ const renew =
 const initial = 'INSERT OR IGNORE INTO cafe(id, touched, data) VALUES(?, ?, ?)'
 const update = 'UPDATE cafe SET touched=?,data=?,revision=revision+1 WHERE id=? AND revision=?'
 
+export async function cafeUser(token, vip = false) {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))
+  return (
+    (vip ? 'v-' : '') +
+    Array.from(new Uint8Array(hash, 0, 16), (v) => v.toString(16).padStart(2, '0')).join('')
+  )
+}
+
 // Sessions supply only their own pose and an intent. Updating a single versioned
 // seating plan keeps simultaneous joins, moves and timed turns atomic across workers.
 export async function handle(db, body, now = Date.now()) {
   if (!/^[a-f0-9]{48}$/.test(body?.token) || !body?.pose || typeof body?.type !== 'string') return null
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body.token))
   const vip = body.floor === 2
   const roomId = vip ? 'vip' : 'room'
-  const id =
-    (vip ? 'v-' : '') +
-    Array.from(new Uint8Array(hash, 0, 16), (v) => v.toString(16).padStart(2, '0')).join('')
+  const id = await cafeUser(body.token, vip)
   const me = visitor(id, body.pose)
   const stmt = (sql, ...args) => db.prepare(sql).bind(...args)
   let requested = true

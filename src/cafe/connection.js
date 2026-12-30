@@ -1,9 +1,13 @@
+import { motionBuffer } from '../remote.js'
 import { act, atTable, snapshot, tables, tick, visitor } from './room.js'
 
 export function connect(pose, receive, status, floor = 1) {
   const token = Array.from(crypto.getRandomValues(new Uint8Array(24)), (n) =>
     n.toString(16).padStart(2, '0')
   ).join('')
+  // Table commands and private cards stay on the existing HTTP channel.
+  // Sample timestamped public room poses when live motion is unavailable.
+  const poses = motionBuffer(265)
   let sequence = 0
   const endpoint = '/api/cafe'
   let offline = ['file:', 'about:'].includes(location.protocol),
@@ -61,13 +65,18 @@ export function connect(pose, receive, status, floor = 1) {
       }
       connected = true
       status(offline ? 'Chơi ngoại tuyến' : '')
+      poses.push(state.visitors, state.now)
       receive(state, cmd)
       delay = offline
         ? 230
         : performance.now() - lastMove < 1000
-          ? 220
+          ? import.meta.env?.MODE === 'vm'
+            ? 220
+            : 90
           : state.visitors.length > 1
-            ? 360
+            ? import.meta.env?.MODE === 'vm'
+              ? 360
+              : 130
             : 620
     } catch (e) {
       if (!closed && version === sequence) {
@@ -88,6 +97,11 @@ export function connect(pose, receive, status, floor = 1) {
   window.addEventListener('pagehide', quit)
   poll()
   return {
+    visitors(live) {
+      const people = new Map(poses.sample().map((p) => [p.id, p]))
+      for (const p of live || []) if (p.zone === 'casino' + floor) people.set(p.id, p)
+      return [...people.values()]
+    },
     send(cmd) {
       poll(cmd)
     },

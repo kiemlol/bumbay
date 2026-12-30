@@ -10,7 +10,9 @@ Máy cấp một hồ sơ riêng qua cookie có chữ ký, thời hạn 90 ngày
 
 ## Chức năng trực tuyến
 
-- Tối đa 40 kết nối hiện diện chung cho thị trấn và khu cắm trại. WebSocket cùng miền cập nhật ở tần số tối đa khoảng 15 lần mỗi giây và dùng HTTP dự phòng. Mỗi máy chỉ dựng tối đa 5 người gần nhất cùng khu trong bán kính 32 đơn vị khi đi lại. Không gửi nội dung riêng trên kênh này.
+- Tối đa 40 kết nối cùng lúc. Biểu tượng cạnh loa hiển thị số hồ sơ trực tuyến trong toàn game, bao gồm người xem. Nhiều tab của cùng một hồ sơ chỉ tính một lần. Khi tab chuyển sang nền, kết nối được đóng và tự nối lại lúc quay về.
+- Mỗi máy nhận thông tin của tất cả người chơi cùng khu vực. Ở thị trấn và trại, camera và sương mù quyết định phạm vi hiển thị. Đứng sát nhau vẫn thấy nhau. Bộ xương ở xa giảm tần số cập nhật biến dạng nhưng vị trí vẫn di chuyển theo từng khung hình.
+- WebSocket gửi các thay đổi ở tần số tối đa khoảng 15 lần mỗi giây. Trong Casino, thông tin di chuyển được nội suy riêng theo từng tầng. HTTP dự phòng cũng nội suy các mẫu theo thời điểm máy chủ. Kênh chuyển động chỉ truyền tư thế công khai, không chứa bài trên tay hay lệnh của bàn chơi.
 - Các máy trao đổi vị trí, hướng, ngoại hình, tư thế điện thoại, chạy, nhảy và động tác đấm. Một số hoạt động riêng như lái xe, bơi hoặc câu cá tạm dừng hiển thị với người khác.
 - Máy chủ lưu tin nhắn, bài đăng, giao dịch xe và trạng thái bàn Casino bằng SQLite. Va chạm, sát thương và phần lớn minigame vẫn do từng máy xử lý. Kết quả vật lý giữa các máy có thể khác nhau.
 

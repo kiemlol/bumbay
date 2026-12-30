@@ -8,7 +8,7 @@ import { pipeline } from 'node:stream/promises'
 import { openBayDatabase } from './database.js'
 import { createLobby } from './live.js'
 import { phoneEndpoint, phoneUser } from './phone.js'
-import { endpoint as cafe } from './cafe.js'
+import { endpoint as cafe, cafeUser } from './cafe.js'
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -209,7 +209,7 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
     if (!account || req.url !== '/api/live' || req.headers.origin !== origin || !allowed(account, 1200))
       return socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
     try {
-      lobby.upgrade(req, socket, head, await phoneUser(account))
+      lobby.upgrade(req, socket, head, await phoneUser(account), await cafeUser(account))
     } catch {
       socket.destroy()
     }

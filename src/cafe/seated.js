@@ -1,3 +1,4 @@
+import { gait } from '../balance.js'
 import * as T from 'three'
 import { actor, plazaSize } from '../actors.js'
 import { sit } from '../motion.js'
@@ -66,6 +67,7 @@ export function guest(crew, scene, id, shop) {
   const target = new T.Vector3()
   const right = new T.Vector3(),
     left = new T.Vector3()
+  let walking = false
   let yaw = 0,
     pitch = 0,
     ocular = 0,
@@ -73,19 +75,27 @@ export function guest(crew, scene, id, shop) {
   function pose(p, idx, t, time, dt, now, self, gaze, motion, selected, page) {
     const seated = idx >= 0,
       pos = seated ? chair(idx, p.chair) : p
-    const k = self || seated || !a.root.visible ? 1 : 1 - exp(-dt * 8.5)
+    const moving = !seated && walking && a.root.visible && dt > 0
+    const k = self || !moving ? 1 : 1 - exp(-dt * 24)
+    walking = !seated
     const x = f.x,
       z = f.z
     f.x += (pos.x - f.x) * k
     f.z += (pos.z - f.z) * k
     f.a += Math.atan2(sin(pos.a - f.a), cos(pos.a - f.a)) * k
+    const lastY = f.y
     f.y = seated ? 0.606 : pos.y || 0
-    const moving = !seated && a.root.visible && dt > 0
+    f.vy = moving ? clamp((f.y - lastY) / dt, -10, 10) : 0
     f.vx = moving ? clamp((f.x - x) / dt, -8, 8) : 0
     f.vz = moving ? clamp((f.z - z) / dt, -8, 8) : 0
-    f.run = Math.min(1, Math.hypot(f.vx, f.vz) / 5)
-    f.walk += f.run * dt * 5
     f.on = seated || f.y === 0
+    if (!moving) {
+      f.steps = null
+      f.run = f.walk = 0
+    } else {
+      f.sprinting = Math.hypot(f.vx, f.vz) > 7.5
+      gait(f, f.x - x, f.z - z, dt, plazaSize(false))
+    }
     const fp = seated && self && t.phase !== 'choose'
     a.pose(f, time, dt, true, p)
     a.root.scale.setScalar(plazaSize(false))

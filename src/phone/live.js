@@ -1,6 +1,8 @@
+import { motionBuffer, peerFrames } from '../remote.js'
 // VM builds use same-origin WebSockets. Keep session setup and heartbeats
 // independent from the duration of any one WebGL frame.
 export function realtime(state, tab) {
+  const buffer = motionBuffer()
   let socket,
     keepAlive,
     nextTry = 0,
@@ -18,10 +20,12 @@ export function realtime(state, tab) {
     old?.close()
     state.peers = []
     state.online = []
+    state.population = null
+    buffer.clear()
   }
   function transmit(now, force) {
     if (socket?.readyState !== 1 || socket.bufferedAmount > 16384) return
-    const data = JSON.stringify({ tab, pose: sample() })
+    const data = JSON.stringify({ wire: 2, tab, pose: sample() })
     next = now + 65
     if (force || last !== data) {
       socket.send(data)
@@ -33,7 +37,9 @@ export function realtime(state, tab) {
     const url = new URL('/api/live', location.href)
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     const s = new WebSocket(url)
+    const unpack = peerFrames()
     socket = s
+    let suspect = 0
     s.onopen = () => {
       if (socket !== s) return
       lastReceived = Date.now()
@@ -41,7 +47,10 @@ export function realtime(state, tab) {
       keepAlive = setInterval(() => {
         if (socket !== s) return
         const now = Date.now()
-        if (document.hidden || now - lastReceived > 25000) {
+        // After a long WebGL frame, drain the queued messages before
+        // deciding that a quiet socket is disconnected.
+        if (now - lastReceived > 25000 && !suspect) suspect = now
+        if (document.hidden || (suspect && now - suspect >= 2400)) {
           stop()
           return
         }
@@ -50,11 +59,18 @@ export function realtime(state, tab) {
     }
     s.onmessage = (event) => {
       if (socket !== s) return
+      suspect = 0
       const data = JSON.parse(event.data)
       failures = 0
       lastReceived = Date.now()
-      state.peers = data.peers.filter((p) => p.zone === zone)
+      const players = unpack(data)
+      if (!data.zone || data.zone === zone)
+        buffer.push(
+          players.filter((p) => p.zone === zone),
+          data.now ?? lastReceived
+        )
       if (data.online) state.online = data.online
+      state.population = data.count ?? state.online.length + 1
     }
     s.onclose = () => {
       if (socket !== s) return
@@ -73,6 +89,7 @@ export function realtime(state, tab) {
     },
     send(now, area, makePose) {
       const changed = zone !== area
+      if (changed) buffer.clear()
       zone = area
       sample = makePose
       if (!socket && now >= nextTry) {
@@ -89,6 +106,7 @@ export function realtime(state, tab) {
       }
       if (!this.connected) return false
       if (changed || now >= next) transmit(now, changed)
+      state.peers = buffer.sample()
       return true
     },
   }

@@ -1414,6 +1414,18 @@ document.addEventListener('visibilitychange', () => {
     acc = 0
   }
 })
+const population = $('population')
+const total = population.querySelector('b')
+let displayed
+function onlineCount() {
+  const count = phone.state.population
+  if (displayed === count) return
+  displayed = count
+  population.hidden = !count
+  total.textContent = count || ''
+  population.title = count + ' người đang online'
+  population.setAttribute('aria-label', population.title)
+}
 let preparing = -1
 function frame(time) {
   // Give the phone UI and video decoder time between 3D renders. Keep the
@@ -1431,10 +1443,9 @@ function frame(time) {
   }
   const place = phoneArea()
   if (place || phone.active) phone.tick(place, delta)
-  else if (import.meta.env?.MODE === 'vm') {
-    if (panel && inPlaza && !area) phone.tick({ zone: 'port', hero: plaza.hero }, delta)
-    else phone.leaveZone()
-  }
+  else if (panel && inPlaza && !area) phone.presence({ zone: 'port', hero: plaza.hero })
+  else phone.presence(area?.presence?.())
+  onlineCount()
   if (!panel) t += delta
   motor(inPlaza && !panel && document.hasFocus() ? plaza.bike : null)
   if (inPlaza && !panel && plaza.fishing && !area) {
@@ -1505,10 +1516,16 @@ function frame(time) {
           if (next === cafePad) {
             bagUI.sync(false)
             physics.clear()
-            area = openCafe(view, order[0], clothes[order[0]], () => {
-              area = null
-              enterPlaza(cafePad)
-            })
+            area = openCafe(
+              view,
+              order[0],
+              clothes[order[0]],
+              () => {
+                area = null
+                enterPlaza(cafePad)
+              },
+              phone.state
+            )
             requestAnimationFrame(frame)
             return
           }

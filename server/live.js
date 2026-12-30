@@ -1,15 +1,17 @@
 import { randomBytes } from 'node:crypto'
 import { WebSocketServer, WebSocket } from 'ws'
 import { pose } from './phone.js'
+import { visitor } from '../src/cafe/room.js'
 
 // One shared directory for WebSockets and HTTP fallback. No frame is written
 // to the phone database. These are visual poses, never authoritative game results.
 export function createLobby({ capacity = 40, tickRate = 15 } = {}) {
   const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false, maxPayload: 2048 })
   const clients = new Map()
+  let serial = 0
   const keyOf = (me, tab) => me + ':' + tab
   // Reserve a free patch of the square while the browser prepares its first
-  // frame. Otherwise everyone starts at exactly (0,5) and is culled as self.
+  // frame. Avoid stacking all of the players on the same patch of pavement.
   const arrivals = new Map()
   const spots = [
     { x: 0, z: 5 },
@@ -33,7 +35,13 @@ export function createLobby({ capacity = 40, tickRate = 15 } = {}) {
     return spot ?? spots[0]
   }
   function update(me, input, socket) {
-    const p = pose(input?.pose)
+    const data = input?.pose
+    const casino = socket?.cafeId && (data?.zone === 'casino1' || data?.zone === 'casino2')
+    // Never copy a hand, a table command, an account ID or a chosen floor ID
+    // from a player packet. The HTTP game owns seating and card state.
+    const p = casino
+      ? { ...visitor((data.zone === 'casino2' ? 'v-' : '') + socket.cafeId, data), zone: data.zone }
+      : pose(data)
     if (!p || !/^[a-f0-9]{24}$/.test(input?.tab)) return
     arrivals.delete(me)
     const key = keyOf(me, input.tab)
@@ -41,53 +49,59 @@ export function createLobby({ capacity = 40, tickRate = 15 } = {}) {
     let c = clients.get(key)
     if (!c) {
       if (clients.size >= capacity) return null
-      c = { key, user: me, id: randomBytes(12).toString('hex') }
+      c = { key, user: me, id: randomBytes(12).toString('hex'), slot: ++serial }
       clients.set(key, c)
     }
     if (socket && c.socket !== socket) {
       c.socket?.close(1000)
       socket.key = key
       c.socket = socket
+      c.compact = input.wire === 2
       c.previous = c.users = ''
+      c.ack = c.ping = 0
+      c.sent = 0
+      c.known = null
     }
-    const { punch, hand, on, sprinting, vy } = input.pose
-    p.punch = Number.isFinite(punch) ? Math.max(0, Math.min(punch, 1)) : 0
-    p.hand = hand === -1 ? -1 : 1
-    p.on = on !== false
-    p.sprinting = !!sprinting
-    p.vy = Number.isFinite(vy) ? Math.max(-30, Math.min(30, vy)) : 0
-    for (const k of ['x', 'y', 'z', 'a', 'tilt', 'punch', 'vy']) p[k] = Math.round(p[k] * 1000) / 1000
-    c.pose = { ...p, id: c.id, user: me }
+    if (!casino && p.zone !== 'away') {
+      const { punch, hand, on, sprinting, vy } = data
+      p.punch = Number.isFinite(punch) ? Math.max(0, Math.min(punch, 1)) : 0
+      p.hand = hand === -1 ? -1 : 1
+      p.on = on !== false
+      p.sprinting = !!sprinting
+      p.vy = Number.isFinite(vy) ? Math.max(-30, Math.min(30, vy)) : 0
+      p.id = c.id
+      p.user = me
+    }
+    for (const k of ['x', 'y', 'z', 'a', 'look', 'tilt', 'punch', 'vy'])
+      if (Number.isFinite(p[k])) p[k] = Math.round(p[k] * 1000) / 1000
+    c.pose = p
     c.updated = Date.now()
+    // Appearance is sent only once per recipient, then again on edits.
+    c.style = JSON.stringify([p.zone, p.pet, p.wear, p.colors, p.mode, p.finish, p.tap, p.record])
+    c.move = casino
+      ? [c.slot, p.x, p.y, p.z, p.a, p.tilt, p.look]
+      : [c.slot, p.x, p.y, p.z, p.a, p.tilt, p.punch, p.hand, p.on ? 1 : 0, p.sprinting ? 1 : 0, p.vy]
+    c.change = c.move.join(',')
     return c
   }
-  function nearest(c) {
-    const out = []
+  function neighbours(c) {
+    if (c.pose.zone === 'away') return []
+    const out = new Map()
     for (const peer of clients.values()) {
-      if (peer === c || peer.pose.zone !== c.pose.zone) continue
-      const d = (peer.pose.x - c.pose.x) ** 2 + (peer.pose.z - c.pose.z) ** 2
-      if (d < 32 * 32 && d > 0.8 * 0.8) out.push([d, peer.pose])
+      if (peer.user === c.user || peer.pose.zone !== c.pose.zone) continue
+      out.set(peer.user, peer)
     }
-    // The existing mobile visitor renderer draws five nearby players.
-    return out
-      .sort((a, b) => a[0] - b[0])
-      .slice(0, 5)
-      .map((row) => row[1])
+    return [...out.values()]
   }
   function users(c) {
-    return [
-      ...new Set(
-        Array.from(clients.values())
-          .filter((p) => p !== c)
-          .map((p) => p.user)
-      ),
-    ]
+    return [...new Set(Array.from(clients.values(), (p) => p.user).filter((id) => id !== c.user))]
   }
   function pulse(me, input) {
     const c = update(me, input)
     if (!c) return new Response(null, { status: c === null ? 503 : 400 })
+    const online = users(c)
     return Response.json(
-      { peers: nearest(c), online: users(c) },
+      { peers: neighbours(c).map((v) => v.pose), online, count: online.length + 1 },
       { headers: { 'Cache-Control': 'no-store' } }
     )
   }
@@ -95,35 +109,71 @@ export function createLobby({ capacity = 40, tickRate = 15 } = {}) {
     if (!clients.size) return
     const now = Date.now()
     for (const [k, c] of clients) {
-      if (now - c.updated > 16000) {
+      // A slow render can delay JS heartbeats even when the network is
+      // healthy. Native WebSocket pongs get a bounded grace period.
+      const idle = now - c.updated
+      if (idle > 60000 || (idle > 16000 && (!c.socket || now - c.ack > 16000))) {
         clients.delete(k)
         c.socket?.terminate()
+      } else if (c.socket?.readyState === WebSocket.OPEN && idle > 8000 && now - c.ping >= 8000) {
+        c.ping = now
+        c.socket.ping()
       }
     }
     for (const c of clients.values()) {
       const s = c.socket
       if (!s || s.readyState !== WebSocket.OPEN || s.bufferedAmount > 65536) continue
-      const peers = nearest(c)
-      const changes = JSON.stringify(peers)
+      const others = neighbours(c)
       const online = users(c)
       const ids = online.join(',')
-      if (c.previous === changes && c.users === ids && now - c.sent < 3000) continue
-      s.send(JSON.stringify({ peers, online: c.users !== ids || !c.previous ? online : undefined }))
+      const zone = c.pose.zone
+      const reset = c.lastZone !== zone || !c.sent
+      const roster = reset || c.users !== ids
+      const message = { now, zone, count: online.length + 1, online: roster ? online : undefined }
+      if (c.compact) {
+        const peers = [],
+          moves = [],
+          gone = []
+        const prior = reset ? new Map() : c.known
+        const next = new Map()
+        for (const peer of others) {
+          const old = prior.get(peer.slot)
+          if (!old || old.style !== peer.style) peers.push({ ...peer.pose, slot: peer.slot })
+          else if (old.change !== peer.change) moves.push(peer.move)
+          next.set(peer.slot, { style: peer.style, change: peer.change })
+        }
+        for (const slot of prior.keys()) if (!next.has(slot)) gone.push(slot)
+        if (!roster && !peers.length && !moves.length && !gone.length && now - c.sent < 2500) continue
+        Object.assign(message, { wire: 2, reset, peers, moves, gone })
+        c.known = next
+      } else {
+        // An open tab from the previous release still understands full frames.
+        message.peers = others.map((p) => p.pose)
+        const changes = JSON.stringify(message.peers)
+        if (!roster && c.previous === changes && now - c.sent < 2500) continue
+        c.previous = changes
+      }
+      s.send(JSON.stringify(message))
+      c.lastZone = zone
       c.users = ids
-      c.previous = changes
       c.sent = now
     }
   }
   const timer = setInterval(publish, Math.round(1000 / tickRate))
   timer.unref()
-  function upgrade(req, socket, head, user) {
+  function upgrade(req, socket, head, user, cafeId) {
     if (wss.clients.size >= capacity)
       return socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n')
     wss.handleUpgrade(req, socket, head, (s) => {
+      s.cafeId = cafeId
       const hello = setTimeout(() => s.terminate(), 30000)
       let since = Date.now(),
         count = 0
       s.on('error', () => s.terminate())
+      s.on('pong', () => {
+        const c = clients.get(s.key)
+        if (c?.socket === s) c.ack = Date.now()
+      })
       s.on('message', (bytes, binary) => {
         if (Date.now() - since >= 1000) {
           since = Date.now()

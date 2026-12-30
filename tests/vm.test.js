@@ -130,3 +130,91 @@ test('Concurrent arrivals have separate clear ground and cannot read the guest s
     assert.ok(spots.slice(0, i).every((q) => Math.hypot(q.x - spot.x, q.z - spot.z) > 1.95))
   }
 })
+
+test(
+  'VM counts people across activities and streams all nearby and far guests, with no near exclusion',
+  { timeout: 12000 },
+  async (t) => {
+    const { peerFrames } = await import('../src/remote.js')
+    const { socket, joinGame, post } = await fixture(t)
+    const cookies = await Promise.all(Array.from({ length: 8 }, joinGame))
+    const clients = await Promise.all(
+      [...cookies, cookies[1]].map(async (cookie, i) => {
+        const s = socket(cookie)
+        await once(s, 'open')
+        const send = (zone, x) =>
+          s.send(
+            JSON.stringify({
+              wire: 2,
+              tab: String(i).repeat(24),
+              pose: { zone, x, z: 0, y: 0, a: 0, pet: 3, hand: [1, 2, 3], token: 'secret', look: 0.5 },
+            })
+          )
+        return { s, send }
+      })
+    )
+    const decode = peerFrames()
+    const seen = []
+    clients[0].s.on('message', (data) => {
+      const packet = JSON.parse(data)
+      seen.push({ count: packet.count, peers: decode(packet), zone: packet.zone })
+    })
+    async function waitFor(check) {
+      for (let i = 0; i < 120; i++) {
+        if (seen.length && check(seen.at(-1))) return seen.at(-1)
+        await new Promise((r) => setTimeout(r, 15))
+      }
+      assert.fail('Missing expected snapshot. Last was ' + JSON.stringify(seen.at(-1)))
+    }
+    clients.forEach(({ send }, i) => send('port', [0, 0.01, 0, 4, 8, 10, 45, 60, 0.01][i]))
+    const all = await waitFor((p) => p.count === 8 && p.peers.length === 7)
+    assert.deepEqual(
+      all.peers.map((p) => p.x).sort((a, b) => a - b),
+      [0, 0.01, 4, 8, 10, 45, 60]
+    )
+    clients[4].send('away', 0)
+    await waitFor((p) => p.count === 8 && p.peers.length === 6)
+    clients[0].send('casino1', 0)
+    clients[2].send('casino1', 2)
+    clients[3].send('casino2', 3)
+    const cafe = await waitFor((p) => p.zone === 'casino1' && p.count === 8 && p.peers.length === 1)
+    const http = await post('/api/cafe', { type: 'sync', floor: 1, pose: { x: 2, pet: 3 } }, cookies[2])
+    assert.equal(cafe.peers[0].id, (await http.json()).id)
+    assert.equal(cafe.peers[0].token, undefined)
+    assert.equal(cafe.peers[0].hand, undefined)
+    clients[2].send('casino1', 3)
+    await waitFor((p) => p.peers[0]?.x === 3)
+    clients[0].send('casino2', 0)
+    const vip = await waitFor((p) => p.zone === 'casino2' && p.peers.length === 1)
+    assert.match(vip.peers[0].id, /^v-/)
+    assert.doesNotMatch(vip.peers[0].name, /NaN/)
+    clients[3].s.close()
+    await waitFor((p) => p.count === 7 && p.peers.length === 0)
+  }
+)
+
+test(
+  'A slow frame does not drop an otherwise responsive socket or change its avatar ID',
+  { timeout: 32000 },
+  async (t) => {
+    const { socket, post, joinGame } = await fixture(t)
+    const a = await joinGame(),
+      b = await joinGame()
+    const client = socket(a)
+    await once(client, 'open')
+    const packet = (id) => ({
+      type: 'pulse',
+      tab: id.repeat(24),
+      pose: { zone: 'port', x: 0, y: 0, z: 0, a: 0, pet: 1 },
+    })
+    client.send(JSON.stringify(packet('a')))
+    await once(client, 'message')
+    const observe = async () => (await (await post('/api/phone', packet('b'), b)).json()).peers[0]?.id
+    const original = await observe()
+    assert.ok(original)
+    await new Promise((resolve) => setTimeout(resolve, 17700))
+    assert.equal(client.readyState, 1)
+    assert.equal(await observe(), original)
+    client.close()
+  }
+)

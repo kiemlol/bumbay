@@ -39,18 +39,25 @@ function mount() {
     was,
     tapTime = -1
   function hide() {
-    if (handset) handset.root.visible = false
+    if (handset) {
+      handset.root.visible = false
+      handset.root.removeFromParent()
+    }
     finger.visible = false
-    opening = 0
+    finger.removeFromParent()
+    opening = extension = selfie = 0
+    was = undefined
+    tapTime = -1
   }
   function pose(m, s, t, dt) {
     const active = !!s?.mode
     if (!active && !opening) return
-    if (origin !== m.root || style !== s?.finish) {
+    if (origin !== m.root || style !== (s?.finish ?? 0) || !handset?.root.parent) {
       handset?.root.removeFromParent()
       origin = m.root
-      style = s?.finish ?? 0
-      handset = makePhone(style)
+      const finish = s?.finish ?? 0
+      if (!handset || style !== finish) handset = makePhone(finish)
+      style = finish
       origin.add(handset.root, finger)
       finger.material.color.setHex(fur[m.id])
       finger.name = 'Fingertip'
@@ -173,7 +180,23 @@ function frame(camera, m, phone, s) {
   }
   camera.fov = (2 * Math.atan(Math.tan((camera.fov * PI) / 360) / s.zoom) * 180) / PI
 }
+// Match the same camera-space fog cutoff as the town. Keep a margin around
+// hats, raised arms and tails, even when two players share a position.
+export function visitorView() {
+  const frustum = new T.Frustum(),
+    vp = new T.Matrix4(),
+    sphere = new T.Sphere(new T.Vector3(), 2.6)
+  return (camera, fog, peers) => {
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    if (fog?.isFog && fog.far < camera.far) frustum.planes[4].constant -= camera.far - fog.far
+    return peers.filter((p) => {
+      sphere.center.set(p.x, p.y + 1.7, p.z)
+      return frustum.intersectsSphere(sphere)
+    })
+  }
+}
 export function phoneRig(scene, crew) {
+  const inView = visitorView()
   const local = mount()
   const selfie = selfiePass(scene)
   let localActor, phone
@@ -188,23 +211,20 @@ export function phoneRig(scene, crew) {
     pool.set(g.model.id, reuse)
     roster.delete(id)
   }
-  function visitors(s, hero, t, dt) {
-    const distance = (p) => Math.hypot(p.x - hero.x, p.z - hero.z)
-    const visible = (s?.peers || [])
-      .filter((p) => distance(p) < 32 && distance(p) > 0.8)
-      .sort((a, b) => distance(a) - distance(b))
-      .slice(0, 5)
+  function visitors(camera, s, t, dt) {
+    const visible = inView(camera, scene.fog, s?.peers || [])
     for (const [id, g] of roster) if (!visible.some((p) => p.id === id && p.pet === g.model.id)) retire(id, g)
     for (const p of visible) {
       let g = roster.get(p.id)
       if (!g) {
         g = pool.get(p.pet)?.pop() ?? { model: actor(crew, scene, p.pet), mount: mount() }
         g.h = Object.assign(new Plaza().hero, { x: p.x, z: p.z, y: p.y, a: p.a })
+        g.skinAge = Infinity
         roster.set(p.id, g)
       }
       const { h, model } = g
       const live = p.on !== undefined
-      const k = 1 - exp(-dt * (live ? 13 : 6))
+      const k = 1 - exp(-dt * (live ? 22 : 8))
       if (live) {
         h.on = p.on
         h.sprinting = p.sprinting
@@ -223,10 +243,28 @@ export function phoneRig(scene, crew) {
       h.vz = dz / Math.max(0.01, dt)
       h.run = Math.min(1, Math.hypot(h.vx, h.vz) / 6)
       gait(h, dx, dz, Math.max(0.001, dt), 1.118)
-      model.pose(h, t, dt, !h.run, p)
-      model.root.scale.setScalar(p.zone === 'lake' ? 1.092 : 1.118)
-      g.mount.pose(model, p, t, dt)
-      model.skin()
+      // Keep tracking movement every frame. Update costly soft deformation
+      // less often for small silhouettes in the mist, with no population cap.
+      const size = p.zone === 'lake' ? 1.092 : 1.118
+      const distance = model.root.position.distanceTo(camera.position)
+      const interval = distance > 51 ? 1 / 12 : distance > 32 ? 1 / 24 : 0
+      g.skinAge += dt
+      if (g.skinAge >= interval || g.mode !== p.mode) {
+        const elapsed = Number.isFinite(g.skinAge) ? Math.min(0.15, g.skinAge) : dt
+        g.skinAge = 0
+        g.mode = p.mode
+        model.pose(h, t, elapsed, !h.run, p)
+        model.root.scale.setScalar(size)
+        g.mount.pose(model, p, t, elapsed)
+        model.skin()
+      } else {
+        model.root.position.set(h.x, h.y, h.z)
+        model.root.rotation.y = h.a
+        for (const shadow of [model.shade, model.shoe]) {
+          shadow.position.x = h.x
+          shadow.position.z = h.z
+        }
+      }
     }
   }
   return {
@@ -238,11 +276,12 @@ export function phoneRig(scene, crew) {
       }
       phone = local.pose(m, s, t, dt)
     },
-    draw(camera, s, hero, t, dt) {
-      visitors(s, hero, t, dt)
+    draw(camera, s) {
       if (phone && s?.mode) frame(camera, localActor, phone, s)
     },
-    render(renderer, camera, s) {
+    render(renderer, camera, s, t, dt) {
+      // The camera, phone lens and this frame's fog have all been set.
+      visitors(camera, s, t, dt)
       if (phone && s?.mode === 'selfie' && !s.inspect) selfie(renderer, camera, localActor, s.zoom)
       else renderer.render(scene, camera)
     },

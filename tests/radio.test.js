@@ -77,21 +77,25 @@ test('A delayed frame does not replay the dance. A deliberate pause resumes at t
     delete globalThis.window
     delete globalThis.AudioContext
   })
-  t.mock.method(globalThis, 'fetch', async () => new Response('audio'))
+  const request = t.mock.method(globalThis, 'fetch', async () => new Response('audio'))
   soundOn(true)
-  await new Promise((resolve) => setImmediate(resolve))
   const dance = { age: 0.25 }
-  assert.equal(danceAudio(dance), false)
+  assert.equal(danceAudio(dance), 0)
   unlock()
+  assert.equal(request.mock.callCount(), 0)
+  assert.equal(danceAudio(dance), 0)
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(request.mock.callCount(), 1)
+  assert.equal(request.mock.calls[0].arguments[0], './radio/dance.m4a')
   assert.ok(danceAudio(dance))
   context.currentTime = 0.8
   dance.age = 0.45
   assert.ok(danceAudio(dance))
   assert.deepEqual(offsets, [0.25])
-  assert.equal(danceAudio(dance, true), false)
+  assert.equal(danceAudio(dance, true), 0)
   context.currentTime += 7
   assert.ok(danceAudio(dance))
   assert.deepEqual(offsets, [0.25, 0.45])
   dance.stopping = true
-  assert.equal(danceAudio(dance), false)
+  assert.equal(danceAudio(dance), 0)
 })

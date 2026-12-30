@@ -1,4 +1,5 @@
-import { tracks, trackTime } from './station.js'
+import { tracks } from './station.js'
+import { broadcast, stationClock } from './broadcast.js'
 import { connectMusic } from './effects.js'
 import './radio.css'
 
@@ -6,22 +7,15 @@ import './radio.css'
 // independent of joining, muting, fishing, returning from a room and looping.
 export function townRadio(session) {
   const audio = new Audio()
-  audio.loop = true
-  audio.preload = 'metadata'
+  const clock = stationClock()
+  const player = broadcast(audio, clock)
   let station,
-    clockOffset,
     lastSync = -Infinity,
-    shortest = Infinity,
+    resumed = 0,
     applied,
-    active = false,
     bus,
-    trying = false,
     pending = false,
-    nextCheck = 0,
-    unlocked = true,
-    nextRetry = 0,
     error = ''
-  const now = () => performance.now() + (clockOffset ?? 0)
   function status() {
     const panel = document.getElementById('radioList')
     if (!panel) return
@@ -34,42 +28,21 @@ export function townRadio(session) {
     panel.querySelector('[role=status]').textContent =
       error || 'Mọi người trong thị trấn cùng nghe bài bạn chọn.'
   }
-  function align() {
-    if (!station || !active || !Number.isFinite(audio.duration) || audio.duration <= 0 || audio.seeking)
-      return
-    const target = trackTime(now(), station.started, audio.duration)
-    const error = Math.abs(audio.currentTime - target)
-    if (Math.min(error, audio.duration - error) > 0.32) audio.currentTime = target
-    nextCheck = performance.now() + 3000
-  }
-  function play() {
-    if (!active || !station || !unlocked || trying || !audio.paused) return
-    trying = true
-    align()
-    nextRetry = performance.now() + 2500
-    audio
-      .play()
-      .catch((e) => {
-        if (e.name === 'NotAllowedError') unlocked = false
-      })
-      .finally(() => {
-        trying = false
-      })
-  }
-  function apply(row) {
+  function apply(row, sent) {
     if (
       !row ||
+      (sent ?? row.received) < resumed ||
       !Object.hasOwn(tracks, row.track) ||
       !Number.isFinite(row.started) ||
-      row.started <= (station?.started ?? 0)
+      !Number.isFinite(row.now) ||
+      row.started < (station?.started ?? 0)
     )
       return
-    if (clockOffset == null) clockOffset = row.now - performance.now()
+    clock.sample(row.now, sent, row.received ?? performance.now())
+    if (row.started === station?.started) return
     station = row
-    audio.src = './radio/' + station.track + '.m4a'
-    nextRetry = nextCheck = 0
+    player.tune(row)
     status()
-    play()
   }
   async function request(track) {
     const start = performance.now()
@@ -87,14 +60,8 @@ export function townRadio(session) {
       })
       if (!response.ok) throw Error(String(response.status))
       const row = await response.json()
-      const elapsed = performance.now() - start
-      if (elapsed < shortest + 80 || clockOffset == null) {
-        shortest = Math.min(shortest, elapsed)
-        clockOffset = row.now - start - elapsed * 0.5
-      }
       error = ''
-      apply(row)
-      align()
+      apply(row, start)
     } catch (e) {
       if (track)
         error =
@@ -108,26 +75,21 @@ export function townRadio(session) {
       status()
     }
   }
-  audio.addEventListener('loadedmetadata', align)
-  audio.addEventListener('playing', align)
   function wake() {
-    unlocked = true
     bus ??= connectMusic(audio)
-    play()
+    player.wake()
   }
   // Registered after the game AudioContext unlock handler.
   for (const name of ['pointerdown', 'touchend', 'keydown', 'click']) document.addEventListener(name, wake)
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      active = false
-      audio.pause()
-    } else {
-      shortest = Infinity
-      nextCheck = 0
-      request()
+    if (document.hidden) player.tick(false, performance.now())
+    else {
+      // performance.now() may stop while a phone sleeps.
+      resumed = performance.now()
+      clock.reset()
+      lastSync = -Infinity
     }
   })
-  if (location.protocol.startsWith('http')) request()
   return {
     show(modal, icon) {
       modal(
@@ -172,27 +134,13 @@ export function townRadio(session) {
         ms - lastSync > (station ? (import.meta.env?.MODE === 'vm' ? 30000 : 3000) : 4800)
       )
         request()
-      const live = inTown && enabled && !document.hidden
-      if (active !== live) {
-        active = live
-        if (!live) audio.pause()
-        else {
-          nextRetry = 0
-          align()
-        }
-      }
-      if (active && station) {
-        if (ms > nextRetry && audio.paused) {
-          if (audio.error) audio.load()
-          play()
-        }
-        if (ms >= nextCheck) align()
-      }
+      const active = inTown && enabled && !document.hidden
+      player.tick(active, ms)
       bus?.duck(dancing)
       return station
         ? {
             track: station.track,
-            time: Math.max(0, (now() - station.started) * 0.001),
+            time: Math.max(0, ((clock.at(ms) || station.started) - station.started) * 0.001),
             energy: active && !audio.paused ? bus?.energy() : 0,
           }
         : null

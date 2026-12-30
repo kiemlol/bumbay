@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { guest } from './seated.js'
 import { choreography } from './deal.js'
-import { decodeTown } from '../scenery.js'
 import { chair, chairRadius, dist, layout } from './plan.js'
 import { printShop } from './print.js'
 const { PI, sin, cos, exp } = Math
@@ -104,7 +103,7 @@ function architecture(scene, library) {
   const key = new T.DirectionalLight(0xffeccf, 2.07)
   key.position.set(-8, 17, 6)
   key.castShadow = true
-  key.shadow.mapSize.setScalar(1536)
+  key.shadow.mapSize.setScalar(globalThis.navigator?.maxTouchPoints > 0 ? 1024 : 1536)
   Object.assign(key.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, far: 58 })
   key.shadow.bias = -0.00021
   key.shadow.normalBias = 0.024
@@ -211,10 +210,7 @@ function tabletop(scene, shop, { x, z }) {
   return { render, menu, deal }
 }
 
-export async function cafeScene(renderer, crew, resize) {
-  const r = await fetch('./cafe.bin?v=royal2')
-  if (!r.ok) throw Error('Không tải được Casino')
-  const library = decodeTown(new Uint8Array(await r.arrayBuffer()))
+export function cafeScene(renderer, crew, resize, library) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(53, 1, 0.08, 87)
   scene.background = new T.Color(0x241729)
@@ -303,6 +299,12 @@ export async function cafeScene(renderer, crew, resize) {
         bounds.center.set(pos.x, (pos.y || 0) + 1.8, pos.z)
         if (!frustum.intersectsSphere(bounds)) return
       }
+      // The arrival frame precedes the first server-assigned seat id.
+      // Reuse that rig when the first room snapshot arrives.
+      if (self && p.id && guests.has(undefined) && !guests.has(p.id)) {
+        guests.set(p.id, guests.get(undefined))
+        guests.delete(undefined)
+      }
       let m = guests.get(p.id)
       if (m && m.id !== p.pet) {
         m.hide()
@@ -385,6 +387,10 @@ export async function cafeScene(renderer, crew, resize) {
     warmup.visible = false
   }
   return {
+    prepare(pet) {
+      pool.push(guest(crew, scene, pet, shop))
+      return renderer.compileAsync(scene, camera)
+    },
     render,
     hit,
     image: shop.image,

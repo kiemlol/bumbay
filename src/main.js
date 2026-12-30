@@ -1,3 +1,4 @@
+import { roomScreen } from './room-screen.js'
 import { townRadio } from './radio.js'
 import { beachWalk } from './coast.js'
 import { createPhone } from './phone/phone.js'
@@ -20,7 +21,7 @@ import { openCamp } from './camp/camp.js'
 import { createBag } from './camp/bag.js'
 import { journal } from './camp/lake.js'
 import { openCafe } from './cafe/lounge.js'
-import { cafePad, cafePlace, district, garagePlace, garageStop } from './town.js'
+import { stage, cafePad, cafePlace, district, garagePlace, garageStop } from './town.js'
 import { Plaza, pads, places } from './plaza.js'
 import {
   createIcons,
@@ -80,7 +81,7 @@ import { createView } from './view.js'
 import { nick, style } from './actors.js'
 import { modes, arenas, finishLine, dt, Match, tau } from './rules.js'
 import { initControls, clearInput, readInputs } from './input.js'
-import { soundOn, sound, unlock, motor, danceAudio } from './effects.js'
+import { soundOn, sound, unlock, motor, danceAudio, prepareCards, prepareDance } from './effects.js'
 const physics = new PhysicsWorld()
 const icons = {
   Map,
@@ -200,7 +201,8 @@ function dismissInventory() {
   if (bagUI.active) bagUI.close()
 }
 const plaza = new Plaza(bag)
-let area,
+let enteringRoom = false,
+  area,
   inPlaza = false,
   returnPad = -1,
   plazaDirty = true
@@ -521,7 +523,11 @@ function getOff() {
 }
 $('bikeView').onclick = nextView
 $('getOff').onclick = getOff
-$('dance').onclick = () => (area?.lake ? area.dance() : plaza.dance())
+$('dance').onclick = () => {
+  prepareDance()
+  if (area?.lake) area.dance()
+  else plaza.dance()
+}
 function festivities() {
   bagUI.sync(
     inPlaza &&
@@ -1144,10 +1150,68 @@ function enterPlaza(at = returnPad) {
   $('strike').innerHTML = icon('zap') + '<span>Đấm</span>'
   $('strike').title = 'Đấm · F hoặc J · Đấm 4 lần liền để tự đá lộn vòng'
 }
-function home(i = index) {
+// Called at the far end of the door passage. Leave the town frozen under
+// the transition and let the browser paint before doing any room work.
+async function enterRoom(i) {
+  if (enteringRoom) return
+  enteringRoom = true
+  const casino = i === cafePad
+  const kind = casino ? 'casino' : 'camp'
+  const screen = roomScreen(kind)
+  clearInput()
+  danceAudio(null)
+  plaza.radio = radio.tick(false, audio, 0)
+  phone.presence()
+  try {
+    for (;;) {
+      await screen.report(8)
+      try {
+        if (casino) prepareCards()
+        await view.loadRoom(kind, order[0], screen.report)
+        await screen.report(90)
+        if (casino) {
+          bagUI.sync(false)
+          physics.clear()
+          area = openCafe(
+            view,
+            order[0],
+            clothes[order[0]],
+            () => {
+              area = null
+              enterPlaza(cafePad)
+            },
+            phone.state
+          )
+        } else home(i, true)
+        await screen.report(94)
+        area.step({ x: 0, z: 0 }, t, 0.001)
+        await view.firstFrame()
+        area.arrive?.()
+        await screen.report(100)
+        break
+      } catch (error) {
+        console.warn('Không thể mở khu vực', error)
+        if (area) area.stop()
+        if (!(await screen.retry())) {
+          enterPlaza(i)
+          break
+        }
+      }
+    }
+  } finally {
+    screen.remove()
+    clearInput()
+    prev = performance.now()
+    acc = 0
+    enteringRoom = false
+  }
+}
+function home(i = index, loaded = false) {
+  i = (i + modes.length) % modes.length
+  if (!loaded && modes[i].id === 'fish') return enterRoom(i)
   playing = false
   portUI(false)
-  index = (i + modes.length) % modes.length
+  index = i
   returnPad = index
   if (modes[index].id === 'fish') {
     close()
@@ -1378,9 +1442,16 @@ $('mode').onclick = gallery
 $('help').onclick = help
 $('play').onclick = start
 initControls(
-  () => (panel || phone.active || bagUI.active || plaza.overview ? 0 : inPlaza ? 1 : playing ? players : 0),
+  () =>
+    enteringRoom || panel || phone.active || bagUI.active || plaza.overview
+      ? 0
+      : inPlaza
+        ? 1
+        : playing
+          ? players
+          : 0,
   (key) => {
-    if (!view) return false
+    if (!view || enteringRoom) return false
     if (!panel && !bagUI.active && phone.key(key)) return true
     if (phone.active) return false
     if (!panel && !plaza.overview && bagUI.key(key)) return true
@@ -1509,9 +1580,13 @@ function onlineCount() {
   population.title = count + ' người đang online'
   population.setAttribute('aria-label', population.title)
 }
-let preparing = -1
-const stageDance = { age: 0 }
+const stageDance = { age: 0, weight: 1 }
+const performer = { x: stage.x, y: 1.21, z: stage.z + 1.98, a: 0, on: true, dance: stageDance }
 function frame(time) {
+  if (enteringRoom) {
+    requestAnimationFrame(frame)
+    return
+  }
   // Give the phone UI and video decoder time between 3D renders. Keep the
   // fixed-step simulation clock and the live camera at their normal rates.
   if (phone.state.browsing && time - prev < 1000 / 24) {
@@ -1537,7 +1612,16 @@ function frame(time) {
     dancing.age += wallDelta - delta
     if (dancing === stageDance) plaza.elapsed = dancing.age
   }
-  const dancePlaying = danceAudio(dancing, dancePaused)
+  const lake = area?.lake
+  const listener = lake ? area.hero : dancing === stageDance ? performer : inTown ? plaza.hero : null
+  const dancePlaying = danceAudio(
+    dancing,
+    dancePaused,
+    listener,
+    phone.state.peers,
+    lake ? 'lake' : 'port',
+    lake ? area.yaw : plaza.viewAngle
+  )
   plaza.radio = radio.tick(inTown, audio, dancePlaying)
   if (bagUI.active) {
     bagUI.draw(delta)
@@ -1546,7 +1630,12 @@ function frame(time) {
   }
   const place = phoneArea()
   if (place || phone.active) phone.tick(place, delta)
-  else if ((panel || plaza.hero.dance) && inPlaza && !area) phone.presence({ zone: 'port', hero: plaza.hero })
+  else if (dancing === stageDance && !dancePaused) phone.presence({ zone: 'port', hero: performer })
+  else if ((panel || plaza.hero.dance) && inPlaza && !area)
+    phone.presence({
+      zone: 'port',
+      hero: dancePaused && dancing ? { ...plaza.hero, dance: null } : plaza.hero,
+    })
   else phone.presence(area?.presence?.())
   onlineCount()
   if (!panel) t += delta
@@ -1622,40 +1711,18 @@ function frame(time) {
         acc -= dt
         if (next >= 0) {
           sound('go')
+          if (next === cafePad || modes[next]?.id === 'fish') {
+            enterRoom(next)
+            requestAnimationFrame(frame)
+            return
+          }
           $('world').animate?.([{ opacity: 0.52 }, { opacity: 1 }], { duration: 255, easing: 'ease-out' })
-          if (next === cafePad) {
-            bagUI.sync(false)
-            physics.clear()
-            area = openCafe(
-              view,
-              order[0],
-              clothes[order[0]],
-              () => {
-                area = null
-                enterPlaza(cafePad)
-              },
-              phone.state
-            )
-            requestAnimationFrame(frame)
-            return
-          }
           home(next)
-          if (area) {
-            requestAnimationFrame(frame)
-            return
-          }
           break
         }
       }
       if (inPlaza) {
         $('guideHint').hidden = plaza.moved || plaza.active >= 0 || !!plaza.door
-        // Start preparing the destination during the approach to the door.
-        const entering = plaza.door?.i ?? (plaza.progress > 0.1 ? plaza.near : plaza.destination)
-        if (entering !== preparing) {
-          preparing = entering
-          if (entering === cafePad) view.cafe().catch(() => {})
-          else if (modes[entering]?.id === 'fish') view.camp()
-        }
         festivities()
       }
     }

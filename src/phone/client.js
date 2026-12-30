@@ -360,7 +360,7 @@ export function connection(state, pet, save, notify) {
                 sprinting: p.sprinting,
                 on: p.on,
                 vy: p.vy,
-                dance: p.dance && [p.dance.age, p.dance.weight],
+                dance: p.dance && !p.dance.stopping ? [p.dance.age, p.dance.weight] : null,
               }),
               x: p.x,
               y: p.y,

@@ -74,4 +74,11 @@ test('The town actually draws the sixth player and co-located visitors, then reu
   assert.equal(draw([]).length, 0)
   assert.equal(draw(peers).length, 9)
   assert.equal(scene.children.filter((g) => g.isGroup).length, 9)
+
+  const mobile = new T.Scene()
+  const paced = phoneRig(mobile, crew, 2)
+  for (const count of [2, 4, 6, 8, 9, 9]) {
+    paced.render({ render() {} }, camera, { peers }, 1, 1 / 60)
+    assert.equal(mobile.children.filter((g) => g.isGroup && g.visible).length, count)
+  }
 })

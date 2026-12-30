@@ -7,7 +7,7 @@ import { dressingRoom } from './studio.js'
 import { garageModels } from './scooter.js'
 import { clothes } from './wardrobe.js'
 import { loadBike } from './riders.js'
-import { loadTown } from './scenery.js'
+import { loadScene } from './scene-loader.js'
 import { steerKart } from './motion.js'
 import { footfalls } from './footfalls.js'
 import * as T from 'three'
@@ -70,7 +70,7 @@ export async function createView(canvas) {
   const footprints = footfalls(scene)
   // Start all catalogues alongside the town. A missing optional archive must
   // not prevent entering town. Failed entries remain retryable in the picker.
-  const world = Promise.all([loadCrew(), loadTown()])
+  const world = Promise.all([loadCrew(), loadScene('town')])
   prepareIcons()
   const bikes = [],
     displays = [],
@@ -128,7 +128,13 @@ export async function createView(canvas) {
     perspective.aspect = w / h
     lastMatch = null
   }
-  resize()
+  // Give touch devices time to settle before trying the top resolution.
+  // The first canvas and the first town frame use the same pixel budget.
+  const budgets = [1900000, 1280000, 860000, 620000]
+  let cost = 0,
+    samples = 0,
+    tier = navigator.maxTouchPoints > 0 ? 1 : 0
+  resize(budgets[tier])
   // Dedicated preview actors keep animation and draft outfits out of live matches.
   const art = new T.Scene(),
     cam = new T.PerspectiveCamera(28, 1, 0.1, 26)
@@ -215,10 +221,6 @@ export async function createView(canvas) {
   }
   // Use a sustained sample to avoid reallocating the drawing buffer
   // while compiling a shader, switching scenes or rotating the phone.
-  const budgets = [1900000, 1280000, 860000, 620000]
-  let cost = 0,
-    samples = 0,
-    tier = 0
   return {
     async firstFrame() {
       // requestAnimationFrame alone does not mean the town has finished on
@@ -247,6 +249,23 @@ export async function createView(canvas) {
         modelFor(neighbour).hide()
       await Promise.all([vehicles, studio.prepare(id), this.bag().prepare(rod)])
     },
+    async loadRoom(kind, pet, report) {
+      const lake = kind === 'camp'
+      if (lake ? camp : cafe) {
+        await report(86)
+        return
+      }
+      const data = await loadScene(kind, report, lake ? library.Reef : null)
+      await report(73)
+      const fit = () => resize(budgets[tier])
+      const room = lake
+        ? campScene(renderer, crew, fit, { ...library, ...data.library }, null, data.kit)
+        : cafeScene(renderer, crew, fit, data.library)
+      await report(81)
+      await room.prepare(pet)
+      if (lake) camp = room
+      else cafe = room
+    },
     phoneView(finish, yaw, tilt, full, canvas) {
       devices ??= phoneStudio()
       const { stage, camera } = devices(finish, yaw, tilt)
@@ -258,20 +277,13 @@ export async function createView(canvas) {
     waterfront() {
       return port.waterfront()
     },
-    camp() {
-      return (camp ??= campScene(renderer, crew, () => resize(budgets[tier]), library))
-    },
-    cafe() {
-      cafe ??= cafeScene(renderer, crew, () => resize(budgets[tier])).catch((e) => {
-        cafe = null
-        throw e
-      })
-      return cafe
-    },
+    camp: () => camp,
+    cafe: () => cafe,
     drawPlaza(plaza, t, delta, order, players) {
       if (delta > 0 && !document.hidden && !plaza.phone?.browsing) {
         cost += Math.min(delta, 0.08)
-        if (++samples >= 90) {
+        samples++
+        if (samples >= 90 || (samples >= 24 && cost / samples > 0.042 && tier < budgets.length - 1)) {
           if (cost / samples > 0.032) tier = Math.min(budgets.length - 1, tier + 1)
           else if (cost / samples < 0.018) tier = Math.max(0, tier - 1)
           cost = samples = 0

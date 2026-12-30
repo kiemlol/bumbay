@@ -539,6 +539,9 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
     step,
     key,
     lake: !town,
+    get yaw() {
+      return state.orbit
+    },
     hero: p,
     get roaming() {
       return !town && !state.modal && l.state === 'roam'

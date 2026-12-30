@@ -107,10 +107,9 @@ export function openCafe(view, pet, outfit, exit, presence) {
     walking = [],
     destination = -1,
     notice = ''
-  let initialStatus = '',
-    drag,
-    loading = true,
-    scene,
+  const scene = view.cafe()
+  scene.reset()
+  let drag,
     playback = 0
   const labels = new Map(),
     visible = new Set()
@@ -204,13 +203,17 @@ export function openCafe(view, pet, outfit, exit, presence) {
           pending.length = 0
           reconcile()
         }
-        if (!loading) status.textContent = msg
-        else initialStatus = msg
+        status.textContent = msg
       },
       floor
     )
   }
-  let channel = joinFloor()
+  // Keep the first table sync out of the GPU upload. The first frame can
+  // already draw the room and our arrival without any remote visitors.
+  let channel
+  function arrive() {
+    if (!closed) channel ??= joinFloor()
+  }
   function lift() {
     if (
       closed ||
@@ -255,26 +258,10 @@ export function openCafe(view, pet, outfit, exit, presence) {
       draw()
     }
   }
-  view
-    .cafe()
-    .then((s) => {
-      if (closed) return
-      scene = s
-      scene.reset()
-      loading = false
-      status.textContent = initialStatus
-      draw()
-    })
-    .catch((e) => {
-      console.error(e)
-      status.textContent = 'Không tải được nội thất'
-      setTimeout(finish, 1500)
-    })
-  status.textContent = 'Đang mở cửa Casino Vịnh Bông…'
   function finish() {
     if (closed) return
     closed = true
-    channel.close()
+    channel?.close()
     root.remove()
     document.body.classList.remove('mayRoom', 'mayFixed')
     exit()
@@ -478,7 +465,6 @@ export function openCafe(view, pet, outfit, exit, presence) {
   })
   root.addEventListener('pointerdown', (e) => {
     if (
-      !scene ||
       entry < 1 ||
       modal ||
       leaving ||
@@ -530,7 +516,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
     drag = null
   })
   function key(code) {
-    if (loading || riding) return true
+    if (riding) return true
     if (code === 'KeyV') {
       lift()
       return true
@@ -702,7 +688,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
     )
   }
   function draw() {
-    if (!scene || !state || closed) return
+    if (!state || closed) return
     const t = table(),
       p = seat(),
       q = state.tables[near],
@@ -879,7 +865,6 @@ export function openCafe(view, pet, outfit, exit, presence) {
     top.hidden = leaving
   }
   function step(input, time, dt) {
-    if (!scene) return
     if (riding) {
       elevator(dt)
       return
@@ -957,7 +942,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
         }
         if (!leaving && me.z > 14 && Math.abs(me.x) < 1.2) askExit()
       }
-      if (dist(old, me) > 0.01 || me.y) channel.moved()
+      if (dist(old, me) > 0.01 || me.y) channel?.moved()
     }
     if (closed) return
     if (idx >= 0 && (me.look !== angle || me.tilt !== tilt)) {
@@ -1002,7 +987,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
       me,
       floor,
       state,
-      visitors: channel.visitors(presence?.peers),
+      visitors: channel?.visitors(presence?.peers),
       idx,
       watch,
       selected,
@@ -1018,5 +1003,6 @@ export function openCafe(view, pet, outfit, exit, presence) {
     })
     for (const [id, el] of labels) if (!visible.has(id)) el.hidden = true
   }
-  return { step, key, presence: () => ({ zone: 'casino' + floor, hero: me }) }
+  draw()
+  return { step, key, arrive, stop: finish, presence: () => ({ zone: 'casino' + floor, hero: me }) }
 }

@@ -17,7 +17,7 @@ window.advance=(seconds,render=false)=>{
   if(gl.isContextLost()||gl.getError())throw Error('WebGL')
   return {
     dance:plaza.hero.dance?.age||0,chain:plaza.hero.chain,flip:plaza.hero.flip?.flight||0,
-    swim:plaza.swim?.state,order:order,active:inPlaza&&!area,angle:plaza.viewAngle,tilt:plaza.pitch,x:plaza.hero.x,z:plaza.hero.z,
+    swim:plaza.swim?.state,order:order,active:inPlaza&&!area&&!enteringRoom,angle:plaza.viewAngle,tilt:plaza.pitch,x:plaza.hero.x,z:plaza.hero.z,
     queue:plaza.route.length,door:plaza.door?.exit,progress:plaza.progress,game:index,
     line:plaza.fishing?.state,strain:plaza.fishing?.strain,wait:plaza.fishing?.wait,caught:plaza.catchCount,
     day:plaza.dayMode,winter:plaza.winter,bike:plaza.bike,yaw:plaza.hero.a
@@ -286,6 +286,9 @@ with sync_playwright() as pw:
             state = step(0.12)
             if not state["active"]:
                 break
+        if i == 7:
+            page.wait_for_function("!document.querySelector('#roomLoading') && !!document.getElementById('campCast')")
+            state = step(0.04)
         assert not state["active"] and state["game"] == i, state
         if i == 7:
             assert page.locator('#campCast').is_visible()

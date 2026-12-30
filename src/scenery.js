@@ -1,64 +1,13 @@
 import { beacon } from './lamps.js'
 import { waterworks } from './fountain.js'
 import * as T from 'three'
-import { gunzipSync } from 'three/addons/libs/fflate.module.js'
+export { decodeTown, loadTown } from './scene-data.js'
 import { moorings, rails, sites, wheel, places, stage, seaLevel } from './town.js'
 import { surfaceAtlas, terrain, bay } from './landscape.js'
 import { group, box, batch, oval, ring, cyl, white } from './art.js'
 import { sit, perform } from './motion.js'
 import { danceDuration, danceFade } from './dance.js'
 
-// Corner splits preserve hard edges, texture seams and baked Blender AO.
-// Decode once, then share these buffers across all copies in town.
-export async function loadTown() {
-  const [town, casino, lake] = await Promise.all(
-    ['./bay.bin?v=dealer1', './palace.bin?v=royal1', './lake.bin?v=islets1'].map(async (url) => {
-      const response = await fetch(url)
-      if (!response.ok) throw new Error('Vịnh Bông ' + response.status)
-      return decodeTown(new Uint8Array(await response.arrayBuffer()))
-    })
-  )
-  town.Cafe = town.Cafe_LOD = casino.Palace
-  return Object.assign(town, lake)
-}
-export function decodeTown(raw) {
-  const bytes = raw[0] === 31 ? gunzipSync(raw) : raw
-  const base = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true) + 4
-  const manifest = JSON.parse(new TextDecoder().decode(bytes.subarray(4, base)))
-  const library = {}
-  const gamma = Array.from({ length: 256 }, (_, i) =>
-    Math.round(255 * new T.Color(i / 255, 0, 0).convertSRGBToLinear().r)
-  )
-  for (const [key, [n, m, start]] of Object.entries(manifest)) {
-    let cursor = base + start
-    function read(Type, count) {
-      const size = count * Type.BYTES_PER_ELEMENT
-      const array = new Type(bytes.slice(cursor, cursor + size).buffer)
-      cursor += size
-      return array
-    }
-    const geo = new T.BufferGeometry()
-    const xyz = Float32Array.from(read(Int16Array, n * 3), (k) => k * 0.001)
-    geo.setAttribute('position', new T.BufferAttribute(xyz, 3))
-    geo.setAttribute('normal', new T.BufferAttribute(read(Int8Array, n * 3), 3, true))
-    const rgb = read(Uint8Array, n * 3)
-    for (let j = 0; j < rgb.length; j++) rgb[j] = gamma[rgb[j]]
-    geo.setAttribute('color', new T.BufferAttribute(rgb, 3, true))
-    geo.setAttribute(
-      'uv',
-      new T.BufferAttribute(
-        Float32Array.from(read(Int16Array, n * 2), (k) => k / 2048),
-        2
-      )
-    )
-    geo.setAttribute('fixture', new T.BufferAttribute(read(Uint8Array, n), 1))
-    geo.setIndex(new T.BufferAttribute(read(n <= 65535 ? Uint16Array : Uint32Array, m), 1))
-    geo.computeBoundingSphere()
-    geo.computeBoundingBox()
-    library[key] = geo
-  }
-  return library
-}
 function finish(atlas, breeze, clock, u) {
   const m = new T.MeshStandardMaterial({
     side: T.DoubleSide,

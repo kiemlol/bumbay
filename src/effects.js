@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { dancers, danceMixer } from './dance-sound.js'
 const colors = [0xffe842, 0xff7b20, 0xffffff, 0xff3a53, 0x11d5ff]
 export function fx(scene) {
   const blocks = new T.InstancedMesh(new T.SphereGeometry(1, 6, 5), new T.MeshBasicMaterial(), 340)
@@ -79,28 +80,17 @@ export function fx(scene) {
 }
 // Brief synthesized Foley. All sound is gated by the sound toggle and a user gesture.
 let ctx,
-  prepared,
   enabled = true
 const last = {}
-const clips = ['cards.wav', 'dance.m4a']
+const mix = danceMixer()
 export function soundOn(v) {
   enabled = v
-  if (!enabled) stopDance()
-  // Construct the audio graph during startup. Only publish it to sound()
-  // from a gesture, including Safari's first tap after an interruption.
-  if (enabled && !ctx && !prepared && window.AudioContext) {
-    try {
-      prepared = new AudioContext()
-      // Decode during scene preparation so even a first tap on Dance starts on beat.
-      for (const name of clips) warmSample(name, prepared)
-    } catch {}
-  }
+  if (!enabled) mix.stop()
 }
 export function unlock() {
   if (!enabled || !window.AudioContext) return
   try {
-    ctx ??= prepared ?? new AudioContext()
-    for (const name of clips) warmSample(name, ctx)
+    ctx ??= new AudioContext({ latencyHint: 'playback' })
     if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {})
   } catch {
     // Audio may be unavailable in a suspended web view. Keep input usable.
@@ -156,8 +146,15 @@ export function sound(type) {
 
 // A small mono sheet keeps all the tactile table sounds in one cached request.
 const samples = new Map()
+const retry = new Map()
+export function prepareCards() {
+  if (ctx && enabled) warmSample('cards.wav', ctx)
+}
+export function prepareDance() {
+  if (ctx && enabled) warmSample('dance.m4a', ctx)
+}
 function warmSample(name, context) {
-  if (samples.has(name)) return
+  if (samples.has(name) || performance.now() < (retry.get(name) || 0)) return
   samples.set(name, null)
   fetch((name === 'cards.wav' ? './sound/' : './radio/') + name)
     .then((r) => {
@@ -166,9 +163,13 @@ function warmSample(name, context) {
     })
     .then((data) => context.decodeAudioData(data))
     .then((buf) => samples.set(name, buf))
-    .catch(() => samples.delete(name))
+    .catch(() => {
+      samples.delete(name)
+      retry.set(name, performance.now() + 5000)
+    })
 }
 export function paperSound(kind = 'deal', level = 1) {
+  prepareCards()
   const buf = samples.get('cards.wav')
   if (!buf || !enabled || ctx?.state !== 'running' || document.hidden) return
   const now = ctx.currentTime
@@ -191,42 +192,19 @@ export function paperSound(kind = 'deal', level = 1) {
   src.start(now, offset, duration)
 }
 
-let dancer
-function stopDance() {
-  if (!dancer) return
-  const now = ctx.currentTime
-  dancer.volume.gain.setTargetAtTime(0, now, 0.028)
-  dancer.source.stop(now + 0.15)
-  dancer = null
-}
-// Seek once on late decode or resume. Never restart on frame-time jitter.
-export function danceAudio(move, paused = false) {
+export function danceAudio(move, paused = false, listener, peers, zone, yaw = 0) {
+  if (!enabled || paused || ctx?.state !== 'running') {
+    mix.stop()
+    return 0
+  }
+  const voices = dancers(move, listener, peers, zone, yaw)
+  if (!voices.length) {
+    mix.stop()
+    return 0
+  }
+  prepareDance()
   const buf = samples.get('dance.m4a')
-  if (
-    !enabled ||
-    paused ||
-    !buf ||
-    !move ||
-    move.stopping ||
-    move.age >= buf.duration ||
-    ctx?.state !== 'running'
-  ) {
-    stopDance()
-    return false
-  }
-  const now = ctx.currentTime
-  if (!dancer || dancer.move !== move) {
-    stopDance()
-    const source = ctx.createBufferSource(),
-      volume = ctx.createGain()
-    source.buffer = buf
-    source.connect(volume).connect(ctx.destination)
-    volume.gain.value = 0
-    volume.gain.setTargetAtTime(0.76, now, 0.02)
-    source.start(now, move.age)
-    dancer = { move, volume, source }
-  }
-  return true
+  return buf ? mix.mix(ctx, buf, voices) : 0
 }
 
 // Loop a short train of filtered exhaust pulses. Ramp pitch continuously
@@ -280,12 +258,12 @@ export function connectMusic(element) {
     analyser.smoothingTimeConstant = 0.67
     const bins = new Uint8Array(analyser.frequencyBinCount)
     source.connect(analyser).connect(gain).connect(ctx.destination)
-    let low = false
+    let low = 0
     return {
-      duck(on) {
-        if (low === on) return
-        low = on
-        gain.gain.setTargetAtTime(on ? 0.18 : 1, ctx.currentTime, on ? 0.07 : 0.24)
+      duck(level) {
+        if (Math.abs(low - level) < 0.015 && (level || !low)) return
+        gain.gain.setTargetAtTime(1 - level * 0.82, ctx.currentTime, level > low ? 0.07 : 0.24)
+        low = level
       },
       energy() {
         analyser.getByteFrequencyData(bins)
@@ -295,8 +273,8 @@ export function connectMusic(element) {
   } catch {
     // Some in-app browsers only expose native media playback.
     return {
-      duck(on) {
-        element.volume = on ? 0.18 : 1
+      duck(level) {
+        element.volume = 1 - level * 0.82
       },
       energy: () => 0,
     }

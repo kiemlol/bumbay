@@ -195,7 +195,11 @@ export function visitorView() {
     })
   }
 }
-export function phoneRig(scene, crew) {
+export function phoneRig(
+  scene,
+  crew,
+  buildsPerFrame = globalThis.navigator?.maxTouchPoints > 0 ? 2 : Infinity
+) {
   const inView = visitorView()
   const local = mount()
   const selfie = selfiePass(scene)
@@ -214,10 +218,22 @@ export function phoneRig(scene, crew) {
   function visitors(camera, s, t, dt) {
     const visible = inView(camera, scene.fog, s?.peers || [])
     for (const [id, g] of roster) if (!visible.some((p) => p.id === id && p.pet === g.model.id)) retire(id, g)
+    // Joining a busy plaza must not clone and skin the whole crowd on the
+    // phone's first frame. Keep existing actors, pooled rigs and sound live.
+    let remaining = buildsPerFrame
+    if (visible.length - roster.size > remaining) {
+      const distance = (p) => (camera.position.x - p.x) ** 2 + (camera.position.z - p.z) ** 2
+      visible.sort((a, b) => distance(a) - distance(b))
+    }
     for (const p of visible) {
       let g = roster.get(p.id)
       if (!g) {
-        g = pool.get(p.pet)?.pop() ?? { model: actor(crew, scene, p.pet), mount: mount() }
+        g = pool.get(p.pet)?.pop()
+        if (!g) {
+          if (remaining <= 0) continue
+          remaining--
+          g = { model: actor(crew, scene, p.pet), mount: mount() }
+        }
         g.h = Object.assign(new Plaza().hero, { x: p.x, z: p.z, y: p.y, a: p.a })
         g.skinAge = Infinity
         roster.set(p.id, g)

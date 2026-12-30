@@ -1,9 +1,33 @@
 import * as T from 'three'
-import { group, box, oval, batch, cyl, tube, ring, mat } from '../art.js'
+import { group, box, oval, cyl, tube, ring, mat } from '../art.js'
 import { bar, bead } from '../craft.js'
 import { shore, tents, reef, docks, depth } from './lake.js'
-import { terrain, landmarks } from './islets.js'
+import { terrain, landmarks, groveSizes } from './islets.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 const { sin, cos, PI } = Math
+
+// These groups are built once, never animated individually. Keep shared
+// vertices indexed instead of expanding every plank and petal into triangles.
+function bake(group) {
+  group.updateMatrixWorld(true)
+  const parts = []
+  group.traverse((m) => {
+    if (!m.isMesh) return
+    const g = m.geometry
+    g.deleteAttribute('uv')
+    if (!g.index)
+      g.setIndex(
+        new T.BufferAttribute(
+          Uint16Array.from({ length: g.attributes.position.count }, (_, i) => i),
+          1
+        )
+      )
+    parts.push(g.applyMatrix4(m.matrixWorld))
+  })
+  const merged = mergeGeometries(parts)
+  group.clear()
+  return merged
+}
 const tau = PI * 2
 const sand = 0xffd58d,
   cream = 0xffedbb,
@@ -104,12 +128,12 @@ function pine(far = false) {
     )
     if (!far) cyl(g, 0x174940, 0, 1.71 + i * 1.06, 0, r * 0.689, 0.39, r * 0.492, 10)
   }
-  return batch(g).children[0]
+  return bake(g)
 }
 function repeated(scene, obj, poses, shadow = true) {
   const m = new T.InstancedMesh(obj.geometry, obj.material, poses.length),
     o = new T.Object3D()
-  obj.geometry.computeBoundingSphere()
+  if (!obj.geometry.boundingSphere) obj.geometry.computeBoundingSphere()
   const instances = poses.map(([x, y, z, s, a = 0]) => {
     o.position.set(x, y, z)
     o.rotation.y = a
@@ -131,7 +155,7 @@ function repeated(scene, obj, poses, shadow = true) {
     m.instanceMatrix.needsUpdate = true
   }
 }
-function lake(scene) {
+function lake(scene, surface) {
   const uniforms = {
     time: { value: 0 },
     glow: { value: 1 },
@@ -206,29 +230,22 @@ function lake(scene) {
         #include <colorspace_fragment>
       }`,
   })
-  const surface = new T.PlaneGeometry(69, 48, 164, 114)
-  const pos = surface.attributes.position
-  surface.setAttribute(
-    'toBank',
-    new T.BufferAttribute(
-      Float32Array.from({ length: pos.count }, (_, i) => depth(pos.getX(i), -pos.getY(i) - 20)),
-      1
-    )
-  )
   const m = new T.Mesh(surface, shader)
   m.rotation.x = -PI / 2
   m.position.set(0, -0.48, -20)
   scene.add(m)
   return uniforms
 }
-export function trail(scene, library) {
+// Pure CPU work for the loading worker. Only the returned typed arrays
+// and placement data survive. No renderer, DOM or live actors in this pass.
+export function bakeTrail(reefGeometry, report = () => {}) {
   let seed = 183
   const rand = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
   const lights = []
   const trees = [],
-    bg = group(scene),
-    land = group(scene),
-    timber = group(scene)
+    bg = group(),
+    land = group(),
+    timber = group()
   for (let i = 0; i < 96; i++) {
     const x = (rand() - 0.5) * 92
     trees.push([x, -0.3, 19 + rand() * 16, 0.89 + rand() * 1.41, i])
@@ -239,10 +256,6 @@ export function trail(scene, library) {
   for (let s of [-1, 1])
     for (let i = 0; i < 3; i++)
       trees.push([s * (11.8 + i * 6), -0.31, 17 + rand() * 3, 0.85 + rand() * 0.22, i])
-  const drawPines = repeated(scene, pine(true), trees.slice(0, -6), false)
-  const drawNear = repeated(scene, pine(), trees.slice(-6))
-  const frustum = new T.Frustum(),
-    projection = new T.Matrix4()
   for (let i = 0; i < 30; i++) {
     const a = (tau * i) / 30,
       x = 64 * cos(a),
@@ -274,13 +287,6 @@ export function trail(scene, library) {
     const h = 0.51 + rand() * 1.55
     oval(bg, i % 2 ? 0x6b9895 : 0x567486, x, -0.55, -48 - rand() * 1.67, 2.415, h + 0.32, 2.66, 8)
   }
-  const foam = new T.InstancedMesh(
-    new T.SphereGeometry(1, 7, 5),
-    new T.MeshLambertMaterial({ color: 0xe1ffff }),
-    106
-  )
-  const foamPose = new T.Object3D()
-  scene.add(foam)
   for (let i = -4; i <= 4; i++) {
     const h = 4.46 - Math.abs(i) * 0.59 + rand()
     const x = i * 2.1 - 5
@@ -312,36 +318,6 @@ export function trail(scene, library) {
         )
     }
   }
-  const waterLevel = { value: 1 }
-  const cascade = group(scene)
-  fabric(
-    cascade,
-    44,
-    25,
-    (u, v) => [
-      -5 + (u - 0.5) * (3.77 + 1.66 * v),
-      5.89 - 6.48 * v * v,
-      -42.5 + 3.38 * (1 - Math.exp(-9 * v)) + v * v + 0.13 * sin(u * 49),
-    ],
-    0xffffff
-  )
-  const fallTime = { value: 0 }
-  cascade.children[0].material = new T.ShaderMaterial({
-    side: T.DoubleSide,
-    uniforms: { t: fallTime, light: waterLevel },
-    vertexShader:
-      'varying vec2 coord;void main(){coord=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec2 coord;uniform float t,light;void main(){
-      float x=coord.x, v=coord.y;
-      float a=sin(x*25.+sin(x*18.))*.3+cos(x*119.)*.04;
-      float r=sin(x*92.+t*.61)+sin(21.*x-t*1.32);
-      float fleck=sin(v*13.+sin(floor(x*55.))*12.+t*6.+a);
-      vec3 c=mix(vec3(.025,.39,.589),vec3(.79,1.,1.),.47+.216*r+.213*smoothstep(.56,1.,fleck));
-      c=mix(c,vec3(.98),max(1.-smoothstep(.0,.198,v),smoothstep(.69,.943,v)));
-      gl_FragColor=vec4(light*c,1.);
-      #include <colorspace_fragment>
-    }`,
-  })
   const spray = Array.from({ length: 106 }, () => [
     -5 + rand() * 5.91 - 2.95,
     -38.63 + rand() * 1.83,
@@ -352,10 +328,9 @@ export function trail(scene, library) {
     foam.rotation.x = PI / 2
     foam.scale.y = 0.56
   }
-  batch(bg)
-  bg.children[0].castShadow = false
-  terrain(scene, rand)
-  const foliage = landmarks(scene, library, lights, rand)
+  const shapes = { sky: bake(bg), terrain: terrain(rand), pines: pine(true), near: pine() }
+  const sizes = groveSizes(rand)
+  report(60)
   for (let i = 0; i < 5300; i++) {
     const x = rand() * 66 - 33,
       z = rand() * 45 - 42,
@@ -395,16 +370,10 @@ export function trail(scene, library) {
     if (i % 2 === 0)
       rocks.push([rand() * 60 - 30, -0.39, -46.7 - rand() * 0.83, 0.56 + rand() * 0.57, rand() * tau])
   }
-  const drawShore = repeated(scene, new T.Mesh(library.Pebbles, mat), pebbles, false)
-  const drawStones = repeated(scene, new T.Mesh(library.Reef, mat), rocks, false)
-  const screens = []
   for (let j = 0; j < 4; j++) {
-    const [x, z] = tents[j],
-      g = group(scene, x, 0, z)
-    g.rotation.y = x > 0 ? -2.37 : 2.207
+    const g = group()
     pitch(g, [0xe8592e, 0x249f97, 0xe2a12d, 0x427ab0][j])
-    batch(g)
-    screens.push(g)
+    shapes['tent' + j] = bake(g)
   }
   for (const [x, z, a] of docks) {
     const g = group(timber, x, 0, z)
@@ -500,35 +469,10 @@ export function trail(scene, library) {
   for (const side of [-1, 1]) {
     lights.push(side * 2.539, 0.913, -4.97, side * 1.46, 0.913, 0.76, -4.6 + side * 0.713, 1.083, 7)
   }
-  const halos = new T.BufferGeometry()
-  halos.setAttribute('position', new T.Float32BufferAttribute(lights, 3))
-  const intensity = { value: 0 }
-  scene.add(
-    new T.Points(
-      halos,
-      new T.ShaderMaterial({
-        uniforms: { intensity },
-        transparent: true,
-        depthWrite: false,
-        blending: T.AdditiveBlending,
-        vertexShader: `void main(){
-      vec4 eye=modelViewMatrix*vec4(position,1.);
-      gl_PointSize=min(175.,1330./max(1.,-eye.z));
-      eye.z+=.16;
-      gl_Position=projectionMatrix*eye;
-    }`,
-        fragmentShader: `uniform float intensity;
-      void main(){
-        float r=length(gl_PointCoord-.5);
-        float power=(exp(-r*13.)+.81*exp(-r*42.))*(1.-smoothstep(.24,.5,r));
-        gl_FragColor=vec4(1.,.63,.25,power*intensity);
-      }`,
-      })
-    )
-  )
-  batch(timber)
+  shapes.timber = bake(timber)
+  report(67)
   for (const [x, z, h] of reef) {
-    const m = new T.Mesh(library.Reef.clone(), mat)
+    const m = new T.Mesh(reefGeometry.clone(), mat)
     m.scale.set(0.54, h * 0.41, 0.48)
     m.position.set(x, -0.666, z)
     m.rotation.y = x * 0.67
@@ -576,14 +520,11 @@ export function trail(scene, library) {
   bead(grass, 0xffc842, 0, 0.875, 0, 0.094)
   for (let j = 0; j < 5; j++)
     bead(grass, cream, 0.117 * cos((j * tau) / 5), 0.866, 0.113 * sin((j * tau) / 5), 0.083)
-  const drawGrass = repeated(
-    scene,
-    batch(grass).children[0],
-    Array.from({ length: 235 }, (_, i) => {
-      const x = (3 + rand() * 22) * (i % 2 ? 1 : -1)
-      return [x, 0, shore(x) + (i % 5 === 1 ? 0.18 : 4.1 + rand() * 15), rand() * 0.61 + 0.314, i]
-    })
-  )
+  shapes.grass = bake(grass)
+  const flowers = Array.from({ length: 235 }, (_, i) => {
+    const x = (3 + rand() * 22) * (i % 2 ? 1 : -1)
+    return [x, 0, shore(x) + (i % 5 === 1 ? 0.18 : 4.1 + rand() * 15), rand() * 0.61 + 0.314, i]
+  })
   // Shore plants mark the rock and lotus fishing grounds.
   for (let j = 0; j < 70; j++) {
     const x = (8.56 + rand() * 14.4) * (j % 2 ? 1 : -1),
@@ -594,17 +535,123 @@ export function trail(scene, library) {
       if (i === 0) bead(land, 0x9b5326, x, y, z + 0.148, 0.051, 0.166, 0.051)
     }
   }
-  batch(land)
+  shapes.land = bake(land)
+  const surface = new T.PlaneGeometry(69, 48, 164, 114)
+  const pos = surface.attributes.position
+  surface.setAttribute(
+    'toBank',
+    new T.BufferAttribute(
+      Float32Array.from({ length: pos.count }, (_, i) => depth(pos.getX(i), -pos.getY(i) - 20)),
+      1
+    )
+  )
+  shapes.water = surface
+  for (const g of Object.values(shapes)) g.computeBoundingSphere()
+  return { shapes, trees, sizes, flowers, pebbles, rocks, lights, spray, seed }
+}
+
+export function trail(scene, library, kit = bakeTrail(library.Reef)) {
+  const { shapes, trees, sizes, flowers, pebbles, rocks, spray } = kit
+  let seed = kit.seed
+  const rand = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
   const surface = mat.clone()
   surface.side = T.DoubleSide
-  for (const g of screens) g.children[0].material = surface
-  land.children[0].material = bg.children[0].material = surface
-  const water = lake(scene)
+  function place(geometry, material, cast = true) {
+    const m = new T.Mesh(geometry, material)
+    m.castShadow = cast
+    m.receiveShadow = true
+    scene.add(m)
+    return m
+  }
+  place(shapes.sky, surface, false)
+  place(shapes.land, surface)
+  place(shapes.timber, mat)
+  place(shapes.terrain, mat, false)
+  const screens = tents.slice(0, 4).map(([x, z], j) => {
+    const m = place(shapes['tent' + j], surface)
+    m.position.set(x, 0, z)
+    m.rotation.y = x > 0 ? -2.37 : 2.207
+    return m
+  })
+  const lights = []
+  const foliage = landmarks(scene, library, lights, sizes)
+  lights.push(...kit.lights)
+  const drawPines = repeated(scene, new T.Mesh(shapes.pines, mat), trees.slice(0, -6), false)
+  const drawNear = repeated(scene, new T.Mesh(shapes.near, mat), trees.slice(-6))
+  const frustum = new T.Frustum(),
+    projection = new T.Matrix4()
+  const drawShore = repeated(scene, new T.Mesh(library.Pebbles, mat), pebbles, false)
+  const drawStones = repeated(scene, new T.Mesh(library.Reef, mat), rocks, false)
+  const drawGrass = repeated(scene, new T.Mesh(shapes.grass, mat), flowers)
+  const foam = new T.InstancedMesh(
+    new T.SphereGeometry(1, 7, 5),
+    new T.MeshLambertMaterial({ color: 0xe1ffff }),
+    106
+  )
+  const foamPose = new T.Object3D()
+  scene.add(foam)
+  const waterLevel = { value: 1 }
+  const cascade = group(scene)
+  fabric(
+    cascade,
+    44,
+    25,
+    (u, v) => [
+      -5 + (u - 0.5) * (3.77 + 1.66 * v),
+      5.89 - 6.48 * v * v,
+      -42.5 + 3.38 * (1 - Math.exp(-9 * v)) + v * v + 0.13 * sin(u * 49),
+    ],
+    0xffffff
+  )
+  const fallTime = { value: 0 }
+  cascade.children[0].material = new T.ShaderMaterial({
+    side: T.DoubleSide,
+    uniforms: { t: fallTime, light: waterLevel },
+    vertexShader:
+      'varying vec2 coord;void main(){coord=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec2 coord;uniform float t,light;void main(){
+      float x=coord.x, v=coord.y;
+      float a=sin(x*25.+sin(x*18.))*.3+cos(x*119.)*.04;
+      float r=sin(x*92.+t*.61)+sin(21.*x-t*1.32);
+      float fleck=sin(v*13.+sin(floor(x*55.))*12.+t*6.+a);
+      vec3 c=mix(vec3(.025,.39,.589),vec3(.79,1.,1.),.47+.216*r+.213*smoothstep(.56,1.,fleck));
+      c=mix(c,vec3(.98),max(1.-smoothstep(.0,.198,v),smoothstep(.69,.943,v)));
+      gl_FragColor=vec4(light*c,1.);
+      #include <colorspace_fragment>
+    }`,
+  })
+  const halos = new T.BufferGeometry()
+  halos.setAttribute('position', new T.Float32BufferAttribute(lights, 3))
+  const intensity = { value: 0 }
+  scene.add(
+    new T.Points(
+      halos,
+      new T.ShaderMaterial({
+        uniforms: { intensity },
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+        vertexShader: `void main(){
+      vec4 eye=modelViewMatrix*vec4(position,1.);
+      gl_PointSize=min(175.,1330./max(1.,-eye.z));
+      eye.z+=.16;
+      gl_Position=projectionMatrix*eye;
+    }`,
+        fragmentShader: `uniform float intensity;
+      void main(){
+        float r=length(gl_PointCoord-.5);
+        float power=(exp(-r*13.)+.81*exp(-r*42.))*(1.-smoothstep(.24,.5,r));
+        gl_FragColor=vec4(1.,.63,.25,power*intensity);
+      }`,
+      })
+    )
+  )
+  const water = lake(scene, shapes.water)
   const key = new T.DirectionalLight(0xffefcf, 2.33)
   key.position.set(13, 30, -27)
   key.target.position.set(0, 0, -15)
   scene.add(key.target)
-  key.shadow.mapSize.setScalar(1536)
+  key.shadow.mapSize.setScalar(globalThis.navigator?.maxTouchPoints > 0 ? 1024 : 1536)
   key.castShadow = true
   Object.assign(key.shadow.camera, { left: -44, right: 44, top: 44, bottom: -44, far: 82 })
   key.shadow.bias = -0.00041

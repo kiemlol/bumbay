@@ -6,7 +6,7 @@ const { cos, sin, hypot } = Math
 
 // Subdivide only along banks. The water and terrain share the same signed
 // distances, including the narrow inlets underneath each landing.
-export function terrain(scene, rand) {
+export function terrain(rand) {
   const rows = []
   for (let i = -85; i <= 85; i += 5) rows.push(i)
   const axis = (lo, hi) => [
@@ -54,12 +54,17 @@ export function terrain(scene, rand) {
   geom.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   geom.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   geom.computeVertexNormals()
-  const shore = new T.Mesh(geom, mat)
-  shore.receiveShadow = true
-  scene.add(shore)
+  return geom
 }
 
-export function landmarks(scene, library, lights, rand) {
+export function groveSizes(rand) {
+  return {
+    tree: groves.map((_, i) => (i > 2 ? 1.11 + rand() * 0.22 : 1)),
+    flower: Array.from({ length: 96 }, () => [0.61 + rand() * 0.88, 0.6 + rand() * 0.58]),
+  }
+}
+
+export function landmarks(scene, library, lights, sizes) {
   const night = { value: 0 }
   const enamel = mat.clone()
   enamel.side = T.DoubleSide
@@ -99,7 +104,7 @@ export function landmarks(scene, library, lights, rand) {
     m.rotation.y = i * 2.4
     m.position.set(x, 0, z)
     m.castShadow = m.receiveShadow = true
-    if (i > 2) m.scale.setScalar(1.11 + rand() * 0.22)
+    m.scale.setScalar(sizes.tree[i])
     scene.add(m)
     clusters.push({ m, name, first: lights.length / 3 })
     if (name === 'Beacon') {
@@ -114,15 +119,15 @@ export function landmarks(scene, library, lights, rand) {
         )
       }
   }
-  const flowers = new T.InstancedMesh(library.Fireweed, enamel, 96)
+  const flowers = new T.InstancedMesh(library.Fireweed, enamel, sizes.flower.length)
   const o = new T.Object3D()
   for (let i = 0; i < flowers.count; i++) {
     const [x, z, r] = groves[i % groves.length]
     const a = i * 2.4,
-      d = r * (0.61 + rand() * 0.88)
+      d = r * sizes.flower[i][0]
     o.position.set(x + d * sin(a), 0, z + d * cos(a))
     o.rotation.y = a
-    o.scale.setScalar(0.6 + rand() * 0.58)
+    o.scale.setScalar(sizes.flower[i][1])
     o.updateMatrix()
     flowers.setMatrixAt(i, o.matrix)
   }

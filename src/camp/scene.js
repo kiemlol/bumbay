@@ -65,10 +65,10 @@ function shimmer(scene) {
 
 // The town supplies its own camera, lighting, terrain and already posed
 // physics actor. Only the fishing equipment and trophy display are created there.
-export function campScene(renderer, crew, resize, library, port) {
+export function campScene(renderer, crew, resize, library, port, kit) {
   const scene = port?.scene ?? new T.Scene(),
     camera = port?.camera ?? new T.PerspectiveCamera(54, 1, 0.079, 128)
-  const update = port ? null : trail(scene, library),
+  const update = port ? null : trail(scene, library, kit),
     pick = port ? null : party(crew, scene)
   const phones = port ? null : phoneRig(scene, crew)
   const rigs = new Map(),
@@ -364,6 +364,11 @@ export function campScene(renderer, crew, resize, library, port) {
     phones.render(renderer, camera, state.phone, t, dt)
   }
   return {
+    prepare(pet) {
+      pick([pet])
+      park()
+      return renderer.compileAsync(scene, camera)
+    },
     draw,
     carry,
     reset() {

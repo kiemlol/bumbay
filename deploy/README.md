@@ -20,11 +20,21 @@ Máy cấp một hồ sơ riêng qua cookie có chữ ký, thời hạn 90 ngày
 
 Loa đứng đặt cạnh Đài Cá Voi, quay mặt về phía sông. Chạm loa hoặc chọn **Khám phá → Loa Vịnh Bông** để đi đến phía trước loa. Người đứng gần có thể đổi bài cho cả thị trấn. Máy chủ lưu tên bài và mốc bắt đầu trong bảng `bay_radio`. Trạm mặc định phát **Christmas remix**. Việc mở lại trang, tắt tiếng và chuyển khu vực đều giữ nhịp phát chung. Lần đầu trình duyệt có thể yêu cầu chạm vào game để bật tiếng.
 
+Trình phát dựa vào thời gian máy chủ. Khi có sai lệch nhỏ, trình phát điều chỉnh tốc độ trong khoảng 0,978–1,022 và giữ cao độ. Chỉ tua tới khi vào nghe, đổi bài, trở lại hoặc cần bắt kịp sau khi mất dữ liệu kéo dài. Các bản tin trạng thái định kỳ không đặt lại vị trí phát.
+
+Nhạc nhảy xuất phát từ nhân vật trong cùng khu vực. Âm lượng giữ nguyên trong 2,5 m đầu, giảm dần và tắt ở 21 m. Mỗi máy trộn tối đa ba nguồn, ưu tiên người chơi trên máy và các nguồn nghe rõ nhất. Nhạc nền giảm âm lượng theo nhạc nhảy và vẫn chạy theo đồng hồ chung.
+
 Nhạc thuộc thư mục AudioGame của chủ máy và nằm ngoài Git. Trên máy dựng mới, chạy lệnh dưới đây ở thư mục gốc với FFmpeg. Đặt ba tệp `01.mov`, `08_128k.m4a` và `128k.m4a` trong cùng thư mục nguồn. Giữ `public/radio/` trên máy dựng cho các lần đóng gói sau. Hai bài có mức âm lượng tích hợp mục tiêu −25,5 LUFS. Điệu nhảy dùng nguyên luồng âm thanh trong video. Tệp hiệu ứng bàn bài nằm ở `public/sound/cards.wav`.
 
 ```sh
 bash tools/prepare-radio.sh /duong-dan/AudioGame
 ```
+
+## Chuyển khu vực
+
+Khi đi qua cửa Trại Hồ Thông hoặc Casino Vịnh Bông, game hiện màn chờ riêng rồi mới tải dữ liệu bên trong. Phần trăm tính theo dung lượng nhận được và các bước giải nén, dựng cảnh, chuẩn bị vật liệu và vẽ khung hình đầu. Nếu phản hồi thiếu thông tin dung lượng, thanh tiến trình cập nhật theo từng bước. Khi tải thất bại, người chơi có thể thử lại hoặc về thị trấn.
+
+Giữ các tệp `assets/scene-worker-*.js` cùng bản build khi triển khai. Worker xử lý các mô hình và địa hình ngoài luồng vẽ. Khi quay lại trong cùng phiên, game dùng lại cảnh đã chuẩn bị.
 
 ## Đóng gói
 

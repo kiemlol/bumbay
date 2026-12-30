@@ -1,0 +1,192 @@
+#roomLoading {
+  --shade: #063f4a;
+  --fill: #28dfc5;
+  --light: #acffcd;
+  --accent: #ffdd60;
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  background: #0d454d;
+  color: #fffdf1;
+  text-align: center;
+  font: inherit;
+  outline: none;
+}
+#roomLoading[data-room='casino'] {
+  --shade: #390e32;
+  --fill: #ff9930;
+  --light: #ffec6c;
+  --accent: #ffcd66;
+  background: #290926;
+}
+#roomLoading::backdrop {
+  background: #102940;
+}
+.roomArt {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+.roomBrand {
+  position: absolute;
+  width: clamp(121px, min(43vw, 23vh), 240px);
+  top: max(env(safe-area-inset-top), 5.5vh);
+  left: 50%;
+  transform: translateX(-50%) rotate(-5deg);
+  filter: drop-shadow(0 5px 0 #10294035);
+}
+.roomBrand svg {
+  display: block;
+  overflow: visible;
+}
+.roomCaption {
+  background: linear-gradient(transparent, var(--shade) 78%);
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  padding: 6vh 0 max(8vh, calc(env(safe-area-inset-bottom) + 16px));
+}
+#roomTitle {
+  font:
+    800 clamp(29px, min(9.5vw, 7vh), 72px)/1.04 'Baloo 2',
+    'Nunito',
+    sans-serif;
+  letter-spacing: -0.026em;
+  margin: 0 auto 4.8vh;
+  color: #fff5c5;
+  text-shadow:
+    0 0.078em var(--shade),
+    0 0.1em 0.24em #06162766;
+  -webkit-text-stroke: 0.122em var(--shade);
+  paint-order: stroke fill;
+}
+.roomMeter,
+.roomError {
+  width: min(82%, 520px);
+  margin: auto;
+  font-size: clamp(13px, min(4vw, 3.6vh), 22px);
+  text-shadow: 0 2px 2px #06162a66;
+}
+.roomLabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0.22em 0.54em;
+  gap: 0.6em;
+}
+.roomLabel strong {
+  font-weight: 1000;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.roomMeter [role='progressbar'] {
+  border-radius: 2em;
+  padding: 3px;
+  height: clamp(20px, 3.1vh, 28px);
+  border: 2px solid #fffae2;
+  background: #0f2033;
+  box-shadow:
+    0 4px var(--shade),
+    0 6px 16px #00182047;
+}
+.roomMeter [role='progressbar'] div {
+  height: 100%;
+  border-radius: inherit;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 10px, #fff4 10px 18px),
+    linear-gradient(var(--light), var(--fill) 84%);
+  box-shadow: inset 0 2px #ffffff73;
+  position: relative;
+  overflow: hidden;
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform 0.14s ease-out;
+}
+.roomError > div {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  margin-top: 0.8em;
+}
+.roomError button {
+  border-radius: 100px;
+  background: #fffde8;
+  color: #102940;
+  padding: 0.78em 1.18em;
+  box-shadow: 0 4px #081d31;
+}
+.roomError button:last-child {
+  background: var(--accent);
+}
+@media (min-aspect-ratio: 3/2) {
+  .roomBrand {
+    left: max(4vw, env(safe-area-inset-left));
+    transform: rotate(-5deg);
+  }
+  .roomCaption {
+    padding-bottom: max(4.2vh, calc(env(safe-area-inset-bottom) + 5px));
+  }
+  #roomTitle {
+    margin-bottom: 2.2vh;
+  }
+}
+@media (min-aspect-ratio: 21/9) {
+  .roomArt {
+    height: 126%;
+    top: -8%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .roomMeter [role='progressbar'] div::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 30%, #fff8 49%, transparent 65%);
+    animation: roomShine 1.9s ease-in-out infinite;
+  }
+  .roomGlow {
+    animation: roomGlow 1.2s ease-in-out alternate infinite;
+  }
+  .roomWind {
+    animation: roomWind 14s linear alternate infinite;
+  }
+  .roomBob {
+    animation: roomBob 1.55s ease-in-out alternate infinite;
+  }
+}
+@keyframes roomGlow {
+  from {
+    opacity: 0.63;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes roomWind {
+  to {
+    transform: translateX(42px);
+  }
+}
+@keyframes roomBob {
+  to {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes roomShine {
+  0% {
+    transform: translateX(-100%);
+  }
+  85%,
+  100% {
+    transform: translateX(100%);
+  }
+}

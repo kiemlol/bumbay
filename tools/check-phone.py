@@ -121,7 +121,8 @@ with sync_playwright() as pw:
     assert frame()["mode"] == "home"
     tap(".bbDock [data-ph=close]")
     page.set_viewport_size({"width": 844, "height": 390})
-    js("checkCamp();checkPhone()")
+    js("checkCamp()")
+    js("checkPhone()")
     tap("#phoneOpen")
     tap(".bbApp[data-ph=camera]")
     assert frame()["mode"] == "rear"

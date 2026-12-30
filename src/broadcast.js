@@ -108,6 +108,9 @@ export function broadcast(audio, clock, onBlocked = () => {}) {
         if (e.name === 'NotAllowedError') {
           unlocked = false
           retry = 0
+          // Fetch the index, not an arbitrary segment from the start of
+          // the mix, while a mobile browser is waiting for permission.
+          if (active) audio.preload = 'metadata'
           onBlocked()
         }
       })
@@ -117,7 +120,9 @@ export function broadcast(audio, clock, onBlocked = () => {}) {
   }
   audio.addEventListener('loadedmetadata', () => {
     metadata = true
-    if (join) position(performance.now())
+    // With autoplay blocked the clock keeps moving while the element is
+    // paused. Wait for the tap to choose the byte range exactly once.
+    if (join && !audio.paused) position(performance.now())
   })
   audio.addEventListener('waiting', () => {
     if (active && !join && !audio.seeking) stalled ??= performance.now()
@@ -138,18 +143,9 @@ export function broadcast(audio, clock, onBlocked = () => {}) {
       audio.src = './radio/' + row.track + '.m4a'
       play(performance.now())
     },
-    // Try once on arrival, then only in a real gesture if playback was
-    // denied. The browser can still buffer the live position while paused.
+    // Try once on arrival, then only in a real gesture if playback was denied.
     wake() {
-      if (!unlocked) {
-        retry = 0
-        if (audio.paused && station && metadata && audio.duration > 0) {
-          // A tap immediately after preloading should not throw away the
-          // new range for a fraction of a second of drift.
-          const target = trackTime(clock.at(performance.now()), station.started, audio.duration)
-          if (Math.abs(phaseError(target, audio.currentTime, audio.duration)) > 0.25) join = true
-        }
-      }
+      if (!unlocked) retry = 0
       unlocked = true
       play(performance.now())
     },

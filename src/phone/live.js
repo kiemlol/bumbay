@@ -63,6 +63,7 @@ export function realtime(state, tab) {
       const data = JSON.parse(event.data)
       failures = 0
       lastReceived = Date.now()
+      if (data.radio) state.radio = { ...data.radio, now: data.now }
       const players = unpack(data)
       if (!data.zone || data.zone === zone)
         buffer.push(

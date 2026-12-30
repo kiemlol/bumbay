@@ -267,6 +267,15 @@ export function choreography(group, shop) {
       for (const move of moves) {
         const age = seconds - move.at
         if (age < 0 || (!thrown && age > catchTime) || (thrown && age > tossTime + landTime + 0.4)) continue
+        // Sound follows the table clock even for a dealer behind the camera.
+        if (!move.rustled && age >= (thrown ? tossTime * 0.68 : 0.025)) {
+          move.rustled = true
+          if (audible) paperSound(thrown ? 'throw' : move.opening ? 'deal' : 'draw', audible)
+        }
+        if (thrown && age >= tossTime + landTime && !move.landed) {
+          move.landed = true
+          if (audible) paperSound('felt', audible)
+        }
         const person = guests.get(move.from || move.to)
         if (!person) continue
         if (!flights[count]) {
@@ -282,10 +291,6 @@ export function choreography(group, shop) {
         const a = (owner.chair * PI) / 3,
           i = move.index
         m.visible = true
-        if (audible && !move.rustled && age >= (thrown ? tossTime * 0.68 : 0.025)) {
-          move.rustled = true
-          paperSound()
-        }
         if (thrown) {
           const hold = ease(age, 0, 0.19)
           const u = unit((age - tossTime) / landTime)
@@ -309,10 +314,7 @@ export function choreography(group, shop) {
           const width = m.scale.x,
             spin = m.rotation.z
           const bounce = unit((age - tossTime - landTime) / 0.18)
-          if (audible && u === 1 && !move.landed) {
-            paperSound(true)
-            move.landed = true
-          }
+
           bend(m, 0.19 * (1 - hold) + 0.126 * arc - 0.055 * sin(PI * bounce))
           m.position.lerpVectors(origin, end, glide)
           m.position.y += arc * 0.32 + 0.026 * sin(PI * bounce) * (1 - bounce)

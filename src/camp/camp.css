@@ -2,20 +2,20 @@
   z-index: 5;
   pointer-events: none;
 }
-.camping #hud > :not(#mobile),
+.camping:not(.campRoam) #hud > :not(#mobile),
 .campLock #mobile,
 .campPanel #mobile,
-.camping #actions > :not(#up) {
+.camping:not(.campRoam) #actions > :not(#up) {
   display: none !important;
 }
-.camping #stick {
+.camping:not(.campRoam) #stick {
   left: 4vw;
   bottom: max(20px, env(safe-area-inset-bottom));
   width: clamp(79px, 22vmin, 120px);
   height: auto;
   aspect-ratio: 1;
 }
-.camping #up {
+.camping:not(.campRoam) #up {
   right: max(14px, 4vw);
   bottom: max(91px, calc(70px + env(safe-area-inset-bottom)));
   width: clamp(48px, 14vmin, 74px);
@@ -333,4 +333,89 @@
   #camp[data-stage='aim'] #castMeter {
     top: auto;
   }
+}
+
+/* Keep the town controls live until the first cast. A full-screen lake input
+   layer underneath the HUD still owns drags outside buttons and the stick. */
+.campRoam #hud :is(#foot, .options) {
+  pointer-events: auto;
+}
+.campRoam #hud :is(#guideHint, #moment, #action, #portalLabels, #castLine, #wade) {
+  display: none !important;
+}
+.campRoam #camp .campTop {
+  top: var(--bag-top);
+  left: auto;
+  justify-content: flex-end;
+  flex-direction: row-reverse;
+  gap: 0.55em;
+  font-size: clamp(11px, 1rem, 17px);
+}
+.campRoam #camp .campTitle {
+  padding: 0.44em 0.8em;
+  min-height: 3.25em;
+}
+.campRoam #camp #castInfo {
+  display: none;
+}
+.campRoam #camp #campCast {
+  padding: 0.52em 0.87em;
+  font-size: 1rem;
+  min-width: 7.1rem;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  bottom: calc(8.15rem + env(safe-area-inset-bottom));
+}
+.campRoam .campTop button {
+  min-width: 40px;
+  min-height: 40px;
+}
+@media (max-width: 355px) {
+  .campRoam #camp .campTop {
+    font-size: 11px;
+  }
+  .campRoam #camp .campTitle > svg {
+    display: none;
+  }
+  .campRoam #putAway {
+    font-size: 11px;
+    min-height: 38px;
+    padding-inline: 7px;
+  }
+}
+@media (orientation: landscape) and (min-width: 710px) {
+  .campRoam #camp .campTop {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    top: var(--top);
+  }
+  .campRoam #camp #campCast {
+    bottom: 7.35rem;
+  }
+}
+.campRoam #world {
+  touch-action: none;
+}
+#lakeChart {
+  display: block;
+  width: min(100%, 48vh);
+  margin: 0.85rem auto;
+  border-radius: 1.3rem;
+  border: 0.2rem solid var(--ink);
+  cursor: crosshair;
+}
+#lakeStops {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.7rem;
+  margin: 1rem auto;
+}
+#lakeStops button {
+  font-size: 1rem;
+  padding: 0.6rem 0.3rem;
+}
+#lakeStops svg {
+  fill: #84eddd;
 }

@@ -231,6 +231,7 @@ export function phoneRig(scene, crew) {
         h.punch = p.punch
         h.hand = p.hand
         h.vy = p.vy
+        h.dance = p.dance ? { age: p.dance[0], weight: p.dance[1] } : null
         if (p.on) h.ground = p.y
       }
       const dx = (p.x - h.x) * k,

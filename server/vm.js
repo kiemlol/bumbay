@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { openBayDatabase } from './database.js'
+import { createRadio, audioRange } from './radio.js'
 import { createLobby } from './live.js'
 import { phoneEndpoint, phoneUser } from './phone.js'
 import { endpoint as cafe, cafeUser } from './cafe.js'
@@ -19,6 +20,8 @@ const types = {
   '.png': 'image/png',
   '.glb': 'model/gltf-binary',
   '.woff2': 'font/woff2',
+  '.m4a': 'audio/mp4',
+  '.wav': 'audio/wav',
   '.txt': 'text/plain',
 }
 function inventory(root) {
@@ -67,7 +70,8 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
   const files = inventory(root)
   const welcome = readFileSync(new URL('./join.html', import.meta.url))
   const db = openBayDatabase(database)
-  const lobby = createLobby({ capacity })
+  const radio = createRadio(db)
+  const lobby = createLobby({ capacity, radio })
   const name = secure ? '__Host-bay' : 'bay'
   const sign = (value) => createHmac('sha256', secret).update(value).digest('base64url')
   const code = Buffer.from(invite.toUpperCase())
@@ -141,6 +145,23 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
       const spot = lobby.arrival(await phoneUser(account))
       return res.writeHead(spot ? 200 : 503, { 'Content-Type': 'application/json' }).end(JSON.stringify(spot))
     }
+    if (key === '/api/radio') {
+      let status = 200
+      if (!get) {
+        if (!allowed('tune:' + account, 30)) return res.writeHead(429).end()
+        let command
+        try {
+          command = JSON.parse(await read(req, 256))
+        } catch {
+          return res.writeHead(400).end()
+        }
+        const near = lobby.canSelect(await phoneUser(account), command?.tab)
+        status = radio.select(command?.track, near)
+      }
+      return res
+        .writeHead(status, { 'Content-Type': 'application/json' })
+        .end(JSON.stringify({ ...radio.current, now: Date.now() }))
+    }
     if (key === '/api/phone' || key === '/api/cafe') {
       if (!account || !allowed(account, 1200)) return res.writeHead(429).end()
       const social = key === '/api/phone'
@@ -192,6 +213,21 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
     res.setHeader('Vary', 'Accept-Encoding')
     res.setHeader('ETag', tag)
     if (req.headers['if-none-match'] === tag) return res.writeHead(304).end()
+    if (f.type.startsWith('audio/')) {
+      res.setHeader('Accept-Ranges', 'bytes')
+      if (req.headers.range && (!req.headers['if-range'] || req.headers['if-range'] === tag)) {
+        const range = audioRange(req.headers.range, f.size)
+        if (!range) return res.writeHead(416, { 'Content-Range': 'bytes */' + f.size }).end()
+        const { start, end } = range
+        res.writeHead(206, {
+          'Content-Range': 'bytes ' + start + '-' + end + '/' + f.size,
+          'Content-Type': f.type,
+          'Content-Length': end - start + 1,
+        })
+        if (req.method === 'HEAD') return res.end()
+        return pipeline(createReadStream(f.path, { start, end }), res)
+      }
+    }
     if (br) res.setHeader('Content-Encoding', 'br')
     res.writeHead(200, { 'Content-Type': f.type, 'Content-Length': br ? f.compressed : f.size })
     if (req.method === 'HEAD') return res.end()

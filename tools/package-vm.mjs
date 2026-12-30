@@ -12,6 +12,8 @@ for (const path of [
   'server/cafe.js',
   'server/playback.js',
   'server/live.js',
+  'server/radio.js',
+  'src/station.js',
   'src/pets.js',
   'src/remote.js',
   'src/phone/network.js',

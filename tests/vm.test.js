@@ -11,6 +11,7 @@ const invite = 'BAYTESTA1234'
 async function fixture(t) {
   const dir = mkdtempSync(join(process.cwd(), 'vm-test-'))
   writeFileSync(join(dir, 'index.html'), 'ready for players')
+  writeFileSync(join(dir, 'sample.m4a'), '0123456789')
   const secret = randomBytes(32).toString('hex')
   let app, url
   async function start() {
@@ -43,7 +44,7 @@ async function fixture(t) {
     start,
     post,
     joinGame,
-    get: (p, cookie = '') => fetch(url + p, { headers: { cookie } }),
+    get: (p, cookie = '', extra = {}) => fetch(url + p, { headers: { cookie, ...extra } }),
     socket: (cookie, site = origin) =>
       new WebSocket(url.replace('http', 'ws') + '/api/live', { headers: { cookie, origin: site } }),
   }
@@ -218,3 +219,78 @@ test(
     client.close()
   }
 )
+
+test(
+  'The shared station accepts changes only at the speaker, broadcasts and persists the epoch',
+  { timeout: 8000 },
+  async (t) => {
+    const { socket, get, post, joinGame, start } = await fixture(t)
+    const a = await joinGame(),
+      b = await joinGame()
+    const tab = 'a'.repeat(24)
+    const move = (x, zone = 'port') =>
+      post(
+        '/api/phone',
+        { type: 'pulse', tab, pose: { zone, x, z: 22.75, y: 0, a: 0, pet: 3, dance: [1, 0.8] } },
+        a
+      )
+    const select = (track = 'chill', who = a) => post('/api/radio', { tab, track }, who)
+    assert.equal((await get('/api/radio')).status, 401)
+    const first = await (await get('/api/radio', b)).json()
+    assert.equal(first.track, 'christmas')
+    assert.ok(first.now >= first.started)
+    await move(0)
+    assert.equal((await select()).status, 403)
+    await move(-13, 'lake')
+    assert.equal((await select()).status, 403)
+    assert.equal((await (await move(-13)).json()).radio.started, first.started)
+    assert.equal((await select('unlisted')).status, 400)
+    assert.equal((await select('chill', b)).status, 403)
+    const s = socket(b)
+    await once(s, 'open')
+    s.send(JSON.stringify({ tab: 'b'.repeat(24), pose: { zone: 'port', x: 0, y: 0, z: 5, a: 0, pet: 2 } }))
+    const initial = JSON.parse((await once(s, 'message'))[0])
+    assert.equal(initial.radio.started, first.started)
+    assert.deepEqual(initial.peers[0].dance, [1, 0.8])
+    const changed = new Promise((resolve) =>
+      s.on('message', (data) => {
+        const m = JSON.parse(data)
+        if (m.radio?.track === 'chill') resolve(m.radio)
+      })
+    )
+    const chosen = await (await select()).json()
+    assert.equal(chosen.track, 'chill')
+    assert.ok(chosen.started > first.started)
+    assert.equal((await changed).started, chosen.started)
+    assert.equal((await (await select()).json()).started, chosen.started)
+    s.close()
+    await once(s, 'close')
+    await start()
+    const returning = await (await get('/api/radio', b)).json()
+    assert.equal(returning.started, chosen.started)
+    assert.equal(returning.track, 'chill')
+  }
+)
+
+test('Private AAC streams support initial probes, skips and invalid ranges', async (t) => {
+  const { get, joinGame } = await fixture(t)
+  const a = await joinGame()
+  assert.equal((await get('/sample.m4a')).status, 401)
+  for (const [range, text] of [
+    ['0-1', '01'],
+    ['5-7', '567'],
+    ['7-', '789'],
+    ['-3', '789'],
+    ['8-55', '89'],
+  ]) {
+    const r = await get('/sample.m4a', a, { range: 'bytes=' + range })
+    assert.equal(r.status, 206)
+    assert.equal(r.headers.get('content-type'), 'audio/mp4')
+    assert.equal(r.headers.get('accept-ranges'), 'bytes')
+    assert.equal(r.headers.get('content-length'), String(text.length))
+    assert.equal(r.headers.get('content-range'), 'bytes ' + text[0] + '-' + text.at(-1) + '/10')
+    assert.equal(await r.text(), text)
+  }
+  for (const range of ['-', '9-8', '10-', '-0', '0-1,5-6'])
+    assert.equal((await get('/sample.m4a', a, { range: 'bytes=' + range })).status, 416)
+})

@@ -257,8 +257,7 @@ export class Plaza {
     const dance = h.dance
     if (dance) {
       dance.age += dt
-      if (input.x || input.z || input.jump || input.hit || input.tap || dance.age >= danceDuration)
-        dance.stopping = true
+      if (input.jump || input.hit || input.tap || dance.age >= danceDuration) dance.stopping = true
       dance.weight = limit(dance.weight + dt * (dance.stopping ? -1 / danceFade : 8), 0, 1)
       if (!dance.weight) h.dance = null
     }
@@ -557,7 +556,7 @@ export class Plaza {
       : (h.sprinting ? 9 : 6.4) * Math.min(1, d)
     if (d) {
       this.moved = true
-      if (!this.contact && !h.flip && h.punch < 0.39)
+      if (!this.contact && !h.flip && !h.dance && h.punch < 0.39)
         h.a += angle(Math.atan2(dx, dz) - h.a) * (1 - Math.exp(-dt * 17))
     }
     const cutting = dx * h.vx + dz * h.vz < -0.35

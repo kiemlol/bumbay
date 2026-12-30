@@ -1,3 +1,4 @@
+import { speaker } from './station.js'
 import spans from './spans.json' with { type: 'json' }
 
 import {
@@ -190,6 +191,17 @@ add('Clock', clock.x, clock.z, 0, 0.785)
 solid('Stage', stage.x, stage.z, 6.44, 3.47, 6)
 // Face the open square. The eight evenly spaced nozzles are half-turn symmetric.
 solid('Fountain', fountain.x, fountain.z, 4, 4, 1.04, true, Math.PI)
+wall(speaker.x, speaker.z, speaker.width / 2, speaker.depth / 2, speaker.height)
+stop(
+  'radio',
+  'Loa Vịnh Bông',
+  'Chọn nhạc',
+  'music-2',
+  speaker.x,
+  speaker.z,
+  2.4 * Math.cos(speaker.yaw),
+  speaker.height + 0.8
+)
 export const lighthouse = solid('Light', -41, -111, 3, 3, 16, true)
 solid('Hotel', -55, -52, 8.5, 5, 13)
 solid('Picnic', -48, -98, 2.18, 1.71, 1.65)

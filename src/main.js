@@ -1,3 +1,4 @@
+import { townRadio } from './radio.js'
 import { beachWalk } from './coast.js'
 import { createPhone } from './phone/phone.js'
 import { garageUI } from './garage.js'
@@ -14,6 +15,7 @@ import { PetSelection, bindLineup } from './selection.js'
 import { clothes, emptySet, applySet, catalog, swatches } from './wardrobe.js'
 import shore from './menu/shore.png?inline'
 import { drawChart, prepareChart, directory, chartPoint } from './chart.js'
+import { destinations, drawLake } from './camp/map.js'
 import { openCamp } from './camp/camp.js'
 import { createBag } from './camp/bag.js'
 import { journal } from './camp/lake.js'
@@ -78,7 +80,7 @@ import { createView } from './view.js'
 import { nick, style } from './actors.js'
 import { modes, arenas, finishLine, dt, Match, tau } from './rules.js'
 import { initControls, clearInput, readInputs } from './input.js'
-import { soundOn, sound, unlock, motor } from './effects.js'
+import { soundOn, sound, unlock, motor, danceAudio } from './effects.js'
 const physics = new PhysicsWorld()
 const icons = {
   Map,
@@ -165,7 +167,8 @@ const openFleet = garageUI({
   view: () => view,
   account: (...args) => phone.fleet(...args),
   cached: () => phone.cachedFleet(),
-  canDrive: () => inPlaza && !area,
+  canDrive: () => inPlaza && (!area || area.roaming),
+  atCamp: () => !!area?.lake,
   travel() {
     dismissInventory()
     travel(garagePlace)
@@ -178,6 +181,11 @@ const openFleet = garageUI({
     }))
   },
   ride(seat, kind) {
+    if (area?.lake) {
+      dismissInventory()
+      area.stop()
+      plaza.reset(returnPad)
+    }
     if (!mount(plaza, seat, kind)) return false
     dismissInventory()
     close()
@@ -274,12 +282,12 @@ function volume() {
   $('audio').innerHTML = icon(audio ? 'volume-2' : 'volume-x')
   $('audio').setAttribute('aria-label', audio ? 'Tắt âm thanh' : 'Bật âm thanh')
 }
-document.addEventListener('pointerdown', unlock)
-document.addEventListener('keydown', unlock)
+for (const name of ['pointerdown', 'touchend', 'keydown', 'click']) document.addEventListener(name, unlock)
+const radio = townRadio(phone.state)
 document.addEventListener(
   'click',
   (e) => {
-    if (e.target.closest('button')) sound('click')
+    if (e.target.closest('button') && !e.target.closest('#may')) sound('click')
   },
   true
 )
@@ -328,7 +336,49 @@ function leave() {
 $('screen').onclick = (e) => {
   if (e.target === $('screen') && panel !== 'result') leave()
 }
+function lakeGuide(map) {
+  if (!area?.roaming) return
+  function go(...args) {
+    close()
+    area.walkTo(...args)
+  }
+  modal(
+    'lakeGuide',
+    map ? 'Trại Hồ Thông' : 'Khám phá hồ',
+    (map
+      ? '<canvas id="lakeChart" aria-label="Bản đồ Hồ Thông"></canvas><p>Chạm bản đồ để đi hoặc bơi đến đó.</p>'
+      : '<div id="lakeStops">' +
+        destinations
+          .map(
+            ([name], i) =>
+              '<button class="sub" data-lake="' +
+              i +
+              '">' +
+              icon(i === 7 ? 'house' : i > 0 && i < 4 ? 'palmtree' : 'fish') +
+              name +
+              '</button>'
+          )
+          .join('') +
+        '</div>') +
+      '<button class="yellow small" id="bayGuide">' +
+      icon(map ? 'map' : 'flower-2') +
+      (map ? 'Bản đồ thị trấn' : 'Khám phá thị trấn') +
+      '</button>'
+  )
+  if (map) drawLake($('lakeChart'), area.hero, go)
+  document
+    .querySelectorAll('[data-lake]')
+    .forEach((el) => (el.onclick = () => go(...destinations[+el.dataset.lake].slice(1))))
+  $('bayGuide').onclick = () => {
+    close()
+    area.stop()
+    plaza.reset(returnPad)
+    if (map) gallery()
+    else festival()
+  }
+}
 function gallery() {
+  if (area?.lake) return lakeGuide(true)
   if (inPlaza) {
     const h = plaza.hero
     modal(
@@ -404,6 +454,7 @@ function overview(on) {
 }
 $('streetView').onclick = () => overview(false)
 function festival() {
+  if (area?.lake) return lakeGuide(false)
   modal(
     'gallery',
     'Khám phá Vịnh Bông',
@@ -437,6 +488,10 @@ function festival() {
   $('returnGallery').onclick = gallery
 }
 function travel(i) {
+  if (area?.lake) {
+    area.stop()
+    plaza.reset(returnPad)
+  }
   close()
   plaza.explore(i)
 }
@@ -466,7 +521,7 @@ function getOff() {
 }
 $('bikeView').onclick = nextView
 $('getOff').onclick = getOff
-$('dance').onclick = () => plaza.dance()
+$('dance').onclick = () => (area?.lake ? area.dance() : plaza.dance())
 function festivities() {
   bagUI.sync(
     inPlaza &&
@@ -604,6 +659,11 @@ function festivities() {
     return
   }
   if (lastSerial !== plaza.serial) {
+    if (p.id === 'radio') {
+      plaza.stop()
+      radio.show(modal, icon)
+      return
+    }
     if (p.id === 'Garage') {
       visitDealer()
       return
@@ -788,6 +848,7 @@ function roster() {
   $('ok').onclick = () => {
     selection.assign()
     order = selection.team
+    area?.setPet?.(order[0])
     selection.outfits.forEach((outfit, i) => {
       applySet(i, outfit)
       portraits[i] = selection.photos[i]
@@ -898,6 +959,7 @@ function buttons() {
   return list
 }
 function help() {
+  if (area?.lake) return area.help()
   if (inPlaza) {
     modal(
       'help',
@@ -906,7 +968,7 @@ function help() {
    <strong>Đứng trước cửa 2 giây để vào sân chơi.</strong>
    <p>Chạm cửa hoặc chọn một trong chín trò trên Bản đồ để tự chạy tới. Kéo trên khoảng trống để xoay và nâng góc nhìn.</p>
    <p>Bấm Xuống nước ở bờ sông hoặc biển, dùng cần di chuyển để bơi, bấm Lên bờ để tìm lối lên gần nhất. Đường nét đứt trên bản đồ là giới hạn bơi.</p><p>Mở Túi đồ (I), chọn cần và bấm Cầm cần. Đến bờ sông, bờ biển hoặc bến tàu, bấm Câu cá (C). Giữ nút ném (J), ngắm rồi nhả. Khi cá cắn, giữ để thu dây và nhả khi dây căng. Trong Túi đồ, chọn Cá đã câu rồi bấm Khoe để mang cá đi. Bấm Cất hoặc X để rảnh tay. Trong Cài đặt, bạn có thể chọn mùa và ánh sáng.</p>
-   <p>Chạm Đấm bốn lần liên tiếp hoặc giữ nút để tung cú đá lộn vòng, kể cả khi đánh hụt. Ngừng đánh một nhịp để bắt đầu lại. Chọn Nhảy múa trên quảng trường, bấm Dừng hoặc di chuyển để dừng.</p>
+   <p>Chạm Đấm bốn lần liên tiếp hoặc giữ nút để tung cú đá lộn vòng, kể cả khi đánh hụt. Ngừng đánh một nhịp để bắt đầu lại. Chọn Nhảy múa trên quảng trường, vừa nhảy vừa di chuyển bằng cần ảo. Bấm Dừng để kết thúc. Đến loa bên Đài Cá Voi để chọn nhạc cho cả thị trấn.</p>
    <div class="keys">
     <div><span>Di chuyển</span><kbd>WASD</kbd><kbd>↑ ← ↓ →</kbd></div>
     <div><span>Xoay góc nhìn</span><kbd>Kéo màn hình</kbd><kbd>R · Đặt lại</kbd></div>
@@ -1095,6 +1157,11 @@ function home(i = index) {
     document.body.classList.remove('playing')
     for (const name of ['mobile', 'stick', 'up']) $(name).hidden = false
     $('up').innerHTML = icon('arrow-big-up') + '<span>Nhảy</span>'
+    $('foot').hidden = false
+    $('gear').hidden = false
+    $('strike').innerHTML = icon('zap') + '<span>Đấm</span>'
+    $('strike').title = 'Đấm · F hoặc J'
+    for (const name of ['modes', 'play', 'rush', 'carry', 'portalLabels', 'guideHint']) $(name).hidden = true
     area = openCamp(
       view,
       order[0],
@@ -1295,7 +1362,8 @@ $('hud').addEventListener('click', (e) => {
   )
     return
   const p = view.point(e.clientX, e.clientY)
-  if (p?.id === 'Garage') travel(garagePlace)
+  if (p?.id === 'radio') travel(places.findIndex((p) => p.id === 'radio'))
+  else if (p?.id === 'Garage') travel(garagePlace)
   else if (p?.id === cafePad) travel(cafePlace)
   else if (p?.id !== undefined) chooseMode(p.id)
   else if (p) plaza.walkTo(p.x, p.z)
@@ -1317,7 +1385,21 @@ initControls(
     if (phone.active) return false
     if (!panel && !plaza.overview && bagUI.key(key)) return true
     if (bagUI.active) return false
-    if (area) return area.key(key)
+    if (area && !panel) {
+      if (area.roaming && key === 'KeyN') {
+        if (!$('dance').hidden) area.dance()
+        return true
+      }
+      if (area.roaming && key === 'KeyV') {
+        phone.openGarage()
+        return true
+      }
+      if (area.roaming && key === 'KeyM') {
+        gallery()
+        return true
+      }
+      return area.key(key)
+    }
     if (plaza.overview) {
       if (key === 'Escape' || key === 'KeyM') overview(false)
       return true
@@ -1406,6 +1488,7 @@ window.addEventListener('blur', () => {
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    danceAudio(null)
     motor(null)
     if (playing && !panel) pause()
   } else {
@@ -1427,6 +1510,7 @@ function onlineCount() {
   population.setAttribute('aria-label', population.title)
 }
 let preparing = -1
+const stageDance = { age: 0 }
 function frame(time) {
   // Give the phone UI and video decoder time between 3D renders. Keep the
   // fixed-step simulation clock and the live camera at their normal rates.
@@ -1434,8 +1518,27 @@ function frame(time) {
     requestAnimationFrame(frame)
     return
   }
-  const delta = Math.max(0, Math.min(0.166, (time - prev) * 0.001))
+  const wallDelta = Math.max(0, (time - prev) * 0.001)
+  const delta = Math.min(0.166, wallDelta)
   prev = time
+  const inTown = inPlaza && (!area || !!plaza.fishing)
+  stageDance.age = plaza.elapsed
+  const dancing = area?.lake
+    ? area.hero.dance
+    : inTown
+      ? places[plaza.active]?.id === 'show'
+        ? stageDance
+        : plaza.hero.dance
+      : null
+  const dancePaused = !!panel || bagUI.active || document.hidden || (area?.lake && !area.roaming)
+  // Keep audio continuous when the physics catch-up limit drops time.
+  // Only advance the choreography clock. Movement still uses fixed steps.
+  if (dancing && !dancePaused && wallDelta > delta) {
+    dancing.age += wallDelta - delta
+    if (dancing === stageDance) plaza.elapsed = dancing.age
+  }
+  const dancePlaying = danceAudio(dancing, dancePaused)
+  plaza.radio = radio.tick(inTown, audio, dancePlaying)
   if (bagUI.active) {
     bagUI.draw(delta)
     requestAnimationFrame(frame)
@@ -1443,7 +1546,7 @@ function frame(time) {
   }
   const place = phoneArea()
   if (place || phone.active) phone.tick(place, delta)
-  else if (panel && inPlaza && !area) phone.presence({ zone: 'port', hero: plaza.hero })
+  else if ((panel || plaza.hero.dance) && inPlaza && !area) phone.presence({ zone: 'port', hero: plaza.hero })
   else phone.presence(area?.presence?.())
   onlineCount()
   if (!panel) t += delta
@@ -1477,7 +1580,7 @@ function frame(time) {
       }
     )
   }
-  if (area) {
+  if (area && !panel) {
     area.step(phone.active ? { x: 0, z: 0 } : readInputs(1)[0], t, delta)
     phone.after()
     requestAnimationFrame(frame)
@@ -1486,12 +1589,19 @@ function frame(time) {
   if (panel === 'roster') {
     // Capture the last full-size frame before using its renderer in the stage.
     if (!lineup.stage.contains($('world'))) {
-      if (inPlaza) view.drawPlaza(plaza, t, delta, order, players)
+      if (area?.lake) area.redraw(t)
+      else if (inPlaza) view.drawPlaza(plaza, t, delta, order, players)
       else view.draw(game, t, delta, !playing, order, tags)
     }
     selection.tick(delta)
     lineup.update()
     view.showLineup(lineup.stage, selection, delta)
+    requestAnimationFrame(frame)
+    return
+  }
+  if (area?.lake) {
+    if (plazaDirty) area.redraw(t)
+    plazaDirty = false
     requestAnimationFrame(frame)
     return
   }

@@ -11,3 +11,6 @@ tmp-benchmark/
 !.env.example
 
 models/FriendsRest.*
+
+# User-supplied soundtrack, installed with the private VM build.
+public/radio/

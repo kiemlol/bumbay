@@ -138,7 +138,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
   function command(type, props = {}) {
     if (!confirmed || closed || pending.length >= 10) return
     if (pending.some((c) => ['play', 'pass', 'draw', 'start'].includes(c.type))) return
-    if (type === 'start') paperSound()
+    if (type === 'start') paperSound('shuffle')
     pending.push({ type, stamp: table()?.stamp, ...props })
     if (!reconcile()) return
     if (pending.length === 1) channel.send(pending[0])
@@ -375,7 +375,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
       pending.some((c) => ['play', 'draw', 'pass'].includes(c.type))
     )
       return
-    paperSound()
+    paperSound('pick')
     if (selected.includes(c)) selected = selected.filter((k) => k !== c)
     else if (
       table().game === 'uno' &&

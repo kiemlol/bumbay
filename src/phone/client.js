@@ -24,6 +24,7 @@ function key() {
 export function connection(state, pet, save, notify) {
   const tab = random(12),
     session = key()
+  state.tab = tab
   const offline = !/^https?:$/.test(location.protocol)
   let data,
     view,
@@ -353,7 +354,14 @@ export function connection(state, pet, save, notify) {
         : casino
           ? { ...p, zone }
           : {
-              ...(live && { punch: p.punch, hand: p.hand, sprinting: p.sprinting, on: p.on, vy: p.vy }),
+              ...(live && {
+                punch: p.punch,
+                hand: p.hand,
+                sprinting: p.sprinting,
+                on: p.on,
+                vy: p.vy,
+                dance: p.dance && [p.dance.age, p.dance.weight],
+              }),
               x: p.x,
               y: p.y,
               z: p.z,
@@ -381,6 +389,7 @@ export function connection(state, pet, save, notify) {
           if (live?.connected) return
           if (zone !== area) return
           state.peers = r.peers
+          if (r.radio) state.radio = r.radio
           state.population = r.count ?? r.online.length + 1
           state.online = r.online
           failures = 0

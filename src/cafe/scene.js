@@ -362,7 +362,8 @@ export async function cafeScene(renderer, crew, resize) {
       const t = state?.tables[i]
       const { x, z } = layout[i]
       for (const p of t?.seats || []) if (!used.has(p.id)) person(p, i, t)
-      render(t, now, clock, guests, i === idx || i === watch)
+      const nearby = idx < 0 && watch < 0 ? clamp(1 - dist(me, layout[i]) / 8, 0, 1) : 0
+      render(t, now, clock, guests, i === idx || i === watch ? 1 : nearby * 0.53)
       if (idx === i && chooser)
         for (const { game, tile } of menu) {
           const a = project(x + tile.position.x - 0.82, 1.7, z + tile.position.z - 0.5)

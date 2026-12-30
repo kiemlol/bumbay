@@ -1,11 +1,12 @@
 import { randomBytes } from 'node:crypto'
 import { WebSocketServer, WebSocket } from 'ws'
+import { nearSpeaker } from '../src/station.js'
 import { pose } from './phone.js'
 import { visitor } from '../src/cafe/room.js'
 
 // One shared directory for WebSockets and HTTP fallback. No frame is written
 // to the phone database. These are visual poses, never authoritative game results.
-export function createLobby({ capacity = 40, tickRate = 15 } = {}) {
+export function createLobby({ capacity = 40, tickRate = 15, radio } = {}) {
   const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false, maxPayload: 2048 })
   const clients = new Map()
   let serial = 0
@@ -66,6 +67,14 @@ export function createLobby({ capacity = 40, tickRate = 15 } = {}) {
       const { punch, hand, on, sprinting, vy } = data
       p.punch = Number.isFinite(punch) ? Math.max(0, Math.min(punch, 1)) : 0
       p.hand = hand === -1 ? -1 : 1
+      const dance = data.dance
+      p.dance =
+        Array.isArray(dance) && dance.length === 2 && dance.every(Number.isFinite)
+          ? [
+              Math.round(Math.min(16, Math.max(0, dance[0])) * 1000) / 1000,
+              Math.round(Math.min(1, Math.max(0, dance[1])) * 100) / 100,
+            ]
+          : null
       p.on = on !== false
       p.sprinting = !!sprinting
       p.vy = Number.isFinite(vy) ? Math.max(-30, Math.min(30, vy)) : 0
@@ -80,7 +89,20 @@ export function createLobby({ capacity = 40, tickRate = 15 } = {}) {
     c.style = JSON.stringify([p.zone, p.pet, p.wear, p.colors, p.mode, p.finish, p.tap, p.record])
     c.move = casino
       ? [c.slot, p.x, p.y, p.z, p.a, p.tilt, p.look]
-      : [c.slot, p.x, p.y, p.z, p.a, p.tilt, p.punch, p.hand, p.on ? 1 : 0, p.sprinting ? 1 : 0, p.vy]
+      : [
+          c.slot,
+          p.x,
+          p.y,
+          p.z,
+          p.a,
+          p.tilt,
+          p.punch,
+          p.hand,
+          p.on ? 1 : 0,
+          p.sprinting ? 1 : 0,
+          p.vy,
+          ...(p.dance ? [p.dance] : []),
+        ]
     c.change = c.move.join(',')
     return c
   }
@@ -101,7 +123,12 @@ export function createLobby({ capacity = 40, tickRate = 15 } = {}) {
     if (!c) return new Response(null, { status: c === null ? 503 : 400 })
     const online = users(c)
     return Response.json(
-      { peers: neighbours(c).map((v) => v.pose), online, count: online.length + 1 },
+      {
+        peers: neighbours(c).map((v) => v.pose),
+        online,
+        count: online.length + 1,
+        radio: radio && { ...radio.current, now: Date.now() },
+      },
       { headers: { 'Cache-Control': 'no-store' } }
     )
   }
@@ -129,7 +156,9 @@ export function createLobby({ capacity = 40, tickRate = 15 } = {}) {
       const zone = c.pose.zone
       const reset = c.lastZone !== zone || !c.sent
       const roster = reset || c.users !== ids
+      const tune = reset || radio?.current.started !== c.station
       const message = { now, zone, count: online.length + 1, online: roster ? online : undefined }
+      if (tune && radio) message.radio = radio.current
       if (c.compact) {
         const peers = [],
           moves = [],
@@ -143,17 +172,19 @@ export function createLobby({ capacity = 40, tickRate = 15 } = {}) {
           next.set(peer.slot, { style: peer.style, change: peer.change })
         }
         for (const slot of prior.keys()) if (!next.has(slot)) gone.push(slot)
-        if (!roster && !peers.length && !moves.length && !gone.length && now - c.sent < 2500) continue
+        if (!tune && !roster && !peers.length && !moves.length && !gone.length && now - c.sent < 2500)
+          continue
         Object.assign(message, { wire: 2, reset, peers, moves, gone })
         c.known = next
       } else {
         // An open tab from the previous release still understands full frames.
         message.peers = others.map((p) => p.pose)
         const changes = JSON.stringify(message.peers)
-        if (!roster && c.previous === changes && now - c.sent < 2500) continue
+        if (!tune && !roster && c.previous === changes && now - c.sent < 2500) continue
         c.previous = changes
       }
       s.send(JSON.stringify(message))
+      c.station = radio?.current.started
       c.lastZone = zone
       c.users = ids
       c.sent = now
@@ -198,6 +229,11 @@ export function createLobby({ capacity = 40, tickRate = 15 } = {}) {
   }
   return {
     arrival,
+    canSelect(user, tab) {
+      if (typeof tab !== 'string') return false
+      const c = clients.get(keyOf(user, tab))
+      return !!c && Date.now() - c.updated < 10000 && nearSpeaker(c.pose)
+    },
     upgrade,
     pulse,
     close() {

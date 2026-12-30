@@ -29,6 +29,8 @@ import {
   bank,
 } from './lake.js'
 import { skyTime } from '../season.js'
+import { lakeRoute } from './map.js'
+import { interrupt } from '../combo.js'
 import { Plaza } from '../plaza.js'
 import { clearInput } from '../input.js'
 import { gait } from '../balance.js'
@@ -51,7 +53,9 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
   document.body.classList.add('camping')
   document.body.classList.remove('passage')
   clearInput()
-  const p = plaza?.hero ?? new Plaza(diary).hero
+  const field = town ? null : new Plaza(diary)
+  if (field) field.friends = []
+  const p = (plaza ?? field).hero
   if (!town) Object.assign(p, { x: 0, z: 8.22, a: PI, swim: 0, phase: 0, pace: 0 })
   const l = plaza?.fishing ?? new Angler()
   if (diary.held?.rod) l.rod = diary.held.rod
@@ -120,7 +124,7 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
   function stop(keepWalking = false) {
     if (closed) return
     closed = true
-    document.body.classList.remove('camping', 'campLock', 'campPanel')
+    document.body.classList.remove('camping', 'campLock', 'campPanel', 'campRoam')
     window.removeEventListener('blur', release)
     if (!keepWalking) clearInput()
     bagUI.sync(false)
@@ -134,7 +138,10 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
     auto = false
     previous = false
     state.modal = type
-    if (type) bagUI.sync(false)
+    if (type) {
+      document.body.classList.remove('campRoam')
+      bagUI.sync(false)
+    }
     panel.hidden = !type
     document.body.classList.toggle('campPanel', !!type)
     if (!type) {
@@ -185,7 +192,7 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
       auto = auto ? false : approach(p)
       return
     }
-    if (!p.on || !diary.held?.rod) return
+    if (!p.on || !diary.held?.rod || p.dance || p.flip) return
     l.rod = diary.held.rod
     l.down(p)
   }
@@ -266,10 +273,37 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
       show = h === 'show'
     const hasRod = !!diary.held?.rod
     const showing = !!diary.held?.prize
-    bagUI.sync(free && !state.modal && !p.swim)
+    const roaming = !town && free && !state.modal
+    document.body.classList.toggle('campRoam', roaming)
+    bagUI.sync(roaming)
+    if (roaming) {
+      const dance = document.getElementById('dance')
+      const performing = !!p.dance
+      const label = performing ? 'Dừng' : 'Nhảy múa'
+      const freeHands = !diary.held && !p.swim && !auto
+      dance.hidden = !performing && !freeHands
+      dance.disabled = !performing && !field.canDance()
+      if (dance.getAttribute('aria-pressed') !== String(performing)) {
+        dance.setAttribute('aria-pressed', String(performing))
+        dance.setAttribute('aria-label', label)
+        update(dance.querySelector('span'), label)
+      }
+      document.getElementById('strike').hidden = !freeHands
+    }
     conditions()
     // The trophy and its label must always refer to the same catch.
-    const id = show ? l.prize : h + near + !!auto + (p.swim > 0.2) + (l.held ? 'hold' : '') + hasRod + showing
+    const id = show
+      ? l.prize
+      : h +
+        near +
+        !!auto +
+        !!p.on +
+        (p.swim > 0.2) +
+        (l.held ? 'hold' : '') +
+        hasRod +
+        showing +
+        !!p.dance +
+        !!p.flip
     if (last !== id) {
       last = id
       root.dataset.stage = h
@@ -279,8 +313,11 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
         jump.setAttribute('aria-label', jumpLabel.textContent)
       }
       document.body.classList.toggle('campLock', aim || show || h === 'caught')
-      get('help').hidden = !free && h !== 'ready'
-      go.hidden = free && ((near && !hasRod) || (showing && !p.swim) || (!p.on && !p.swim))
+      get('help').hidden = h !== 'ready'
+      go.hidden =
+        free &&
+        !auto &&
+        (!(hasRod || p.swim) || (showing && !p.swim) || (!p.on && !p.swim) || !!p.dance || !!p.flip)
       get('showFish').hidden = !show
       get('cancel').hidden = free || show || h === 'stow' || h === 'miss' || h === 'caught'
       meter.hidden = !aim && !fight
@@ -375,7 +412,20 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
   }
   function move(k, dt) {
     const free = l.state === 'roam' || l.state === 'stow'
-    if (k.x || k.z) auto = false
+    if (k.x || k.z || k.jump) auto = false
+    if (field) {
+      if (!free || p.swim || diary.held || phone?.mode || auto) {
+        if (p.dance || p.punch || p.flip) {
+          interrupt(p)
+          p.dance = null
+        }
+        field.spar({}, dt)
+      } else field.spar(k, dt)
+      if (field.sound) {
+        sound(field.sound)
+        field.sound = null
+      }
+    }
     let x = k.x * cos(state.orbit) + k.z * sin(state.orbit),
       z = k.z * cos(state.orbit) - k.x * sin(state.orbit)
     if (auto) {
@@ -383,9 +433,9 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
         dz = auto.z - p.z
       const dist = hypot(dx, dz)
       if (dist < 0.14) {
-        p.a = auto.a
+        if (auto.a != null) p.a = auto.a
         p.vx = p.vz = x = z = 0
-        auto = false
+        auto = auto.next || false
       } else {
         x = dx / max(1, dist)
         z = dz / max(1, dist)
@@ -409,9 +459,9 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
       oz = p.z
     if (passable(ox + p.vx * dt, oz)) p.x += p.vx * dt
     if (passable(p.x, oz + p.vz * dt)) p.z += p.vz * dt
-    if (auto && p.x === ox && p.z === oz) auto = false
+    if (auto && u > 0 && p.x === ox && p.z === oz) auto = false
     p.sprinting = k.sprint || k.dash
-    const turn = free && u > 0.032 ? Math.atan2(x, z) - p.a : 0
+    const turn = free && !p.dance && !p.flip && u > 0.032 ? Math.atan2(x, z) - p.a : 0
     p.a = free ? p.a + Math.atan2(sin(turn), cos(turn)) * f : l.angle
     const d = pier(p.x, p.z) ? -1 : depth(p.x, p.z)
     const water = max(0, min(1, d / 0.94))
@@ -420,7 +470,7 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
     if (p.swim < 0.002) p.swim = 0
     p.pace += (min(1, hypot(p.x - ox, p.z - oz) / (dt * 4)) - p.pace) * f
     p.phase += dt * (2.65 + p.pace * (k.jump ? 6.39 : 4))
-    if (k.jump && free && p.on && !p.cool) {
+    if (k.jump && free && !p.flip && p.on && !p.cool) {
       p.vy = 7.2
       p.on = false
       p.cool = 0.96
@@ -446,9 +496,10 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
         if (town) return stop(true)
         l.cancel()
       }
-      if (input.hit && !previous && !go.hidden) press()
+      if (input.hit && !previous && !go.hidden && (l.state !== 'roam' || diary.held?.rod)) press()
       if (!input.hit && previous) release()
       previous = input.hit
+      const command = { ...input }
       carry += elapsed
       const dt = 1 / 90
       while (carry >= dt) {
@@ -461,7 +512,8 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
           }
         } else state.climate = weather(state.clock)
         const h = l.state
-        move(input, dt)
+        move(command, dt)
+        command.tap = false
         if (!town) l.tick(dt)
         carry -= dt
         if (h !== l.state) {
@@ -486,14 +538,39 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
   return {
     step,
     key,
+    lake: !town,
+    hero: p,
+    get roaming() {
+      return !town && !state.modal && l.state === 'roam'
+    },
+    setPet(id) {
+      state.pet = id
+    },
+    redraw(t) {
+      scene.draw(state, t, 0)
+    },
+    stop,
+    help: () => menu('help'),
+    walkTo(x, z, a) {
+      const path = lakeRoute(p, x, z, a)
+      auto = path.reduceRight((next, target) => ({ ...target, next }), false)
+      p.dance = null
+    },
+    dance() {
+      if (!this.roaming || !field || (diary.held && !p.dance)) return
+      field.viewAngle = state.orbit
+      field.dance()
+    },
     phoneArea: () =>
-      !town && !state.modal && l.state === 'roam' && !p.swim
+      !town && !state.modal && l.state === 'roam'
         ? {
             zone: 'lake',
             hero: p,
             yaw: state.orbit,
             stop() {
               auto = false
+              p.dance = null
+              interrupt(p)
               p.vx = p.vz = 0
             },
           }

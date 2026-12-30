@@ -40,7 +40,7 @@ function badge(kind) {
    ${[26, 94].map((x) => `<circle fill="#19324d" cx="${x}" cy="32" r="12"/><circle fill="#dee9e9" cx="${x}" cy="32" r="7"/><circle fill="#56728c" cx="${x}" cy="32" r="4"/>`).join('')}</svg>`
 }
 
-export function garageUI({ view, account, cached, ride, travel, companions, canDrive }) {
+export function garageUI({ view, account, cached, ride, travel, companions, canDrive, atCamp }) {
   let preferred = 1
   return function open(container, mode) {
     const dealer = mode === 'dealer'
@@ -121,6 +121,7 @@ export function garageUI({ view, account, cached, ride, travel, companions, canD
         actions.innerHTML = `<div class="seatTitle">${crew[0].name} lái xe · Ai ngồi sau?</div>
         <div class="fleetSeats">${crew.map(({ name, img }, seat) => `<button data-seat="${seat}">${seat ? '<img draggable="false" alt="" src="' + img + '">' + name : icon(Bike) + 'Đi một mình'}</button>`).join('')}</div>`
       }
+      if (atCamp() && owned()) note.textContent = 'Gọi xe sẽ đưa bạn về thị trấn để lái.'
       if (!connected && !syncing)
         note.innerHTML = 'Chưa đồng bộ kho xe. <button data-sync>' + icon(RefreshCw) + ' Thử lại</button>'
     }

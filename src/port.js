@@ -1,3 +1,5 @@
+import { buildSpeaker } from './speaker.js'
+import { speaker } from './station.js'
 import { beachHeight } from './coast.js'
 import { phoneRig } from './phone/rig.js'
 import { paddle } from './paddling.js'
@@ -43,6 +45,11 @@ export function createPort(renderer, crew, library, bikes) {
   const air = weather(scene, renderer, light, soft, back)
   const town = buildTown(scene, renderer, library, air.u)
   const doors = hallDoors(scene)
+  const stereo = buildSpeaker(scene)
+  const radioBox = new T.Box3(
+    new T.Vector3(speaker.x - speaker.width / 2, 0, speaker.z - speaker.depth / 2 - 0.05),
+    new T.Vector3(speaker.x + speaker.width / 2, speaker.height, speaker.z + speaker.depth / 2 - 0.05)
+  )
   const vehicles = bikes.map((m, i) => scooter(scene, m, i))
   let tackle,
     casting = false
@@ -70,6 +77,8 @@ export function createPort(renderer, crew, library, bikes) {
       if (p && Math.hypot(p.x - x, p.y - y) < p.w) return { id: p.id }
     }
     ray.setFromCamera({ x: (2 * x) / innerWidth - 1, y: 1 - (2 * y) / innerHeight }, camera)
+    if (camera.position.distanceToSquared(radioBox.min) < 32 ** 2 && ray.ray.intersectsBox(radioBox))
+      return { id: 'radio' }
     // Intersect the raised walking surface before the plane below it.
     const { origin, direction } = ray.ray
     let nearest = Infinity
@@ -367,6 +376,7 @@ export function createPort(renderer, crew, library, bikes) {
     camera.updateProjectionMatrix()
     updateBoardwalk.update(t, plaza)
     town.animate(t, plaza, overview, camera)
+    stereo(camera, plaza.radio, overview)
     const seen = town.update(t, camera, plaza, overview)
     doors(plaza, seen)
     // Once the action button is in reach, the floating label would repeat

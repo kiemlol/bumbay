@@ -13,8 +13,18 @@ Máy cấp một hồ sơ riêng qua cookie có chữ ký, thời hạn 90 ngày
 - Tối đa 40 kết nối cùng lúc. Biểu tượng cạnh loa hiển thị số hồ sơ trực tuyến trong toàn game, bao gồm người xem. Nhiều tab của cùng một hồ sơ chỉ tính một lần. Khi tab chuyển sang nền, kết nối được đóng và tự nối lại lúc quay về.
 - Mỗi máy nhận thông tin của tất cả người chơi cùng khu vực. Ở thị trấn và trại, camera và sương mù quyết định phạm vi hiển thị. Đứng sát nhau vẫn thấy nhau. Bộ xương ở xa giảm tần số cập nhật biến dạng nhưng vị trí vẫn di chuyển theo từng khung hình.
 - WebSocket gửi các thay đổi ở tần số tối đa khoảng 15 lần mỗi giây. Trong Casino, thông tin di chuyển được nội suy riêng theo từng tầng. HTTP dự phòng cũng nội suy các mẫu theo thời điểm máy chủ. Kênh chuyển động chỉ truyền tư thế công khai, không chứa bài trên tay hay lệnh của bàn chơi.
-- Các máy trao đổi vị trí, hướng, ngoại hình, tư thế điện thoại, chạy, nhảy và động tác đấm. Một số hoạt động riêng như lái xe, bơi hoặc câu cá tạm dừng hiển thị với người khác.
+- Các máy trao đổi vị trí, hướng, ngoại hình, tư thế điện thoại, chạy, nhảy, nhảy múa và động tác đấm. Một số hoạt động riêng như lái xe, bơi hoặc câu cá tạm dừng hiển thị với người khác.
 - Máy chủ lưu tin nhắn, bài đăng, giao dịch xe và trạng thái bàn Casino bằng SQLite. Va chạm, sát thương và phần lớn minigame vẫn do từng máy xử lý. Kết quả vật lý giữa các máy có thể khác nhau.
+
+## Loa Vịnh Bông
+
+Loa đứng đặt cạnh Đài Cá Voi, quay mặt về phía sông. Chạm loa hoặc chọn **Khám phá → Loa Vịnh Bông** để đi đến phía trước loa. Người đứng gần có thể đổi bài cho cả thị trấn. Máy chủ lưu tên bài và mốc bắt đầu trong bảng `bay_radio`. Trạm mặc định phát **Christmas remix**. Việc mở lại trang, tắt tiếng và chuyển khu vực đều giữ nhịp phát chung. Lần đầu trình duyệt có thể yêu cầu chạm vào game để bật tiếng.
+
+Nhạc thuộc thư mục AudioGame của chủ máy và nằm ngoài Git. Trên máy dựng mới, chạy lệnh dưới đây ở thư mục gốc với FFmpeg. Đặt ba tệp `01.mov`, `08_128k.m4a` và `128k.m4a` trong cùng thư mục nguồn. Giữ `public/radio/` trên máy dựng cho các lần đóng gói sau. Hai bài có mức âm lượng tích hợp mục tiêu −25,5 LUFS. Điệu nhảy dùng nguyên luồng âm thanh trong video. Tệp hiệu ứng bàn bài nằm ở `public/sound/cards.wav`.
+
+```sh
+bash tools/prepare-radio.sh /duong-dan/AudioGame
+```
 
 ## Đóng gói
 
@@ -23,6 +33,7 @@ Dùng Node.js 24 trở lên có `node:sqlite` và npm ở thư mục gốc dự 
 ```sh
 npm ci
 npm test
+for track in christmas chill dance; do test -s "public/radio/$track.m4a" || exit 1; done
 npm run build:vm
 release=bay-$(git rev-parse --short HEAD)
 tar -C dist/vm -czf "/tmp/$release.tar.gz" .

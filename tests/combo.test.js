@@ -150,12 +150,19 @@ test('On the raft, pitch, gem field and crab beach, a targetless combo lands and
   }
 })
 
-test('Town dance returns smoothly to controls and the shell stage fits the full second refrain', () => {
+test('Town dance keeps its choreography while steering, stops on command and the shell stage fits the full second refrain', () => {
   const g = openSquare(),
     f = g.hero
   g.dance()
   for (let i = 0; i < 145; i++) g.step({}, dt)
   assert.equal(f.dance.weight, 1)
+  const start = f.x,
+    age = f.dance.age
+  for (let i = 0; i < 55; i++) g.step({ x: 1 }, dt)
+  assert(f.dance.age > age + 0.55 && f.dance.weight === 1 && f.x > start + 2)
+  for (let i = 0; i < 30; i++) g.step({ z: -1, sprint: true }, dt)
+  assert(f.dance && f.vz < -6)
+  g.dance()
   g.step({ x: 1 }, dt)
   assert(f.dance.weight < 1 && f.dance.weight > 0.9)
   for (let i = 0; i < 30; i++) g.step({ x: 1 }, dt)

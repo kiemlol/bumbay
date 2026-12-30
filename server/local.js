@@ -1,3 +1,4 @@
+import { createRadio } from './radio.js'
 import { phoneEndpoint } from './phone.js'
 import { openBayDatabase } from './database.js'
 import { endpoint } from './cafe.js'
@@ -5,6 +6,25 @@ import { endpoint } from './cafe.js'
 export const localCafe = () => openBayDatabase()
 export function installCafe(server) {
   const db = localCafe()
+  const radio = createRadio(db)
+  server.middlewares.use('/api/radio', async (req, res) => {
+    let status = 200
+    if (req.method === 'POST') {
+      try {
+        let input = ''
+        for await (const chunk of req) {
+          input += chunk
+          if (input.length > 256) throw Error()
+        }
+        status = radio.select(JSON.parse(input).track, true)
+      } catch {
+        status = 400
+      }
+    }
+    res
+      .writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+      .end(JSON.stringify({ ...radio.current, now: Date.now() }))
+  })
   server.middlewares.use('/api/phone', async (req, res) => {
     try {
       const parts = []

@@ -10,7 +10,7 @@ const origin = 'https://bay.test'
 const invite = 'BAYTESTA1234'
 async function fixture(t) {
   const dir = mkdtempSync(join(process.cwd(), 'vm-test-'))
-  writeFileSync(join(dir, 'index.html'), 'ready for players')
+  writeFileSync(join(dir, 'index.html'), '<head></head>ready for players')
   writeFileSync(join(dir, 'sample.m4a'), '0123456789')
   const secret = randomBytes(32).toString('hex')
   let app, url
@@ -59,7 +59,15 @@ test('VM protects the game, handles logins, ignores injected identity and restor
   assert.equal((await post('/api/phone', { type: 'sync' }, '', forge)).status, 401)
   const a = await joinGame(),
     b = await joinGame()
-  assert.equal(await (await get('/', a)).text(), 'ready for players')
+  const page = await get('/', a)
+  assert.match(page.headers.get('cache-control'), /private, no-store/)
+  const html = await page.text()
+  assert.match(html, /ready for players/)
+  const initial = JSON.parse(decodeURIComponent(html.match(/name="bay-station" content="([^"]+)"/)[1]))
+  const station = await (await get('/api/radio', a)).json()
+  assert.equal(initial.track, station.track)
+  assert.equal(initial.started, station.started)
+  assert.ok(initial.now >= initial.started && initial.now <= station.now)
   assert.equal((await get('/index.html', a + 'X')).status, 200)
   assert.match(await (await get('/index.html', a + 'X')).text(), /Mã mời/)
   assert.equal((await get('/server/vm.js', a)).status, 404)

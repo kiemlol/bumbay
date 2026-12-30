@@ -7,6 +7,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { openBayDatabase } from './database.js'
 import { createRadio, audioRange } from './radio.js'
+import { tracks } from '../src/station.js'
 import { createLobby } from './live.js'
 import { phoneEndpoint, phoneUser } from './phone.js'
 import { endpoint as cafe, cafeUser } from './cafe.js'
@@ -68,6 +69,8 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
   )
     throw Error('Check BAY_ORIGIN, BAY_INVITE and BAY_SECRET')
   const files = inventory(root)
+  const game = readFileSync(files.get('/').path, 'utf8')
+  const meters = Object.keys(tracks).filter((track) => files.has('/radio/' + track + '.levels.bin'))
   const welcome = readFileSync(new URL('./join.html', import.meta.url))
   const db = openBayDatabase(database)
   const radio = createRadio(db)
@@ -140,6 +143,15 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
       return res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(welcome)
     }
     if (!account && key !== '/mark.svg') return res.writeHead(401).end()
+    // The first touch on the welcome screen can precede any API response.
+    // Include an authenticated snapshot so play() can run in that gesture.
+    if (get && (key === '/' || key === '/index.html')) {
+      const station = encodeURIComponent(JSON.stringify({ ...radio.current, meters, now: Date.now() }))
+      const page = game.replace('<head>', '<head><meta name="bay-station" content="' + station + '">')
+      return res
+        .writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' })
+        .end(req.method === 'HEAD' ? undefined : page)
+    }
     if (key === '/api/arrival' && !get) {
       if (!allowed(account, 60)) return res.writeHead(429).end()
       const spot = lobby.arrival(await phoneUser(account))

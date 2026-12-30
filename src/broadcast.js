@@ -40,49 +40,46 @@ export function phaseError(target, position, duration) {
 export function broadcast(audio, clock, onBlocked = () => {}) {
   audio.loop = true
   audio.preload = 'none'
-  audio.preservesPitch = true
   let station,
     active = false,
     unlocked = false,
     metadata = false,
     join = true,
-    pending = false
+    pending
   let nextCheck = 0,
     retry = 0,
     stalled,
+    drifting,
     recoverAfter = 0
-  function speed(rate) {
-    if (Math.abs(audio.playbackRate - rate) > 0.0005) audio.playbackRate = rate
-  }
+
   function position(ms) {
     if (!active || !station || !metadata || !Number.isFinite(audio.duration) || audio.duration <= 0) return
     const target = trackTime(clock.at(ms), station.started, audio.duration)
-    if (!Number.isFinite(target)) return
+    if (!Number.isFinite(target) || audio.seeking) return
+    const drift = phaseError(target, audio.currentTime, audio.duration)
     if (join) {
-      if (audio.seeking) return
       join = false
-      // Seek once for a new track, a late arrival or a sleeping phone.
-      // A room change never interrupts the decoder or takes this path.
-      if (Math.abs(target - audio.currentTime) > 0.055) audio.currentTime = target
-      nextCheck = ms + 1800
+      // One range for the whole join. In particular, leave WebKit's AAC
+      // decoder at its native rate as it fills the buffer after a resume.
+      if (Math.abs(drift) > 0.12) audio.currentTime = target
+      nextCheck = ms + 10000
       return
     }
-    if (ms < nextCheck || audio.paused || audio.seeking || audio.readyState < 3) return
-    nextCheck = ms + 1200
-    const drift = phaseError(target, audio.currentTime, audio.duration)
-    // Only skip *forward* after a real, sustained underrun. A seek creates
-    // its own waiting event, so disarm recovery across the entire refill.
-    if (drift > 2.5 && ms >= recoverAfter && stalled != null && ms - stalled > 1600) {
-      recoverAfter = ms + 30000
-      speed(1)
-      audio.currentTime = target
-    } else {
-      // Coarse media times on phones vary even during perfect playback.
-      // Small corrections preserve pitch and cannot repeat a beat.
-      speed(Math.abs(drift) < 0.14 ? 1 : 1 + Math.sign(drift) * (Math.abs(drift) < 0.55 ? 0.008 : 0.022))
-    }
+    if (ms < nextCheck || audio.paused || audio.readyState < 3) return
+    nextCheck = ms + 1500
+    // A slightly coarse playhead is normal. Correct only persistent loss of
+    // sync or a genuine long underrun. Never chase individual clock samples.
+    if (Math.abs(drift) > 2.5) drifting ??= ms
+    else drifting = undefined
+    const underrun = drift > 2.5 && stalled != null && ms - stalled > 1600
     stalled = undefined
+    if (ms >= recoverAfter && (underrun || (drifting != null && ms - drifting >= 9000))) {
+      recoverAfter = ms + 30000
+      drifting = undefined
+      audio.currentTime = target
+    }
   }
+
   function play(ms) {
     if (
       !unlocked ||
@@ -91,7 +88,7 @@ export function broadcast(audio, clock, onBlocked = () => {}) {
       !Number.isFinite(clock.at(ms)) ||
       pending ||
       ms < retry ||
-      !audio.paused
+      (!audio.paused && !audio.error)
     )
       return
     if (audio.error) {
@@ -101,22 +98,25 @@ export function broadcast(audio, clock, onBlocked = () => {}) {
     }
     if (join) position(ms)
     retry = ms + 2500
-    pending = true
-    audio
-      .play()
-      .catch((e) => {
+    // A paused/replaced play may reject after its replacement is already
+    // audible. Only the current request can ask for another user gesture.
+    const attempt = audio.play()
+    pending = attempt
+    attempt.then(
+      () => {
+        if (pending === attempt) pending = null
+      },
+      (e) => {
+        if (pending !== attempt) return
+        pending = null
         if (e.name === 'NotAllowedError') {
           unlocked = false
           retry = 0
-          // Fetch the index, not an arbitrary segment from the start of
-          // the mix, while a mobile browser is waiting for permission.
-          if (active) audio.preload = 'metadata'
+          audio.preload = 'metadata'
           onBlocked()
         }
-      })
-      .finally(() => {
-        pending = false
-      })
+      }
+    )
   }
   audio.addEventListener('loadedmetadata', () => {
     metadata = true
@@ -137,15 +137,18 @@ export function broadcast(audio, clock, onBlocked = () => {}) {
       station = row
       metadata = false
       join = true
-      stalled = undefined
+      pending = stalled = drifting = undefined
       retry = recoverAfter = 0
-      speed(1)
       audio.src = './radio/' + row.track + '.m4a'
       play(performance.now())
     },
     // Try once on arrival, then only in a real gesture if playback was denied.
     wake() {
-      if (!unlocked) retry = 0
+      if (audio.paused && !audio.error) {
+        retry = 0
+        pending = null
+      }
+      if (active && audio.preload !== 'auto') audio.preload = 'auto'
       unlocked = true
       play(performance.now())
     },
@@ -155,12 +158,11 @@ export function broadcast(audio, clock, onBlocked = () => {}) {
         audio.preload = live ? 'auto' : 'none'
         join = true
         retry = 0
-        stalled = undefined
-        speed(1)
+        pending = stalled = drifting = undefined
         if (!live) audio.pause()
       }
       if (!active || !station) return
-      if (audio.paused) play(ms)
+      if (audio.paused || audio.error) play(ms)
       else position(ms)
     },
   }

@@ -102,7 +102,6 @@
 .arrivalDock [role='progressbar'] {
   --loaded: 1%;
   position: relative;
-  margin-bottom: 3.25em;
 }
 .arrivalRail {
   box-sizing: border-box;
@@ -142,39 +141,17 @@
   filter: drop-shadow(0 4px 4px #00324e42);
   transition: left 0.15s ease-out;
 }
-#loading button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5em;
-  color: #fffdf4;
-  font: inherit;
-  font-size: 0.86em;
-  border: 1.5px solid #ffffff85;
-  background: #063657a8;
+#loading .retryBay:not([hidden]) {
+  display: block;
+  margin: auto;
   padding: 0.44em 1.15em;
   border-radius: 99px;
-  box-shadow: 0 2px 4px #012e4f2e;
-  margin: auto;
+  font: inherit;
   cursor: pointer;
-}
-#loading #welcomeSound {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  width: max-content;
-}
-#loading button svg {
-  width: 1.32em;
-  height: 1.32em;
-}
-#loading .retryBay {
   color: #122944;
   background: #ffdb32;
   border: 2px solid;
   box-shadow: 0 3px #122944;
-  font-size: 1em;
 }
 @media (min-aspect-ratio: 3/4) and (max-aspect-ratio: 6/5) {
   #loading {

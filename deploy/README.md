@@ -20,11 +20,13 @@ Máy cấp một hồ sơ riêng qua cookie có chữ ký, thời hạn 90 ngày
 
 Loa đứng đặt cạnh Đài Cá Voi, quay mặt về phía sông. Chạm loa hoặc chọn **Khám phá → Loa Vịnh Bông** để đi đến phía trước loa. Người đứng gần có thể đổi bài cho cả thị trấn. Máy chủ lưu tên bài và mốc bắt đầu trong bảng `bay_radio`. Trạm mặc định phát **Christmas remix**. Việc mở lại trang, tắt tiếng và chuyển khu vực đều giữ nhịp phát chung. Lần đầu trình duyệt có thể yêu cầu chạm vào game để bật tiếng.
 
-Trình phát dựa vào thời gian máy chủ. Khi có sai lệch nhỏ, trình phát điều chỉnh tốc độ trong khoảng 0,978–1,022 và giữ cao độ. Chỉ tua tới khi vào nghe, đổi bài, trở lại hoặc cần bắt kịp sau khi mất dữ liệu kéo dài. Các bản tin trạng thái định kỳ không đặt lại vị trí phát.
+Trang game sau đăng nhập nhận sẵn tên bài và mốc giờ máy chủ. Nhạc nền chạy trực tiếp qua trình phát của trình duyệt ở tốc độ 1×. Game tự thử phát ngay khi mở trang. Nếu trình duyệt chặn tự phát có tiếng, thao tác chơi đầu tiên kích hoạt âm thanh. Màn hình chờ không yêu cầu bấm nút riêng. Lựa chọn tắt âm thanh đã lưu vẫn được giữ khi tải lại. Khi tắt tiếng, game ngắt tiếng ngay và giữ bộ đệm tối đa 8 giây để bật lại nhanh. Khi ẩn tab, game dừng phát. Lúc trở lại, game tính vị trí dựa trên thời gian đã trôi qua rồi đối chiếu lại với máy chủ. Chỉ tua khi vào nghe, đổi bài, trở lại hoặc có sai lệch kéo dài.
 
-Nhạc nhảy xuất phát từ nhân vật trong cùng khu vực. Âm lượng giữ nguyên trong 2,5 m đầu, giảm dần và tắt ở 21 m. Mỗi máy trộn tối đa ba nguồn, ưu tiên người chơi trên máy và các nguồn nghe rõ nhất. Nhạc nền giảm âm lượng theo nhạc nhảy và vẫn chạy theo đồng hồ chung.
+Game chuẩn bị sẵn đoạn nhạc nhảy ngắn khi bật âm thanh. Âm thanh bắt đầu cùng động tác, kể cả khi trạm nhạc bị gián đoạn. Nếu trình duyệt không chạy được Web Audio, nhân vật trên máy có trình phát dự phòng riêng.
 
-Nhạc thuộc thư mục AudioGame của chủ máy và nằm ngoài Git. Trên máy dựng mới, chạy lệnh dưới đây ở thư mục gốc với FFmpeg. Đặt ba tệp `01.mov`, `08_128k.m4a` và `128k.m4a` trong cùng thư mục nguồn. Giữ `public/radio/` trên máy dựng cho các lần đóng gói sau. Hai bài có mức âm lượng tích hợp mục tiêu −25,5 LUFS. Điệu nhảy dùng nguyên luồng âm thanh trong video. Tệp hiệu ứng bàn bài nằm ở `public/sound/cards.wav`.
+Nhạc nhảy xuất phát từ nhân vật trong cùng khu vực. Âm lượng giữ nguyên trong 2,5 m đầu, giảm dần và tắt ở 21 m. Mỗi máy trộn tối đa ba nguồn, ưu tiên người chơi trên máy và các nguồn nghe rõ nhất. Nhạc nền vẫn chạy theo đồng hồ chung và giảm âm lượng khi có nhạc nhảy trên các trình duyệt cho phép điều chỉnh âm lượng riêng.
+
+Nhạc thuộc thư mục AudioGame của chủ máy và nằm ngoài Git. Trên máy dựng mới, chạy lệnh dưới đây ở thư mục gốc với FFmpeg. Đặt ba tệp `01.mov`, `08_128k.m4a` và `128k.m4a` trong cùng thư mục nguồn. Giữ `public/radio/` trên máy dựng cho các lần đóng gói sau. Hai bài có mức âm lượng tích hợp mục tiêu −25,5 LUFS. Điệu nhảy dùng nguyên luồng âm thanh trong video. Hai tệp nhỏ `*.levels.bin` lưu mức âm trầm theo thời gian để điều khiển đèn loa. Nếu thiếu các tệp này, đèn vẫn chạy theo nhịp mặc định. Tệp hiệu ứng bàn bài nằm ở `public/sound/cards.wav`.
 
 ```sh
 bash tools/prepare-radio.sh /duong-dan/AudioGame

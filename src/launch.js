@@ -48,7 +48,6 @@ export function launchScreen(root) {
   const bar = root.querySelector('[role=progressbar]')
   const label = root.querySelector('[role=status]')
   const number = root.querySelector('strong')
-  const sound = root.querySelector('#welcomeSound')
   let settled = false
   const update = startupProgress((n, phase) => {
     if (settled) return
@@ -60,12 +59,8 @@ export function launchScreen(root) {
   update('client', 1 / 6)
   return {
     update,
-    listen(show) {
-      sound.hidden = settled || !show
-    },
     fail(message) {
       settled = true
-      sound.hidden = true
       number.hidden = bar.hidden = true
       label.textContent = message
       const retry = root.querySelector('.retryBay')
@@ -75,7 +70,6 @@ export function launchScreen(root) {
     async finish() {
       update('frame')
       settled = true
-      sound.hidden = true
       await new Promise((resolve) => setTimeout(resolve, 160))
       root.hidden = true
       root.replaceChildren()

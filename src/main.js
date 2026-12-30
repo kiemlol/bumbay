@@ -276,12 +276,16 @@ function save() {
     )
   } catch {}
 }
+function drawVolume() {
+  const listening = audio && !radio.blocked
+  $('audio').innerHTML = icon(listening ? 'volume-2' : 'volume-x')
+  $('audio').setAttribute('aria-label', listening ? 'Tắt âm thanh' : 'Bật âm thanh')
+}
 function volume() {
   soundOn(audio)
-  $('audio').innerHTML = icon(audio ? 'volume-2' : 'volume-x')
-  $('audio').setAttribute('aria-label', audio ? 'Tắt âm thanh' : 'Bật âm thanh')
+  drawVolume()
 }
-radio.attach(phone.state)
+radio.attach(phone.state, drawVolume)
 document.addEventListener(
   'click',
   (e) => {
@@ -290,10 +294,14 @@ document.addEventListener(
   true
 )
 $('audio').onclick = () => {
-  audio = !audio
+  audio = !audio || radio.blocked
   volume()
-  unlock()
+  if (audio) {
+    unlock()
+    prepareDance()
+  }
   radio.tick(inPlaza && (!area || !!plaza.fishing), audio, 0)
+  if (audio) radio.wake()
   save()
 }
 function close() {
@@ -520,11 +528,20 @@ function getOff() {
 }
 $('bikeView').onclick = nextView
 $('getOff').onclick = getOff
-$('dance').onclick = () => {
-  prepareDance()
-  if (area?.lake) area.dance()
-  else plaza.dance()
+function toggleDance() {
+  const scene = area?.lake ? area : plaza
+  scene.dance()
+  // Start on the input event, before any costly render or network update.
+  danceAudio(
+    scene.hero.dance,
+    false,
+    scene.hero,
+    phone.state.peers,
+    area?.lake ? 'lake' : 'port',
+    area?.lake ? area.yaw : plaza.viewAngle
+  )
 }
+$('dance').onclick = toggleDance
 function festivities() {
   bagUI.sync(
     inPlaza &&
@@ -1455,7 +1472,7 @@ initControls(
     if (bagUI.active) return false
     if (area && !panel) {
       if (area.roaming && key === 'KeyN') {
-        if (!$('dance').hidden) area.dance()
+        if (!$('dance').hidden) toggleDance()
         return true
       }
       if (area.roaming && key === 'KeyV') {
@@ -1489,7 +1506,7 @@ initControls(
     if (panel) return false
     if (inPlaza) {
       if (key === 'KeyN') {
-        if (!$('dance').hidden) plaza.dance()
+        if (!$('dance').hidden) toggleDance()
         return true
       }
       if (key === 'KeyV') {

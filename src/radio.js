@@ -1,7 +1,5 @@
 import { tracks } from './station.js'
 import { broadcast, stationClock } from './broadcast.js'
-import { connectMusic } from './effects.js'
-import './radio.css'
 
 // Stream only the active song. A shared start timestamp makes the playhead
 // independent of joining, muting, fishing, returning from a room and looping.
@@ -9,24 +7,29 @@ export function townRadio(session = {}) {
   const audio = new Audio()
   const clock = stationClock()
   let station,
-    lastSync = -Infinity,
+    nextSync = 0,
     resumed = 0,
     applied,
-    bus,
+    meters = [],
+    levels,
+    blocked = false,
+    onPermission,
+    background = document.hidden,
+    sleeping,
+    muteUntil = 0,
+    duck = 0,
+    canDuck = true,
     enabled = false,
     audible = false,
-    prompt,
     pending = false,
     error = ''
-  const player = broadcast(audio, clock, () => prompt?.(enabled))
-  audio.addEventListener(
-    'playing',
-    () => {
-      prompt?.(false)
-      prompt = null
-    },
-    { once: true }
-  )
+  function permission(required) {
+    if (blocked === required) return
+    blocked = required
+    onPermission?.()
+  }
+  const player = broadcast(audio, clock, () => permission(true))
+  audio.addEventListener('playing', () => permission(false))
   function status() {
     const panel = document.getElementById('radioList')
     if (!panel) return
@@ -50,14 +53,29 @@ export function townRadio(session = {}) {
     )
       return
     clock.sample(row.now, sent, row.received ?? performance.now())
-    if (row.started === station?.started) return
+    if (row.started === station?.started) {
+      // The refresh after a phone sleeps can finish before the first RAF.
+      if (enabled && !background) player.tick(true, performance.now())
+      return
+    }
     station = row
     player.tune(row)
+    levels = null
+    // The animated cabinet reads a tiny bass envelope. No live analyser or
+    // MediaElementSource can interrupt playback when the game loads.
+    if (meters.includes(row.track)) {
+      fetch('./radio/' + row.track + '.levels.bin', { priority: 'low' })
+        .then((r) => r.ok && r.arrayBuffer())
+        .then((data) => {
+          if (station === row && data) levels = new Uint8Array(data)
+        })
+        .catch(() => {}) // Existing time-based LED animation still runs.
+    }
     status()
   }
   async function request(track) {
     const start = performance.now()
-    lastSync = start
+    nextSync = start + (import.meta.env?.MODE === 'vm' ? 30000 : 3000)
     if (track) {
       pending = true
       error = ''
@@ -74,6 +92,7 @@ export function townRadio(session = {}) {
       error = ''
       apply(row, start)
     } catch (e) {
+      if (!track && start >= resumed) nextSync = performance.now() + 4800
       if (track)
         error =
           e.message === '403'
@@ -86,48 +105,91 @@ export function townRadio(session = {}) {
       status()
     }
   }
+  // Keep AAC on the native output for the entire session. Routing a playing
+  // element into an interrupted Web Audio graph on iOS leaves a moving,
+  // silent playhead. Only the short game sounds need an AudioContext.
   function route() {
-    const on = enabled && audible && !document.hidden
-    if (bus) bus.listen(on)
-    else if (audio.muted === on) audio.muted = !on
+    const muted = !enabled || !audible || background
+    if (audio.muted !== muted) audio.muted = muted
   }
-  function wake() {
-    if (!enabled) return
-    bus ??= connectMusic(audio)
+  function duckForDance(level) {
+    if (!canDuck || (Math.abs(duck - level) < 0.015 && (level || !duck))) return
+    duck = level
+    const volume = 1 - level * 0.82
+    try {
+      audio.volume = volume
+      // Some phones control output exclusively with the hardware buttons.
+      canDuck = Math.abs(audio.volume - volume) < 0.01
+    } catch {
+      canDuck = false
+    }
+  }
+  function wake(event) {
+    // The sound button handles its own intent. A denied first tap must not
+    // trigger both play (pointerdown) and mute (click) for the same touch.
+    if (!enabled || background || event?.target?.closest?.('#audio')) return
     route()
     player.wake()
-    prompt?.(false)
   }
-  // Registered after the game AudioContext unlock handler.
-  for (const name of ['pointerdown', 'touchend', 'keydown', 'click']) document.addEventListener(name, wake)
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      route()
-      player.tick(false, performance.now())
-    } else {
-      // performance.now() may stop while a phone sleeps.
-      resumed = performance.now()
-      clock.reset()
-      lastSync = -Infinity
-      if (enabled && location.protocol.startsWith('http')) {
-        route()
-        player.tick(true, resumed)
-        request()
-      }
+  for (const name of ['pointerdown', 'touchend', 'keydown', 'click'])
+    document.addEventListener(name, wake, { capture: true, passive: true })
+
+  function visibility(hidden) {
+    if (background === hidden) return
+    background = hidden
+    muteUntil = 0
+    route()
+    if (hidden) {
+      const ms = performance.now()
+      sleeping = { server: clock.at(ms), wall: Date.now() }
+      player.tick(false, ms)
+      return
     }
-  })
+    // performance.now() may stop while a phone sleeps. Carry the shared
+    // epoch through sleep so an unmute doesn't wait on a cold connection.
+    resumed = performance.now()
+    clock.reset()
+    if (sleeping) {
+      const elapsed = Date.now() - sleeping.wall
+      if (elapsed >= 0) clock.sample(sleeping.server + elapsed, null, resumed)
+      sleeping = null
+    }
+    nextSync = 0
+    if (enabled && location.protocol.startsWith('http')) {
+      player.tick(true, resumed)
+      request()
+    }
+  }
+  document.addEventListener('visibilitychange', () => visibility(document.hidden))
+  window.addEventListener('pagehide', () => visibility(true))
+  window.addEventListener('pageshow', () => visibility(document.hidden))
   return {
-    attach(liveSession) {
+    attach(liveSession, changed) {
       session = liveSession
+      onPermission = changed
     },
-    prime(soundEnabled, onPrompt) {
+    get blocked() {
+      return blocked
+    },
+    wake,
+    prime(soundEnabled) {
       if (!location.protocol.startsWith('http')) return
       enabled = soundEnabled
       audible = true
-      prompt = onPrompt
-      prompt?.(enabled)
+      route()
       player.tick(enabled && !document.hidden, performance.now())
       if (enabled) player.wake()
+      const snapshot = document.querySelector('meta[name="bay-station"]')?.content
+      if (snapshot) {
+        try {
+          const row = JSON.parse(decodeURIComponent(snapshot))
+          if (Array.isArray(row.meters)) meters = row.meters
+          const received = performance.getEntriesByType('navigation')[0]?.responseStart || performance.now()
+          apply({ ...row, received })
+        } catch {
+          // Static previews or old HTML can still join via the API below.
+        }
+      }
       request()
       if (!enabled || document.hidden) return
       // WebGL context creation and shader compilation can monopolise the
@@ -194,31 +256,31 @@ export function townRadio(session = {}) {
       request()
     },
     tick(inTown, soundEnabled, dancing) {
+      const ms = performance.now()
+      // Keep a healthy decoder warm for a quick off/on, with zero output.
+      // A long mute, a paused browser or a hidden page stops streaming.
+      if (enabled && !soundEnabled && !audio.paused) muteUntil = ms + 8000
+      if (soundEnabled) muteUntil = 0
       enabled = soundEnabled
       audible = inTown
-      const ms = performance.now()
       if (session.radio !== applied) {
         applied = session.radio
         apply(applied)
       }
-      if (
-        (inTown || enabled) &&
-        !document.hidden &&
-        location.protocol.startsWith('http') &&
-        ms - lastSync > (station ? (import.meta.env?.MODE === 'vm' ? 30000 : 3000) : 4800)
-      )
+      if ((inTown || enabled) && !background && location.protocol.startsWith('http') && ms >= nextSync)
         request()
-      // The station keeps its timestamp, decoder and buffered data across
-      // doors. Only a real mute or backgrounding suspends playback.
-      const active = enabled && !document.hidden
+      const active = !background && (enabled || (ms < muteUntil && !audio.paused))
       route()
       player.tick(active, ms)
-      bus?.duck(dancing)
+      duckForDance(dancing || 0)
       return station
         ? {
             track: station.track,
             time: Math.max(0, ((clock.at(ms) || station.started) - station.started) * 0.001),
-            energy: audible && active && !audio.paused ? bus?.energy() : 0,
+            energy:
+              levels && !audio.muted && !audio.paused && audio.readyState >= 3
+                ? (levels[Math.floor(audio.currentTime * 20)] ?? 0) / 255
+                : 0,
           }
         : null
     },

@@ -4,18 +4,42 @@ let ctx,
   enabled = true
 const last = {}
 const mix = danceMixer()
+function stopDance() {
+  mix.stop()
+  stopFallback()
+}
 export function soundOn(v) {
   enabled = v
-  if (!enabled) mix.stop()
+  if (!enabled) stopDance()
+}
+function resume() {
+  if (!enabled || globalThis.document?.hidden || !ctx) return
+  if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {})
 }
 export function unlock() {
-  if (!enabled || !window.AudioContext) return
-  try {
-    ctx ??= new AudioContext({ latencyHint: 'playback' })
-    if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {})
-  } catch {
-    // Audio may be unavailable in a suspended web view. Keep input usable.
+  if (!enabled || globalThis.document?.hidden) return
+  if (!ctx || ctx.state === 'closed') {
+    // Request the media session category on iOS for Web Audio effects too.
+    try {
+      const session = window.navigator?.audioSession
+      if (session?.type === 'auto') session.type = 'playback'
+    } catch {}
+    const Context = window.AudioContext || window.webkitAudioContext
+    if (!Context) return
+    try {
+      ctx = new Context({ latencyHint: 'interactive' })
+      ctx.addEventListener?.('statechange', () => {
+        if (ctx.state !== 'running') mix.stop()
+      })
+    } catch {
+      return
+    }
   }
+  resume()
+}
+export function audioVisibility() {
+  if (document.hidden) stopDance()
+  else resume()
 }
 const cues = {
   bell: [925, 882, 1.47, 0.09],
@@ -72,10 +96,24 @@ export function prepareCards() {
   if (ctx && enabled) warmSample('cards.wav', ctx)
 }
 export function prepareDance() {
-  if (ctx && enabled) warmSample('dance.m4a', ctx)
+  if (!enabled || samples.has('dance.m4a') || performance.now() < (retry.get('dance.m4a') || 0)) return
+  // Offline decoding needs no speaker permission. The buffer can be played
+  // by the live context on the very first dance tap, even with no station.
+  let decoder = ctx
+  if (!decoder) {
+    const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext
+    if (!Offline) return
+    try {
+      decoder = new Offline(2, 1, 44100)
+    } catch {
+      return
+    }
+  }
+  warmSample('dance.m4a', decoder)
 }
 function warmSample(name, context) {
   if (samples.has(name) || performance.now() < (retry.get(name) || 0)) return
+  retry.delete(name)
   samples.set(name, null)
   fetch((name === 'cards.wav' ? './sound/' : './radio/') + name)
     .then((r) => {
@@ -113,19 +151,53 @@ export function paperSound(kind = 'deal', level = 1) {
   src.start(now, offset, duration)
 }
 
+// Only used if the device cannot run Web Audio or decode the clip. This
+// player is owned by one local move, never by the shared broadcast clock.
+let fallback, fallbackMove, failedMove
+function stopFallback() {
+  if (!fallbackMove) return
+  fallback.pause()
+  fallbackMove = null
+}
+function localFallback(move) {
+  if (!move || move.stopping || move === failedMove || typeof Audio === 'undefined') {
+    stopFallback()
+    return 0
+  }
+  if (fallbackMove !== move) {
+    fallback ??= new Audio('./radio/dance.m4a')
+    fallback.currentTime = move.age
+    fallbackMove = move
+    fallback.play().catch(() => {
+      if (move === fallbackMove) {
+        failedMove = move
+        stopFallback()
+      }
+    })
+  }
+  return fallback.paused ? 0 : 1
+}
 export function danceAudio(move, paused = false, listener, peers, zone, yaw = 0) {
-  if (!enabled || paused || ctx?.state !== 'running') {
-    mix.stop()
+  if (!enabled || paused) {
+    stopDance()
     return 0
   }
   const voices = dancers(move, listener, peers, zone, yaw)
   if (!voices.length) {
-    mix.stop()
+    stopDance()
     return 0
   }
-  prepareDance()
+  if (ctx) prepareDance()
   const buf = samples.get('dance.m4a')
-  return buf ? mix.mix(ctx, buf, voices) : 0
+  if (ctx?.state !== 'running' || !buf) {
+    mix.stop()
+    // A buffer in flight will enter on the matching step, not compete
+    // with a second request. Interrupted contexts can use native output.
+    if (ctx?.state !== 'running' || fallbackMove || retry.has('dance.m4a')) return localFallback(move)
+    return 0
+  }
+  stopFallback()
+  return mix.mix(ctx, buf, voices)
 }
 
 // Loop a short train of filtered exhaust pulses. Ramp pitch continuously
@@ -165,55 +237,4 @@ export function motor(bike) {
   const revs = Math.min(1, Math.abs(bike.speed) / 18)
   engine.source.playbackRate.setTargetAtTime(0.84 + 1.93 * revs, t, 0.12)
   engine.gain.gain.setTargetAtTime(0.066 + 0.145 * revs, t, 0.064)
-}
-
-// The speaker is a selector only. The track has no spatial panner. Its
-// master level is baked into the stream for consistent iOS playback.
-export function connectMusic(element) {
-  if (!ctx) return
-  try {
-    const source = ctx.createMediaElementSource(element),
-      gain = ctx.createGain(),
-      analyser = ctx.createAnalyser()
-    analyser.fftSize = 256
-    analyser.smoothingTimeConstant = 0.67
-    const bins = new Uint8Array(analyser.frequencyBinCount)
-    // The room gate is independent from dance ducking. Keeping it after
-    // the analyser also avoids changing the stream or triggering a new seek.
-    const gate = ctx.createGain()
-    let open = !element.muted && !element.paused
-    gate.gain.value = open ? 1 : 0
-    source.connect(analyser).connect(gain).connect(gate).connect(ctx.destination)
-    // The gain node now owns room muting, even when the first gesture
-    // occurred while the native element was muted in another area.
-    element.muted = false
-    let low = 0
-    return {
-      listen(on) {
-        if (open === on) return
-        open = on
-        gate.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, on ? 0.05 : 0.022)
-      },
-      duck(level) {
-        if (Math.abs(low - level) < 0.015 && (level || !low)) return
-        gain.gain.setTargetAtTime(1 - level * 0.82, ctx.currentTime, level > low ? 0.07 : 0.24)
-        low = level
-      },
-      energy() {
-        analyser.getByteFrequencyData(bins)
-        return Math.max(0, Math.min(1, ((bins[0] + bins[1] + bins[2]) / 3 - 85) / 125))
-      },
-    }
-  } catch {
-    // Some in-app browsers only expose native media playback.
-    return {
-      listen(on) {
-        element.muted = !on
-      },
-      duck(level) {
-        if (element.volume !== 1 - level * 0.82) element.volume = 1 - level * 0.82
-      },
-      energy: () => 0,
-    }
-  }
 }

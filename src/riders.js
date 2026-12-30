@@ -32,8 +32,29 @@ export async function loadBike(kind = 0, signal) {
   const response = await fetch(garageModels[kind].file, { signal, cache: 'force-cache' })
   if (!response.ok) throw Error('Tải xe ' + response.status)
   const bytes = new Uint8Array(await response.arrayBuffer())
-  return parseBike(bytes)
+  const model = await parseBike(bytes)
+  if (garageModels[kind].base != null) return editionModel(model, kind)
+  return model
 }
+// Paint editions share the body and UVs. Independent materials keep brake
+// lamps, night time shaders and the other player's paint untouched.
+export function editionModel(base, kind) {
+  const model = base.clone()
+  const copies = new Map()
+  model.traverse((node) => {
+    if (!node.isMesh) return
+    const source = node.material
+    if (!copies.has(source)) {
+      const paint = source.clone()
+      const tone = garageModels[kind].finishes[source.name]
+      if (tone !== undefined) paint.color.setHex(tone)
+      copies.set(source, paint)
+    }
+    node.material = copies.get(source)
+  })
+  return model
+}
+
 export async function parseBike(bytes) {
   // Decode the seven archives off the JS thread where supported. Skip a
   // second multi-megabyte copy when the GLB already spans its own buffer.
@@ -307,7 +328,7 @@ export function scooter(scene, chassis, kind = 0) {
     } else if (m.metalness > 0.4) m.metalness = 0.3
     if (m.name === 'Chrome') m.roughness = 0.24
   })
-  const headlights = vehicleLights(chassis, steering, kind, paint)
+  const headlights = vehicleLights(chassis, steering, garageModels[kind].base ?? kind, paint)
   const shade = shadow(scene, (car ? 2.28 : 1.2) * bikeScale, (car ? 4.33 : 2.61) * bikeScale, 0.59)
   const display = kind === 1 ? needleGauge(steering) : speedometer(steering, car)
   const waist = [new V(), new V()]

@@ -8,7 +8,7 @@ import { garageModels, mount } from '../src/scooter.js'
 import { parseBike, releaseRider, scooter } from '../src/riders.js'
 import { actor } from '../src/actors.js'
 
-test('The garage releases the entire phone grip before driving all seven models, and the phone reopens', async (t) => {
+test('The garage releases the entire phone grip before driving every garage model, and the phone reopens', async (t) => {
   const { scene: crew, Plaza, physics } = await harness()
   t.after(() => physics.clear())
   const scene = new T.Scene()
@@ -75,6 +75,16 @@ test('The town actually draws the sixth player and co-located visitors, then reu
   assert.equal(draw(peers).length, 9)
   assert.equal(scene.children.filter((g) => g.isGroup).length, 9)
 
+  // The indoor visitor pool stays alive even when the camera turns away.
+  const hall = new T.Scene()
+  const roomRig = phoneRig(hall, crew, Infinity, true)
+  const roomPeers = peers.map((p, i) => ({ ...p, zone: 'garage', x: i % 2 ? 15 : -15, z: i % 3 ? 14 : -14 }))
+  for (const yaw of [0, Math.PI, Math.PI / 2, 0]) {
+    camera.rotation.y = yaw
+    camera.updateMatrixWorld()
+    roomRig.render({ render() {} }, camera, { peers: roomPeers }, 1, 1 / 60)
+    assert.equal(hall.children.filter((g) => g.isGroup && g.visible).length, roomPeers.length)
+  }
   const mobile = new T.Scene()
   const paced = phoneRig(mobile, crew, 2)
   for (const count of [2, 4, 6, 8, 9, 9]) {

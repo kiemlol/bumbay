@@ -6,7 +6,8 @@ import { cafeScene } from './cafe/scene.js'
 import { dressingRoom } from './studio.js'
 import { garageModels } from './scooter.js'
 import { clothes } from './wardrobe.js'
-import { loadBike } from './riders.js'
+import { galleryScene } from './dealer/scene.js'
+import { editionModel, loadBike } from './riders.js'
 import { loadScene } from './scene-loader.js'
 import { steerKart } from './motion.js'
 import { footfalls } from './footfalls.js'
@@ -82,12 +83,12 @@ export async function createView(canvas, progress = () => {}) {
   const turntable = showroom(still)
   const deadline = new AbortController()
   let prepared = 0
+  const originals = [...garageModels.keys()].filter((i) => garageModels[i].base == null)
   const fleet = Promise.allSettled(
-    [
-      ...garageModels.map((_, kind) => ensureVehicle(kind, deadline.signal)),
-      turntable.prepareHall(deadline.signal),
-    ].map((task) =>
-      Promise.resolve(task).finally(() => progress('fleet', ++prepared / (garageModels.length + 1)))
+    originals.map((kind) =>
+      Promise.resolve(ensureVehicle(kind, deadline.signal)).finally(() =>
+        progress('fleet', ++prepared / originals.length)
+      )
     )
   )
   const [crew, library] = await world
@@ -103,7 +104,7 @@ export async function createView(canvas, progress = () => {}) {
   const results = await fleet
   clearTimeout(timeout)
   for (const result of results)
-    if (result.status === 'rejected') console.warn('Không tải trước được xe hoặc sảnh', result.reason)
+    if (result.status === 'rejected') console.warn('Không tải trước được xe', result.reason)
   const p = new T.Vector3()
   function pin(el, x, y, z) {
     p.set(x, y, z).project(camera)
@@ -152,7 +153,7 @@ export async function createView(canvas, progress = () => {}) {
   art.children[0].castShadow = false
   const cache = []
   const modelFor = (id) => (cache[id] ??= actor(crew, art, id))
-  let studio, cafe, camp, bag, devices
+  let studio, cafe, camp, gallery, bag, devices
   const format = { colorSpace: T.SRGBColorSpace, samples: 2 }
   const buffer = new T.WebGLRenderTarget(576, 576, format)
   const thumbnail = new T.WebGLRenderTarget(320, 320, format)
@@ -188,7 +189,13 @@ export async function createView(canvas, progress = () => {}) {
   }
   function ensureVehicle(kind, signal) {
     if (displays[kind]) return
-    return (loads[kind] ??= loadBike(kind, signal)
+    if (loads[kind]) return loads[kind]
+    const base = garageModels[kind].base
+    const pending =
+      base == null
+        ? loadBike(kind, signal)
+        : Promise.resolve(ensureVehicle(base, signal)).then(() => editionModel(displays[base], kind))
+    return (loads[kind] = pending
       .then((model) => {
         const display = model.clone()
         if (port) port.addVehicle(kind, model)
@@ -261,13 +268,21 @@ export async function createView(canvas, progress = () => {}) {
     },
     async loadRoom(kind, pet, report) {
       const lake = kind === 'camp'
-      if (lake ? camp : cafe) {
+      if (lake ? camp : kind === 'garage' ? gallery : cafe) {
         await report(86)
         return
       }
       const data = await loadScene(kind, report, lake ? library.Reef : null)
       await report(73)
       const fit = () => resize(budgets[tier])
+      if (kind === 'garage') {
+        await Promise.all(garageModels.map((_, i) => ensureVehicle(i, AbortSignal.timeout(30000))))
+        const room = galleryScene(renderer, crew, fit, data.library, displays, still)
+        await report(81)
+        await room.prepare(pet)
+        gallery = room
+        return
+      }
       const room = lake
         ? campScene(renderer, crew, fit, { ...library, ...data.library }, null, data.kit)
         : cafeScene(renderer, crew, fit, data.library)
@@ -289,6 +304,7 @@ export async function createView(canvas, progress = () => {}) {
     },
     camp: () => camp,
     cafe: () => cafe,
+    gallery: () => gallery,
     drawPlaza(plaza, t, delta, order, players) {
       if (delta > 0 && !document.hidden && !plaza.phone?.browsing) {
         cost += Math.min(delta, 0.08)
@@ -315,9 +331,9 @@ export async function createView(canvas, progress = () => {}) {
     },
     portraits,
     preview,
-    vehicle(kind, dealer) {
-      if (displays[kind] && (!dealer || turntable.hallReady)) return turntable
-      return Promise.all([ensureVehicle(kind), dealer && turntable.prepareHall()]).then(() => turntable)
+    vehicle(kind) {
+      if (displays[kind]) return turntable
+      return ensureVehicle(kind).then(() => turntable)
     },
     displayModel(kind) {
       return displays[kind]

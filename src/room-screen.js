@@ -1,3 +1,4 @@
+import roadster from './menu/vehicle5.webp?inline'
 import puppy from './menu/pet0.webp?inline'
 import './room-screen.css'
 
@@ -181,7 +182,55 @@ function casino() {
   </g>`
 }
 
-function phase(camp, n) {
+function motors() {
+  return `
+  <defs>
+    <radialGradient id="studio"><stop stop-color="#1e6b88"/><stop offset=".62" stop-color="#122a51"/><stop offset="1" stop-color="#090f2a"/></radialGradient>
+    <linearGradient id="lit" x2="0" y2="1"><stop stop-color="#80fdff" stop-opacity=".52"/><stop offset="1" stop-color="#4cceff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="raceway" x2="0" y2="1"><stop stop-color="#3487a5"/><stop offset="1" stop-color="#171333"/></linearGradient>
+    <pattern id="checks" width="44" height="44" patternUnits="userSpaceOnUse"><path fill="#b5fff8" d="M0 0h22v22H0zM22 22h22v22H22z"/></pattern>
+    <g id="pavilion">
+      <path fill="#0b1930" stroke="#1a5072" stroke-width="7" d="M50 80H467L565 365H50Z"/>
+      <path d="M-20 186H415L516 358" fill="none" stroke="#23e7f4" stroke-width="9"/>
+      <path d="M-20 204H405L494 358" fill="none" stroke="#16aac8" stroke-width="3"/>
+      <path fill="url(#checks)" opacity=".65" d="M0 264H411L435 308H0Z"/>
+      <path d="M0 354H470" stroke="#ff9751" stroke-width="10"/>
+      <path fill="url(#lit)" d="M486 28H607L839 493H344Z"/>
+      <path fill="url(#lit)" d="M694 103H738L894 480H576Z"/>
+      ${repeat(4, (i) => `<path d="M${575 + i * 20} 280l-29 44h12l29-44" fill="#ffca71"/>`)}
+    </g>
+  </defs>
+  <path fill="url(#studio)" d="M0 0h1600v850H0z"/>
+  <use href="#pavilion"/><use href="#pavilion" transform="translate(1600 0) scale(-1 1)"/>
+  <g fill="none" stroke="#76f7ff">
+    <ellipse cx="800" cy="6" rx="492" ry="97" stroke-width="12"/>
+    <ellipse cx="800" cy="4" rx="550" ry="129" stroke-width="4"/>
+  </g>
+  <path fill="url(#raceway)" d="M0 374h1600v480H0Z"/>
+  <g stroke="#a9ffff" opacity=".21" stroke-width="2">
+    ${repeat(19, (i) => `<path d="M800 335L${(i - 9) * 376 + 800} 850"/>`)}
+    ${repeat(7, (i) => `<path d="M0 ${380 + i * i * 14}h1600"/>`)}
+  </g>
+  <g fill="none" stroke-width="4" stroke="#ffae58">
+    <ellipse cx="800" cy="489" rx="426" ry="91"/>
+    <ellipse cx="800" cy="489" rx="448" ry="97" stroke-dasharray="23 17"/>
+  </g>
+  <ellipse cx="800" cy="494" rx="326" ry="66" fill="#13192c" stroke="#75fcff" stroke-width="7"/>
+  <ellipse cx="800" cy="476" rx="325" ry="59" fill="#346080" stroke="#fff8c1" stroke-width="5"/>
+  <ellipse cx="800" cy="477" rx="224" ry="44" fill="#233850"/>
+  <ellipse cx="800" cy="474" rx="146" ry="33" fill="#10223a"/>
+  <image href="${roadster}" x="601" y="234" width="398" height="303"/>
+  ${repeat(22, (i) => `<path transform="translate(${((i * 271 + 19) % 1512) + 44} ${((i * 47 + 5) % 314) + 105}) scale(${0.37 + (i % 4) * 0.17})" fill="#ffeda5" d="M0 -13L3 -3L11 0L3 3L0 13L-3 3L-11 0L-3 -3Z"/>`)}
+  `
+}
+function phase(kind, n) {
+  const camp = kind === 'camp'
+  if (kind === 'garage' && n < 90) {
+    if (n < 50) return 'Đang tải gara'
+    if (n < 73) return 'Đang lắp bệ trưng bày'
+    if (n < 81) return 'Đang đưa xe vào vị trí'
+    return n === 86 ? 'Đang mở cửa gara' : 'Đang bật đèn trưng bày'
+  }
   if (n < 50) return camp ? 'Đang tải khu cắm trại' : 'Đang tải sảnh casino'
   if (n < 55) return 'Đang mở dữ liệu'
   if (n < 73)
@@ -201,10 +250,10 @@ export function roomScreen(kind) {
   node.dataset.room = kind
   node.setAttribute('aria-labelledby', 'roomTitle')
   node.innerHTML = `
-    <svg class="roomArt" aria-hidden="true" viewBox="0 0 1600 850" preserveAspectRatio="xMidYMid slice">${camp ? lake() : casino()}</svg>
+    <svg class="roomArt" aria-hidden="true" viewBox="0 0 1600 850" preserveAspectRatio="xMidYMid slice">${camp ? lake() : kind === 'garage' ? motors() : casino()}</svg>
     <div class="roomBrand" aria-hidden="true"></div>
     <div class="roomCaption">
-      <h1 id="roomTitle">${camp ? 'Trại Hồ Thông' : 'Casino Vịnh Bông'}</h1>
+      <h1 id="roomTitle">${camp ? 'Trại Hồ Thông' : kind === 'garage' ? 'Gara Vịnh Bông' : 'Casino Vịnh Bông'}</h1>
       <div class="roomMeter">
         <div class="roomLabel"><span role="status"></span><strong></strong></div>
         <div role="progressbar" aria-label="Tiến trình tải" aria-valuemin="0" aria-valuemax="100"><div></div></div>
@@ -231,7 +280,7 @@ export function roomScreen(kind) {
   node.showModal()
   return {
     report(n) {
-      const label = phase(camp, n)
+      const label = phase(kind, n)
       if (label !== status.textContent) status.textContent = label
       percent.textContent = n + '%'
       bar.setAttribute('aria-valuenow', n)

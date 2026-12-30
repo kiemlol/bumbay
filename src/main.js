@@ -2,6 +2,7 @@ import { startup, radio, settings as savedSettings } from './startup.js'
 import { roomScreen } from './room-screen.js'
 import { beachWalk } from './coast.js'
 import { createPhone } from './phone/phone.js'
+import { openGallery } from './dealer/visit.js'
 import { garageUI } from './garage.js'
 import { waterEntry, launch, returnToLand } from './swim.js'
 import { mount, setBikeView, bikeView, lookAroundBike, speedKmh } from './scooter.js'
@@ -18,7 +19,7 @@ import { openCamp } from './camp/camp.js'
 import { createBag } from './camp/bag.js'
 import { journal } from './camp/lake.js'
 import { openCafe } from './cafe/lounge.js'
-import { stage, cafePad, cafePlace, district, garagePlace, garageStop } from './town.js'
+import { stage, cafePad, cafePlace, district, garagePad, garagePlace, garageStop } from './town.js'
 import { Plaza, pads, places } from './plaza.js'
 import {
   createIcons,
@@ -166,7 +167,8 @@ const openFleet = garageUI({
   account: (...args) => phone.fleet(...args),
   cached: () => phone.cachedFleet(),
   canDrive: () => inPlaza && (!area || area.roaming),
-  atCamp: () => !!area?.lake,
+  leavesRoom: () => !!area,
+  atGarage: () => area?.presence?.().zone === 'garage',
   travel() {
     dismissInventory()
     travel(garagePlace)
@@ -179,6 +181,11 @@ const openFleet = garageUI({
     }))
   },
   ride(seat, kind) {
+    if (area?.indoor) {
+      dismissInventory()
+      outside(() => drive(seat, kind))
+      return true
+    }
     if (area?.lake) {
       dismissInventory()
       area.stop()
@@ -214,7 +221,7 @@ let playing = false,
   lineup,
   endDelay = 0
 function phoneArea() {
-  if (area) return area.phoneArea?.()
+  if (area) return !panel && area.phoneArea?.()
   if (
     !inPlaza ||
     panel ||
@@ -305,8 +312,6 @@ $('audio').onclick = () => {
   save()
 }
 function close() {
-  closeSalon?.()
-  closeSalon = undefined
   if (selection) {
     view.endLineup()
     selection = lineup = null
@@ -387,7 +392,7 @@ function lakeGuide(map) {
 function gallery() {
   if (area?.lake) return lakeGuide(true)
   if (inPlaza) {
-    const h = plaza.hero
+    const h = area?.indoor ? (area.presence().zone === 'garage' ? garageStop : places[cafePlace]) : plaza.hero
     modal(
       'gallery',
       'Thị trấn Vịnh Bông',
@@ -410,10 +415,10 @@ function gallery() {
       const rect = e.currentTarget.getBoundingClientRect()
       close()
       const [x, z] = chartPoint((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height)
-      if (Math.abs(x - garageStop.x) < 18 && Math.abs(z - garageStop.z) < 5) plaza.explore(garagePlace)
-      else plaza.walkTo(x, z)
+      if (Math.abs(x - garageStop.x) < 18 && Math.abs(z - garageStop.z) < 5) travel(garagePlace)
+      else outside(() => plaza.walkTo(x, z))
     }
-    $('overlook').onclick = () => overview(true)
+    $('overlook').onclick = () => outside(() => overview(true))
     $('toFestival').onclick = festival
     document.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => chooseMode(+b.dataset.pick)))
     return
@@ -490,7 +495,7 @@ function festival() {
   document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => travel(+b.dataset.go)))
   $('returnCenter').onclick = () => {
     close()
-    plaza.walkTo(0, 5)
+    outside(() => plaza.walkTo(0, 5))
   }
   $('returnGallery').onclick = gallery
 }
@@ -500,14 +505,28 @@ function travel(i) {
     plaza.reset(returnPad)
   }
   close()
-  plaza.explore(i)
+  if (
+    area?.indoor &&
+    (i === garagePlace
+      ? area.presence().zone === 'garage'
+      : i === cafePlace && area.presence().zone.startsWith('casino'))
+  )
+    return
+  outside(() => plaza.explore(i))
 }
 let lastSerial = -1
-let closeSalon
-function visitDealer() {
-  plaza.stop()
-  modal('dealer', 'Gara ô tô', '<div id="salon"></div>')
-  closeSalon = openFleet($('salon'), 'dealer')
+// A destination chosen indoors starts from the correct side of the
+// exterior door, after both halves of the walk-out have finished.
+let afterDoor
+function outside(action) {
+  if (!area?.indoor) return action()
+  if (!area.roaming) return
+  close()
+  afterDoor = action
+  area.depart()
+}
+function drive(seat, kind) {
+  if (mount(plaza, seat, kind)) drivingUI(true)
 }
 function drivingUI(on) {
   document.body.classList.toggle('driving', on)
@@ -529,7 +548,7 @@ function getOff() {
 $('bikeView').onclick = nextView
 $('getOff').onclick = getOff
 function toggleDance() {
-  const scene = area?.lake ? area : plaza
+  const scene = area?.indoor || area?.lake ? area : plaza
   scene.dance()
   // Start on the input event, before any costly render or network update.
   danceAudio(
@@ -537,11 +556,30 @@ function toggleDance() {
     false,
     scene.hero,
     phone.state.peers,
-    area?.lake ? 'lake' : 'port',
-    area?.lake ? area.yaw : plaza.viewAngle
+    area?.presence?.().zone ?? (area?.lake ? 'lake' : 'port'),
+    area?.yaw ?? plaza.viewAngle
   )
 }
 $('dance').onclick = toggleDance
+function danceLabel(dance, performing) {
+  if (dance.getAttribute('aria-pressed') !== String(performing)) {
+    const label = performing ? 'Dừng' : 'Nhảy múa'
+    dance.setAttribute('aria-pressed', String(performing))
+    dance.setAttribute('aria-label', label)
+    dance.querySelector('span').textContent = label
+  }
+}
+function roomTools() {
+  const free = area.roaming
+  bagUI.sync(free)
+  const dance = $('dance')
+  const performing = !!area.hero.dance
+  if (dance.hidden === free) dance.hidden = !free
+  if ($('strike').hidden === free) $('strike').hidden = !free
+  if (dance.disabled === free) dance.disabled = !free
+  danceLabel(dance, performing)
+  document.body.classList.toggle('roomRoam', free)
+}
 function festivities() {
   bagUI.sync(
     inPlaza &&
@@ -574,12 +612,7 @@ function festivities() {
       plaza.near >= 0
     )
   dance.disabled = !performing && !plaza.canDance()
-  if (dance.getAttribute('aria-pressed') !== String(performing)) {
-    const label = performing ? 'Dừng' : 'Nhảy múa'
-    dance.setAttribute('aria-pressed', String(performing))
-    dance.setAttribute('aria-label', label)
-    dance.querySelector('span').textContent = label
-  }
+  danceLabel(dance, performing)
   const swim = plaza.swim
   const canSwim =
     !!plaza.shore &&
@@ -652,7 +685,8 @@ function festivities() {
   if (plaza.door || plaza.near >= 0) {
     button.hidden = true
     el.hidden = false
-    const name = modes[plaza.door?.i ?? plaza.near]?.name ?? places[cafePlace].name
+    const pad = plaza.door?.i ?? plaza.near
+    const name = modes[pad]?.name ?? places[pad === garagePad ? garagePlace : cafePlace].name
     title(
       el,
       plaza.door
@@ -682,10 +716,6 @@ function festivities() {
     if (p.id === 'radio') {
       plaza.stop()
       radio.show(modal, icon)
-      return
-    }
-    if (p.id === 'Garage') {
-      visitDealer()
       return
     }
     if (p.id === 'Boutique') {
@@ -868,7 +898,7 @@ function roster() {
   $('ok').onclick = () => {
     selection.assign()
     order = selection.team
-    area?.setPet?.(order[0])
+    area?.setPet?.(order[0], selection.outfits[order[0]])
     selection.outfits.forEach((outfit, i) => {
       applySet(i, outfit)
       portraits[i] = selection.photos[i]
@@ -979,7 +1009,13 @@ function buttons() {
   return list
 }
 function help() {
-  if (area?.lake) return area.help()
+  if (area?.help) return area.help()
+  if (area?.indoor)
+    return modal(
+      'help',
+      'Gara Vịnh Bông',
+      '<p>Chạm xe để đi đến bệ, hoặc đến gần và nhấn nút trên xe. Kéo ngang để xoay, kéo dọc để xem từ trên cao.</p><p>Chọn màu và kiểm tra giá trước khi xác nhận mua. Xe đã sở hữu nằm trong Túi đồ và Nhà xe. Nhấn Lái ra phố để nhận xe ở ngoài cửa.</p><p>Nhấn biểu tượng cửa để rời gara. Bạn cũng có thể chọn điểm đến trong Bản đồ hoặc Khám phá.</p>'
+    )
   if (inPlaza) {
     modal(
       'help',
@@ -1107,9 +1143,10 @@ function chooseMode(i) {
     return
   }
   close()
-  plaza.visit(i)
+  outside(() => plaza.visit(i))
 }
 function portUI(visible) {
+  document.body.classList.remove('roomRoam')
   bagUI.sync(false)
   inPlaza = visible
   document.body.classList.toggle('plaza', visible)
@@ -1170,7 +1207,7 @@ async function enterRoom(i) {
   if (enteringRoom) return
   enteringRoom = true
   const casino = i === cafePad
-  const kind = casino ? 'casino' : 'camp'
+  const kind = casino ? 'casino' : i === garagePad ? 'garage' : 'camp'
   const screen = roomScreen(kind)
   clearInput()
   danceAudio(null)
@@ -1183,9 +1220,23 @@ async function enterRoom(i) {
         if (casino) prepareCards()
         await view.loadRoom(kind, order[0], screen.report)
         await screen.report(90)
-        if (casino) {
+        if (casino || i === garagePad) {
           bagUI.sync(false)
           physics.clear()
+        }
+        if (i === garagePad) {
+          area = openGallery(
+            view.gallery(),
+            order[0],
+            phone,
+            (kind) => {
+              area = null
+              if (kind != null) afterDoor = () => drive(0, kind)
+              enterPlaza(garagePad)
+            },
+            openFleet.prefer
+          )
+        } else if (casino) {
           area = openCafe(
             view,
             order[0],
@@ -1475,11 +1526,11 @@ initControls(
         if (!$('dance').hidden) toggleDance()
         return true
       }
-      if (area.roaming && key === 'KeyV') {
+      if (area.roaming && key === 'KeyV' && !area.presence?.().zone.startsWith('casino')) {
         phone.openGarage()
         return true
       }
-      if (area.roaming && key === 'KeyM') {
+      if (area.roaming && key === 'KeyM' && !area.presence?.().zone.startsWith('casino')) {
         gallery()
         return true
       }
@@ -1612,14 +1663,16 @@ function frame(time) {
   prev = time
   const inTown = inPlaza && (!area || !!plaza.fishing)
   stageDance.age = plaza.elapsed
-  const dancing = area?.lake
-    ? area.hero.dance
-    : inTown
-      ? places[plaza.active]?.id === 'show'
-        ? stageDance
-        : plaza.hero.dance
-      : null
-  const dancePaused = !!panel || bagUI.active || document.hidden || (area?.lake && !area.roaming)
+  const dancing =
+    area?.lake || area?.indoor
+      ? area.hero.dance
+      : inTown
+        ? places[plaza.active]?.id === 'show'
+          ? stageDance
+          : plaza.hero.dance
+        : null
+  const dancePaused =
+    !!panel || bagUI.active || document.hidden || ((area?.lake || area?.indoor) && !area.roaming)
   // Keep audio continuous when the physics catch-up limit drops time.
   // Only advance the choreography clock. Movement still uses fixed steps.
   if (dancing && !dancePaused && wallDelta > delta) {
@@ -1627,14 +1680,15 @@ function frame(time) {
     if (dancing === stageDance) plaza.elapsed = dancing.age
   }
   const lake = area?.lake
-  const listener = lake ? area.hero : dancing === stageDance ? performer : inTown ? plaza.hero : null
+  const listener =
+    lake || area?.indoor ? area.hero : dancing === stageDance ? performer : inTown ? plaza.hero : null
   const dancePlaying = danceAudio(
     dancing,
     dancePaused,
     listener,
     phone.state.peers,
-    lake ? 'lake' : 'port',
-    lake ? area.yaw : plaza.viewAngle
+    area?.presence?.().zone ?? (lake ? 'lake' : 'port'),
+    area?.yaw ?? plaza.viewAngle
   )
   plaza.radio = radio.tick(inTown, audio, dancePlaying)
   if (bagUI.active) {
@@ -1685,6 +1739,7 @@ function frame(time) {
   }
   if (area && !panel) {
     area.step(phone.active ? { x: 0, z: 0 } : readInputs(1)[0], t, delta)
+    if (area?.indoor) roomTools()
     phone.after()
     requestAnimationFrame(frame)
     return
@@ -1692,7 +1747,7 @@ function frame(time) {
   if (panel === 'roster') {
     // Capture the last full-size frame before using its renderer in the stage.
     if (!lineup.stage.contains($('world'))) {
-      if (area?.lake) area.redraw(t)
+      if (area?.lake || area?.indoor) area.redraw(t)
       else if (inPlaza) view.drawPlaza(plaza, t, delta, order, players)
       else view.draw(game, t, delta, !playing, order, tags)
     }
@@ -1702,7 +1757,7 @@ function frame(time) {
     requestAnimationFrame(frame)
     return
   }
-  if (area?.lake) {
+  if (area?.lake || area?.indoor) {
     if (plazaDirty) area.redraw(t)
     plazaDirty = false
     requestAnimationFrame(frame)
@@ -1717,6 +1772,12 @@ function frame(time) {
         if (!plaza.bike && !plaza.hero.flip && keys.jump && plaza.hero.on && !plaza.hero.preload)
           sound('jump')
         const next = plaza.step(keys, dt)
+        // Give the door its full exit animation before delivering the car.
+        if (afterDoor && !plaza.door) {
+          const action = afterDoor
+          afterDoor = undefined
+          action()
+        }
         physics.step(plaza, order, dt, !style.legs)
         if (plaza.sound) {
           sound(plaza.sound)
@@ -1725,7 +1786,7 @@ function frame(time) {
         acc -= dt
         if (next >= 0) {
           sound('go')
-          if (next === cafePad || modes[next]?.id === 'fish') {
+          if (next === cafePad || next === garagePad || modes[next]?.id === 'fish') {
             enterRoom(next)
             requestAnimationFrame(frame)
             return

@@ -1,3 +1,4 @@
+import '../tools/headless.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -5,9 +6,11 @@ import { localCafe } from '../server/local.js'
 import { phoneEndpoint } from '../server/phone.js'
 import { carPrices, fleetState, purchase } from '../src/fleet.js'
 import { garageModels, isCar, mount, bikeFits } from '../src/scooter.js'
-import { garagePlace, garageStop, sites } from '../src/town.js'
+import { garagePad, garagePlace, garageStop, sites } from '../src/town.js'
 import { decodeTown } from '../src/scenery.js'
 import { Plaza } from '../src/plaza.js'
+import { stands, gate, nearest, collide, route, clearPath, distance } from '../src/dealer/plan.js'
+import { editionModel, parseBike } from '../src/riders.js'
 import { dt } from '../src/rules.js'
 
 function account() {
@@ -32,11 +35,25 @@ test('Garage in the shopping row • walking tour, facade, streaming room and wo
   assert(Salon.index.count > 30000)
   const plaza = new Plaza()
   plaza.explore(garagePlace)
-  for (let t = 0; t < 30 && plaza.active === -1; t += dt) plaza.step({ x: 0, z: 0 }, dt)
-  assert.equal(plaza.active, garagePlace)
+  let entry = -1,
+    open = false
+  for (let t = 0; t < 30 && entry < 0; t += dt) {
+    entry = plaza.step({ x: 0, z: 0 }, dt)
+    if (plaza.door?.open === 1) open = true
+  }
+  assert(open)
+  assert.equal(entry, garagePad)
+  assert.equal(plaza.active, -1)
+  plaza.leaveHall(entry)
+  for (let i = 0; i < 210; i++) plaza.step({}, dt)
+  assert.equal(plaza.door, null)
+  assert.equal(plaza.near, -1)
+  assert.equal(plaza.hero.z, garageStop.z)
+  assert(plaza.hero.x < garageStop.at.x)
+  assert(mount(plaza, 0, 5))
   plaza.stop()
   for (const id of Object.keys(carPrices)) {
-    assert(garageModels[+id].car && isCar(+id))
+    assert.equal(isCar(+id), +id === 5 || +id === 6)
     Object.assign(plaza.hero, garageStop.at)
     assert(mount(plaza, 0, +id))
     const { x, z, a } = plaza.hero
@@ -57,7 +74,7 @@ test('Server prices, no overwrite of old vehicles, no charge on an ambiguous ret
   assert.deepEqual(await get('A'), first)
   assert.deepEqual((await get('B')).owned, initial.owned)
   await get('B', 6, 403, { owner: first.me })
-  for (const bad of [null, -1, 0, 4, '5', 6.5, 7, '__proto__']) await get('A', bad, 400)
+  for (const bad of [null, -1, 0, 4, '5', 6.5, garageModels.length, '__proto__']) await get('A', bad, 400)
   assert.deepEqual(await get('A'), first)
 })
 test('Two concurrent garage clients never buy one car twice or lose the other purchase', async () => {
@@ -70,4 +87,67 @@ test('Two concurrent garage clients never buy one car twice or lose the other pu
   assert.equal(fleetState(sales).coins, 8500)
   assert.equal(purchase(sales, 6), null)
   assert.equal(purchase(sales, 5), sales)
+})
+
+test('Shop floor • all vehicles, approaches, direct paths and automatic exit stay clear', () => {
+  assert.deepEqual(stands.flatMap((p) => p.kinds).sort(), [...garageModels.keys()])
+  const starts = [gate]
+  for (const stand of stands) {
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI) / 8
+      const p = collide({ x: stand.x + Math.cos(a), z: stand.z + Math.sin(a) })
+      assert(distance(p, stand) > stand.r + 0.6)
+      assert.equal(nearest(p), stand)
+      starts.push(p)
+    }
+  }
+  for (const start of starts)
+    for (const dest of [...stands, gate]) {
+      let from = start
+      const path = route(start, dest)
+      assert(path.length > 0)
+      for (const to of path) {
+        assert(clearPath(from, to))
+        from = to
+      }
+      if (dest === gate) assert.equal(distance(from, dest), 0)
+      else assert.equal(nearest(from), dest)
+    }
+})
+test('Sales of bike editions preserve originals and keep both seats and separate paint', async () => {
+  const get = account()
+  await get('R', 5)
+  await get('R', 6)
+  for (const kind of [7, 8]) {
+    const invoice = await get('R', kind)
+    assert.deepEqual(await get('R', kind), invoice)
+    assert.ok(invoice.owned.includes(kind))
+    const base = await parseBike(readFileSync('public/' + garageModels[kind].file.slice(2).split('?')[0]))
+    const copy = editionModel(base, kind)
+    let count = 0
+    const painted = []
+    copy.traverse((m) => {
+      if (m.isMesh) painted.push(m)
+    })
+    base.traverse((m) => {
+      if (!m.isMesh) return
+      const p = painted.shift()
+      assert.equal(p.geometry, m.geometry)
+      assert.notEqual(p.material, m.material)
+      if (p.material.color.getHex() !== m.material.color.getHex()) count++
+    })
+    assert(count >= 3)
+    assert(mount(new Plaza(), 1, kind))
+  }
+  assert.equal((await get('R')).coins, 0)
+  assert.equal((await get('S')).coins, 20000)
+})
+test('Gallery streams only architecture and uses full game models at all distances', () => {
+  const lib = decodeTown(new Uint8Array(readFileSync('public/salon.bin')))
+  for (const key of ['Salon', 'MotorClub', 'MotorEntry', 'GrandPrix', 'Touring', 'Sprint'])
+    assert.ok(lib[key])
+  assert.equal(
+    Object.keys(lib).some((n) => n.startsWith('Parked_') || n.endsWith('_LOD')),
+    false
+  )
 })

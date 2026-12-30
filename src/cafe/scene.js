@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { phoneRig } from '../phone/rig.js'
 import { guest } from './seated.js'
 import { choreography } from './deal.js'
 import { chair, chairRadius, dist, layout } from './plan.js'
@@ -121,7 +122,6 @@ function architecture(scene, library) {
       }
       key.color.setHex(vip ? 0xffe6cd : 0xffeccf)
       rim.color.setHex(vip ? 0xbbcdff : 0xffe5c5)
-      scene.fog.color.setHex(vip ? 0x77608d : 0xffccbb)
     }
     ceiling.visible = pos.y < 7.06
     lamps.forEach((lamp, i) => {
@@ -214,7 +214,7 @@ export function cafeScene(renderer, crew, resize, library) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(53, 1, 0.08, 87)
   scene.background = new T.Color(0x241729)
-  scene.fog = new T.FogExp2(0xffcfad, 0.009)
+  const device = phoneRig(scene, crew)
   const walls = architecture(scene, library),
     shop = printShop()
   const surfaces = layout.map((p) => tabletop(scene, shop, p))
@@ -222,9 +222,6 @@ export function cafeScene(renderer, crew, resize, library) {
     eye = new T.Vector3(),
     aim = new T.Vector3(),
     look = new T.Vector3()
-  const frustum = new T.Frustum(),
-    vp = new T.Matrix4(),
-    bounds = new T.Sphere(new T.Vector3(), 2.65)
   const pool = [],
     guests = new Map()
   // Stage the two-sided print while entering the lounge. Reuse the
@@ -256,6 +253,8 @@ export function cafeScene(renderer, crew, resize, library) {
     ready = false
   function render({
     me,
+    phone,
+    hero,
     floor,
     state,
     visitors = state?.visitors || [],
@@ -294,11 +293,6 @@ export function cafeScene(renderer, crew, resize, library) {
     function person(p, i = -1, t = null) {
       const self = p.id === state?.id || p === me
       if (i >= 0) seated.add(p.id)
-      if (!self) {
-        const pos = i >= 0 ? chair(i, p.chair) : p
-        bounds.center.set(pos.x, (pos.y || 0) + 1.8, pos.z)
-        if (!frustum.intersectsSphere(bounds)) return
-      }
       // The arrival frame precedes the first server-assigned seat id.
       // Reuse that rig when the first room snapshot arrives.
       if (self && p.id && guests.has(undefined) && !guests.has(p.id)) {
@@ -319,7 +313,20 @@ export function cafeScene(renderer, crew, resize, library) {
       used.add(p.id)
       const gaze = self ? me : roster.get(p.id)
       const motion = t && surfaces[i].deal.gesture(p, clock)
-      const f = m.pose(p, i, t, time, dt, now, self, gaze, motion, selected, page)
+      const f = m.pose(
+        p,
+        i,
+        t,
+        time,
+        dt,
+        now,
+        self,
+        gaze,
+        motion,
+        selected,
+        page,
+        self ? { device, phone, hero } : null
+      )
       if (!self) tag(p, project(f.x, f.y + 3.73, f.z), t, i)
       return m
     }
@@ -335,9 +342,10 @@ export function cafeScene(renderer, crew, resize, library) {
       localHand = self.fan
       camera.fov = clamp((2 * Math.atan(0.665 / aspect) * 180) / PI, 91, 119)
     } else {
-      const radius = watching ? 5.75 : chooser ? 1.08 : 9.1
+      const elevation = 0.352 + tilt * 0.385
+      const radius = watching ? 5.75 : chooser ? 1.08 : 9.69 * cos(elevation)
       const yaw = chooser ? 0 : angle
-      const height = watching ? 11.95 : chooser ? 8.03 : 5.54 + tilt * 3.25
+      const height = watching ? 11.95 : chooser ? 8.03 : 2.21 + 9.69 * sin(elevation)
       const k = ready ? 1 - exp(-dt * 12) : 1
       const width = watching ? 9.55 : chooser ? 5.04 : 10.48
       const distance = Math.hypot(radius, height - (chooser ? 1.65 : 1.1))
@@ -356,9 +364,10 @@ export function cafeScene(renderer, crew, resize, library) {
     // Settle optically instead of interpolating through another occupant.
     // The eye stays on the head socket throughout the transition.
     camera.fov += 4.2 * clamp(1 - (clock - switched) / 0.26, 0, 1) ** 3
+    if (idx < 0) person(me)
+    if (phone?.mode && idx < 0) device.draw(camera, phone)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     walls(camera.position, door, center, floor)
     surfaces.forEach(({ render, menu }, i) => {
       const t = state?.tables[i]
@@ -372,10 +381,8 @@ export function cafeScene(renderer, crew, resize, library) {
           const b = project(x + tile.position.x + 0.82, 1.7, z + tile.position.z + 0.5)
           gameButton(game, a, b)
         }
-      if (idx < 0 && watch < 0 && dist(center, layout[i]) < 19.5)
-        tag(null, project(x, t ? 4.69 : 2.36, z), t, i)
+      if (idx < 0 && watch < 0) tag(null, project(x, t ? 4.69 : 2.36, z), t, i)
     })
-    if (idx < 0) person(me)
     if (state) for (const p of visitors) if (p.id !== state.id && !seated.has(p.id)) person(p)
     for (const [id, m] of guests)
       if (!used.has(id)) {
@@ -383,7 +390,8 @@ export function cafeScene(renderer, crew, resize, library) {
         pool.push(m)
         guests.delete(id)
       }
-    renderer.render(scene, camera)
+    if (phone?.mode && idx < 0) device.render(renderer, camera, { ...phone, peers: [] }, time, dt)
+    else renderer.render(scene, camera)
     warmup.visible = false
   }
   return {
@@ -395,6 +403,7 @@ export function cafeScene(renderer, crew, resize, library) {
     hit,
     image: shop.image,
     reset() {
+      device.clear()
       switched = 0
       ready = false
     },

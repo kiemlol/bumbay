@@ -10,8 +10,9 @@ export function peerFrames() {
     for (const [slot, x, y, z, a, tilt, action, hand, on, sprinting, vy, dance = null] of data.moves) {
       const old = roster.get(slot)
       if (!old) continue
-      const motion =
-        hand === undefined
+      const motion = Array.isArray(hand)
+        ? { look: action, swing: hand[0], dance: hand[1] }
+        : hand === undefined
           ? { look: action }
           : { punch: action, hand, on: !!on, sprinting: !!sprinting, vy, dance }
       roster.set(slot, { ...old, x, y, z, a, tilt, ...motion })

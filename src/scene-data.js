@@ -11,7 +11,7 @@ export async function loadTown(base = location.href, progress = () => {}) {
     progress(portions[0] * 0.96 + portions[1] * 0.04)
   }
   const [town, casino] = await Promise.all(
-    ['./bay.bin?v=dealer1', './palace.bin?v=royal1'].map(async (url, i) => {
+    ['./bay.bin?v=motors2', './palace.bin?v=royal1'].map(async (url, i) => {
       const response = await fetch(new URL(url, base))
       if (!response.ok) throw new Error('Vịnh Bông ' + response.status)
       const bytes = await readBytes(response, (fraction) => update(i, fraction * 0.9))
@@ -26,7 +26,12 @@ export async function loadTown(base = location.href, progress = () => {}) {
 // Count bytes when Content-Length is known. Proxies may stream without
 // it, in which case only report milestones actually reached.
 export async function roomMeshes(area, base, progress) {
-  const path = area === 'camp' ? './lake.bin?v=islets1' : './cafe.bin?v=royal2'
+  const path =
+    area === 'camp'
+      ? './lake.bin?v=islets1'
+      : area === 'garage'
+        ? './salon.bin?v=motors2'
+        : './cafe.bin?v=royal2'
   const response = await fetch(new URL(path, base), { signal: AbortSignal.timeout(30000) })
   if (!response.ok) throw Error('Không tải được cảnh ' + response.status)
   const bytes = await readBytes(response, (fraction) => progress(8 + Math.floor(40 * fraction)))

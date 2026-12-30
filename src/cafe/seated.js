@@ -1,3 +1,4 @@
+import { mountPhone } from '../phone/rig.js'
 import { gait } from '../balance.js'
 import * as T from 'three'
 import { actor, plazaSize } from '../actors.js'
@@ -57,6 +58,7 @@ export function belowNeck(geometry) {
 
 export function guest(crew, scene, id, shop) {
   const a = actor(crew, scene, id)
+  const handset = mountPhone()
   const lightning = new T.Sprite(shop.flash)
   lightning.position.set(0, 1.65, 0)
   a.root.add(lightning)
@@ -72,7 +74,7 @@ export function guest(crew, scene, id, shop) {
     pitch = 0,
     ocular = 0,
     anticipation = 0
-  function pose(p, idx, t, time, dt, now, self, gaze, motion, selected, page) {
+  function pose(p, idx, t, time, dt, now, self, gaze, motion, selected, page, local) {
     const seated = idx >= 0,
       pos = seated ? chair(idx, p.chair) : p
     const moving = !seated && walking && a.root.visible && dt > 0
@@ -97,6 +99,11 @@ export function guest(crew, scene, id, shop) {
       gait(f, f.x - x, f.z - z, dt, plazaSize(false))
     }
     const fp = seated && self && t.phase !== 'choose'
+    const action = (!seated && p.swing) || 0
+    f.punch = Math.abs(action)
+    f.hand = action < 0 ? -1 : 1
+    f.flip = seated ? null : local?.hero?.flip
+    f.dance = seated ? null : local?.hero?.dance || (p.dance ? { age: p.dance[0], weight: p.dance[1] } : null)
     a.pose(f, time, dt, true, p)
     a.root.scale.setScalar(plazaSize(false))
     a.parts.Face.visible = !fp
@@ -162,6 +169,11 @@ export function guest(crew, scene, id, shop) {
         leg.position.y += 0.045
       }
     } else anticipation = yaw = pitch = 0
+    if (seated) {
+      handset.hide()
+      local?.device.clear()
+    } else if (local) local.device.pose(a, local.phone, time, dt)
+    else handset.pose(a, p, time, dt)
     a.skin()
     if (seated) {
       a.parts['Paw-1'].getWorldPosition(right)
@@ -179,5 +191,15 @@ export function guest(crew, scene, id, shop) {
     camera.rotateX(ocular)
     camera.rotateY(PI)
   }
-  return { id, pose, eyes, right, fan, hide: () => a.hide() }
+  return {
+    id,
+    pose,
+    eyes,
+    right,
+    fan,
+    hide: () => {
+      handset.hide()
+      a.hide()
+    },
+  }
 }

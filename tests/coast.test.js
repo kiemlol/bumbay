@@ -153,7 +153,9 @@ for (const [kind, vehicle] of garageModels.entries()) {
       })
       assert(
         lenses.includes(
-          ['Smoked lens', 'Daylight', 'Reflector', 'Iris', 'Daylight', 'Daylight', 'Daylight'][kind]
+          ['Smoked lens', 'Daylight', 'Reflector', 'Iris', 'Daylight', 'Daylight', 'Daylight'][
+            vehicle.base ?? kind
+          ]
         ),
         lenses.join(',')
       )

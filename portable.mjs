@@ -32,7 +32,7 @@ page = page
       .replaceAll('./crew.glb?v=lagoon3', model)
       .replaceAll('./roadster.bin?v=bay1', roadster)
       .replaceAll('./safari.bin?v=bay1', safari)
-      .replaceAll('./salon.bin?v=bay1', salon)
+      .replaceAll('./salon.bin?v=motors2', salon)
       .replaceAll('./manta.bin?v=sport1', manta)
       .replaceAll('./satria.bin?v=sport1', satria)
       .replaceAll('./lime.bin?v=sport1', lime)
@@ -41,7 +41,7 @@ page = page
       .replaceAll('./lake.bin?v=islets1', lake)
       .replaceAll('./palace.bin?v=royal1', palace)
       .replaceAll('./cafe.bin?v=royal2', cafe)
-      .replaceAll('./bay.bin?v=dealer1', town)
+      .replaceAll('./bay.bin?v=motors2', town)
       .replaceAll('</script', '<\\/script')
     return '<script type="module">' + js + '</script>'
   })

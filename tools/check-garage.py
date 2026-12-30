@@ -12,12 +12,42 @@ out = os.getenv("GARAGE_SCREENSHOTS")
 harness = """
 window.preparedCars=()=>Array.from({length:7},(_,id)=>!!view.displayModel(id)?.isObject3D)
 const draw=view.drawPlaza
+// Run the actual simulation at a controlled rate. Only the last frame
+// needs to hit the software renderer on a headless machine.
+let paint
+for(const key of ['cafe','gallery']){
+ const get=view[key]
+ view[key]=()=>{
+   const scene=get()
+   return {...scene,render(...args){
+     paint=()=>{
+       // Integrate the camera blend over the skipped display frames.
+       if(key==='gallery'&&!enteringRoom)args[5]=.44
+       scene.render(...args)
+     }
+     if(enteringRoom)paint()
+   }}
+ }
+}
+window.nearCar=(id)=>{
+ const scene=view.gallery()
+ for(let y=82;y<innerHeight-80;y+=6)for(let x=6;x<innerWidth;x+=6){
+   if(scene.hit(x,y)?.kinds?.includes(id))return [x,y]
+ }
+}
+window.roomReady=()=>!!area?.indoor&&!enteringRoom
+window.roomMotion=()=>({punch:area.hero.punch,dance:!!area.hero.dance,zone:area.presence().zone})
+
 window.moveTime=(seconds,render=false)=>{
  view.drawPlaza=()=>{}
- while(seconds>.15 && !panel) {frame(prev+150);seconds-=.15}
+ while(seconds>.15 && !panel&&!enteringRoom) {frame(prev+150);seconds-=.15}
  if(render)view.drawPlaza=draw
  frame(prev+95)
- return {panel,mode:phone.state.mode,x:plaza.hero.x,z:plaza.hero.z,vehicle:plaza.bike?.kind,seat:plaza.bike?.passenger,spot:plaza.spot}
+ if(area?.indoor&&render&&!enteringRoom) {
+  paint()
+
+ }
+ return {panel,enteringRoom,zone:area?.presence?.().zone,mode:phone.state.mode,x:plaza.hero.x,z:plaza.hero.z,vehicle:plaza.bike?.kind,seat:plaza.bike?.passenger,spot:plaza.spot}
 }
 window.street=(x,day)=>{
  plaza.stop()
@@ -33,7 +63,11 @@ window.street=(x,day)=>{
 
 
 def instrument(route):
-    app = route.fetch().text().replace("requestAnimationFrame(frame)", "window.tick=frame")
+    app = (
+        route.fetch()
+        .text()
+        .replace("requestAnimationFrame(frame)", "window.tick=frame")
+    )
     route.fulfill(body=app + harness, content_type="text/javascript")
 
 
@@ -42,7 +76,9 @@ with sync_playwright() as pw:
         executable_path="/usr/bin/chromium",
         args=["--no-sandbox", "--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
     )
-    page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+    page = browser.new_page(
+        viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True
+    )
     errors = []
 
     def fail(e):
@@ -51,7 +87,10 @@ with sync_playwright() as pw:
 
     page.on("pageerror", fail)
     page.on("console", lambda msg: fail(msg.text) if msg.type == "error" else None)
-    page.set_default_timeout(100000)
+    page.set_default_timeout(35000)
+    page.add_init_script(
+        """localStorage.setItem('bumpbay',JSON.stringify({audio:false}))"""
+    )
     page.route("**/src/main.js*", instrument)
     page.route_web_socket("**/*", lambda ws: None)
     page.goto(url, wait_until="domcontentloaded", timeout=130000)
@@ -74,7 +113,9 @@ with sync_playwright() as pw:
         page.locator(".carLoading").wait_for(state="hidden")
 
     def wide(on):
-        page.set_viewport_size({"width": 844 if on else 390, "height": 390 if on else 844})
+        page.set_viewport_size(
+            {"width": 844 if on else 390, "height": 390 if on else 844}
+        )
 
     def drag():
         el = page.locator(".carSurface")
@@ -91,11 +132,12 @@ with sync_playwright() as pw:
         page.locator(".carSurface canvas").wait_for()
         assert el.screenshot() != start, "rotation failed"
 
+    print("Game ready")
     loaded = js("preparedCars()")
     assert all(loaded), ("Missing vehicle before first tap", loaded)
     print(js("moveTime(.3)"), flush=True)
     assert js(
-        "[...document.querySelectorAll('#foot button')].filter(b=>!b.hidden).map(b=>b.textContent.trim())"
+        "[...document.querySelectorAll('#foot button')].filter(b=>!b.hidden).map(b=>(b.querySelector('span')||b).textContent.trim())"
     ) == ["Chọn thú", "Túi đồ", "Điện thoại", "Bản đồ", "Khám phá", "Cách chơi"]
     assert not page.locator("#expandBike,#scooter,#wardrobe").count()
     tap("#phoneOpen")
@@ -106,13 +148,18 @@ with sync_playwright() as pw:
     drag()
     shot("spin")
     for kind in [2, 3, 4, 0, 1]:
-        assert js("""id=>{
+        assert js(
+            """id=>{
           document.querySelector('[data-opt=vehicle][data-i="'+id+'"]').click()
           return document.querySelector('.carLoading').hidden &&
             !!document.querySelector('.carSurface img') &&
             document.querySelector('[data-opt=vehicle][aria-pressed=true]').dataset.i==String(id)
-        }""", kind), kind
-        page.wait_for_function("document.querySelector('.carSurface img')?.naturalWidth >= 1000")
+        }""",
+            kind,
+        ), kind
+        page.wait_for_function(
+            "document.querySelector('.carSurface img')?.naturalWidth >= 1000"
+        )
 
     wide(True)
     shot("garage-wide")
@@ -120,74 +167,126 @@ with sync_playwright() as pw:
     wide(False)
     state = js("moveTime(28)")
     print(state, flush=True)
-    assert state["panel"] == "dealer", state
-    ready()
-    page.locator("[data-buy]").wait_for()
-    shot("dealer")
-    drag()
-    shot("dealer-turn")
-    tap("[data-buy]")
-    shot("confirm")
-    tap("[data-cancel]")
-    tap("[data-buy]")
-    tap("[data-confirm]")
-    page.locator("[data-drive]").wait_for()
-    assert "12.100" in page.locator(".balance").inner_text()
-    shot("purchased")
-    tap('[data-i="6"]')
-    ready()
-    shot("safari")
+    assert state["enteringRoom"], state
+    page.locator("#roomLoading[data-room=garage]").wait_for()
+    shot("loading-garage")
+
+    def walk(zone):
+        wait("roomReady()", timeout=110000)
+        page.locator("#roomLoading").wait_for(state="detached")
+        state = js("moveTime(1.55,true)")
+        assert state["zone"] == zone, state
+        for id in [
+            "roster",
+            "bagButton",
+            "phoneOpen",
+            "map",
+            "festival",
+            "help",
+            "stick",
+            "up",
+            "strike",
+            "dance",
+        ]:
+            b = page.locator("#" + id)
+            assert b.is_visible() and b.is_enabled(), id
+            assert b.evaluate(
+                """el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}"""
+            ), id
+
+    def gestures():
+        tap("#dance")
+        js("moveTime(.25)")
+        assert js("roomMotion().dance")
+        tap("#dance")
+        js("moveTime(.55)")
+        assert not js("roomMotion().dance")
+        page.keyboard.down("j")
+        js("moveTime(.08)")
+        page.keyboard.up("j")
+        assert js("roomMotion().punch>0")
+        js("moveTime(.8)")
+        tap("#phoneOpen")
+        js("moveTime(.25)")
+        assert js("roomMotion().zone") and page.locator("#bumPhone").is_visible()
+        tap(".bbApp[data-ph=camera]")
+        js("moveTime(.25,true)")
+        tap("#finder [data-ph=home]")
+        tap(".bbDock [data-ph=close]")
+        js("moveTime(.4)")
+        tap("#map")
+        assert page.locator("#bayMap").is_visible()
+        tap("#close")
+        tap("#bagButton")
+        tap("[data-pocket=vehicles]")
+        ready()
+        tap(".bagClose")
+        js("moveTime(.3)")
+
+    def car(id):
+        xy = js("nearCar(" + str(id) + ")")
+        assert xy, id
+        page.touchscreen.tap(*xy)
+        js("moveTime(5,true)")
+        assert page.locator(".mcOffer").is_visible()
+        assert page.locator("#foot").is_hidden()
+
+    def motor(action):
+        tap("[data-motor=" + action + "]")
+
+    def buy(name):
+        motor("buy")
+        motor("cancel")
+        motor("buy")
+        motor("confirm")
+        page.locator(".mcReveal").wait_for()
+        js("moveTime(.45,true)")
+        shot("reward-" + name)
+        js("moveTime(2.3,true)")
+        page.locator("[data-motor=drive]").wait_for()
+
+    walk("garage")
+    shot("gallery-portrait")
+    gestures()
     wide(True)
-    shot("safari-wide")
-    drag()
-    shot("safari-turn")
-    tap("[data-buy]")
-    tap("[data-confirm]")
-    page.locator("[data-drive]").wait_for()
-    assert "200 xu" in page.locator(".balance").inner_text()
-    assert not page.locator("[data-buy]").count()
-    shot("both")
-    tap('[data-i="4"]')
-    ready()
-    shot("manta")
-    tap("#close")
-    js("moveTime(.2)")
+    js("moveTime(.6,true)")
+    shot("gallery-wide")
+    car(5)
+    shot("roadster")
+    motor("right")
+    js("moveTime(.4,true)")
+    shot("roadster-turn")
+    wide(False)
+    js("moveTime(.55,true)")
+    shot("roadster-portrait")
+    buy("roadster")
+    assert "12.100" in page.locator(".mcCoins").inner_text()
+    motor("back")
+    wide(True)
+    js("moveTime(.6,true)")
+    car(2)
+    tap("[data-kind='2']")
+    assert page.locator("[data-motor=drive]").is_visible()
+    tap("[data-kind='7']")
+    shot("satria")
+    buy("satria")
+    assert "12.010" in page.locator(".mcCoins").inner_text()
+    motor("back")
+    js("moveTime(.7,true)")
     tap("#bagButton")
     tap("[data-pocket=vehicles]")
-    page.locator('[data-i="5"]').wait_for()
+    page.locator('[data-i="7"]').wait_for()
     tap('[data-i="5"]')
     ready()
     assert page.locator("[data-opt=vehicle]").count() == 7
     shot("bag-wide")
-    wide(False)
-    shot("bag")
-    drag()
-    page.set_viewport_size({"width": 320, "height": 568})
-    shot("bag-small")
-    wide(False)
     tap("[data-drive]")
-    state = js("moveTime(.3,true)")
+    state = js("moveTime(8,true)")
     assert state.get("vehicle") == 5, state
     shot("drive")
     tap("#getOff")
     js("moveTime(.4)")
-    tap("#phoneOpen")
-    tap("[data-ph=garage]")
-    ready()
-    tap('[data-i="5"]')
-    ready()
-    shot("phone-car")
-    tap('[data-i="6"]')
-    ready()
-    page.set_viewport_size({"width": 568, "height": 320})
-    shot("phone-small")
     wide(False)
-    tap('[data-i="0"]')
-    ready()
-    tap('[data-seat="1"]')
-    state = js("moveTime(.4)")
-    assert state.get("seat") == 1 and state.get("vehicle") == 0, state
-    tap("#getOff")
     if out:
         for x, day in [(57, 1), (59, 3)]:
             print(js(f"street({x},{day})"))
@@ -195,16 +294,21 @@ with sync_playwright() as pw:
             wide(True)
     js("moveTime(.3)")
     tap("#festival")
+    page.locator("[data-go]").filter(has_text="Casino").tap()
+    print(js("moveTime(28)"))
+    walk("casino1")
+    shot("casino-wide")
+    wide(False)
+    js("moveTime(.5,true)")
+    shot("casino-portrait")
+    gestures()
+    tap("#festival")
     page.locator("[data-go]").filter(has_text="Gara ô tô").tap()
-    state = js("moveTime(28)")
-    assert state["panel"] == "dealer", state
-    page.locator(".balance").filter(has_text="200 xu").wait_for()
-    tap('[data-i="6"]')
-    ready()
-    tap("[data-drive]")
-    state = js("moveTime(.3,true)")
-    assert state["vehicle"] == 6, state
-    shot("safari-night")
+    print(js("moveTime(30)"))
+    walk("garage")
+    page.locator(".mcCoins").filter(has_text="12.010 xu").wait_for()
+    motor("exit")
+    print(js("moveTime(7)"))
     assert not errors, errors
     print("Garage OK")
     browser.close()

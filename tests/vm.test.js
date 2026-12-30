@@ -121,6 +121,17 @@ test(
     assert.equal(peers[0].punch, 1)
     assert.equal(peers[0].secret, undefined)
     assert.equal((await event).peers[0].x, 4)
+    assert.equal((await fallback('garage')).peers.length, 0)
+    const arrived = new Promise((resolve) =>
+      s.on('message', (bytes) => {
+        const msg = JSON.parse(bytes)
+        if (msg.zone === 'garage' && msg.peers.length) resolve(msg)
+      })
+    )
+    s.send(JSON.stringify(packet('a', 'garage', 9)))
+    assert.equal((await arrived).peers[0].x, 4)
+    assert.equal((await fallback('garage')).peers[0].x, 9)
+    assert.equal((await fallback('port')).peers.length, 0)
     s.send(JSON.stringify(packet('a', 'elsewhere', 3)))
     const [status] = await once(s, 'close')
     assert.equal(status, 1008)
@@ -151,12 +162,23 @@ test(
       [...cookies, cookies[1]].map(async (cookie, i) => {
         const s = socket(cookie)
         await once(s, 'open')
-        const send = (zone, x) =>
+        const send = (zone, x, motion = {}) =>
           s.send(
             JSON.stringify({
               wire: 2,
               tab: String(i).repeat(24),
-              pose: { zone, x, z: 0, y: 0, a: 0, pet: 3, hand: [1, 2, 3], token: 'secret', look: 0.5 },
+              pose: {
+                zone,
+                x,
+                z: 0,
+                y: 0,
+                a: 0,
+                pet: 3,
+                hand: [1, 2, 3],
+                token: 'secret',
+                look: 0.5,
+                ...motion,
+              },
             })
           )
         return { s, send }
@@ -183,16 +205,26 @@ test(
     )
     clients[4].send('away', 0)
     await waitFor((p) => p.count === 8 && p.peers.length === 6)
-    clients[0].send('casino1', 0)
-    clients[2].send('casino1', 2)
+    clients[0].send('garage', -15, { z: 15 })
+    clients[2].send('garage', 15, { z: -15, dance: [1, 0.8] })
+    const hall = await waitFor((p) => p.zone === 'garage' && p.peers.length === 1)
+    assert.equal(hall.peers[0].z, -15)
+    assert.deepEqual(hall.peers[0].dance, [1, 0.8])
+    clients[0].send('casino1', -21, { z: 13 })
+    clients[2].send('casino1', 21, { z: -10, dance: [2, 1] })
     clients[3].send('casino2', 3)
     const cafe = await waitFor((p) => p.zone === 'casino1' && p.count === 8 && p.peers.length === 1)
     const http = await post('/api/cafe', { type: 'sync', floor: 1, pose: { x: 2, pet: 3 } }, cookies[2])
     assert.equal(cafe.peers[0].id, (await http.json()).id)
     assert.equal(cafe.peers[0].token, undefined)
     assert.equal(cafe.peers[0].hand, undefined)
-    clients[2].send('casino1', 3)
-    await waitFor((p) => p.peers[0]?.x === 3)
+    assert.deepEqual(cafe.peers[0].dance, [2, 1])
+    assert.equal(cafe.peers[0].z, -10)
+    clients[2].send('casino1', 20, { swing: -0.87 })
+    const changed = await waitFor((p) => p.peers[0]?.x === 20)
+    assert.equal(changed.peers[0].swing, -0.87)
+    assert.equal(changed.peers[0].dance, null)
+    assert.equal(changed.peers[0].hand, undefined)
     clients[0].send('casino2', 0)
     const vip = await waitFor((p) => p.zone === 'casino2' && p.peers.length === 1)
     assert.match(vip.peers[0].id, /^v-/)

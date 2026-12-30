@@ -352,7 +352,28 @@ export function connection(state, pet, save, notify) {
       zone === 'away'
         ? { zone }
         : casino
-          ? { ...p, zone }
+          ? {
+              x: p.x,
+              y: p.y,
+              z: p.z,
+              a: state.mode ? state.heading : p.a,
+              zone,
+              pet: pet(),
+              wear: style.wear,
+              colors: style.colors,
+              tilt: state.mode ? state.tilt : p.tilt,
+              look: p.look,
+              swing: p.swing ?? p.punch * (p.hand || 1),
+              dance: Array.isArray(p.dance)
+                ? p.dance
+                : p.dance && !p.dance.stopping
+                  ? [p.dance.age, p.dance.weight]
+                  : null,
+              mode: state.mode,
+              finish: state.finish,
+              tap: state.tap,
+              record: state.record,
+            }
           : {
               ...(live && {
                 punch: p.punch,

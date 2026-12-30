@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { shadow } from './art.js'
-import { decodeTown } from './scenery.js'
 import { isCar } from './scooter.js'
 
 // A small shared radiance map for polished bodywork. The dark horizon
@@ -62,7 +61,7 @@ export function finishPaint(mesh) {
   return false
 }
 
-// One small canvas shared by the handset, backpack and shop. Only draw
+// One small canvas shared by the handset and backpack. Only draw
 // changes. The world renderer keeps its camera, shadows and colour buffer.
 export function showroom(still) {
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true })
@@ -77,27 +76,7 @@ export function showroom(still) {
   const shades = [shadow(stand, 1.19, 2.29, 0.39), shadow(stand, 2.12, 3.8, 0.55)]
   const contacts = [0, 1, 2, 3].map(() => shadow(stand, 0.35, 0.55, 0.6))
   const camera = new T.PerspectiveCamera(29, 1, 0.018, 48)
-  let hall, loading
-  async function load(signal) {
-    const response = await fetch('./salon.bin?v=bay1', { signal, cache: 'force-cache' })
-    if (!response.ok) throw Error('Không tải được sảnh')
-    const { Salon } = decodeTown(new Uint8Array(await response.arrayBuffer()))
-    hall = new T.Mesh(
-      Salon,
-      new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.63 })
-    )
-    studio.add(hall)
-  }
   return {
-    get hallReady() {
-      return !!hall
-    },
-    prepareHall(signal) {
-      return (loading ??= load(signal).catch((error) => {
-        loading = null
-        throw error
-      }))
-    },
     async prepareModels(displays) {
       // Upload shared geometry, environment maps and shader variants once.
       // Only a tiny offscreen draw is needed to initialise the GPU buffers.
@@ -112,11 +91,11 @@ export function showroom(still) {
         for (const model of models) stand.remove(model)
       }
     },
-    attach(surface, model, kind, dealer) {
+    attach(surface, model, kind) {
       // An exact first frame from this same camera is already decoded.
       // Keep it on screen until the first real turn, so browsing the list
       // does not insert, resize and composite a WebGL surface on every tap.
-      const src = !dealer && still?.('vehicle' + kind)
+      const src = still?.('vehicle' + kind)
       let cover = null
       if (src) {
         cover = new Image()
@@ -125,7 +104,6 @@ export function showroom(still) {
         cover.src = src
         surface.append(cover)
       } else surface.append(canvas)
-      if (hall) hall.visible = dealer
       const car = isCar(kind)
       shades[0].visible = !car
       shades[1].visible = car
@@ -147,18 +125,16 @@ export function showroom(still) {
         const width = Math.round(w * ratio),
           height = Math.round(h * ratio)
         if (canvas.width !== width || canvas.height !== height) renderer.setSize(width, height, false)
-        const angle = car ? (dealer ? 0.225 : 0.282) : 0.16
+        const angle = car ? 0.282 : 0.16
         // Match object-fit: contain even in a narrow portrait pane. Changing
         // the lens instead of moving the camera preserves perspective.
         const span = car ? 3.94 : 2.53
-        const heightAtAim = car ? (dealer ? 2.47 : 2.2) : 1.94
-        const distance =
-          (dealer ? Math.max((span * h) / w, heightAtAim) : heightAtAim) /
-          (2 * Math.tan((camera.fov * Math.PI) / 360))
-        camera.zoom = dealer ? 1 : Math.min(1, (w * heightAtAim) / (h * span))
+        const heightAtAim = car ? 2.2 : 1.94
+        const distance = heightAtAim / (2 * Math.tan((camera.fov * Math.PI) / 360))
+        camera.zoom = Math.min(1, (w * heightAtAim) / (h * span))
         camera.aspect = w / h
         camera.updateProjectionMatrix()
-        const aim = focus - (dealer ? 0 : 0.035)
+        const aim = focus - 0.035
         camera.position.set(0, aim + Math.sin(angle) * distance, Math.cos(angle) * distance)
         camera.lookAt(0, aim, 0)
         stand.rotation.y = yaw

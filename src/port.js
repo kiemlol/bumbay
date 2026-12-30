@@ -15,6 +15,7 @@ import {
   cafePad,
   cafeEntrance,
   garageStop,
+  garagePad,
   stage,
   fountain,
   deckHeight,
@@ -408,7 +409,7 @@ export function createPort(renderer, crew, library, bikes) {
     })
     const garage = project(garageStop.x - 3.22, 3.36, garageStop.z)
     const gap = Math.hypot(hero.x - garageStop.at.x, hero.z - garageStop.at.z)
-    positions[cafePad + 1] =
+    positions[garagePad] =
       !overview && !activity && !garage.behind && gap < 27 && camera.position.x < garageStop.at.x
         ? { ...garage, w: Math.max(24, (innerHeight * 2.35) / (distance + gap)), id: 'Garage' }
         : null

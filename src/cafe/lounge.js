@@ -18,6 +18,7 @@ import {
   ScanEye,
 } from 'lucide'
 import { sound, paperSound } from '../effects.js'
+import { indoorActions } from '../indoor.js'
 import { clearInput } from '../input.js'
 import { handSize } from './deal.js'
 import { connect, preview } from './connection.js'
@@ -103,7 +104,6 @@ export function openCafe(view, pet, outfit, exit, presence) {
     entry = 0,
     leaving = false,
     closed = false,
-    vy = 0,
     walking = [],
     destination = -1,
     notice = ''
@@ -194,6 +194,18 @@ export function openCafe(view, pet, outfit, exit, presence) {
   let floor = 1,
     riding = 0,
     toLift = false
+  const actions = indoorActions({
+    zone: () => 'casino' + floor,
+    yaw: () => angle,
+    roaming: () => !closed && !leaving && !riding && entry >= 1 && idx < 0 && watch < 0 && !modal,
+    cancel: () => {
+      walking = []
+      destination = -1
+      toLift = false
+      draw()
+    },
+  })
+  const hero = actions.hero
   function joinFloor() {
     return connect(
       me,
@@ -297,6 +309,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
       clearInput()
       leaving = true
       destination = -1
+      draw()
       walking = route(me, { x: 0, z: 12.5 })
       if (!walking.length) walking = [{ x: 0, z: 12.5 }]
     }
@@ -489,7 +502,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
       tilt = Math.max(-0.96, Math.min(1.35, drag.tilt - (dy * 2.35) / innerHeight))
     } else {
       angle = Math.atan2(Math.sin(angle), Math.cos(angle))
-      tilt = Math.min(1.45, Math.max(-0.85, drag.tilt + (dy * 2.4) / innerHeight))
+      tilt = Math.min(3.05, Math.max(-1.48, drag.tilt + (dy * 3.4) / innerHeight))
     }
   })
   root.addEventListener('pointerup', (e) => {
@@ -866,6 +879,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
   }
   function step(input, time, dt) {
     if (riding) {
+      actions.animate({}, dt)
       elevator(dt)
       return
     }
@@ -922,13 +936,6 @@ export function openCafe(view, pet, outfit, exit, presence) {
           me.a = Math.atan2(x, z)
           collide(me)
         }
-        if (input.jump && me.y === 0 && !leaving) {
-          vy = 7.1
-          sound('jump')
-        }
-        vy -= dt * 22
-        me.y = Math.max(0, me.y + vy * dt)
-        if (!me.y) vy = 0
         if (near !== nearest(me)) {
           near = nearest(me)
           draw()
@@ -938,6 +945,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
           riding = 0.001
           get('Curtain').textContent = floor === 1 ? '♛   2   ·   VIP' : '♠   1   ·   CASINO'
           root.classList.add('riding')
+          document.body.classList.add('mayFixed')
           clearInput()
         }
         if (!leaving && me.z > 14 && Math.abs(me.x) < 1.2) askExit()
@@ -950,6 +958,14 @@ export function openCafe(view, pet, outfit, exit, presence) {
       me.tilt = tilt
       channel.moved()
     }
+    if (hero.dance && !walking.length && !input.x && !input.z) me.a = hero.a
+    Object.assign(hero, { x: me.x, z: me.z, a: me.a })
+    actions.animate(input, dt)
+    const dance = hero.dance
+    me.dance = dance && !dance.stopping ? [dance.age, dance.weight] : null
+    me.swing = hero.punch * (hero.hand || 1)
+    me.a = hero.a
+    me.y = hero.y
     const watching = state?.tables[watch]
     const recent = t?.event && now() - t.event.at < 1050
     const myEvent = recent && t.event.id === state.id
@@ -988,6 +1004,8 @@ export function openCafe(view, pet, outfit, exit, presence) {
       floor,
       state,
       visitors: channel?.visitors(presence?.peers),
+      phone: presence,
+      hero,
       idx,
       watch,
       selected,
@@ -1004,5 +1022,18 @@ export function openCafe(view, pet, outfit, exit, presence) {
     for (const [id, el] of labels) if (!visible.has(id)) el.hidden = true
   }
   draw()
-  return { step, key, arrive, stop: finish, presence: () => ({ zone: 'casino' + floor, hero: me }) }
+  return Object.assign(actions, {
+    step,
+    key,
+    arrive,
+    stop: finish,
+    depart: askExit,
+    setPet(id, clothes) {
+      Object.assign(me, { pet: id }, clothes)
+      channel?.moved()
+    },
+    redraw: (t) => step({ x: 0, z: 0 }, t, 0.00001),
+    help: () => show('help'),
+    presence: () => ({ zone: 'casino' + floor, hero: me }),
+  })
 }

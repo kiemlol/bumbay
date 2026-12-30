@@ -28,7 +28,7 @@ function attach(m, side, target, k, elbow) {
   return reach(m, side, arm.parent.worldToLocal(world), undefined, { elbowPole: elbow })
 }
 const pointGeometry = new T.CapsuleGeometry(0.067, 1, 6, 12)
-function mount() {
+export function mountPhone() {
   const finger = new T.Mesh(pointGeometry, new T.MeshStandardMaterial({ roughness: 0.89 }))
   let handset,
     origin,
@@ -198,10 +198,11 @@ export function visitorView() {
 export function phoneRig(
   scene,
   crew,
-  buildsPerFrame = globalThis.navigator?.maxTouchPoints > 0 ? 2 : Infinity
+  buildsPerFrame = globalThis.navigator?.maxTouchPoints > 0 ? 2 : Infinity,
+  indoor = false
 ) {
   const inView = visitorView()
-  const local = mount()
+  const local = mountPhone()
   const selfie = selfiePass(scene)
   let localActor, phone
   // Visitors are visual peers, independent of the three local sparring partners.
@@ -216,7 +217,7 @@ export function phoneRig(
     roster.delete(id)
   }
   function visitors(camera, s, t, dt) {
-    const visible = inView(camera, scene.fog, s?.peers || [])
+    const visible = indoor ? s?.peers || [] : inView(camera, scene.fog, s?.peers || [])
     for (const [id, g] of roster) if (!visible.some((p) => p.id === id && p.pet === g.model.id)) retire(id, g)
     // Joining a busy plaza must not clone and skin the whole crowd on the
     // phone's first frame. Keep existing actors, pooled rigs and sound live.
@@ -232,7 +233,7 @@ export function phoneRig(
         if (!g) {
           if (remaining <= 0) continue
           remaining--
-          g = { model: actor(crew, scene, p.pet), mount: mount() }
+          g = { model: actor(crew, scene, p.pet), mount: mountPhone() }
         }
         g.h = Object.assign(new Plaza().hero, { x: p.x, z: p.z, y: p.y, a: p.a })
         g.skinAge = Infinity
@@ -264,7 +265,7 @@ export function phoneRig(
       // less often for small silhouettes in the mist, with no population cap.
       const size = p.zone === 'lake' ? 1.092 : 1.118
       const distance = model.root.position.distanceTo(camera.position)
-      const interval = distance > 51 ? 1 / 12 : distance > 32 ? 1 / 24 : 0
+      const interval = indoor ? 0 : distance > 51 ? 1 / 12 : distance > 32 ? 1 / 24 : 0
       g.skinAge += dt
       if (g.skinAge >= interval || g.mode !== p.mode) {
         const elapsed = Number.isFinite(g.skinAge) ? Math.min(0.15, g.skinAge) : dt

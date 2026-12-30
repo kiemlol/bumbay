@@ -28,51 +28,6 @@
   stroke-width: 2.6;
   filter: drop-shadow(0 2px 1px #992c2a50);
 }
-.panel.dealer {
-  width: min(94vw, 630px);
-  height: min(91dvh, 810px);
-  border-radius: 28px;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: #fff9eb;
-  box-shadow:
-    0 6px var(--ink),
-    0 22px 54px #061f3b77;
-}
-.dealer #panelTitle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.57em;
-  flex: none;
-  background: #16354d;
-  color: var(--cream);
-  font-size: clamp(20px, 3.7vmin, 31px);
-  padding: 0.39em 0 0.47em;
-  margin: 0;
-  line-height: 1.35;
-  border-bottom: 4px solid #ffc446;
-  text-shadow: 0 3px #031e36;
-}
-.dealer #panelTitle:before,
-.dealer #panelTitle:after {
-  content: '';
-  width: 1.32em;
-  height: 0.7em;
-  background: conic-gradient(#fff 25%, transparent 0 50%, #fff 0 75%, transparent 0) 0 0/0.66em 0.7em;
-  transform: skew(-15deg);
-  opacity: 0.85;
-}
-.dealer #close {
-  top: 0.48em;
-  right: 0.68em;
-  width: 36px;
-  height: 36px;
-  z-index: 2;
-}
-#salon,
 .phoneFleet {
   min-height: 0;
   flex: 1;
@@ -131,9 +86,6 @@
   background:
     radial-gradient(ellipse at 48% 25%, #f7fffe, transparent 63%),
     linear-gradient(#87d9f6, #d3f1fd 65%, #b4d4e4 65%, #e8f8ff);
-}
-.dealer .carStudio {
-  background: linear-gradient(#1c445c, #3d6b78);
 }
 .carSurface img {
   object-fit: contain;
@@ -225,11 +177,6 @@
   overflow: auto;
   touch-action: pan-y;
 }
-.dealer .fleetControls {
-  border-top: 4px solid #173f56;
-  box-shadow: inset 0 5px #eed9ae;
-  padding-bottom: 0.86em;
-}
 .fleetHeading {
   display: flex;
   justify-content: space-between;
@@ -237,8 +184,7 @@
   text-align: left;
   align-items: center;
 }
-.fleetHeading strong,
-.salePrompt strong {
+.fleetHeading strong {
   display: block;
   font-size: 1.52em;
   line-height: 1.15;
@@ -251,7 +197,6 @@
   font-size: 0.93em;
   margin-top: 0.2em;
 }
-.fleetHeading .balance,
 .fleetHeading [data-visit],
 #bumPhone .fleetHeading [data-visit] {
   display: flex;
@@ -263,12 +208,6 @@
   color: var(--paper);
   white-space: nowrap;
   font-size: 0.93em;
-}
-.fleetHeading .balance svg {
-  color: #ffcf36;
-  width: 1.31em;
-  height: 1.31em;
-  fill: #d57515;
 }
 .fleetHeading [data-visit],
 #bumPhone .fleetHeading [data-visit] {
@@ -317,45 +256,6 @@
   background: linear-gradient(#fff3b7, #ffd546);
   border-color: var(--fore);
   box-shadow: 0 3px var(--fore);
-}
-.dealer .fleetList {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.56em;
-}
-.dealer .fleetList button {
-  position: relative;
-  border: 2px solid #326179;
-  box-shadow: 0 3px #204858;
-  background: linear-gradient(140deg, #e8f9fc, #cfe7ee);
-  padding: 0.47em 0.09em 0.64em;
-  gap: 0.19em;
-}
-.dealer .fleetList b {
-  font-size: clamp(11px, 3.18cqw, 18px);
-  white-space: nowrap;
-}
-.dealer .fleetList small {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.25em;
-  color: #144465;
-  font-size: 0.94em;
-}
-.dealer .fleetList small svg {
-  stroke-width: 4;
-  width: 1.04em;
-  height: 1.04em;
-  color: #0a8363;
-}
-.dealer .priceArt {
-  width: 72%;
-  height: auto;
-  max-height: 2.93em;
-  overflow: visible;
-}
-.dealer [aria-pressed='true'] .priceArt {
-  transform: rotate(-4deg) translateY(-0.15em);
 }
 .fleetView .carActions {
   display: flex;
@@ -413,8 +313,7 @@
   font-size: 0.85em;
 }
 .fleetView .startCar,
-#bumPhone .fleetView .startCar,
-.salePrompt [data-cancel] {
+#bumPhone .fleetView .startCar {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -439,43 +338,6 @@
 .fleetView .startCar:disabled {
   opacity: 0.6;
   cursor: wait;
-}
-.salePrompt {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  background: #081f36ae;
-  backdrop-filter: blur(5px);
-}
-.salePrompt > div {
-  display: grid;
-  justify-items: center;
-  gap: 0.7em;
-  width: min(94%, 420px);
-  border: 3px solid var(--fore);
-  background: var(--paper);
-  border-radius: 1.3em;
-  padding: 1em;
-  box-shadow: 0 5px var(--fore);
-}
-.salePrompt > div > div {
-  display: flex;
-  gap: 0.6em;
-}
-.salePrompt [data-cancel] {
-  background: white;
-  box-shadow:
-    inset 0 -4px #cfebf5,
-    0 3px var(--fore);
-}
-.salePrompt > div > .priceArt {
-  width: 56%;
-  max-height: 6em;
-}
-.fleetView .received {
-  animation: pop 0.26s ease-out;
 }
 @container (min-aspect-ratio: 5/4) {
   .fleetView {
@@ -507,12 +369,6 @@
   .phoneFleet .fleetView {
     font-size: clamp(11px, 4.3cqh, 15px);
   }
-  .dealer .fleetView .fleetList b {
-    font-size: clamp(10px, 1.45cqw, 17px);
-  }
-  .dealer .priceArt {
-    max-height: 2.4em;
-  }
 }
 @container (max-height: 560px) and (max-aspect-ratio: 5/4) {
   .fleetView,
@@ -532,23 +388,8 @@
   #bumPhone .fleetSeats button svg {
     height: 8cqh;
   }
-  .fleetView .priceArt {
-    max-height: 2.3em;
-  }
 }
 @media (orientation: landscape) and (max-height: 665px) {
-  .panel.dealer {
-    width: min(95vw, 1030px);
-    height: 93dvh;
-  }
-  .dealer #panelTitle {
-    padding: 0.25em 0;
-  }
-  .dealer #close {
-    top: 0.28em;
-    height: 29px;
-    width: 29px;
-  }
   #bumPhone .bbApp {
     font-size: clamp(9px, 1.66cqw, 14px);
   }
@@ -568,10 +409,6 @@
   .bagShell nav button[data-pocket='vehicles'] {
     flex: 0.63;
   }
-  .dealer #close {
-    top: 7px;
-    right: 11px;
-  }
 }
 
 .fleetView .fleetList:has(> button:nth-child(5)):not(:has(> button:nth-child(6))) {
@@ -588,6 +425,15 @@
 }
 .fleetView .fleetList:has(> button:nth-child(6)):not(:has(> button:nth-child(7))) button:nth-child(n + 5) {
   grid-column: span 6;
+}
+.fleetView .fleetList:has(> button:nth-child(8)) button:nth-child(n + 5) {
+  grid-column: span 3;
+}
+.fleetView .fleetList:has(> button:nth-child(9)) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.fleetView .fleetList:has(> button:nth-child(9)) button:nth-child(n) {
+  grid-column: span 1;
 }
 @container (max-height: 350px) {
   .fleetView .spinHint {

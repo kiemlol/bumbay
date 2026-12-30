@@ -17,7 +17,7 @@ import { cast, tickLine, shoreline, stow, tickStow } from './waterfront.js'
 import { beginPassage, passage, waitAtDoor } from './door.js'
 import { aimPalm, gait, withinSwing } from './balance.js'
 import { contact, preload, extension, topple, stepTumble } from './impact.js'
-import { pads, places, bounds, blocked, deckHeight, entrances, cafePlace } from './town.js'
+import { pads, places, bounds, blocked, deckHeight, entrances, cafePlace, garagePlace } from './town.js'
 import { route } from './walk.js'
 export { pads, places, bounds, obstacles } from './town.js'
 export const limit = (v, a, b) => Math.min(b, Math.max(a, v))
@@ -542,7 +542,7 @@ export class Plaza {
         // while the bench yaw describes the direction the animal faces.
         const seat = places[this.tour]
         if (seat?.id === 'bench') this.orbit = seat.yaw + Math.PI
-        this.active = this.tour === cafePlace ? -1 : this.tour
+        this.active = this.tour === cafePlace || this.tour === garagePlace ? -1 : this.tour
         this.serial++
         this.tour = -1
         this.elapsed = 0

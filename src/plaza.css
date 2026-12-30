@@ -969,3 +969,21 @@ button.portal.aim {
     bottom: 15.8rem;
   }
 }
+
+/* Both walkable rooms use the town's original controls, targets and
+   unread badge. Keep the room's own header above the scene. */
+:is(.inMotors, .mayRoom) #hud {
+  z-index: 5;
+  pointer-events: none;
+}
+:is(.inMotors, .mayRoom) #hud > :not(#foot, #mobile),
+:is(.inMotors, .mayRoom) #actions > :not(#up, #strike, #dance),
+:is(.inMotors, .mayRoom):not(.roomRoam) :is(#foot, #mobile),
+:is(.inspectingMotor, .mayFixed) :is(#foot, #mobile),
+:is(.inMotors, .mayRoom) #bagDock,
+:is(.onPhone, .inBag) :is(#may, #motorClub) {
+  display: none !important;
+}
+.roomRoam #foot {
+  pointer-events: auto;
+}

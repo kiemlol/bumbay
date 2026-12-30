@@ -190,3 +190,10 @@
     transform: translateX(100%);
   }
 }
+#roomLoading[data-room='garage'] {
+  --shade: #0d1935;
+  --fill: #0abfd4;
+  --light: #aafff0;
+  --accent: #ffd979;
+  background: #0b1930;
+}

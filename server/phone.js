@@ -54,7 +54,7 @@ export function pose(data) {
   const p = data || {}
   if (p.zone === 'away') return { zone: 'away' }
   if (
-    !['port', 'lake'].includes(p.zone) ||
+    !['port', 'lake', 'garage'].includes(p.zone) ||
     ![p.x, p.y, p.z, p.a].every((v) => Number.isFinite(v) && Math.abs(v) < 500)
   )
     return

@@ -1,0 +1,391 @@
+#motorClub {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  color: var(--ink);
+  font:
+    1000 clamp(14px, min(4vw, 3vh), 20px)/1.19 Nunito,
+    sans-serif;
+  --edge: max(13px, 2.4vmin);
+  --left: max(var(--edge), env(safe-area-inset-left));
+  --right: max(var(--edge), env(safe-area-inset-right));
+  --top: max(var(--edge), env(safe-area-inset-top));
+  --bottom: max(var(--edge), env(safe-area-inset-bottom));
+  --raised: inset 0 -4px #c7e7ef, 0 3px var(--ink), 0 6px 9px #0b1c3440;
+  --line: 2.5px solid var(--ink);
+  --glass: #102440e8;
+  touch-action: none;
+}
+#motorClub svg {
+  width: 1.38em;
+  height: 1.38em;
+  stroke-width: 2.6;
+  flex-shrink: 0;
+}
+#motorClub header {
+  display: flex;
+  align-items: center;
+  gap: 0.53em;
+  position: absolute;
+  top: var(--top);
+  left: var(--left);
+  right: var(--right);
+  pointer-events: none;
+}
+#motorClub button {
+  pointer-events: auto;
+  min-height: 42px;
+}
+#motorClub header strong,
+.mcCoins,
+.mcMarker,
+.mcInfo,
+.mcTurn span {
+  border: 2px solid #ffefc5;
+  border-radius: 2em;
+  color: var(--cream);
+  background: var(--glass);
+  box-shadow:
+    0 3px 0 #06112663,
+    0 8px 14px #12153538;
+  padding: 0.58em 0.91em;
+  display: flex;
+  align-items: center;
+  gap: 0.48em;
+}
+#motorClub header strong {
+  margin-right: auto;
+}
+#motorClub header strong svg {
+  color: #63eadf;
+}
+.mcCoins {
+  padding: 0.48em 0.72em;
+}
+.mcCoins svg {
+  color: #ffe066;
+  fill: #cd7318;
+}
+.mcRound {
+  width: clamp(42px, 10vw, 52px);
+  aspect-ratio: 1;
+  background: var(--cream);
+  border: var(--line);
+  border-radius: 50%;
+  box-shadow: var(--raised);
+}
+#motorClub header.examining > :not(.mcCoins) {
+  display: none;
+}
+.mcMarker {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  text-align: left;
+  font-size: 0.91em;
+  padding: 0.52em 1.13em 0.52em 0.64em;
+  border-radius: 1.64em;
+  background: linear-gradient(150deg, #194970, #12264c);
+  white-space: nowrap;
+}
+.mcMarker svg {
+  background: linear-gradient(#ffe95c, #ffb128);
+  border-radius: 50%;
+  padding: 0.36em;
+  width: 2.37em !important;
+  height: 2.37em !important;
+  color: var(--ink);
+}
+.mcMarker small {
+  color: #ffd651;
+  display: block;
+  margin-top: 0.13em;
+  font-size: 0.92em;
+}
+.mcMarker:after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 0.53em);
+  border: 0.53em solid transparent;
+  border-top-color: #ffefc5;
+}
+.mcInfo {
+  text-align: center;
+  position: absolute;
+  top: calc(var(--top) + 4.64em);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  background: #102440ca;
+  border-color: #ffffff60;
+  pointer-events: none;
+  font-size: 0.93em;
+}
+.mcInfo:empty {
+  display: none;
+}
+.mcOffer {
+  position: absolute;
+  bottom: var(--bottom);
+  left: var(--left);
+  right: var(--right);
+  width: min(480px, calc(100% - var(--left) - var(--right)));
+  margin: auto;
+  border: 3px solid var(--ink);
+  border-radius: 1.62em;
+  box-shadow:
+    inset 0 -5px #c3e3ef,
+    0 4px var(--ink),
+    0 8px 30px #08112560;
+  background: linear-gradient(135deg, #fffdf0 26%, #fff9e2 95%);
+  max-height: 49dvh;
+  overflow-y: auto;
+  touch-action: pan-y;
+  display: grid;
+  gap: 0.77em;
+  padding: 1em 1.04em 1.15em;
+  animation: mcPop 0.3s cubic-bezier(0.2, 0.85, 0.3, 1.15);
+}
+.mcHead,
+.mcStats,
+.mcStats span,
+.mcPaint,
+.mcActions,
+.mcTurn {
+  display: flex;
+  align-items: center;
+  gap: 0.56em;
+}
+.mcHead {
+  justify-content: space-between;
+}
+.mcHead .mcRound {
+  width: 42px;
+}
+.mcHead small {
+  color: #037b86;
+  text-transform: uppercase;
+  font-size: 0.8em;
+  letter-spacing: 0.12em;
+}
+.mcHead h2 {
+  font:
+    800 1.8em/1.02 'Baloo 2',
+    Nunito,
+    sans-serif;
+  margin: 0.14em 0 0;
+  letter-spacing: -0.02em;
+}
+.mcStats {
+  font-size: 0.86em;
+}
+.mcStats span {
+  padding: 0.39em 0.58em;
+  background: #e4eff9;
+  color: #21476a;
+  border-radius: 0.78em;
+  gap: 0.31em;
+  white-space: nowrap;
+}
+.mcStats .mcOwned {
+  color: #026657;
+  background: #c9f4de;
+}
+.mcPaint button {
+  background: #fff;
+  border: 2px solid #d2dce5;
+  padding: 0.34em 0.83em;
+  gap: 0.5em;
+  border-radius: 1.53em;
+  font-size: 0.95em;
+}
+.mcPaint button:disabled {
+  cursor: default;
+  scale: 1;
+  opacity: 1;
+}
+.mcPaint button[aria-pressed='true'] {
+  border-color: #117f95;
+  box-shadow: inset 0 0 0 1px #117f95;
+  background: #def8fc;
+}
+.mcPaint i {
+  width: 1.55em;
+  height: 1.55em;
+  border: 2px solid #17233b61;
+  border-radius: 50%;
+  background: linear-gradient(#ffffff7d 1%, transparent 52%, #00000036 100%), var(--paint);
+}
+.mcOffer > small {
+  font-size: 0.89em;
+  color: #50617a;
+  text-align: center;
+}
+.mcActions button {
+  flex: 1;
+  gap: 0.42em;
+  padding: 0.69em 0.37em 0.86em;
+  background: white;
+  border: var(--line);
+  border-radius: 1.11em;
+  box-shadow: var(--raised);
+}
+.mcActions button:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+.mcActions .mcBuy {
+  flex: 1.45;
+  background: linear-gradient(#fff270, #ffbd23);
+  box-shadow:
+    inset 0 -5px #f58d13,
+    0 3px var(--ink);
+}
+.mcActions b {
+  margin: auto;
+}
+.mcTurn {
+  position: absolute;
+  bottom: calc(var(--bottom) + var(--offer-height, 240px) + 1.21em);
+  left: var(--left);
+  right: var(--right);
+  justify-content: space-between;
+  margin: auto;
+  max-width: 460px;
+  pointer-events: none;
+}
+.mcTurn span {
+  font-size: 0.88em;
+  border-color: #ffffff5e;
+  background: #0b2032b8;
+}
+.mcReveal {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: grid;
+  align-content: space-between;
+  justify-items: center;
+  background: radial-gradient(ellipse at 50% 50%, transparent 27%, #00bcbb6b 66%, #0b295bdf 100%);
+  padding: 12vh 0;
+  color: white;
+  text-align: center;
+}
+.mcReveal strong,
+.mcReveal span {
+  font:
+    800 clamp(33px, 7.4vmin, 72px)/1 'Baloo 2',
+    Nunito,
+    sans-serif;
+  -webkit-text-stroke: 0.16em #102948;
+  paint-order: stroke fill;
+  text-shadow: 0 0.11em #102948;
+  animation: mcPop 0.42s cubic-bezier(0.1, 0.81, 0.45, 1.34);
+}
+.mcReveal strong {
+  color: #ffeb6c;
+  rotate: -4deg;
+}
+.mcReveal span {
+  font-size: clamp(26px, 5vmin, 61px);
+}
+.mcReveal div {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.mcReveal i {
+  position: absolute;
+  top: -3%;
+  left: var(--x);
+  width: 0.57em;
+  height: 1em;
+  border-radius: 0.13em;
+  rotate: var(--a);
+  background: #ffc93d;
+  animation: mcFall 1.57s var(--d) ease-in both;
+}
+.mcReveal i:nth-child(3n) {
+  background: #fc5970;
+}
+.mcReveal i:nth-child(3n + 1) {
+  background: #6ffffa;
+}
+@keyframes mcFall {
+  to {
+    transform: rotate(620deg);
+    top: 105%;
+  }
+}
+@keyframes mcPop {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.93);
+  }
+}
+@media (min-aspect-ratio: 11/10) {
+  .mcOffer {
+    width: clamp(255px, 36vw, 410px);
+    top: var(--top);
+    left: auto;
+    max-height: calc(100dvh - var(--top) - var(--bottom));
+    height: fit-content;
+    gap: 1.17em;
+  }
+  .mcTurn {
+    bottom: calc(var(--bottom) + 1.6vh);
+    right: calc(var(--right) + clamp(255px, 36vw, 410px) + 1.35em);
+  }
+  .mcInfo {
+    top: var(--top);
+    font-size: 0.82em;
+  }
+  .inspectingMotor .mcInfo {
+    bottom: auto;
+    top: calc(var(--top) + 3.98em);
+    left: 32%;
+  }
+}
+@media (max-height: 580px), (max-width: 360px) {
+  #motorClub {
+    font-size: 13px;
+  }
+  .mcOffer {
+    gap: 0.58em;
+  }
+  .mcHead h2 {
+    font-size: 1.56em;
+  }
+  .mcStats {
+    gap: 0.26em;
+  }
+}
+@media (max-height: 360px) {
+  .mcOffer {
+    gap: 0.38em;
+    padding: 0.7em 0.92em 1em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mcOffer,
+  .mcReveal * {
+    animation: none !important;
+  }
+}
+
+@media (max-width: 470px) {
+  #motorClub header {
+    font-size: clamp(11px, 3.3vw, 14px);
+  }
+  #motorClub header strong,
+  .mcCoins {
+    padding: 0.6em 0.72em;
+    white-space: nowrap;
+  }
+}
+@media (min-aspect-ratio: 11/10) and (max-width: 710px) {
+  #motorClub .mcInfo {
+    top: calc(var(--top) + 4em);
+  }
+}

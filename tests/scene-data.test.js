@@ -48,6 +48,8 @@ test('Town requests only exteriors. Room progress measures streamed bytes and tr
   assert.ok(restored.index.count > 0)
   await roomMeshes('casino', base, () => {})
   assert.equal(names.at(-1), '/cafe.bin')
+  await roomMeshes('garage', base, () => {})
+  assert.equal(names.at(-1), '/salon.bin')
 })
 test('Incomplete room responses reject before a scene can be cached', async (t) => {
   t.mock.method(

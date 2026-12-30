@@ -1,4 +1,4 @@
-"""Streamline Moderne garage and the turntable hall of Vịnh Bông."""
+"""Streamline Moderne garage and the motor gallery of Vịnh Bông."""
 
 import os, sys
 
@@ -78,7 +78,10 @@ def miniature(offroad):
             [
                 (
                     x,
-                    (lo + hi) / 2 + (hi - lo) * copysign(abs(cos(i * pi / 8)) ** 0.56, cos(i * pi / 8)) / 2,
+                    (lo + hi) / 2
+                    + (hi - lo)
+                    * copysign(abs(cos(i * pi / 8)) ** 0.56, cos(i * pi / 8))
+                    / 2,
                     w * copysign(abs(sin(i * pi / 8)) ** 0.55, sin(i * pi / 8)),
                 )
                 for i in range(16)
@@ -99,11 +102,24 @@ def miniature(offroad):
             if offroad:
                 tube(
                     navy,
-                    [(x + 0.268 * cos(i * pi / 10), 0.225 + 0.268 * sin(i * pi / 10), z) for i in range(11)],
+                    [
+                        (
+                            x + 0.268 * cos(i * pi / 10),
+                            0.225 + 0.268 * sin(i * pi / 10),
+                            z,
+                        )
+                        for i in range(11)
+                    ],
                     0.034,
                     6,
                 )
-        box("7a3829", (-0.243, 0.57, s * 0.169), (0.177, 0.31, 0.266), 0.063, (0, 0, 0.22))
+        box(
+            "7a3829",
+            (-0.243, 0.57, s * 0.169),
+            (0.177, 0.31, 0.266),
+            0.063,
+            (0, 0, 0.22),
+        )
         post(ivory, (0.39, 0.452, 0.424 * s), (0.192, 0.755, 0.36 * s), 0.026)
         post(lit, (0.843, 0.41, 0.316 * s), (1.114, 0.415, 0.315 * s), 0.096)
         box(red, (-1.087, 0.394, 0.282 * s), (0.04, 0.101, 0.121), 0.02)
@@ -138,7 +154,9 @@ def facade():
     box(teal, (0, 6.742, 0), (8.43, 1.09, 7), 0.081)
     # Vertical fins and bronze lintels wrap three elevations.
     for i in (-1, 0, 1):
-        with transform((i * 4.197, 0, 0 if i else -3.51), (0, pi * i / 2 if i else pi, 0)):
+        with transform(
+            (i * 4.197, 0, 0 if i else -3.51), (0, pi * i / 2 if i else pi, 0)
+        ):
             for x in (-2.21, 0, 2.21):
                 box(blue, (x, 2.494, 0.038), (1.994, 2.309, 0.152), 0.071)
                 box("3a7893", (x, 2.494, 0.129), (1.806, 2.124, 0.073), 0.025)
@@ -178,28 +196,29 @@ def facade():
                     )
             with transform((x, 1.543, 2.968), (0, pi if s > 0 else 0, 0)):
                 miniature(s > 0)
-            label(ivory, "SAFARI" if s > 0 else "ROADSTER", (x, 1.133, 3.575), 0.243, 0.044)
-            for k in (-1, 0, 1):
-                post(navy, (x + k * 0.704, 3.83, 3.244), (x + k * 0.704, 3.638, 3.244), 0.121, 0.174)
-                post(sun, (x + k * 0.704, 3.61, 3.244), (x + k * 0.704, 3.649, 3.244), 0.132)
-        # Twin glazed centre leaves with kick plates and tubular handles.
-        x = 0.517 * s
-        box(navy, (x, 1.89, 2.924), (1.033, 3.78, 0.232), 0.042)
-        box("3a7893", (x, 2.13, 3.051), (0.883, 2.694, 0.079), 0.023)
-        box(teal, (x, 0.51, 3.046), (0.928, 0.487, 0.117), 0.029)
-        with detail():
-            for y in (0.209, 0.772, 2.878, 3.489):
-                box(gold, (x, y, 3.109), (0.998, 0.056, 0.06), 0.016)
-            tube(
-                gold,
-                [
-                    (0.156 * s, 1.39, 3.074),
-                    (0.156 * s, 1.39, 3.256),
-                    (0.156 * s, 2.064, 3.256),
-                    (0.156 * s, 2.064, 3.074),
-                ],
-                0.041,
+            label(
+                ivory,
+                "SAFARI" if s > 0 else "ROADSTER",
+                (x, 1.133, 3.575),
+                0.243,
+                0.044,
             )
+            for k in (-1, 0, 1):
+                post(
+                    navy,
+                    (x + k * 0.704, 3.83, 3.244),
+                    (x + k * 0.704, 3.638, 3.244),
+                    0.121,
+                    0.174,
+                )
+                post(
+                    sun,
+                    (x + k * 0.704, 3.61, 3.244),
+                    (x + k * 0.704, 3.649, 3.244),
+                    0.132,
+                )
+        # The opening is closed by the two animated doors in season.js.
+        box(navy, (0.99 * s, 1.83, 2.68), (0.10, 3.67, 0.83), 0.035)
         for j in range(3):
             box(
                 ivory,
@@ -210,10 +229,21 @@ def facade():
             )
         with detail():
             for j in range(7):
-                ell(sun, (s * (0.302 + j * 0.562), 4.119, 3.751), (0.067, 0.062, 0.077), 8, 5)
+                ell(
+                    sun,
+                    (s * (0.302 + j * 0.562), 4.119, 3.751),
+                    (0.067, 0.062, 0.077),
+                    8,
+                    5,
+                )
         box(blue, (s * 2.924, 7.922, -0.8), (1.988, 0.534, 2.67), 0.114)
         for j in range(6):
-            box(silver, (s * 2.924, 8.207, -1.76 + j * 0.363), (1.723, 0.049, 0.169), 0.018)
+            box(
+                silver,
+                (s * 2.924, 8.207, -1.76 + j * 0.363),
+                (1.723, 0.049, 0.169),
+                0.018,
+            )
     box("d3bd98", (0, 0.061, 3.43), (2.448, 0.121, 1.071), 0.047)
     box(red, (0, 0.135, 3.552), (1.727, 0.034, 1.05), 0.012)
     for c, w, h, d, z in [
@@ -228,90 +258,15 @@ def facade():
         crest()
 
 
-def gallery():
-    asset("Salon")
-    box("427088", (0, -0.298, 0), (17, 0.143, 15))
-    for i in range(-8, 9):
-        for j in range(-5, 6):
-            box("87adbc" if (i + j) % 2 else "97bcc7", (i, -0.237, j), (0.994, 0.054, 0.994), 0.012)
-    lathe(
-        navy,
-        zero,
-        [
-            (0, -0.2),
-            (2.083, -0.2),
-            (2.082, -0.133),
-            (2.045, -0.062),
-            (1.991, -0.034),
-            (1.945, -0.017),
-            (0, -0.017),
-        ],
-        80,
-    )
-    ring(mint, (0, -0.119, 0), 2.081, 0.024, n=80)
-    lathe("ecf4ea", zero, [(0, -0.036), (1.949, -0.036), (1.938, -0.005), (0, -0.005)], 80)
-    ring("83cad0", (0, -0.005, 0), 1.811, 0.012, n=80)
-    ring(gold, (0, -0.005, 0), 1.89, 0.018, n=80)
-    for j in range(48):
-        with transform(rot=(0, j * tau / 48, 0)):
-            box(ivory, (0, -0.167, 2.086), (0.113, 0.024, 0.007))
-    box(blue, (0, 2.36, -4.271), (17, 5.281, 0.217))
-    for i in range(-20, 21):
-        box("286679", (i * 0.39, 2.25, -4.101), (0.381, 5, 0.06), 0.017)
-    for y, h, c in [
-        (0.145, 0.693, navy),
-        (0.534, 0.092, mint),
-        (1.391, 0.12, red),
-        (1.52, 0.086, ivory),
-        (2.914, 0.132, mint),
-        (3.2, 0.348, navy),
-    ]:
-        box(c, (0, y, -4.01), (16, h, 0.146), 0.023)
-    for i in range(-30, 31):
-        for j in (0, 1):
-            box(navy if (i + j) % 2 else ivory, (i * 0.26, 1.714 + j * 0.26, -4.028), (0.26, 0.26, 0.093))
-    with transform((0, 1.403, -3.798), scale=(0.744, 0.744, 0.744)):
-        crest()
-    for s in sides:
-        for k in range(3):
-            with transform((s * (2.7 + k * 2.847), 0, -3.78), (0, -s * 0.145, 0)):
-                box(navy, (0, 1.452, 0), (0.253, 3.42, 0.366), 0.049)
-                box("befffb", (0, 1.419, 0.194), (0.103, 3.095, 0.043), 0.019)
-                tube(
-                    navy, [(0, 2.993, 0.064), (0, 3.362, 0.313), (0, 3.441, 1.009), (0, 3.441, 6.721)], 0.141
-                )
-                post(lit, (0, 3.312, 0.85), (0, 3.312, 5.809), 0.059)
-        for k in range(2):
-            x = s * (2.12 + k * 2.01)
-            box(wine, (x, 0.237, -3.383), (0.791, 0.914, 0.684), 0.04)
-            box(navy, (x, 0.681, -3.383), (0.838, 0.091, 0.724), 0.021)
-            for j in range(4):
-                box(red, (x, -0.069 + j * 0.201, -3.026), (0.73, 0.176, 0.049), 0.01)
-                box(ivory, (x, 0.005 + j * 0.201, -2.994), (0.537, 0.024, 0.023), 0.009)
-            for j in range(3):
-                lathe(
-                    tyre,
-                    (x + s * 0.899, -0.201 + j * 0.239, -3.271),
-                    [
-                        (0.207, 0),
-                        (0.336, 0.006),
-                        (0.369, 0.042),
-                        (0.37, 0.18),
-                        (0.338, 0.228),
-                        (0.207, 0.229),
-                    ],
-                    24,
-                )
-                ring("3a4353", (x + s * 0.899, -0.086 + j * 0.239, -3.271), 0.368, 0.008, n=24)
-
-
 def export():
     import pack, json, struct, gzip
     from pathlib import Path
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     facade()
-    gallery()
+    from gallery import gallery
+
+    gallery(crest)
 
     # Repack only these two prototypes so neighbouring shops and minigame
     # entrances keep their byte-identical geometry across Blender versions.
@@ -334,12 +289,21 @@ def export():
         buf = json.dumps(header).encode()
         path.write_bytes(
             gzip.compress(
-                struct.pack("<I", len(buf)) + buf + b"".join(b for n, m, b in parts.values()), 7, mtime=0
+                struct.pack("<I", len(buf))
+                + buf
+                + b"".join(b for n, m, b in parts.values()),
+                7,
+                mtime=0,
             )
         )
 
     gallery_file = Path("public/salon.bin")
-    pack.save(models, construct, binary_path=str(gallery_file), blend_path="models/Garage.blend")
+    pack.save(
+        models,
+        construct,
+        binary_path=str(gallery_file),
+        blend_path="models/Garage.blend",
+    )
     new = unpack(gallery_file)
     town = Path("public/bay.bin")
     old = unpack(town)
@@ -347,7 +311,12 @@ def export():
         old.pop(key, None)
     old.update({k: new[k] for k in ("Garage", "Garage_LOD")})
     write(town, old)
-    write(gallery_file, {"Salon": new["Salon"]})
+    room = {
+        k: v
+        for k, v in new.items()
+        if not k.startswith("Garage") and not k.endswith("_LOD")
+    }
+    write(gallery_file, room)
 
 
 if __name__ == "__main__":

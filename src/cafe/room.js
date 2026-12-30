@@ -27,6 +27,16 @@ export function visitor(id, input) {
     look: clamp(input.look, -1.53, 1.53),
     tilt: clamp(input.tilt, -0.96, 1.35),
     y: clamp(input.y, 0, 3),
+    // Signed progress only. Never forward a hand or an arbitrary activity.
+    swing: clamp(input.swing, -1, 1),
+    dance:
+      Array.isArray(input.dance) && input.dance.length === 2 && input.dance.every(Number.isFinite)
+        ? [clamp(input.dance[0], 0, 16), clamp(input.dance[1], 0, 1)]
+        : null,
+    mode: ['home', 'social', 'rear', 'selfie'].includes(input.mode) ? input.mode : '',
+    finish: integer(input.finish, 0, 2),
+    tap: integer(input.tap, 0, 999999),
+    record: !!input.record,
   }
 }
 

@@ -1,7 +1,7 @@
 // Prices in V10 test coins. Keep this ledger separate from casino stakes.
 // Each sale records its price once, so later catalogue changes never reprice
 // a player's existing cars. Vehicle numbers are stable across saved games.
-export const carPrices = { 5: 7900, 6: 11900 }
+export const carPrices = { 5: 7900, 6: 11900, 7: 90, 8: 110 }
 const starterCredit = 20000
 export function fleetState(sales = []) {
   return {

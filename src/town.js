@@ -412,4 +412,6 @@ export const garageStop = places[garagePlace]
 export const cafePlace = places.findIndex((p) => p.id === 'Cafe')
 export const cafePad = pads.length
 export const cafeEntrance = { ...places[cafePlace].at, yaw: -Math.PI / 2, doorX: 65.9, front: 0, side: -1 }
-export const entrances = [...pads, cafeEntrance]
+export const garagePad = cafePad + 1
+export const garageEntrance = { ...garageStop.at, yaw: -Math.PI / 2, doorX: 66.28, front: 0, side: -1 }
+export const entrances = [...pads, cafeEntrance, garageEntrance]

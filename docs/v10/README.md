@@ -96,7 +96,7 @@ Vào **Cài đặt**, chọn **Đêm**, rồi kéo dọc trên nền cảnh đ�
 
 ## Nhà xe
 
-Trên thanh dưới, chọn **Điện thoại → Nhà xe** hoặc **Túi đồ → Xe**. Phím **V** mở thẳng ứng dụng Nhà xe. Kéo ngang ngay trên mẫu để xoay xe. Chọn **Đến gara** để chạy tới cửa hàng cạnh Casino. [Ảnh từng góc và hướng dẫn dựng xe](GARAGE.md)
+Trên thanh dưới, chọn **Điện thoại → Nhà xe** hoặc **Túi đồ → Xe**. Phím **V** mở thẳng ứng dụng Nhà xe. Kéo ngang ngay trên mẫu để xoay xe. Chọn **Đến gara** để chạy tới cửa hàng cạnh Casino. Bước qua cửa, chạm một chiếc xe để đi đến bệ trưng bày, xoay xe, chọn màu và mua. Chọn **Lái ra phố** để nhận xe ngoài cửa. [Ảnh từng góc và hướng dẫn dựng xe](GARAGE.md)
 
 Chọn **Lái xe** để lái Manta, Sóng Xanh hoặc Safari Nắng. Mỗi ô tô có một chỗ. Với **Dream II**, **SH 150i**, **Satria F150** và **Lime R**, chọn **Đi một mình** hoặc một trong ba bạn thú. Nếu đang chơi hai người trên cùng máy, bạn thú của người chơi thứ hai có dấu **P2**. Người lái điều khiển xe, bạn ngồi sau đi cùng và xuống tại điểm đến. Ghế sau dùng nhân vật trong phiên chơi hiện tại, chưa có kết nối giữa hai thiết bị.
 

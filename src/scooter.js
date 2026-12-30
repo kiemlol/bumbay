@@ -14,7 +14,35 @@ export const garageModels = [
   { car: true, name: 'Obsidian Manta', tab: 'Manta', paint: '#974cca', file: './manta.bin?v=sport1' },
   { car: true, name: 'Sóng Xanh', tab: 'Sóng', paint: '#0bc4be', file: './roadster.bin?v=bay1' },
   { car: true, name: 'Safari Nắng', tab: 'Safari', paint: '#ff762c', file: './safari.bin?v=bay1' },
+  {
+    name: 'Satria Hải Lam',
+    tab: 'Hải Lam',
+    paint: '#267dff',
+    base: 2,
+    finishes: {
+      'Smoke black pearl': 0x084abd,
+      Graphite: 0x1561d7,
+      'Graphite bevel': 0x5fa5ff,
+      'Signal red': 0xffbd28,
+      'Platinum script': 0xffedca,
+      'Anodised cyan': 0xfdac20,
+    },
+  },
+  {
+    name: 'Lime R San Hô',
+    tab: 'San Hô',
+    paint: '#ff4569',
+    base: 3,
+    finishes: {
+      'Racing lime': 0xff234d,
+      'Acid yellow': 0xff4c63,
+      'Volt bevel': 0xff9c9a,
+      'Anodised cyan': 0xffbc48,
+      Piping: 0xff6453,
+    },
+  },
 ]
+for (const edition of garageModels) if (edition.base != null) edition.file = garageModels[edition.base].file
 export const carSeat = { x: 0, y: 0.388, z: -0.145 }
 const carAxle = 0.97 * bikeScale
 const carTrack = 0.654 * bikeScale

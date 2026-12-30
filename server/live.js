@@ -88,7 +88,7 @@ export function createLobby({ capacity = 40, tickRate = 15, radio } = {}) {
     // Appearance is sent only once per recipient, then again on edits.
     c.style = JSON.stringify([p.zone, p.pet, p.wear, p.colors, p.mode, p.finish, p.tap, p.record])
     c.move = casino
-      ? [c.slot, p.x, p.y, p.z, p.a, p.tilt, p.look]
+      ? [c.slot, p.x, p.y, p.z, p.a, p.tilt, p.look, [p.swing, p.dance]]
       : [
           c.slot,
           p.x,

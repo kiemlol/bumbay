@@ -129,6 +129,28 @@ export function townRadio(session = {}) {
       player.tick(enabled && !document.hidden, performance.now())
       if (enabled) player.wake()
       request()
+      if (!enabled || document.hidden) return
+      // WebGL context creation and shader compilation can monopolise the
+      // main thread. Let the decoder start first, bounded on a slow network.
+      return new Promise((resolve) => {
+        const events = new AbortController()
+        const timer = setTimeout(finish, 1200)
+        function finish() {
+          clearTimeout(timer)
+          events.abort()
+          resolve()
+        }
+        const options = { signal: events.signal }
+        audio.addEventListener('playing', finish, options)
+        audio.addEventListener('error', finish, options)
+        audio.addEventListener(
+          'loadedmetadata',
+          () => {
+            if (audio.paused) finish()
+          },
+          options
+        )
+      })
     },
     stop() {
       enabled = false

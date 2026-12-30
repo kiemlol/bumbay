@@ -4,6 +4,14 @@ import { brotliCompressSync, constants } from 'node:zlib'
 import { join } from 'node:path'
 const dest = 'dist/vm'
 await build({ mode: 'vm', build: { outDir: dest + '/client', emptyOutDir: true } })
+// Fetch the game in parallel with the starter. Its evaluation (including
+// WebGL construction) waits briefly for the radio, never its download.
+const game = (await readdir(dest + '/client/assets')).find((f) => /^main-[\w-]+\.js$/.test(f))
+if (game) {
+  const index = dest + '/client/index.html'
+  const preload = '<link rel="modulepreload" crossorigin fetchpriority="low" href="/assets/' + game + '">'
+  await writeFile(index, (await readFile(index, 'utf8')).replace('</head>', preload + '\n  </head>'))
+}
 await mkdir(dest + '/server', { recursive: true })
 for (const path of [
   'server/vm.js',

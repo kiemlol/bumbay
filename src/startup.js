@@ -16,4 +16,4 @@ const enabled = settings?.audio !== false
 soundOn(enabled)
 for (const name of ['pointerdown', 'touchend', 'keydown', 'click']) document.addEventListener(name, unlock)
 export const radio = townRadio()
-radio.prime(enabled, startup.listen)
+export const audioReady = radio.prime(enabled, startup.listen)

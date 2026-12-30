@@ -407,6 +407,9 @@
 #maySheet .mayRow button:not(:disabled):hover {
   scale: 1.03;
 }
+.mayBtn + .mayList {
+  margin-top: 0.74em;
+}
 .mayList {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -609,17 +612,6 @@
     min-width: 4.5em;
   }
 }
-#mayBottom .watch {
-  min-height: 2.51em;
-  font-size: 0.94em;
-}
-@media (min-width: 640px) {
-  #mayBottom:has(.watch) {
-    flex-direction: row;
-    justify-content: center;
-  }
-}
-
 #may .mayBrand {
   background: linear-gradient(120deg, #43142e, #8b203c);
   border-color: #ffdf93;
@@ -680,20 +672,12 @@
     margin-inline: auto;
     flex-direction: column;
   }
-  .roomRoam #mayBottom .watch {
-    align-self: flex-start;
-    min-height: 2.25em;
-  }
   .roomRoam #mayBottom .mayBtn {
     font-size: min(0.98em, 3.25vw);
     min-width: 0;
     max-width: 100%;
     padding-inline: 0.72em;
   }
-}
-/* On small portrait screens the watch and join actions share the
-   aisle between the stick and the punch button. */
-@media (orientation: portrait) {
   .roomRoam #mayBottom .mayBtn.sit svg {
     display: none;
   }

@@ -14,11 +14,11 @@ Mỗi tầng có **8 bàn** và danh sách khách riêng. Hai bàn cùng số tr
 
 ## Ngồi chơi và đứng xem
 
-- Dùng cần, WASD hoặc phím mũi tên để đi. Chạm một bàn ở xa hoặc chọn trong **Xem tám bàn** để đi đến bàn đó. Vuốt khoảng trống để xoay camera, nhấn **R** để đặt lại.
+- Dùng cần, WASD hoặc phím mũi tên để đi. Chạm một bàn ở xa hoặc chọn trong **Xem tám bàn** ở góc trên để đi đến bàn đó. Vuốt khoảng trống để xoay camera, nhấn **R** để đặt lại.
 - Khi ở gần, chạm mặt bàn, bấm **Vào bàn** hoặc nhấn **E**. Ghế đầu tiên giữ bàn trong khi bạn chọn trò ngay trên mặt nỉ và chọn mức cược 5, 10, 20 hoặc 50 xu.
 - Mỗi lần ngồi có 500 xu ảo. Xu dùng riêng tại bàn, không nạp hay rút và không có giá trị quy đổi. Mỗi ván trừ trước phần cược. Người thắng UNO hoặc Tiến lên nhận tổng cược. Xì dách so từng tay với nhà cái, hòa hoàn cược.
 - Chủ bàn bấm **Bắt đầu** khi có ít nhất hai người. Có thể chọn **Thêm máy** để thử ngay. Máy chỉ xuất hiện theo yêu cầu, có chữ **Máy** cạnh tên và chiếm một ghế.
-- Bấm **Tham gia** để ngồi đúng bàn đang tiếp cận. Người vào giữa ván giữ ghế ngay và nhận bài vào lần chia tiếp theo. Bàn đầy khóa tham gia. Có thể bấm **Xem bàn** để nhìn từ trên xuống mà vẫn đứng ngoài.
+- Bấm **Tham gia** để ngồi đúng bàn đang tiếp cận. Người vào giữa ván giữ ghế ngay và nhận bài vào lần chia tiếp theo. Bàn đầy khóa tham gia. Để xem từ trên xuống mà vẫn đứng ngoài, đến gần bàn rồi mở **Xem tám bàn** ở góc trên và chọn **Xem bàn** kèm số bàn.
 - Khi chọn trò, camera nhìn xuống toàn bộ mặt bàn. Từ lúc mở hoặc tham gia bàn, camera đi theo mắt của thú. Vuốt ngang để quay đầu, vuốt dọc để nhìn lên hoặc xuống. Bấm biểu tượng mắt hoặc nhấn **R** để nhìn về giữa bàn.
 - Hai tay đỡ bài sát mép bàn. Chạm trực tiếp vào lá để chọn, chạm lại để bỏ chọn. Nếu có hơn 13 lá UNO, bấm **Bài 1 / 2** để chuyển trang. Các lá đã chọn vẫn được giữ khi chuyển trang.
 - Người cùng bàn và khách đi ngang thấy hướng quay đầu, động tác cầm, rút và đánh bài. Khi nhìn vào bài trên tay người khác, mặt trong hiện chú hề, mặt ngoài là lưng bài Bump Bay. Các lá đã đánh hiện công khai trên bàn. Bấm tim hoặc hoa để chào.

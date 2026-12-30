@@ -399,6 +399,8 @@ export function openCafe(view, pet, outfit, exit, presence) {
         askExit()
         break
       case 'watch': {
+        if (idx >= 0 || !state.tables[near]?.game) return
+        modal = ''
         const c = layout[near]
         watch = near
         walking = []
@@ -562,6 +564,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
     } else if (modal === 'list') {
       heading = floor === 1 ? 'Tầng 1 · Sảnh thường' : 'Tầng 2 · Phòng VIP'
       body =
+        (state.tables[near]?.game ? btn('watch', 'Xem bàn ' + (near + 1), 'gold wide') : '') +
         '<div class="mayList">' +
         state.tables
           .map((q, i) =>
@@ -752,41 +755,35 @@ export function openCafe(view, pet, outfit, exit, presence) {
     let content = ''
     if (idx < 0) {
       if (leaving) content = '<div class="mayPrompt">Đang ra cửa…</div>'
-      else if (entry >= 1) {
-        if (near >= 0) {
-          const disabled = !!q && (!q.game || full(q))
-          const number = near + 1
-          const label = !q
-            ? 'Vào bàn ' + number
-            : !q.game
-              ? 'Bàn ' + number + ' đang mở'
-              : full(q)
-                ? 'Bàn ' + number + ' đã đầy'
-                : 'Tham gia bàn ' + number
-          content =
+      else if (entry >= 1 && near >= 0) {
+        const disabled = !!q && (!q.game || full(q))
+        const number = near + 1
+        const label = !q
+          ? 'Vào bàn ' + number
+          : !q.game
+            ? 'Bàn ' + number + ' đang mở'
+            : full(q)
+              ? 'Bàn ' + number + ' đã đầy'
+              : 'Tham gia bàn ' + number
+        content = btn(
+          'table-' + near,
+          icon(Armchair) +
+            '<div>' +
+            label +
+            '<small>' +
             (q?.game
-              ? btn(watch < 0 ? 'watch' : 'exit', watch < 0 ? 'Xem bàn' : 'Dừng xem', 'cream watch')
-              : '') +
-            btn(
-              'table-' + near,
-              icon(Armchair) +
-                '<div>' +
-                label +
-                '<small>' +
-                (q?.game
-                  ? title(q) +
-                    ' · ' +
-                    q.stake +
-                    ' xu · ' +
-                    (q.phase === 'play' && !full(q) ? 'Chờ ván sau' : q.seats.length + '/' + cap(q))
-                  : q
-                    ? 'Chủ bàn đang chọn'
-                    : 'Chọn trò') +
-                '</small></div>',
-              'gold sit',
-              disabled
-            )
-        } else content = btn('list', icon(Grid2x2) + ' Xem tám bàn', 'cream')
+              ? title(q) +
+                ' · ' +
+                q.stake +
+                ' xu · ' +
+                (q.phase === 'play' && !full(q) ? 'Chờ ván sau' : q.seats.length + '/' + cap(q))
+              : q
+                ? 'Chủ bàn đang chọn'
+                : 'Chọn trò') +
+            '</small></div>',
+          'gold sit',
+          disabled
+        )
       }
     } else if (chooser) content = btn('exit', icon(ChevronLeft) + 'Đứng dậy', 'blue')
     else if (t.phase === 'starting') content = '<div class="mayPrompt">Đang chia bài…</div>'

@@ -297,6 +297,10 @@ with sync_playwright() as pw:
     page.locator("[data-go]").filter(has_text="Casino").tap()
     print(js("moveTime(28)"))
     walk("casino1")
+    assert page.locator("#mayBottom button").count() == 0
+    tap("#mayTop [data-may=list]")
+    assert page.locator(".mayList button").count() == 8
+    tap("#maySheet [data-may=cancel]")
     shot("casino-wide")
     wide(False)
     js("moveTime(.5,true)")

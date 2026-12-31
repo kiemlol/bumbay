@@ -80,24 +80,30 @@ const carProbes = [
   [1.45, 0.57],
 ].flatMap(([d, w]) => [-1, -0.5, 0, 0.5, 1].map((i) => [d * bikeScale, w * i * bikeScale]))
 carProbes.push([1.56 * bikeScale, 0])
-export function bikeFits(x, z, a, tandem, kind = 0) {
+// Only interpolated samples in the server sweep need a small allowance for
+// quantisation between physics steps. Driving and both endpoints use zero.
+export function bikeFits(x, z, a, tandem, kind = 0, inset = 0) {
   const s = sin(a),
     c = cos(a)
   if (isCar(kind)) {
-    for (const [d, w] of carProbes) if (blocked(x + d * s + w * c, z + d * c - w * s, 0.054)) return false
+    for (const [d, w] of carProbes)
+      if (blocked(x + d * s + w * c, z + d * c - w * s, 0.054 - inset)) return false
     return true
   }
   for (const d of wheelProbes) {
-    if (blocked(x + d * s, z + d * c, abs(d) > axle ? 0 : clearance)) return false
+    if (blocked(x + d * s, z + d * c, (abs(d) > axle ? 0 : clearance) - inset)) return false
   }
   const handleX = x + bars * s,
     handleZ = z + bars * c
-  if (blocked(handleX + hands * c, handleZ - hands * s) || blocked(handleX - hands * c, handleZ + hands * s))
+  if (
+    blocked(handleX + hands * c, handleZ - hands * s, -inset) ||
+    blocked(handleX - hands * c, handleZ + hands * s, -inset)
+  )
     return false
   // The passenger leans over the left side of the seat.
   const shoulder = pillionX + 1.06,
     along = pillionZ + 0.23
-  return !tandem || !blocked(x + along * s + shoulder * c, z + along * c - shoulder * s, 0.29)
+  return !tandem || !blocked(x + along * s + shoulder * c, z + along * c - shoulder * s, 0.29 - inset)
 }
 
 // Stay on the same side of fences and shorelines when making space.

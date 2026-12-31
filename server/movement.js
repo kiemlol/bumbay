@@ -16,7 +16,7 @@ const lift = (p) => casino(p.zone) && Math.abs(p.x) < 1.4 && p.z <= -10.48
 const insideDoor = (p) => Math.abs(p.x) < 1.75 && p.z >= (p.zone === 'garage' ? 14.2 : 12.34)
 const onPad = (p, i) => Number.isInteger(i) && !!entrances[i] && distance(p, entrances[i]) < 2.55
 const timed = (a, b) => Math.max(0, (b - a) / 1000)
-const initial = (p, now) => ({ p, at: now, speed: 0, credit: 0.105, turn: 0.13, vy: 0 })
+const initial = (p, now) => ({ p, at: now, frame: now, speed: 0, credit: 0.105, turn: 0.13, vy: 0 })
 const place = (p) => ({ zone: p.zone, x: p.x, y: p.y, z: p.z, a: p.a })
 const reject = (layer, reason, detail = {}, strong = true) => ({ layer, reason, detail, strong })
 const limit = (n, a, b) => Math.max(a, Math.min(n, b))
@@ -77,6 +77,49 @@ function exitRoute(s, n, intent, now) {
   return near ? path.slice(1) : path
 }
 
+// TCP/WebSocket can release many ordered 65–90 ms samples in one read.
+// Spread the gap *already observed on the server* over that burst. A sample
+// never gets ahead of receipt time. Once spent, the same gap cannot fund a
+// later packet. at stays on the wall clock for permissions and cooldowns.
+function frameTime(s, n, single, mounting) {
+  const { at: now, p } = n
+  const elapsed = now - s.at
+  const available = elapsed + (s.queued || 0)
+  n.queued = 0
+  n.slow = elapsed >= 95 && elapsed <= 180 ? Math.min(2, (s.slow || 0) + 1) : 0
+  const d = distance(s.p, p)
+  const turn = s.vehicle ? Math.abs(angle(p.a - s.p.a)) : 0
+  // Never carry an old socket backlog through an HTTP fallback or an
+  // inactive interval. These packets spend only the current server gap.
+  if (single || elapsed > 1500) return s.frame + elapsed
+  if ((available <= 70 && !mounting) || (s.air?.level && elapsed > 320 && Math.abs(p.y - s.p.y) < 0.03))
+    return s.frame + available
+  // At lower frame rates one sample may really contain several steps.
+  // Estimate its share of the gap from the physical limits. The ordinary
+  // acceleration, distance, turn, sweep and flight checks still run below.
+  let slice = Math.max(
+    0.067,
+    elapsed <= 120 || (s.slow >= 2 && elapsed <= 180) ? elapsed / 1000 : 0,
+    Math.abs(p.y - s.p.y) / 10
+  )
+  if (s.vehicle) {
+    const accel = s.vehicle.kind === 1 ? 10.5 : 11.5
+    const forward = (p.x - s.p.x) * Math.sin(p.a) + (p.z - s.p.z) * Math.cos(p.a)
+    const max = forward < -0.001 ? 5.4 : 21
+    const speed = Math.min(s.speed, max)
+    slice = Math.max(slice, turn / 2.11, d / max, (Math.sqrt(speed * speed + 2 * accel * d) - speed) / accel)
+  } else {
+    const speed = s.water ? 7 : p.zone === 'lake' ? (ground(p) < -1.98 ? 5.92 : 9.25) : 9
+    slice = Math.max(slice, d / speed)
+  }
+  // Mounting at rest spends no wheel travel. At most 135 ms may be
+  // withdrawn in one step on top of real elapsed time. Discard overflow
+  // rather than fast-forwarding through a jump when the network stalls.
+  const spend = mounting && d < 0.001 ? 0 : Math.min(available, elapsed + 135, 1000 * slice)
+  n.queued = Math.min(1100, available - spend)
+  return s.frame + spend
+}
+
 // Integrate the reachable speed envelope. Charge distance in seconds of the
 // current speed limit so changing modes cannot refill the jitter allowance.
 function horizontal(s, n, intent, dt, now, check) {
@@ -115,7 +158,7 @@ function horizontal(s, n, intent, dt, now, check) {
   const reachable = peak * dt - (peak - speed) ** 2 / (2 * accel)
   // Increasing speed magnifies arrival jitter. Grant a bounded head start
   // only once per attained speed, never a fresh margin for each packet.
-  const gain = v ? Math.max(0, peak - (s.high || 0)) * 0.09 : 0
+  const gain = v ? Math.max(0, peak - (s.high || 0)) * 0.145 : 0
   n.high = v ? Math.max(peak, s.high || 0) : 0
   const left = Math.min(0.68, s.credit + (reachable + gain) / max) - d / max
   if (check('teleport') && d > (v ? 14.3 : 9.2)) return reject('teleport', 'distance', { d, dt })
@@ -126,27 +169,30 @@ function horizontal(s, n, intent, dt, now, check) {
       { d, dt, max, peak, credit: s.credit },
       left < -0.18
     )
-  const reserve = Math.min(0.27, Math.max(s.credit, dt - 0.05, 0.12))
+  const reserve = Math.min(0.27, Math.max(s.credit, dt - 0.05, 0.16))
   n.credit = limit(left, 0, d < 0.001 ? (v ? 0.02 : 0.105) : reserve)
   // A late packet immediately followed by an early one is not a brake
   // and re-acceleration. Bound acceleration continuously; infer slowing
   // over a window, without dividing by the latest inter-packet time.
   n.speed = peak
   if (v) {
-    let window = s.velocity ?? { at: s.at, travel: 0 }
+    let window = s.velocity ?? { at: s.frame, travel: 0 }
     const travel = window.travel + d,
-      span = timed(window.at, now),
+      span = timed(window.at, n.frame),
       late = Math.max(window.late || 0, dt)
     if (span >= 0.45) {
       n.speed = Math.min(
         peak,
         travel / Math.max(0.12, span - Math.min(0.32, Math.max(0.16, late))) + accel * span * 0.5
       )
-      window = { at: now, travel: 0 }
+      window = { at: n.frame, travel: 0 }
     } else window = { at: window.at, travel, late }
     n.velocity = window
   } else n.velocity = undefined
-  if (d < 0.001 && dt > 0.04) n.speed = 0
+  if (d < 0.001 && dt > 0.04) {
+    n.high = n.speed = 0
+    n.velocity = undefined
+  }
   if (v) {
     const turn = Math.abs(angle(p.a - a.a)),
       cap = 2.11
@@ -155,10 +201,13 @@ function horizontal(s, n, intent, dt, now, check) {
     const span = isCar(v.kind) ? Math.min(dt + 0.025, (d * 0.105) / cap) : dt
     const balance = Math.min(0.75, s.turn + span) - turn / cap
     const side = Math.abs((p.x - a.x) * Math.cos(p.a) - (p.z - a.z) * Math.sin(p.a))
-    n.slip = Math.min(0.08, (s.slip ?? 0.08) + d * Math.min(0.92, turn + 0.05) - side)
+    // A sparse sample may span steering into a bend and back out.
+    // Limit the unobserved yaw by the same angular speed as the turn.
+    const bend = Math.min(0.12, (Math.max(0, dt - 0.12) * cap) / 4)
+    n.slip = Math.min(0.08, (s.slip ?? 0.08) + d * Math.min(0.92, turn + 0.05 + bend) - side)
     if (check('speed') && (balance < 0 || n.slip < 0))
       return reject('speed', 'steering', { turn, side, d, dt })
-    n.turn = limit(balance, 0, 0.1)
+    n.turn = limit(balance, 0, 0.15)
   }
   n.pace =
     (s.pace || 0) * Math.exp(-dt * 9) + Math.min(max, d / Math.max(0.005, dt)) * (1 - Math.exp(-dt * 9))
@@ -183,26 +232,47 @@ function vertical(s, n, dt, now) {
   const shore = lake && (h < -0.001 || last < -0.001)
   if (lake && h < -0.01 && p.y >= h - 0.21 && p.y <= h + 0.24) return
   if (shore && Math.abs(h - last) > 0.02) n.bankUntil = now + 380
-  if (shore && now <= n.bankUntil && p.y >= -2.24 && p.y <= 0.02) return
+  // When climbing onto a pier the swimming animation decays for a few
+  // more physics ticks after both samples are over dry decking.
+  if (lake && now <= n.bankUntil && p.y >= -2.24 && p.y <= 0.02 && (shore || p.y >= a.y - 0.015)) return
   if (p.y < h - 0.082) return 'below-ground'
   if (Math.abs(p.y - h) < 0.057) {
-    if (s.air && !shore && -dy > 13 * dt + 0.48) return 'fall'
+    if (s.air && !shore && -dy > 13 * (dt + 0.075)) return 'fall'
     return
   }
   const gravity = lake ? 21 : 23,
     launch = lake ? 7.4 : 9.92
-  const air = s.air ?? { start: now, base: Math.max(a.y, last), peak: 0, down: false, low: p.y }
+  // At 90 Hz a held jump touches the floor for only six ticks. A pair of
+  // network samples can straddle both contact and the next takeoff. Require
+  // an established descent and time to reach the actual floor, preload, and
+  // climb again. The new arc starts at the floor, never at mid-air height.
+  const possibleLanding =
+    s.air &&
+    !shore &&
+    (s.air.down || dy < -0.13) &&
+    timed(s.air.start, now) + s.air.takeoff >= 0.56 &&
+    Math.max(0, a.y - last) / 12 + (p.y - h) / launch + 0.05 <= dt + 0.078
+  const bounce = dy > 0.02 && (possibleLanding || s.air?.landing)
+  const air = (!bounce && s.air) || {
+    start: now,
+    base: bounce ? Math.max(last, h) : Math.max(a.y, last),
+    peak: 0,
+    down: false,
+  }
   const age = timed(air.start, now),
     t = Math.max(0, age - 0.16)
   const ceiling = air.base + launch ** 2 / (2 * gravity) + 0.08
-  const flight = Math.min(launch / gravity, age + (air.takeoff ?? dt) + 0.085)
+  const flight = Math.min(
+    launch / gravity,
+    age + (air.takeoff ?? dt) + 0.085 + (bounce ? Math.min(0.16, (a.y - last) / 8) : 0)
+  )
   if (
     p.y > ceiling ||
-    dy > launch * dt + 0.43 ||
+    dy > launch * (dt + 0.085) ||
     p.y > air.base + launch * flight - 0.5 * gravity * flight * flight + 0.15
   )
     return 'rise'
-  if (-dy > 13 * dt + 0.46 && !shore) return 'fall'
+  if (-dy > 13 * (dt + 0.075) && !shore) return 'fall'
   if (
     age > 1.16 + (shore ? 0.28 : 0) ||
     (t > launch / gravity && p.y > air.base + launch * t - 0.5 * gravity * t * t + 0.28)
@@ -211,15 +281,19 @@ function vertical(s, n, dt, now) {
   if (air.down && p.y > air.trough + 0.16) return 'air-jump'
   const peak = Math.max(air.peak, p.y - air.base)
   const down = air.down || air.base + peak - p.y > 0.13
-  if (s.air && Math.abs(p.y - air.low) < 0.012 && now - (air.still ?? now) > 320) return 'hover'
+  // Two sparse samples either side of the apex can have the same height.
+  const level = !!s.air && !bounce && Math.abs(p.y - a.y) < 0.012
+  if (level && air.level && now - air.still > 320) return 'hover'
   n.air = {
     ...air,
+    landing: !bounce && !!possibleLanding,
     takeoff: air.takeoff ?? dt,
     peak,
     down,
     trough: down ? Math.min(air.trough ?? Infinity, p.y) : undefined,
-    low: p.y,
-    still: Math.abs(p.y - air.low) < 0.012 ? (air.still ?? now) : now,
+
+    level,
+    still: level ? (air.still ?? now) : now,
   }
   n.vy = limit(dy / Math.max(0.03, dt), -17, launch)
 }
@@ -274,9 +348,10 @@ function vault(s, n, aim, now, dt, check) {
   n.credit = 0.08
 }
 
-function step(s, p, intent, now, check, owns) {
+function step(s, p, intent, now, check, owns, single) {
   const n = { ...s, at: now, p, hall: undefined, menu: false, stage: false }
-  const dt = Math.min(0.65, timed(s.at, now))
+  n.frame = frameTime(s, n, single, intent.kind != null && !s.vehicle)
+  const dt = Math.min(0.65, timed(s.frame, n.frame))
   if (p.zone !== s.p.zone || (s.hall != null && distance(p, landing(s.hall)) < 0.25)) {
     if (check('teleport') && !portal(s, p, now))
       return reject('teleport', 'portal', { from: s.p.zone, to: p.zone })
@@ -285,7 +360,7 @@ function step(s, p, intent, now, check, owns) {
     return { ...initial(p, now), parked: s.parked }
   }
   if (s.cross || intent.aim) {
-    const problem = vault(s, n, intent.aim, now, dt, check)
+    const problem = vault(s, n, intent.aim, n.frame, dt, check)
     return problem || n
   }
   if (intent.kind != null) {
@@ -316,7 +391,7 @@ function step(s, p, intent, now, check, owns) {
       if (!sweep(s.p, p)) return reject('collision', 'mount-path')
       n.vehicle = { kind, tandem }
       n.speed = 0
-      n.credit = 0.008
+      n.credit = 0.018
       n.turn = 0.08
       if (Math.abs(p.y - ground(p)) > 0.067) return reject('fly', 'mount-height')
       return n
@@ -330,7 +405,7 @@ function step(s, p, intent, now, check, owns) {
     // Dismount can happen between two network samples, after the last
     // wheel movement. Only an already authorised vehicle can pay for that
     // final segment. Require its full footprint and steering throughout.
-    const finalRide = { ...s, p }
+    const finalRide = { ...s, p, frame: n.frame }
     if (
       horizontal(s, finalRide, {}, dt, now, check) ||
       (check('collision') && !sweep(s.p, p, finalRide)) ||
@@ -343,7 +418,7 @@ function step(s, p, intent, now, check, owns) {
     n.pace = 0
   } else if (speed) return speed
   if (check('collision') && !sweep(s.p, p, n)) return reject('collision', 'sweep', { d: distance(s.p, p) })
-  const fly = vertical(s, n, dt, now)
+  const fly = vertical(s, n, dt, n.frame)
   if (fly && check('fly')) return reject('fly', fly, { ground: ground(p), dy: p.y - s.p.y, dt })
   if (intent.stage && p.zone === 'port' && !n.vehicle && !n.air && distance(p, show.at) < 0.65) n.stage = true
   if (!n.air && !n.vehicle && p.zone === 'port' && onPad(p, intent.door)) {
@@ -376,10 +451,19 @@ export function movementGuard({
   function record(r, problem, now, attempt) {
     const { layer, reason, strong, detail } = problem
     const gap = timed(r.last ?? now, now)
-    r.count = strong ? (gap > 2 ? 1 : (r.count || 0) + 1) : 0
-    r.score = Math.min(100, Math.max(0, (r.score || 0) - gap * 1.5) + (strong ? 3 : 0.5))
+    // A queued burst can contain many poses sent before the first server
+    // correction even reached the browser. Reject each bad pose, but never
+    // count the same burst as independent evidence for a warning.
+    const spacing = layer === 'teleport' ? 60 : 150
+    const strike = strong && (!r.count || now - r.strike >= spacing)
+    if (!strong || gap > 2) r.count = 0
+    if (strike) {
+      r.strike = now
+      r.count = (r.count || 0) + 1
+    }
+    r.score = Math.min(100, Math.max(0, (r.score || 0) - gap * 1.5) + (strike ? 3 : 0))
     r.last = now
-    const warn = strong && r.count >= 4 && r.score >= 10 && now - (r.warned ?? -Infinity) > 10000
+    const warn = strike && r.count >= 4 && r.score >= 10 && now - (r.warned ?? -Infinity) > 10000
     if (warn) r.warned = now
     if (
       warn ||
@@ -421,7 +505,7 @@ export function movementGuard({
       map: collisionVersion,
     }
   }
-  function validate(c, input, spawn) {
+  function validate(c, input, spawn, single = false) {
     const now = clock(),
       raw = input.pose
     let r = history.get(c.key)
@@ -479,14 +563,15 @@ export function movementGuard({
       if (r.paused != null) {
         // Suspend the jump only for a real hidden interval. A visible
         // re-entry must start at the saved position with no saved credit.
-        const gap = now - r.paused
+        const gap = now - r.paused + s.at - s.frame
         if (s.air) {
           s.air.start += gap
           s.air.still += gap
         }
         if (s.velocity) s.velocity.at += gap
         if (s.cross) s.cross.start += gap
-        s.at = Math.max(now - 90, s.at + gap)
+        s.frame = s.at = Math.max(now - 90, s.frame + gap)
+        s.queued = 0
         s.credit = Math.min(s.credit, 0.09)
         r.paused = undefined
       }
@@ -503,7 +588,7 @@ export function movementGuard({
         r.recovered = now
         return enforce ? { correction: correction(r, 'respawn') } : {}
       }
-      result = step(s, p, raw.intent || {}, now, check, (k) => owns(c.user, k))
+      result = step(s, p, raw.intent || {}, now, check, (k) => owns(c.user, k), single)
     }
     if (result.layer) {
       r.invalid = true
@@ -569,7 +654,8 @@ export function movementGuard({
       s = r?.s,
       now = clock()
     if (!s || r.inactive) return
-    if (s.cross && now - s.cross.start > 1900) {
+    const frame = s.frame + now - s.at
+    if (s.cross && frame - s.cross.start > 1900) {
       // A dropped transfer must never leave the player inside a retaining
       // wall. Recover on its already verified dry bank.
       const bank = s.water ? { ...s.cross.from, ...s.cross.to } : s.cross.from
@@ -578,7 +664,7 @@ export function movementGuard({
       s.cross = undefined
       if (enforce) return correction(r, 'shore-timeout')
     }
-    if (!s.air || !check('fly') || now - s.air.start < 1500) return
+    if (!s.air || !check('fly') || frame - s.air.start < 1500 || now - s.at < 1150) return
     // A client can stop sending samples at the apex. End the jump on
     // the server as well, without treating packet loss as a strike.
     s.air = undefined

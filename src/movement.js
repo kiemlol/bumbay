@@ -58,7 +58,9 @@ export function attachMovement(state, plaza, world, room, drivingUI, reset) {
       p.intent.recover = true
       recover = false
     }
-    if (blend?.to.zone === p.zone) Object.assign(p, xy(blend.to), { y: blend.to.y })
+    // Only x/z are in the visual blend. The corrected vertical physics
+    // continues to run, so do not report a frozen height and then a jump.
+    if (blend?.to.zone === p.zone) Object.assign(p, xy(blend.to))
     return p
   }
   state.correct = (c) => {

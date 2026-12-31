@@ -86,7 +86,7 @@ test('Foreground tabs win, sleep and wake packets cannot race, and closing relea
   assert.equal((await observe()).count, 1)
 })
 
-test('Suspension notifies peers without a render frame. A restored page resumes even if the old socket died', async (t) => {
+function fakeBrowser(t) {
   const doc = new EventTarget(),
     win = new EventTarget()
   doc.hidden = false
@@ -121,6 +121,39 @@ test('Suspension notifies peers without a render frame. A restored page resumes 
     })
   }
   t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 10000 })
+  return { doc, win, sessions, notifications }
+}
+
+test('corrections for already queued poses cannot rewind an active client twice', (t) => {
+  const { sessions } = fakeBrowser(t)
+  const received = []
+  const live = realtime({ correct: (fix) => received.push(fix.seq) }, tab, async () => ({}))
+  t.after(() => live.stop())
+  const send = (x) => live.send(Date.now(), 'port', () => ({ ...pose, x }))
+  send(0)
+  const [socket] = sessions
+  socket.readyState = 1
+  socket.onopen()
+  const correct = (seq, reason = 'speed') =>
+    socket.onmessage({ data: JSON.stringify({ correction: { seq, reason } }) })
+  for (let x = 1; x <= 4; x++) {
+    t.mock.timers.tick(67)
+    send(x)
+  }
+  assert.equal(socket.sent.at(-1).seq, 5)
+  correct(2)
+  correct(4)
+  correct(5)
+  assert.deepEqual(received, [2])
+  t.mock.timers.tick(67)
+  send(6)
+  correct(6)
+  correct(6, 'settle')
+  assert.deepEqual(received, [2, 6, 6])
+})
+
+test('Suspension notifies peers without a render frame. A restored page resumes even if the old socket died', async (t) => {
+  const { doc, win, sessions, notifications } = fakeBrowser(t)
   const live = realtime({}, tab, async (p) => notifications.push(p))
   t.after(() => live.stop())
   live.send(Date.now(), 'port', () => pose)

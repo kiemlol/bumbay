@@ -80,7 +80,9 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
     const spawn = claim && claim.until >= clock() ? claim.spot : spots[0]
     arrivals.delete(me)
     c.correction = undefined
-    const verdict = guard?.validate(c, input, spawn)
+    // HTTP fallback is single-flight. A WebSocket may release many samples
+    // together. Determine the transport here, never from a packet field.
+    const verdict = guard?.validate(c, input, spawn, !socket)
     if (verdict?.correction || verdict?.stale) {
       c.correction = verdict.correction
       if (c.pose) return c

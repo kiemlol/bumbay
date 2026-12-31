@@ -1,6 +1,6 @@
 import { onLand, nearbyObstacles, blocked, deckHeight, entrances, cafePad, garagePad } from '../src/town.js'
 import { openWater, obstacle as hull } from '../src/swim.js'
-import { bikeFits } from '../src/scooter.js'
+import { bikeFits, isCar } from '../src/scooter.js'
 import { campsites, depth, pier, passable } from '../src/camp/geography.js'
 import { obstacles } from '../src/cafe/plan.js'
 import { stands } from '../src/dealer/plan.js'
@@ -60,6 +60,56 @@ function interior(p) {
     ? x <= 15.461 && p.z >= -15.461 && p.z <= (x < 0.05 ? 18.28 : 15.461)
     : x <= 21.861 && p.z >= -11.021 && p.z <= (x < 0.05 ? 16.6 : x <= 1.62 ? 14.35 : 13.1)
 }
+// On a bend the wheels follow an arc, while linear interpolation cuts
+// inside it. Only use that arc when the average heading actually agrees
+// with the displacement. The centre still has to pass the solid sweep.
+function wheelSweep(a, b, vehicle, length, turn, n) {
+  const { tandem, kind } = vehicle
+  const dx = b.x - a.x,
+    dz = b.z - a.z
+  const mid = a.a + turn * 0.5
+  const lateral = dx * Math.cos(mid) - dz * Math.sin(mid)
+  const along = dx * Math.sin(mid) + dz * Math.cos(mid)
+  const curved = Math.abs(turn) > 0.015 && Math.abs(turn) < 1.5 && Math.abs(lateral) < length * 0.09
+  const sin = Math.sin(turn * 0.5),
+    cos = Math.cos(turn * 0.5)
+  // Validate a complete path at a time. Steering may also change right at
+  // the end of a straight segment, for example when braking near a curb.
+  function clear(arc, bias = 0) {
+    for (let i = 1; i < n; i++) {
+      const t = i / n
+      let along = t,
+        lateral = 0
+      if (arc) {
+        const v = (t - 0.5) * turn
+        along = 0.5 + Math.sin(v) / (2 * sin)
+        lateral = (cos - Math.cos(v)) / (2 * sin)
+      }
+      const x = a.x + dx * along + dz * lateral
+      const z = a.z + dz * along - dx * lateral
+      const yaw = bias ? turn * clamp(t + (6 * t * (1 - t) * bias) / turn) : turn * t
+      if (!bikeFits(x, z, a.a + yaw, tandem, kind, 0.035)) return false
+    }
+    return true
+  }
+  if (clear(false) || (curved && clear(true))) return true
+  // A motorcycle may finish steering before reaching a slow obstacle.
+  // Match the mean heading to the chord while staying inside the measured
+  // angular range, with both endpoints and the entire swept hull checked.
+  if (curved && !isCar(kind) && length <= 1.5 && clear(true, Math.atan(lateral / along))) return true
+  // drive() can pivot a stopped motorcycle, then roll away from a
+  // fixture. Check each part of that manoeuvre, including the pivot.
+  if (isCar(kind) || length > 0.45 || Math.abs(turn) > 0.55) return false
+  for (let j = 1; j <= n; j++) {
+    const k = j / n
+    if (
+      !bikeFits(a.x, a.z, a.a + turn * k, tandem, kind) ||
+      !bikeFits(a.x + dx * k, a.z + dz * k, b.a, tandem, kind)
+    )
+      return false
+  }
+  return true
+}
 export function sweep(a, b, { water = false, crossing = false, vehicle } = {}) {
   const length = distance(a, b)
   if (length > 30) return false
@@ -96,14 +146,15 @@ export function sweep(a, b, { water = false, crossing = false, vehicle } = {}) {
     if (crossing) {
       if (hull(x, z)) return false
     } else if (!onLand(x, z)) return false
-    if (vehicle && !bikeFits(x, z, a.a + turn * k, vehicle.tandem, vehicle.kind)) return false
+    if (vehicle && (i === 0 || i === n) && !bikeFits(x, z, i === 0 ? a.a : b.a, vehicle.tandem, vehicle.kind))
+      return false
     const bucket = nearbyObstacles(x, z)
     if (bucket && bucket !== last) {
       for (const o of bucket) if ((!crossing || o.height >= 2) && hit(a, b, o)) return false
     }
     last = bucket
   }
-  return true
+  return !vehicle || wheelSweep(a, b, vehicle, length, turn, n)
 }
 export function navigable(a, b) {
   const n = Math.ceil(distance(a, b) * 10)

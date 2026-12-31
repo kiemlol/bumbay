@@ -6,6 +6,7 @@ export function realtime(state, tab, pulse) {
   const buffer = motionBuffer()
   const map = typeof __BAY_COLLISION__ === 'string' ? __BAY_COLLISION__ : undefined
   let seq = 0
+  let correctedThrough = 0
   function stamp(message) {
     return { ...message, seq: ++seq, map }
   }
@@ -80,7 +81,14 @@ export function realtime(state, tab, pulse) {
       failures = 0
       lastReceived = Date.now()
       if (data.correction) {
-        state.correct?.(data.correction)
+        // A second reply to a pose sent before reconciliation would drag
+        // the player back to the same anchor again. Expiry and scene
+        // recovery are new server decisions even with an old sequence.
+        const fix = data.correction
+        const forced = ['settle', 'shore-timeout', 'respawn', 'map-version'].includes(fix.reason)
+        if (!forced && fix.seq > 0 && fix.seq <= correctedThrough) return
+        correctedThrough = seq
+        state.correct?.(fix)
         last = ''
         return
       }

@@ -3,6 +3,7 @@ import { showroom } from './showroom.js'
 import { bagDisplay } from './camp/display.js'
 import { campScene } from './camp/scene.js'
 import { cafeScene } from './cafe/scene.js'
+import { prepareCatArt } from './cafe/cat-art.js'
 import { dressingRoom } from './studio.js'
 import { garageModels } from './scooter.js'
 import { clothes } from './wardrobe.js'
@@ -272,7 +273,10 @@ export async function createView(canvas, progress = () => {}) {
         await report(86)
         return
       }
-      const data = await loadScene(kind, report, lake ? library.Reef : null)
+      const [data] = await Promise.all([
+        loadScene(kind, report, lake ? library.Reef : null),
+        kind === 'casino' && prepareCatArt(),
+      ])
       await report(73)
       const fit = () => resize(budgets[tier])
       if (kind === 'garage') {

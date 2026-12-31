@@ -1,0 +1,471 @@
+#mayStage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 1.1em;
+}
+#mayStage strong {
+  font-size: clamp(16px, 3vmin, 30px);
+  padding: 0.46em 1.1em;
+  background: linear-gradient(#3d2455, #181630);
+  color: #fff5d8;
+  border: 2px solid #ffce6e;
+  border-radius: 2em;
+  box-shadow:
+    0 4px 0 #36173388,
+    0 3px 18px #1a012766;
+}
+#mayStage.verdict {
+  --signal: #ff4364;
+  background: radial-gradient(ellipse closest-side, #240d36bd, transparent);
+  animation: bb-verdict 1.72s both;
+}
+#mayStage.honest {
+  --signal: #2df2a0;
+}
+.mayEvidence {
+  display: flex;
+  justify-content: center;
+  gap: 2.5vmin;
+}
+.mayEvidence canvas {
+  width: min(23vw, 23vh);
+  border-radius: 10%;
+  box-shadow:
+    0 0 0 3px var(--signal),
+    0 0 28px var(--signal);
+  animation: bb-flip 0.51s both;
+}
+#mayStage.verdict strong {
+  border-color: var(--signal);
+  animation: mayPop 0.36s 0.36s both;
+}
+#mayStage.ability canvas {
+  width: clamp(84px, 22vmin, 154px);
+  position: absolute;
+  left: 50%;
+  top: 43%;
+  translate: -50% -50%;
+  filter: drop-shadow(0 4px 4px #2f163f88) drop-shadow(0 0 8px #ffedb4);
+  animation: var(--move) 1s 0.16s both;
+}
+#mayStage.ability strong {
+  position: absolute;
+  top: 55%;
+  font-size: clamp(14px, 2vmin, 19px);
+  animation: bb-caption 0.93s 0.17s both;
+}
+#mayStage.pan {
+  --move: bb-pan;
+}
+#mayStage.reverse {
+  --move: bb-spin;
+}
+#mayStage.swap {
+  --move: bb-swap;
+}
+#mayStage.steal {
+  --move: bb-magnet;
+}
+#mayStage.bottom {
+  --move: bb-bottom;
+}
+#mayStage.skip {
+  --move: bb-skip;
+}
+#mayStage.shuffle {
+  --move: bb-ruffle;
+}
+#mayStage.peek {
+  --move: bb-scan;
+}
+#mayStage.oracle {
+  --move: bb-glow;
+}
+#mayStage.defuse {
+  --move: bb-dig;
+}
+#mayStage.danger.local {
+  background: radial-gradient(ellipse at center, #170b2455 15%, #34092699 62%, #ab1027db);
+}
+.mayBuoy {
+  position: absolute;
+  left: var(--aim-x);
+  top: var(--aim-y);
+  translate: -50% -50%;
+  width: clamp(54px, 16vmin, 108px);
+  animation: mayPop 0.21s ease-out;
+}
+.local .mayBuoy {
+  left: 50%;
+  top: 45%;
+  width: min(44vw, 32vh);
+}
+.mayFuseCard {
+  position: relative;
+  filter: drop-shadow(0 5px 16px #46113188);
+  animation: bb-sizzle 0.23s infinite alternate ease-in-out;
+}
+.mayFuseCard canvas {
+  width: 100%;
+  display: block;
+}
+.maySpark {
+  position: absolute;
+  top: 16%;
+  left: 73%;
+  width: 21%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: radial-gradient(circle, #fffde6 15%, #ffdf49 48%, #ff7a15 60%);
+  clip-path: polygon(
+    50% 0,
+    61% 30%,
+    92% 12%,
+    72% 43%,
+    100% 55%,
+    66% 61%,
+    80% 98%,
+    52% 72%,
+    32% 100%,
+    37% 67%,
+    0 72%,
+    27% 50%,
+    3% 25%,
+    38% 36%
+  );
+  animation: bb-spark 0.15s infinite alternate;
+}
+.mayFuse {
+  margin: 1em auto 0;
+  padding: 2px;
+  width: 85%;
+  border-radius: 1em;
+  background: #120923;
+  border: 2px solid #ffdc80;
+}
+.mayFuse i {
+  display: block;
+  height: 0.62em;
+  border-radius: 1em;
+  background: linear-gradient(90deg, #ff3345, #ffab14, #fffe96);
+  transform-origin: left;
+}
+#mayStage.boom.local:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  animation: bb-blast 0.87s var(--wait) both;
+}
+#mayStage:is(.boom, .safe) strong {
+  animation: bb-caption 1.21s var(--wait) both;
+}
+#mayStage.boom strong {
+  position: absolute;
+  top: 29%;
+  font-size: clamp(23px, 6vmin, 46px);
+  background: #dc3d42;
+  rotate: -7deg;
+}
+#mayStage.safe strong {
+  position: absolute;
+  top: 29%;
+  background: #07695d;
+  border-color: #57ffbe;
+}
+#may .mayPrompt:empty {
+  display: none;
+}
+#may .mayBtn[data-may='defuse'] {
+  min-width: 9em;
+  font-size: 1.3em;
+}
+#may .mayPeek > div {
+  animation: bb-flip 0.46s ease-out both;
+}
+#may .mayPeek > div:nth-child(2) {
+  animation-delay: 0.1s;
+}
+#may .mayPeek > div:nth-child(3) {
+  animation-delay: 0.2s;
+}
+#maySheet section:has(.mayPeek, .mayOracle) {
+  animation: bb-private 0.81s ease-out both;
+}
+.mayOracle {
+  display: grid;
+  justify-items: center;
+  gap: 0.6em;
+}
+.mayOracle span {
+  position: relative;
+  margin: 14px;
+  filter: drop-shadow(0 0 12px #ffca35);
+}
+.mayOracle canvas {
+  height: min(23vh, 11em);
+  rotate: -9deg;
+}
+.mayOracle b {
+  font-size: 1.45em;
+  color: #642490;
+}
+@keyframes bb-private {
+  0%,
+  53% {
+    opacity: 0;
+    scale: 0.76;
+  }
+  84% {
+    scale: 1.04;
+  }
+  100% {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@keyframes bb-blast {
+  0% {
+    background: #fffcd6;
+  }
+  24% {
+    background: #ffa35f71;
+  }
+  48% {
+    background: #59213aba;
+  }
+  100% {
+    background: transparent;
+  }
+}
+@keyframes bb-verdict {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  14%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    scale: 0.81;
+  }
+}
+@keyframes bb-flip {
+  0% {
+    transform: perspective(380px) rotateY(90deg) translateY(3em);
+    opacity: 0;
+  }
+  68% {
+    transform: perspective(380px) rotateY(-14deg) translateY(-0.55em);
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes bb-caption {
+  0%,
+  100% {
+    opacity: 0;
+    scale: 0.7;
+  }
+  21% {
+    scale: 1.12;
+  }
+  28%,
+  76% {
+    scale: 1;
+    opacity: 1;
+  }
+  100% {
+    translate: 0 -0.7em;
+  }
+}
+@keyframes bb-sizzle {
+  from {
+    rotate: -4deg;
+  }
+  to {
+    rotate: 5deg;
+  }
+}
+@keyframes bb-spark {
+  to {
+    rotate: 63deg;
+    scale: 0.65;
+  }
+}
+@keyframes bb-pan {
+  0% {
+    scale: 0;
+    rotate: -55deg;
+  }
+  24% {
+    scale: 1.45;
+    rotate: 1deg;
+  }
+  42% {
+    top: 23%;
+    rotate: -17deg;
+  }
+  62% {
+    left: var(--aim-x);
+    top: var(--aim-y);
+    scale: 0.86;
+    rotate: 34deg;
+  }
+  77% {
+    left: var(--aim-x);
+    top: calc(var(--aim-y) - 5vh);
+    rotate: 13deg;
+  }
+  100% {
+    left: var(--aim-x);
+    top: var(--aim-y);
+    scale: 0;
+    opacity: 0;
+  }
+}
+@keyframes bb-spin {
+  0% {
+    rotate: 170deg;
+    scale: 0;
+  }
+  51% {
+    scale: 1.36;
+  }
+  100% {
+    rotate: -375deg;
+    scale: 0;
+  }
+}
+@keyframes bb-swap {
+  0%,
+  100% {
+    scale: 0;
+  }
+  40% {
+    scale: 1.15;
+    rotate: 8deg;
+  }
+  80% {
+    rotate: 180deg;
+  }
+}
+@keyframes bb-magnet {
+  0% {
+    scale: 0;
+  }
+  38% {
+    left: var(--aim-x);
+    top: var(--aim-y);
+    scale: 0.92;
+  }
+  75% {
+    scale: 1.37;
+    rotate: 25deg;
+  }
+  100% {
+    scale: 0;
+  }
+}
+@keyframes bb-bottom {
+  0% {
+    scale: 0;
+    top: 32%;
+  }
+  46% {
+    scale: 1.2;
+    top: 43%;
+  }
+  75% {
+    top: 41%;
+  }
+  100% {
+    scale: 0;
+    top: 68%;
+  }
+}
+@keyframes bb-skip {
+  0% {
+    opacity: 0;
+    left: 18%;
+  }
+  30% {
+    left: 51%;
+  }
+  63% {
+    left: 47%;
+  }
+  100% {
+    left: 82%;
+    opacity: 0;
+  }
+}
+@keyframes bb-ruffle {
+  0%,
+  100% {
+    scale: 0;
+  }
+  25%,
+  65% {
+    rotate: 20deg;
+    scale: 1.13;
+  }
+  45%,
+  85% {
+    rotate: -20deg;
+  }
+}
+@keyframes bb-scan {
+  0%,
+  100% {
+    scale: 0;
+  }
+  33% {
+    left: 41%;
+    rotate: -10deg;
+  }
+  66% {
+    left: 59%;
+    rotate: 10deg;
+  }
+}
+@keyframes bb-glow {
+  0%,
+  100% {
+    scale: 0;
+  }
+  46% {
+    scale: 1.35;
+    filter: drop-shadow(0 0 2em #ffca35) brightness(1.5);
+  }
+}
+@keyframes bb-dig {
+  0%,
+  100% {
+    scale: 0;
+  }
+  30% {
+    rotate: -30deg;
+    top: 35%;
+  }
+  52% {
+    rotate: 17deg;
+    top: 47%;
+  }
+  71% {
+    rotate: -10deg;
+    top: 41%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #mayStage :is(canvas, svg, strong, g, .maySpark, .mayFuseCard),
+  #mayStage.boom.local:before {
+    animation: none !important;
+  }
+}

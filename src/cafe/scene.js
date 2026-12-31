@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { phoneRig } from '../phone/rig.js'
+import { reaction, tableProps } from './props.js'
 import { guest } from './seated.js'
-import { choreography } from './deal.js'
+import { choreography, deckBack } from './deal.js'
 import { chair, chairRadius, dist, layout } from './plan.js'
 import { printShop } from './print.js'
 const { PI, sin, cos, exp } = Math
@@ -163,6 +164,7 @@ function tabletop(scene, shop, { x, z }) {
   seal.position.y = 0.012
   const circle = shop.paper(group, 'arrows', 2.78, 2.78)
   const deal = choreography(group, shop)
+  const props = tableProps(group)
   const deck = Array.from({ length: 3 }, (_, i) => {
     const m = shop.paper(group, 'back/-1', 0.55, 0.78)
     m.position.set(-1.41 + i * 0.018, 0.02 + i * 0.014, 0.17)
@@ -198,19 +200,27 @@ function tabletop(scene, shop, { x, z }) {
     circle.visible = t.phase === 'play' && (t.game === 'uno' || t.game === 'cats')
     circle.scale.x = 2.78 * (t.direction || 1)
     for (const [i, card] of deck.entries()) {
+      card.material = shop.stock(deckBack(t.game))
       card.visible =
         t.phase === 'starting' || (t.phase === 'play' && (t.game !== 'tien' || now - t.started < 900))
-      const sweep = t.phase === 'starting' ? sin(9 * time + i) * 0.17 : 0
+      const progress = t.event?.kind === 'shuffle' ? clamp((now - t.event.at - 250) / 870, 0, 1) : 0
+      const sweep = progress
+        ? 0.4 * sin(progress * PI * 4 + i * 2.1) * sin(PI * progress)
+        : t.phase === 'starting'
+          ? sin(9 * time + i) * 0.17
+          : 0
+      card.position.y = 0.02 + i * 0.014 + 0.22 * sin(PI * progress) * i
       card.position.x = -1.41 + i * 0.018 + sweep
       card.rotation.z = -0.16 + sweep
     }
     const current = t.seats.find((p) => p.id === t.turn)
-    pointer.visible = !!current
+    pointer.visible = !!current && t.stage !== 'pause'
     if (current) {
       const a = (current.chair * PI) / 3
       pointer.position.set(sin(a) * chairRadius, -1.64, cos(a) * chairRadius)
       pointer.scale.setScalar(1.15 + 0.038 * sin(now * 0.01))
     }
+    props(t, guests, now)
     deal.render(t, time, guests, audible)
   }
   return { render, menu, deal }
@@ -283,11 +293,13 @@ export function cafeScene(renderer, crew, resize, library) {
     const table = state?.tables[idx],
       place = layout[idx]
     const chooser = table?.phase === 'choose'
-    const first = table && !chooser
+    const seat = table?.seats.find((p) => p.id === state.id)
+    const out = seat?.out && reaction(table, seat, now).watch
+    const first = table && !chooser && !out
     const watching = watch >= 0
     const center = place || layout[watch] || me
     const clock = performance.now() * 0.001
-    const key = idx + ':' + chooser + ':' + watch
+    const key = idx + ':' + chooser + ':' + watch + ':' + !!out
     if (key !== focus) {
       if (ready) switched = clock
       focus = key
@@ -349,18 +361,24 @@ export function cafeScene(renderer, crew, resize, library) {
       camera.fov = clamp((2 * Math.atan(0.665 / aspect) * 180) / PI, 91, 119)
     } else {
       const elevation = 0.352 + tilt * 0.385
-      const radius = watching ? 5.75 : chooser ? 1.08 : 9.69 * cos(elevation)
-      const yaw = chooser ? 0 : angle
-      const height = watching ? 11.95 : chooser ? 8.03 : 2.21 + 9.69 * sin(elevation)
+      const radius = out ? 7.9 + portrait * 2.7 : watching ? 5.75 : chooser ? 1.08 : 9.69 * cos(elevation)
+      const yaw = out ? (seat.chair * PI) / 3 + 0.81 + angle : chooser ? 0 : angle
+      const height = out
+        ? 5.15 + tilt * 1.8
+        : watching
+          ? 11.95
+          : chooser
+            ? 8.03
+            : 2.21 + 9.69 * sin(elevation)
       const k = ready ? 1 - exp(-dt * 12) : 1
-      const width = watching ? 9.55 : chooser ? 5.04 : 10.48
+      const width = out ? 9.1 : watching ? 9.55 : chooser ? 5.04 : 10.48
       const distance = Math.hypot(radius, height - (chooser ? 1.65 : 1.1))
       camera.fov = clamp((360 / PI) * Math.atan(width / 2 / distance / aspect), chooser ? 43 : 55, 84)
       eye.set(center.x + radius * sin(yaw), height, center.z + radius * cos(yaw))
       aim.set(
-        center.x,
-        watching ? 1.22 : chooser ? 1.65 : 2.21 + portrait * 0.097,
-        center.z - (chooser ? 0.16 : 0)
+        center.x + (out ? sin((seat.chair * PI) / 3) * (1.55 + portrait * 1.3) : 0),
+        out ? 1.73 : watching ? 1.22 : chooser ? 1.65 : 2.21 + portrait * 0.097,
+        center.z - (chooser ? 0.16 : 0) + (out ? cos((seat.chair * PI) / 3) * (1.55 + portrait * 1.3) : 0)
       )
       camera.position.lerp(eye, k)
       look.lerp(aim, k)
@@ -407,6 +425,10 @@ export function cafeScene(renderer, crew, resize, library) {
     },
     render,
     hit,
+    seatPoint(index, p) {
+      const pos = chair(index, p.chair)
+      return project(pos.x, 2.89, pos.z)
+    },
     image: shop.image,
     reset() {
       device.clear()

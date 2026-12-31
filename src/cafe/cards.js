@@ -14,15 +14,27 @@ export const symbols = [
 ]
 // One block of twelve unique IDs per print. Only the server deals actual IDs.
 export const catFaces = [
-  { key: 'pan', value: 'Úp chảo', color: '#ce5a0a', tip: 'Chuyển lượt và cộng thêm 2 lần rút' },
-  { key: 'skip', value: 'Bỏ qua', color: '#007da5', tip: 'Bỏ qua 1 lần rút' },
-  { key: 'reverse', value: 'Đổi chiều', color: '#514cc5', tip: 'Đảo chiều và chuyển mọi lần rút' },
-  { key: 'shuffle', value: 'Xáo bài', color: '#007d65', tip: 'Trộn lại chồng bài' },
-  { key: 'peek', value: 'Soi bài', color: '#2c57ac', tip: 'Xem riêng 3 lá tiếp theo' },
-  { key: 'steal', value: 'Cướp bài', color: '#9b3d92', tip: 'Lấy ngẫu nhiên 1 lá của đối thủ' },
-  { key: 'swap', value: 'Đổi bài', color: '#8842d3', tip: 'Đổi toàn bộ bài với đối thủ' },
-  { key: 'defuse', value: 'Gỡ bom', color: '#c52752', tip: 'Tự dùng khi rút trúng Mèo nổ' },
-  { key: 'bomb', value: 'Mèo nổ', color: '#ab2434' },
+  {
+    key: 'pan',
+    value: 'Úp chảo',
+    color: '#ce5a0a',
+    tip: 'Kết thúc lượt và chỉ định ai phải đi ngay, kể cả bạn',
+  },
+  { key: 'skip', value: 'Qua', color: '#007da5', tip: 'Kết thúc lượt, không phải bốc bài' },
+  { key: 'reverse', value: 'Đổi chiều', color: '#514cc5', tip: 'Đảo chiều và qua lượt, không bốc bài' },
+  { key: 'shuffle', value: 'Xáo bài', color: '#007d65', tip: 'Trộn lại toàn bộ chồng bài' },
+  { key: 'peek', value: 'Luật xa gần', color: '#7540c8', tip: 'Xem riêng 3 lá sắp bốc, theo thứ tự' },
+  { key: 'steal', value: 'Yêu cầu', color: '#cf375c', tip: 'Chỉ định người chọn 1 lá đưa cho bạn' },
+  { key: 'swap', value: 'Đổi', color: '#227fb5', tip: 'Đổi toàn bộ bài trên tay với đối thủ' },
+  { key: 'defuse', value: 'Gỡ', color: '#c52752', tip: 'Khi gặp bom, nhấn Gỡ trước khi hết giờ' },
+  { key: 'bomb', value: 'Mèo nổ', color: '#ab2434', tip: 'Bom nổ sẽ loại bạn khỏi ván' },
+  {
+    key: 'oracle',
+    value: 'Lời tiên tri',
+    color: '#9b3dbe',
+    tip: 'Biết vị trí quả bom gần nhất từ trên xuống',
+  },
+  { key: 'bottom', value: 'Bốc ở dưới', color: '#078956', tip: 'Bốc 1 lá dưới đáy chồng bài rồi qua lượt' },
 ]
 export const catFace = (c) => catFaces[Math.floor(c / 12)]
 export const bluffFace = (c) => symbols[Math.floor(c / 6)]
@@ -51,11 +63,11 @@ export function sortHand(hand, game) {
 }
 export function deck(game, players = 6) {
   if (game === 'cats') {
-    // Scale the draw pile to the table. Five in hand, six in stock per seat.
+    // Four action cards and a shovel per hand. At five seats there
+    // are 28 cards left in the stock, four of which are bombs.
     const cards = []
-    const counts = [2, 2, 1, 1, 1, 1, 1, 1, 1].map((n) => n * players)
-    counts[7]++
-    counts[8]--
+    const n = players
+    const counts = [n + 1, n + 1, n, n, n, n, Math.ceil(n / 2), n + 1, n - 1, Math.floor(n / 2), n + 1]
     for (const [kind, n] of counts.entries()) for (let j = 0; j < n; j++) cards.push(kind * 12 + j)
     return shuffle(cards)
   }

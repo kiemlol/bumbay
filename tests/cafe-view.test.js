@@ -272,7 +272,7 @@ test('Swaps cross the table in opposite face-down packets and both hands wait fo
     event: { id: a.id, target: b.id, at: 2000, kind: 'swap', cards: [73] },
   }
   stage.sync(t, 2200, 1, guests)
-  const backs = () => group.children.filter((m) => m.visible && m.material === 'back/-1')
+  const backs = () => group.children.filter((m) => m.visible && m.material === 'cats/-1')
   stage.render(t, 1.6, guests, false)
   assert.equal(backs().length, 5)
   assert.equal(backs().filter((m) => m.position.x > 0).length, 2)
@@ -282,4 +282,116 @@ test('Swaps cross the table in opposite face-down packets and both hands wait fo
   }
   stage.render(t, 2.3, guests, false)
   assert.equal(backs().length, 0)
+})
+
+test('Cat hand retains the entire print even in a tight fan and lifts the selected card to the front', () => {
+  const root = new T.Group(),
+    fan = handFan(root, shop)
+  const hand = [0, 12, 24, 36, 48, 60, 84, 120],
+    p = { count: hand.length, hand }
+  const t = { phase: 'play', game: 'cats' }
+  const grip = new T.Vector3(),
+    motion = { toss: 0, lift: 0, receive: () => 1 }
+  const show = (who, page = 0) => fan.arrange(who, t, who === p, [12], page, motion, grip, grip, 0.45)
+  show(p)
+  const meshes = () => root.children[0].children.filter((m) => m.visible)
+  assert.deepEqual(
+    meshes().map((m) => m.material),
+    hand.slice(0, 7).map((c) => 'cats/' + c)
+  )
+  const [first, selected] = meshes()
+  assert(selected.position.y - first.position.y > 0.17)
+  assert(meshes().every((m) => m === selected || m.position.z < selected.position.z))
+  show(p, 1)
+  assert.deepEqual(
+    meshes().map((m) => m.material),
+    ['cats/120']
+  )
+  show({ count: 4 })
+  assert(meshes().every((m) => m.material === 'cats/-1'))
+})
+
+test('Bottom card comes from beneath the stock while the played action settles on the felt', () => {
+  const group = new T.Group()
+  const stage = choreography(group, shop)
+  const guests = new Map([
+    [
+      'a',
+      {
+        right: new T.Vector3(0, 1, 2),
+        fan: {
+          held() {},
+          target() {
+            return false
+          },
+        },
+      },
+    ],
+  ])
+  const t = {
+    game: 'cats',
+    stage: 'play',
+    phase: 'play',
+    started: 100,
+    stamp: 1,
+    pile: [],
+    seats: [{ id: 'a', chair: 0, count: 1, hand: [120] }],
+  }
+  stage.sync(t, 4000, 1, guests)
+  t.stamp++
+  t.seats[0].hand = [36]
+  t.pile = [120]
+  t.event = { kind: 'bottom', id: 'a', at: 4200, cards: [120] }
+  stage.sync(t, 4210, 2, guests)
+  const frames = (clock) => {
+    stage.render(t, clock, guests, false)
+    const visible = group.children.filter(
+      (m) => m.visible && typeof m.material === 'string' && m.material.startsWith('cats/')
+    )
+    for (const m of visible) assert(m.position.toArray().every(Number.isFinite))
+    return visible.map((m) => m.material)
+  }
+  assert.deepEqual(frames(2.68), ['cats/120', 'cats/-1'])
+  assert.deepEqual(frames(2.94), ['cats/120', 'cats/36'])
+  assert.deepEqual(frames(3.37), ['cats/120'])
+})
+
+test('Only the penalized player lifts the kit. A delayed blast releases both props and leaves a settled pose', async () => {
+  const { reaction, tableProps } = await import('../src/cafe/props.js')
+  const root = new T.Group(),
+    draw = tableProps(root)
+  const a = { id: 'a', chair: 0, cut: [] },
+    b = { id: 'b', chair: 3, cut: [] }
+  const t = { game: 'bluff', phase: 'play', stage: 'play', turn: b.id, seats: [a, b] }
+  const guests = new Map(
+    t.seats.map((p) => [p.id, { left: new T.Vector3(-0.5, 1, 2), right: new T.Vector3(0.5, 1, 2) }])
+  )
+  const visible = (now) => {
+    draw(t, guests, now)
+    root.updateMatrixWorld(true)
+    root.traverseVisible((m) => assert(m.matrixWorld.elements.every(Number.isFinite)))
+    return root.children.filter((m) => m.visible && !m.isInstancedMesh)
+  }
+  assert.equal(visible(0).length, 0)
+  t.stage = 'wire'
+  t.event = { kind: 'reveal', id: 'a', at: 10 }
+  assert.equal(visible(1000).length, 0)
+  assert.equal(visible(2300).length, 1)
+  assert.equal(reaction(t, a, 2300).lift, 0)
+  assert.equal(reaction(t, b, 2300).lift, 1)
+  t.stage = 'pause'
+  t.turn = a.id
+  t.event = { kind: 'boom', id: 'b', wire: 1, at: 3500 }
+  b.cut = [1]
+  b.out = true
+  assert.equal(visible(4000).length, 1)
+  assert.equal(reaction(t, b, 4000).slump, 0)
+  assert.equal(visible(4800).length, 0)
+  assert(root.children.some((m) => m.isInstancedMesh && m.visible))
+  assert.equal(reaction(t, b, 6200).slump, 1)
+  assert(reaction(t, b, 6200).watch)
+  t.stage = 'play'
+  t.event = null
+  assert.equal(visible(8100).length, 0)
+  assert(!root.children.some((m) => m.visible))
 })

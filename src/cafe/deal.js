@@ -1,18 +1,21 @@
 import * as T from 'three'
 import { paperSound, sound } from '../effects.js'
+import { blastDelay } from './survival.js'
 import { games } from './cards.js'
 
 const { sin, cos, PI } = Math
 const { smoothstep: ease, lerp, clamp } = T.MathUtils
 export const handSize = 13
+export const pageSize = (game) => (game === 'cats' ? 7 : handSize)
 const back = 'back/-1'
+export const deckBack = (game) => (game === 'cats' ? 'cats/-1' : back)
 const unit = (x) => clamp(x, 0, 1)
 const catchTime = 0.39
 const tossTime = 0.31
 const landTime = 0.43
 
 // Only the holder's client knows the faces. The same grip and arc are
-// used by spectators, who see a jester on the inside and the house back outside.
+// used by spectators, whose cards contain no information about the real hands.
 export function handFan(root, shop) {
   const group = new T.Group()
   root.add(group)
@@ -24,8 +27,9 @@ export function handFan(root, shop) {
   let start = 0,
     n = 0
   function arrange(p, t, self, selected, page, motion, right, left, dt) {
-    start = self ? page * handSize : 0
-    n = Math.min(handSize, p.count - start)
+    const limit = pageSize(t.game)
+    start = self ? page * limit : 0
+    n = Math.min(limit, p.count - start)
     group.visible = n > 0 && t.phase !== 'wait' && root.visible
     if (!group.visible) {
       last.clear()
@@ -38,10 +42,16 @@ export function handFan(root, shop) {
     // Move the remaining cards into the supporting paw before release.
     grip.lerpVectors(left, right, 0.5 * (1 - shift + wave))
     root.worldToLocal(grip)
-    group.position.set(0.14 * shift - 0.09 * wave, grip.y + 0.238 - 0.067 * shift, grip.z + 0.244)
+    const cat = t.game === 'cats'
+    const edge = cat ? 0.033 : 0
+    group.position.set(
+      0.14 * shift - 0.09 * wave,
+      grip.y + 0.347 + edge - 0.117 * shift,
+      grip.z + 0.289 + edge
+    )
     group.rotation.set(-0.775 + 0.08 * shift, PI, -0.13 * shift, 'YXZ')
-    const interval = Math.min(0.205, (0.766 + 0.003 * n) / Math.max(1, n - 1))
-    const size = Math.min(0.366, 0.268 + 0.016 * (13 - n))
+    const interval = Math.min(0.218, (0.825 + 0.003 * n) / Math.max(1, n - 1))
+    const size = Math.min(cat ? 0.382 : 0.366, 0.268 + 0.016 * (13 - n))
     const arc = 0.52
     last.clear()
     for (let j = 0; j < Math.max(n, meshes.length); j++) {
@@ -55,18 +65,22 @@ export function handFan(root, shop) {
       const lift = lerp(cards.get(c) || 0, raised ? 1 : 0, 1 - Math.exp(-dt * 23))
       cards.set(c, lift)
       const u = motion.receive(start + j, c)
-      const y = -x * x * arc * 0.48 + lift * 0.125 + 0.045 * sin(u * PI)
+      const y = -x * x * arc * 0.48 + lift * (cat ? 0.21 : 0.125) + 0.045 * sin(u * PI)
       if (m.userData.card !== c || !self) m.position.x = positions.get(c) ?? x
       // During a sorted draw the existing cards slide into new slots.
       // Keep index corners ordered even before the fan has settled.
       const slip = clamp(m.position.x - x, -interval * 0.14, interval * 0.14)
       m.position.x = x + slip * Math.exp(-dt * 22)
       m.position.y = y - 0.055 * (1 - u)
-      m.position.z = (j - (n - 1) * 0.5) * 0.004
+      // One immutable illustration per face. Let neighbouring cards overlap
+      // normally, bringing only the selected one in front of the entire hand.
+      m.position.z = (j - (n - 1) * 0.5) * 0.004 + (cat ? 0.034 * lift : 0)
       m.rotation.set(0, 0, -x * arc)
       m.scale.set(size, size * 1.406, 1).multiplyScalar(0.74 + 0.26 * u)
       m.visible = u > 0
-      if (m.visible) m.material = shop.stock(self ? t.game + '/' + c : 'guest')
+      const format = t.game === 'bluff' ? '/fan' : ''
+      if (m.visible)
+        m.material = shop.stock(self ? t.game + '/' + c + format : cat ? deckBack(t.game) : 'guest')
       m.userData.card = c
       if (self && m.visible) {
         last.set(c, m)
@@ -174,7 +188,11 @@ export function choreography(group, shop) {
     latest = event?.at
     moves = []
     transfers = []
-    began = clock
+    // A late observer who arrives during the cut must already see the cards
+    // on the felt. Allow the usual small network delay for a fresh reveal.
+    began =
+      clock -
+      (burst ? Math.max(0, (now - event.at) / 1000) : flip ? Math.max(0, (now - event.at - 120) / 1000) : 0)
     if (opening) {
       const players = t.seats.filter((p) => !p.wait && !p.out)
       const n = games[t.game].deal
@@ -212,7 +230,16 @@ export function choreography(group, shop) {
         }
       }
     }
-    if (fresh && event.target && (event.kind === 'steal' || event.kind === 'swap')) {
+    if (fresh && event.kind === 'bottom' && t.stage === 'play') {
+      const recipient = t.seats.find((p) => p.id === event.id)
+      const prev = previousHands.get(event.id)
+      if (recipient) {
+        const index =
+          recipient.hand && prev ? recipient.hand.findIndex((c) => !prev.includes(c)) : recipient.count - 1
+        moves.push({ to: recipient.id, index, card: recipient.hand?.[index], at: 0.64, bottom: true })
+      }
+    }
+    if (fresh && event.target && (event.kind === 'gift' || event.kind === 'swap')) {
       // Both directions stay face down. Only the receiving client knows
       // which slot in its sorted fan changed after a steal.
       const pass = (from, to) => {
@@ -303,7 +330,7 @@ export function choreography(group, shop) {
       for (let j = 0; j < move.amount; j++) {
         const u = ease(seconds - 0.028 * j, 0.32, 0.88)
         if (u <= 0 || u >= 1) continue
-        const m = (packets[count++] ??= shop.paper(group, back, 0.36, 0.506))
+        const m = (packets[count++] ??= shop.paper(group, deckBack('cats'), 0.36, 0.506))
         m.visible = true
         const arc = sin(u * PI)
         m.position.lerpVectors(move.start, end, u)
@@ -321,18 +348,20 @@ export function choreography(group, shop) {
     passCards(clock - began, guests, audible)
     if (!t || !round) return
     const seconds = clock - began
-    if ((flip || burst) && !sounded) {
+    if ((flip || (burst && (t.game !== 'bluff' || seconds >= blastDelay * 0.001))) && !sounded) {
       sounded = true
       if (audible) {
         if (burst && audible === 1) sound('explode')
         else paperSound('throw', audible)
       }
     }
-    if (burst && seconds < 0.55) sparkle(end.set(0, 0, 0), seconds * 0.67, 0.94)
-    const thrown = moves[0]?.from
-    const last = moves.at(-1)
-    const settled = !last || seconds > last.at + (thrown ? tossTime + landTime + 0.4 : catchTime + 0.31)
-    if (thrown && seconds > last.at + tossTime + landTime && seconds < last.at + tossTime + landTime + 0.4) {
+    // A bottom draw contains a discard and a later incoming card. Only
+    // outgoing cards determine when to reveal the discard on the felt.
+    const last = moves.findLast((move) => move.from)
+    const settled =
+      !moves.length ||
+      seconds > (last ? last.at + tossTime + landTime + 0.4 : moves.at(-1).at + catchTime + 0.31)
+    if (last && seconds > last.at + tossTime + landTime && seconds < last.at + tossTime + landTime + 0.4) {
       sparkle(
         end.set(0, 0, 0),
         seconds - last.at - tossTime - landTime,
@@ -342,6 +371,7 @@ export function choreography(group, shop) {
     let count = 0
     if (!settled)
       for (const move of moves) {
+        const thrown = !!move.from
         const age = seconds - move.at
         if (age < 0 || (!thrown && age > catchTime) || (thrown && age > tossTime + landTime + 0.4)) continue
         // Sound follows the table clock even for a dealer behind the camera.
@@ -413,7 +443,8 @@ export function choreography(group, shop) {
           const u = ease(k, 0, 1)
           if (!person.fan.target(i, end)) end.copy(person.right)
           end.sub(group.position)
-          origin.set(-1.37, 0.078, 0.17)
+          origin.set(-1.37, move.bottom ? 0.012 : 0.078, 0.17)
+          if (move.bottom) origin.x -= 0.48 * arc
           m.position.lerpVectors(origin, end, u)
           m.position.y += arc * (move.opening ? 0.205 : 0.42)
           m.position.x += arc * cos(a) * 0.155
@@ -424,7 +455,7 @@ export function choreography(group, shop) {
           m.rotateZ(-0.16 * (1 - u) + 0.17 * arc)
           const size = lerp(move.opening ? 0.326 : 0.52, 0.32, u)
           m.scale.set(size, size * 1.406, 1)
-          m.material = shop.stock(flip > 0.5 ? t.game + '/' + move.card : back)
+          m.material = shop.stock(flip > 0.5 ? t.game + '/' + move.card : deckBack(t.game))
         }
         if (m.visible && m.position.y < 0.8) {
           const size = m.scale.x * (1.3 - 0.66 * m.position.y)
@@ -434,7 +465,7 @@ export function choreography(group, shop) {
           s.rotation.z = m.rotation.z
         }
       }
-    const faces = thrown && !settled ? (seconds < tossTime + landTime ? fromPile : []) : t.pile
+    const faces = last && !settled ? (seconds < tossTime + landTime ? fromPile : []) : t.pile
     for (const [i, c] of faces.entries()) {
       const m = (pile[i] ??= shop.paper(group, back, 1, 1))
       landing(m, i, faces.length)

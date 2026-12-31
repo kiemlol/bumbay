@@ -1,3 +1,4 @@
+import { catPrint } from './cat-art.js'
 import * as T from 'three'
 import { games, face, colors } from './cards.js'
 
@@ -136,7 +137,7 @@ function jester(g) {
 
 // Artwork in a 128 x 180 design space. Large corner marks stay legible when
 // the middle of a card is hidden behind the next leaf of a fan.
-function artFace(g, info, night) {
+function artFace(g, info, inHand) {
   const { key, value, color } = info
   const gold = '#ffce52',
     cream = '#fff5cf',
@@ -187,7 +188,7 @@ function artFace(g, info, night) {
     }
     shape('M-5 5 Q0 11 5 5', null, ink, 2.5)
   }
-  // Independent silhouettes for the four suits and nine cat actions.
+  // The same four silhouettes serve the medallion and its miniature indices.
   function sign() {
     switch (key) {
       case 'sun':
@@ -218,111 +219,18 @@ function artFace(g, info, night) {
         star(g, -1, -12, 9, cream)
         star(g, 30, -30, 9, gold)
         break
-      case 'bomb':
-        rays(10, 33, 19, '#ff7145', '#ffdd6b')
-        circle(0, 4, 20, ink, cream)
-        shape('M-5 -16 L-5 -23 L5 -23 L5 -16', ink, cream)
-        shape('M0 -23 Q-1 -33 13 -30', null, cream, 3)
-        star(g, 15, -29, 8, '#ffed50')
-        type(g, '!', 0, 8, 25, cream)
-        break
-      case 'pan':
-        shape('M-6 4 L18 -30 Q24 -36 28 -30 Q31 -26 24 -20 L4 10Z', '#fa9654', cream, 3)
-        circle(-7, 6, 23, '#36375a', cream, 3)
-        circle(-7, 6, 17, ink, '#8685ab')
-        type(g, '×2', -6, 7, 20, gold)
-        break
-      case 'skip':
-        shape('M-24 -20 L5 0 L-24 20Z M5 -20 L32 0 L5 20Z', cream, ink, 3)
-        break
-      case 'reverse':
-        for (let i = 0; i < 2; i++) {
-          shape('M-29 2 Q-27 -21 5 -20 L5 -29 L28 -15 L6 1 L6 -9 Q-16 -11 -29 2Z', i ? gold : cream, ink)
-          g.rotate(Math.PI)
-        }
-        break
-      case 'swap':
-        for (let i = 0; i < 2; i++) {
-          rounded(g, -28, -18, 20, 29, 4, i ? gold : cream, ink, 2)
-          shape('M-6 -15 L7 -15 L7 -23 L23 -11 L7 0 L7 -6 L-6 -6Z', i ? cream : gold, ink)
-          g.rotate(Math.PI)
-        }
-        break
-      case 'shuffle':
-        for (let i = -1; i <= 1; i++) {
-          g.save()
-          g.translate(i * 14, Math.abs(i) * 5)
-          g.rotate(i * 0.44)
-          rounded(g, -13, -22, 26, 40, 4, i ? cream : gold, ink, 2)
-          star(g, 0, -2, 10, color)
-          g.restore()
-        }
-        break
-      case 'peek':
-        shape('M-33 0 Q0 -40 33 0 Q0 40 -33 0Z', cream, ink, 2)
-        circle(0, 0, 14, '#4bcfec', ink)
-        circle(0, 0, 9, ink)
-        star(g, -4, -4, 5, cream)
-        break
-      case 'steal':
-        for (const [x, y] of [
-          [-21, -6],
-          [-8, -19],
-          [9, -19],
-          [22, -5],
-        ])
-          circle(x, y, 7, gold, ink)
-        shape('M-18 10 Q0 -17 18 10 Q27 25 0 19 Q-26 25 -18 10Z', cream, ink)
-        break
-      case 'defuse':
-        shape(
-          'M-27 -16 L-13 -30 L2 -14 L-5 -4 L14 15 L24 8 Q35 22 11 32 L-12 8 L-4 1 L-14 -9Z',
-          '#ffd04f',
-          ink,
-          3
-        )
-        shape('M-23 -15 L-13 -24 L-6 -15 L-14 -9Z', color, ink, 1.8)
-        star(g, 18, -17, 11, cream)
     }
   }
   rounded(g, 1, 1, 126, 178, 12, gradient(g, 180, cream, gold, cream), '#be793d', 2)
-  rounded(g, 5, 5, 118, 170, 9, gradient(g, 178, color, night ? ink : color, ink), cream, 1.5)
+  rounded(g, 5, 5, 118, 170, 9, gradient(g, 178, color, ink, ink), cream, 1.5)
   for (let i = 0; i < 22; i++) {
     const a = (i * Math.PI) / 11
     star(g, 64 + 51 * Math.cos(a), 86 + 50 * Math.sin(a), i % 3 ? 2 : 4, '#ffedb9a0')
   }
   g.save()
   g.translate(64, 84)
-  if (night) {
-    circle(0, 0, 45, '#ffffff13', '#ffd97699', 1.2)
-    sign()
-  } else {
-    // A sailor kitten in a life ring, holding its action medallion.
-    circle(0, 0, 43, '#ffffff24', '#ffe7ac', 2)
-    shape(
-      'M-32 -18 L-34 -46 Q-33 -53 -11 -37 Q1 -40 11 -37 Q33 -54 34 -46 L32 -18 Q47 19 0 20 Q-44 17 -32 -18Z',
-      key === 'bomb' ? '#75658c' : '#fff1cf',
-      ink,
-      2
-    )
-    for (const s of [-1, 1]) {
-      g.save()
-      g.scale(s, 1)
-      shape('M20 -34 L29 -41 L29 -27Z', '#ec8e81', null)
-      shape('M24 -11 L38 -15 M24 -7 L38 -6', null, ink, 1.3)
-      g.restore()
-    }
-    g.save()
-    g.translate(0, -15)
-    eyes(0)
-    shape('M-3 2 Q0 0 3 2 L0 5Z', '#a7473e', ink, 1)
-    g.restore()
-    circle(0, 20, 26, color, cream, 2)
-    for (const s of [-1, 1]) circle(s * 26, 17, 7, '#fff2d1', ink, 2)
-    g.translate(0, 20)
-    g.scale(0.7, 0.7)
-    sign()
-  }
+  circle(0, 0, 45, '#ffffff13', '#ffd97699', 1.2)
+  sign()
   g.restore()
   for (const [x, y] of [
     [19, 22],
@@ -331,18 +239,22 @@ function artFace(g, info, night) {
     circle(x, y, 15, color, cream)
     g.save()
     g.translate(x, y)
-    const size = night ? 0.32 : 0.4
-    g.scale(size, size)
+    g.scale(0.32, 0.32)
     sign()
     g.restore()
   }
-  if (!night) type(g, key === 'pan' ? '×2' : key === 'peek' ? '×3' : '', 19, 47, 15, cream, ink, 2)
-  else star(g, 106, 21, 9, gold)
-  type(g, value, 62, 141, 16.5, cream, ink, 3)
+  star(g, 106, 21, 9, gold)
+  if (inHand) {
+    for (const side of [-1, 1]) {
+      shape(`M${64 + side * 12} 146 l${side * 22} 0`, null, '#ffd97699', 1.2)
+    }
+    star(g, 64, 146, 7, gold)
+  } else type(g, value, 62, 141, value.length > 9 ? 13.2 : 16.5, cream, ink, 3)
 }
 
-function card(g, id, game) {
-  if (id !== -1 && games[game]?.survival) return artFace(g, face(id, game), game === 'bluff')
+function card(g, id, game, format) {
+  if (game === 'cats') return g.drawImage(catPrint(id === -1 ? 'back' : face(id, game).key), 0, 0, 128, 180)
+  if (id !== -1 && game === 'bluff') return artFace(g, face(id, game), format === 'fan')
   const back = id === -1
   const { value, suit, color } = back ? {} : face(id, game)
   const uno = game === 'uno'
@@ -555,16 +467,19 @@ export function printShop() {
   function stock(request) {
     if (materials.has(request)) return materials.get(request)
     let key = request
-    const [game, id] = key.split('/')
+    const [game, id, format] = key.split('/')
+    const cat = game === 'cats' && id != null && (+id === -1 ? 'back' : face(+id, game).key)
     if (games[game]?.survival && id != null) {
-      if (+id === -1) key = 'back/-1'
-      else key = game + '/' + face(+id, game).key
+      if (cat) key = 'cats/' + cat
+      else if (+id === -1) key = 'back/-1'
+      else key = game + '/' + face(+id, game).key + (format || '')
       if (materials.has(key)) {
         const shared = materials.get(key)
         materials.set(request, shared)
         return shared
       }
     }
+    if (cat) return material(catPrint(cat), key, request)
     const page = document.createElement('canvas')
     const isTile = Object.hasOwn(games, key)
     page.width = isTile ? 512 : ['seal', 'arrows'].includes(key) ? 400 : 128
@@ -604,8 +519,11 @@ export function printShop() {
         page.height = 360
         g.scale(2, 2)
       }
-      card(g, +id, game)
+      card(g, +id, game, format)
     }
+    return material(page, key, request)
+  }
+  function material(page, key, request) {
     const texture = new T.CanvasTexture(page)
     texture.colorSpace = T.SRGBColorSpace
     texture.anisotropy = 4

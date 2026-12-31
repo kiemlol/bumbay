@@ -6,6 +6,7 @@ import { actor, plazaSize } from '../actors.js'
 import { sit } from '../motion.js'
 import { reach } from '../limbs.js'
 import { chair } from './plan.js'
+import { reaction } from './props.js'
 import { handFan } from './deal.js'
 
 const { PI, sin, cos, exp } = Math
@@ -99,7 +100,8 @@ export function guest(crew, scene, id, shop) {
       f.sprinting = Math.hypot(f.vx, f.vz) > 7.5
       gait(f, f.x - x, f.z - z, dt, plazaSize(false))
     }
-    const fp = seated && self && t.phase !== 'choose'
+    const poseState = seated && reaction(t, p, now)
+    const fp = seated && self && t.phase !== 'choose' && !poseState.watch
     const action = (!seated && p.swing) || 0
     f.punch = Math.abs(action)
     f.hand = action < 0 ? -1 : 1
@@ -117,12 +119,12 @@ export function guest(crew, scene, id, shop) {
       const { toss, catchCard, age, kind } = motion
       anticipation += ((t.preparing?.id === p.id ? 0.41 : 0) - anticipation) * (1 - exp(-dt * 14))
       const lift = Math.max(anticipation, motion.lift)
-      const shock =
-        kind === 'shock' && age < 1.26
-          ? sin(age * 47) * 0.11
-          : kind === 'boom' && age < 0.84
-            ? sin(age * 32) * 0.26 * (1 - age / 0.84)
-            : 0
+      const { slump, recoil, lift: holding, snip, focus, age: seconds, since } = poseState
+      const pan =
+        t.event?.kind === 'pan' && t.event.target === p.id
+          ? Math.max(0, 1 - Math.abs(seconds - 0.74) * 4.6)
+          : 0
+      const shock = kind === 'shock' && age < 1.26 ? sin(age * 47) * 0.11 : 0
       const wave = t.wave?.id === p.id ? sin(PI * clamp((now - t.wave.at) / 1150, 0, 1)) : 0
       if (shock) {
         lightning.visible = !fp
@@ -131,16 +133,36 @@ export function guest(crew, scene, id, shop) {
       }
       if (kind === 'cloak' && !fp) a.model.visible = age > 0.96 || age < 0.25
       const blend = 1 - exp(-dt * (self ? 39 : 9))
-      yaw += ((gaze?.look || 0) - yaw) * blend
-      pitch += ((gaze?.tilt || 0) - pitch) * blend
+      const cutter = focus && t.seats.find((q) => q.id === focus)
+      const relative = cutter ? (cutter.chair - p.chair + 6) % 6 : 0
+      // Keep eye contact when the server changes from the reveal to the cut.
+      const watching =
+        relative && !p.out
+          ? t.stage === 'wire'
+            ? T.MathUtils.smoothstep(seconds, 0.8, 1.65)
+            : 1 - T.MathUtils.smoothstep(seconds, 2.9, 3.77)
+          : 0
+      const attention = holding || watching
+      const glance = holding ? -0.02 : ((relative - 3) * PI) / 6
+      yaw += (T.MathUtils.lerp(gaze?.look || 0, glance, attention) - yaw) * blend
+      pitch += (T.MathUtils.lerp(gaze?.tilt || 0, holding ? 0.1 : -0.245, attention) - pitch) * blend
       // Turn at the neck. Let the eyes travel the remainder of a downward
       // glance without folding the muzzle all the way through the chest.
       const nod = pitch * 0.34
-      a.pivot.rotation.set(-0.223 + 0.035 * toss, 0, fp ? 0 : shock - 0.1 * wave)
+      const fall = slump + 0.27 * recoil
+      const rebound = since > 0 ? Math.sin(12 * since) * Math.exp(-since * 3.3) : 0
+      a.pivot.rotation.set(
+        -0.223 + 0.035 * toss + 0.08 * holding - 0.53 * fall - 0.41 * recoil + 0.09 * rebound + 0.17 * pan,
+        0.08 * slump,
+        (fp ? 0 : shock - 0.1 * wave) - 0.13 * slump + 0.12 * rebound
+      )
+      a.pivot.position.y += 0.1 * recoil - 0.11 * slump - 0.085 * pan
+      a.pivot.position.z += 0.33 * slump
       // Counter the seated lean before yaw, so turning to a neighbour
       // rotates about the room's vertical axis and keeps the horizon level.
       a.parts.Face.rotation.set(0.223, yaw, 0, 'XYZ')
-      a.parts.Face.rotateX(nod)
+      a.parts.Face.rotateX(nod - 0.43 * slump - 0.23 * recoil + 0.26 * pan)
+      a.parts.Face.rotation.z -= 0.32 * slump
       ocular = 0.622 + pitch - nod
       const playing = p.count > 0 || toss || lift || catchCard
       const lap = T.MathUtils.smoothstep(pitch, 0.41, 1.02)
@@ -148,7 +170,7 @@ export function guest(crew, scene, id, shop) {
         const throwing = s === -1 ? toss : 0,
           windup = s === -1 ? lift : 0,
           greet = s === 1 ? wave : 0
-        const span = p.count <= 1 ? 0.312 : 0.392 + 0.027 * Math.min(9, p.count - 2)
+        const span = p.count <= 1 ? 0.314 : 0.38 + 0.061 * Math.min(3, p.count - 2)
         target.set(
           s *
             (span +
@@ -157,20 +179,35 @@ export function guest(crew, scene, id, shop) {
               0.2 * throwing -
               (span - 0.22) * windup +
               (s === 1 ? 0.085 * (toss + lift) : 0)),
-          0.863 + 0.16 * lap + 0.54 * throwing + 0.31 * windup + 1.06 * greet + 0.145 * catchCard,
+          0.817 + 0.16 * lap + 0.54 * throwing + 0.31 * windup + 1.06 * greet + 0.145 * catchCard,
           0.719 + 0.32 * throwing - 0.035 * windup - 0.4 * greet - 0.06 * catchCard
         )
         if (!playing && !greet) target.set(s * 0.746, 0.58, 0.46)
+        if (holding) {
+          const tool = s === 1
+          target.x += ((tool ? 0.52 - 0.13 * snip : -0.335) - target.x) * holding
+          target.y += ((tool ? 1.068 - 0.08 * snip : 1) - target.y) * holding
+          target.z += ((tool ? 0.85 + 0.09 * snip : 0.94) - target.z) * holding
+        }
+        if (since >= 0) {
+          const release = T.MathUtils.smoothstep(since, 0.12, 0.83)
+          target.set(
+            s * (0.69 + 0.21 * recoil),
+            0.72 + 1.11 * recoil - 0.59 * release,
+            0.7 - 1.19 * release + 0.06 * s
+          )
+        }
         reach(a, s, target, undefined, { fixedShoulder: true })
         // Bring the shoulder socket forward in its seam as the forearm
         // rests on the wooden rim. Both links keep their original lengths.
-        if (playing) {
+        if (playing || holding) {
           const socket = a.parts['Arm' + s].position
           socket.z += 0.15 * (1 - 0.75 * greet)
           socket.y -= 0.025 * (1 - greet)
         }
         const leg = a.parts['Leg' + s]
-        leg.rotation.y += s * 0.21
+        leg.rotation.x += 0.92 * slump - recoil * (s > 0 ? 0.66 : 0.29)
+        leg.rotation.y += s * (0.21 + 0.16 * slump)
         leg.position.z += 0.12
         leg.position.y += 0.045
       }
@@ -185,7 +222,8 @@ export function guest(crew, scene, id, shop) {
     if (seated) {
       a.parts['Paw-1'].getWorldPosition(right)
       a.parts.Paw1.getWorldPosition(left)
-      fan.arrange(p, t, fp, selected, page, motion, right, left, dt)
+      if (poseState.lift > 0.08 || p.out) fan.hide()
+      else fan.arrange(p, t, fp, selected, page, motion, right, left, dt)
     } else fan.hide()
     return f
   }
@@ -203,6 +241,7 @@ export function guest(crew, scene, id, shop) {
     pose,
     eyes,
     right,
+    left,
     fan,
     hide: () => {
       handset.hide()

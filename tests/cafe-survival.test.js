@@ -55,7 +55,7 @@ test('Five cards in hand, correct distributions and safe initial deal for each t
           assert(!faces.includes('bomb'))
           assert.equal(faces.filter((k) => k === 'defuse').length, 1)
           assert.equal(view().bombs, n - 1)
-          assert.equal(view().stock, 6 * n)
+          assert.equal(view().stock, 5 * n + 3)
         }
       }
     }
@@ -93,18 +93,24 @@ test('A claim exposes only backs to all clients, then the last packet turns over
 })
 
 test('Forced final challenge, failed bluff, cut wires, last survivor and rematch reset', () => {
-  const { t, view, doMove, play } = table('bluff')
+  const { t, view, doMove, play, expire, room } = table('bluff')
   const [a, b] = t.seats
   t.theme = 0
   a.hand = [6]
-  a.cut = [0, 1, 2, 3]
+  a.cut = [0, 1]
+  a.liveWire = 2
+  assert(!view().seats.some((s) => 'liveWire' in s))
   play(6)
   assert(mustChallenge(view(b.id)))
   assert.throws(() => play(b.hand[0]))
   doMove('challenge')
   assert.equal(t.turn, a.id)
   assert.throws(() => doMove('cut', { wire: 1 }))
-  doMove('cut', { wire: 4 })
+  assert.throws(() => act(room, a, { type: 'cut', wire: 2, stamp: t.stamp }, t.event.at + 100))
+  assert.throws(() => doMove('cut', { wire: 2 }))
+  expire()
+  assert.equal(t.stage, 'pause')
+  expire()
   assert.equal(t.phase, 'end')
   assert.equal(t.event.kind, 'boom')
   assert.equal(b.coins, 510)
@@ -123,8 +129,10 @@ test('Safe cuts remain spent on the next deal and waiting seats never take a tur
   a.hand = [19]
   play(19)
   doMove('challenge')
-  ctx.mock.method(Math, 'random', () => 0.9)
-  doMove('cut', { wire: 0 })
+  b.liveWire = 2
+  assert.throws(() => doMove('cut', { wire: 0 }))
+  ctx.mock.method(Math, 'random', () => 0.23)
+  expire()
   assert.equal(t.stage, 'pause')
   assert.throws(() => doMove('redeal'))
   expire()
@@ -136,73 +144,105 @@ test('Safe cuts remain spent on the next deal and waiting seats never take a tur
   assert(survivors(t).every((p) => p.hand.length === 5))
 })
 
-test('Stacked pans, skip and reverse pass the exact remaining debt, one draw at a time', () => {
-  const { t, play, doMove } = table('cats', 3)
-  const [a, b, c] = t.seats
+test('Server alone chooses the cut, sampling uniformly among intact leads', (ctx) => {
+  for (const cut of [[], [0], [1], [2], [1, 2]]) {
+    const available = [0, 1, 2].filter((i) => !cut.includes(i))
+    for (const [i, expected] of available.entries()) {
+      for (const live of available) {
+        const { t, room, play, doMove, view, expire } = table('bluff')
+        const [a, b] = t.seats
+        t.theme = 0
+        a.hand = [6]
+        a.liveWire = live
+        a.cut = [...cut]
+        play(6)
+        doMove('challenge')
+        assert.equal(t.turn, a.id)
+        assert.throws(() => doMove('cut', { wire: expected }))
+        const before = view(b.id)
+        assert(!JSON.stringify(before).includes('liveWire'))
+        tick(room, t.seats, t.until - 1)
+        assert.equal(t.stage, 'wire')
+        const dice = ctx.mock.method(Math, 'random', () => (i + 0.5) / available.length)
+        expire()
+        dice.mock.restore()
+        assert.equal(t.event.wire, expected)
+        assert.equal(t.event.kind, expected === live ? 'boom' : 'safe')
+        assert.equal(t.stage, 'pause')
+        assert.deepEqual(a.cut, [...cut, expected])
+      }
+    }
+  }
+})
+
+test('Pan designates the next player, even across seats or yourself, then one draw ends it', () => {
+  const { t, play, doMove } = table('cats', 4)
+  const [a, b, c, d] = t.seats
   a.hand = [0]
-  b.hand = [1]
-  c.hand = [12, 24]
-  t.deck = [96, 97, 2, 3, 4]
-  play(0)
-  play(1)
-  assert.equal(t.turn, c.id)
-  assert.equal(t.debt, 4)
+  b.hand = [12]
+  c.hand = [24]
+  d.hand = [1]
+  t.deck = [96, 97, 98, 2]
+  assert.throws(() => play(0))
+  play(0, d)
+  assert.equal(t.turn, d.id)
+  play(1, d)
+  assert.equal(t.turn, d.id)
+  doMove('draw')
+  assert.deepEqual(d.hand, [2])
+  assert.equal(t.turn, a.id)
+  a.hand = [13]
+  play(13)
   play(12)
-  assert.equal(t.debt, 3)
   play(24)
   assert.equal(t.direction, -1)
   assert.equal(t.turn, b.id)
-  for (let i = 0; i < 3; i++) {
-    assert.equal(t.turn, b.id)
-    doMove('draw')
-    assert.equal(t.debt, 2 - i)
-  }
-  assert.equal(t.turn, a.id)
-  assert.deepEqual(b.hand, [2, 3, 4])
-  doMove('draw')
-  assert(a.out)
-  assert.equal(t.turn, c.id)
-  doMove('draw')
-  assert.equal(t.phase, 'end')
-  assert.equal(b.coins, 520)
-  assert.equal(t.pot, 0)
+  assert.equal(t.deck.length, 3)
 })
 
-test('Peek is private, defuse consumes exactly one shield, burial stays secret and survives timeout', () => {
+test('Peek and oracle are private, bottom draw can trigger a timed fuse, no public reinsertion index', () => {
   const { t, view, play, expire, doMove } = table('cats')
   const [a, b] = t.seats
-  t.deck = [0, 3, 24, 96]
-  a.hand = [48, 84]
+  t.deck = [96, 3, 24, 4]
+  a.hand = [48, 84, 108, 120]
   b.hand = [85]
   assert.throws(() => play(84))
   play(48)
-  assert.deepEqual(view(a.id).peek, [96, 24, 3])
+  assert.deepEqual(view(a.id).peek, [4, 24, 3])
   for (const id of ['other', b.id]) assert(!('peek' in view(id)))
-  doMove('draw')
-  assert.equal(t.stage, 'bury')
+  play(108)
+  assert.equal(view(a.id).oracle, 4)
+  for (const id of ['other', b.id]) assert(!('oracle' in view(id)))
+  play(120)
+  assert.equal(t.stage, 'fuse')
   assert.equal(t.turn, a.id)
-  assert.equal(a.hand.length, 0)
-  assert(!('peek' in view(a.id)))
+  assert.equal(a.hand.length, 1)
+  assert(!('oracle' in view(a.id)))
   assert(!('loose' in view()))
   assert.throws(() => doMove('draw'))
-  for (const position of [-1, 5, null, '1', 1.1]) assert.throws(() => doMove('bury', { position }))
-  doMove('bury', { position: 1 })
-  assert.equal(t.turn, b.id)
-  assert.equal(t.deck.at(-1), 96)
+  assert.throws(() => doMove('explode'))
+  doMove('defuse')
+  assert.equal(t.stage, 'pause')
+  assert.equal(a.hand.length, 0)
   assert(!('position' in view().event))
-  doMove('draw')
   expire()
-  assert.equal(t.stage, 'play')
-  assert.equal(t.turn, a.id)
+  assert.equal(t.turn, b.id)
   assert.equal(view().bombs, 1)
   assert.equal(view().stock, 4)
+  t.deck = [0, 96]
+  doMove('draw')
+  expire()
+  assert(b.out)
+  expire()
+  assert.equal(t.phase, 'end')
+  assert.equal(a.coins, 510)
 })
 
-test('Steal and trade validate targets before consuming the action, shuffle preserves the deck', () => {
+test('Bottom draw, request with a private gift and swap affect exactly the chosen hands', () => {
   const { t, doMove, play, view } = table('cats', 3)
   const [a, b, c] = t.seats
   a.hand = [36, 60, 72]
-  b.hand = [84]
+  b.hand = [84, 0]
   c.hand = []
   const stored = t.deck.slice()
   for (const q of [a, null, c]) assert.throws(() => play(60, q))
@@ -211,13 +251,55 @@ test('Steal and trade validate targets before consuming the action, shuffle pres
   play(36)
   assert.deepEqual(new Set(t.deck), new Set(stored))
   play(60, b)
-  assert.deepEqual(b.hand, [])
+  assert.equal(t.turn, b.id)
+  assert.equal(t.stage, 'give')
+  assert.throws(() => doMove('give', { card: 17 }))
+  doMove('give', { card: 84 })
+  assert.deepEqual(b.hand, [0])
   assert.deepEqual(a.hand, [72, 84])
-  assert.deepEqual(view(b.id).event.cards, [60])
+  assert(!view(c.id).event.cards)
+  assert(!('card' in view(c.id).event))
   c.hand = [4, 5, 6]
   play(72, c)
   assert.deepEqual(a.hand, [4, 5, 6])
   assert.deepEqual(c.hand, [84])
+  a.hand = [121]
+  t.deck = [11, 96, 97]
+  play(121)
+  assert.deepEqual(a.hand, [11])
+  assert.equal(t.turn, b.id)
+})
+
+test('Rank settlement follows elimination order, reserves exactly the pot, and handles no shovel', () => {
+  for (const n of [3, 4, 5, 6]) {
+    const { t, doMove, expire } = table('cats', n)
+    for (const p of t.seats) p.hand = []
+    t.deck = Array.from({ length: n - 1 }, (_, i) => 96 + i)
+    for (let i = 1; i < n; i++) {
+      doMove('draw')
+      assert.throws(() => doMove('defuse'))
+      expire()
+      assert.equal(t.event.kind, 'boom')
+      expire()
+    }
+    assert.equal(t.phase, 'end')
+    assert.deepEqual(
+      t.result.lines.map((l) => l.delta),
+      n === 3 ? [10, 0, -10] : [10, 5, ...Array(n - 4).fill(0), -5, -10]
+    )
+  }
+})
+
+test('Terminated requests resume without exposing another hand', () => {
+  for (const leaves of [0, 1]) {
+    const { t, doMove, play } = table('cats', 4)
+    const [a, b] = t.seats
+    a.hand = [60]
+    play(60, b)
+    doMove('leave', {}, t.seats[leaves])
+    assert.equal(t.stage, 'play')
+    assert.equal(t.turn, leaves === 0 ? b.id : a.id)
+  }
 })
 
 test('Leaving during a private choice preserves turns and exactly one fewer bomb than players', () => {
@@ -228,7 +310,10 @@ test('Leaving during a private choice preserves turns and exactly one fewer bomb
     t.deck = [96, 97, 98]
     doMove('draw')
     doMove('leave', {}, t.seats[leaves])
-    if (leaves === 1) expire()
+    if (leaves === 1) {
+      doMove('defuse')
+      expire()
+    }
     assert.equal(t.stage, 'play')
     assert.equal(view().bombs, 2)
     assert.equal(t.turn, leaves === 0 ? b.id : t.seats[1].id)
@@ -277,4 +362,45 @@ test('SQLite sync separates both floors, observers and out-of-turn commands', as
     if (f === 1) assert.deepEqual(visible.pile, [-1])
   }
   db.close()
+})
+
+test('An interrupted older table resumes without asking a player to choose a wire or a deck position', () => {
+  const old = table('bluff')
+  const [p] = old.t.seats
+  delete p.liveWire
+  p.cut = [0, 4, 2, 1]
+  tick(old.room, old.t.seats, 400)
+  assert.deepEqual(p.cut, [0, 2])
+  assert.equal(p.liveWire, 1)
+  assert(!JSON.stringify(old.view(p.id)).includes('liveWire'))
+  const cats = table('cats')
+  const [a, b] = cats.t.seats
+  cats.t.deck = [0, 1, 2]
+  cats.t.loose = 96
+  cats.t.stage = 'bury'
+  cats.t.turn = a.id
+  const stamp = cats.t.stamp
+  tick(cats.room, cats.t.seats, 500)
+  tick(cats.room, cats.t.seats, 700)
+  assert.equal(cats.t.stage, 'play')
+  assert.equal(cats.t.turn, b.id)
+  assert.equal(cats.t.stamp, stamp + 1)
+  assert.equal(cats.view().bombs, 1)
+  assert.equal(cats.t.loose, null)
+})
+
+test('Final survivor disconnecting during impact cannot strand the players watching the table', () => {
+  const { t, doMove, expire } = table('cats')
+  const [a, b] = t.seats
+  a.hand = []
+  t.deck = [96]
+  doMove('draw')
+  expire()
+  assert.equal(t.stage, 'pause')
+  assert(a.out)
+  doMove('leave', {}, b)
+  assert.equal(t.phase, 'end')
+  assert.equal(t.turn, null)
+  assert.equal(a.coins, 500)
+  assert.equal(t.pot, 0)
 })

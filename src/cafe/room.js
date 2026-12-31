@@ -1,6 +1,8 @@
 import { accepts, beats, combination, deck, face, games, points, sortHand, suggestion } from './cards.js'
 import { pets } from '../pets.js'
 import {
+  fuseTime,
+  resumeSurvival,
   startSurvival,
   survivors,
   survivalAuto,
@@ -57,7 +59,14 @@ function seat(t, person) {
 function turn(t, p, now) {
   t.turn = p.id
   t.stamp++
-  t.until = now + (t.stage === 'pause' ? 2200 : p.bot ? (t.stage === 'wire' ? 2750 : 1250) : 20000)
+  let duration = p.bot ? 1250 : 20000
+  if (t.stage === 'wire') duration = 3420
+  else if (t.stage === 'fuse')
+    duration = p.bot && p.hand.some((c) => face(c, 'cats').key === 'defuse') ? 2150 : fuseTime
+  else if (t.stage === 'give') duration = p.bot ? 1600 : 10000
+  else if (t.stage === 'pause') duration = t.game === 'bluff' ? 3950 : t.event.kind === 'boom' ? 2600 : 1490
+  else if (t.game === 'bluff') duration = p.bot ? (t.event ? 1800 : 3050) : 30000
+  t.until = now + duration
 }
 function announce(t, p, now, kind, message, amount = 0) {
   t.event = { id: p.id, at: now, kind, message, amount, chair: p.chair }
@@ -183,6 +192,7 @@ function leave(room, i, id, now) {
   if (t.phase !== 'play' || p.wait) return
   if (games[t.game].survival) {
     const alive = survivors(t)
+    if (!alive.length) return finish(t, { title: 'Người trụ cuối cùng đã rời bàn · Hoàn cược', lines: [] })
     if (alive.length === 1) return win(t, alive[0])
     const successor = survivalLeave(t, p, now)
     if (successor) turn(t, successor, now)
@@ -229,6 +239,29 @@ function draw(t, p, n) {
   return count
 }
 function win(t, p) {
+  if (t.game === 'cats') {
+    // Pay the ranking ladder out of this pot only. Odd half stakes
+    // round symmetrically. Forfeited chips stay with the winner.
+    const n = t.players ?? active(t).length
+    const half = Math.floor(t.stake / 2)
+    const lines = active(t)
+      .map((q) => {
+        const rank = q === p ? 1 : (q.rank ?? n)
+        const delta =
+          rank === n ? -t.stake : n >= 4 && rank === 2 ? half : n >= 4 && rank === n - 1 ? -half : 0
+        return {
+          id: q.id,
+          name: q.name,
+          rank,
+          label: 'Hạng ' + rank,
+          verdict: q === p ? 'Thắng' : '',
+          payout: q === p ? 0 : t.stake + delta,
+        }
+      })
+      .sort((a, b) => a.rank - b.rank)
+    lines[0].payout = t.pot - lines.reduce((sum, q) => sum + q.payout, 0)
+    return finish(t, { title: p.name + ' trụ lại cuối cùng', lines })
+  }
   finish(t, {
     title: p.name + ' thắng ván',
     lines: active(t).map((q) => ({
@@ -243,7 +276,8 @@ function win(t, p) {
 function play(t, p, cmd, now) {
   if (games[t.game].survival) {
     const next = survivalMove(t, p, cmd, now)
-    if (survivors(t).length === 1) return win(t, next)
+    // Leave the explosion visible on the table before handing out chips.
+    if (survivors(t).length === 1 && t.stage !== 'pause') return win(t, next)
     return turn(t, next, now)
   }
   const people = active(t)
@@ -331,7 +365,10 @@ function play(t, p, cmd, now) {
 }
 
 function auto(t, p, now) {
-  if (games[t.game].survival) return play(t, p, survivalAuto(t, p), now)
+  if (games[t.game].survival) {
+    if (t.stage === 'pause' && survivors(t).length === 1) return win(t, p)
+    return play(t, p, survivalAuto(t, p), now)
+  }
   let cmd = { type: 'draw' }
   if (t.game === 'tien') {
     const cards = suggestion(p.hand, t.pile, t.opening)
@@ -359,6 +396,10 @@ export function tick(room, visitors, now) {
   const live = new Set(visitors.map((v) => v.id))
   room.forEach((t, i) => {
     if (!t) return
+    if (t.phase === 'play' && games[t.game]?.survival) {
+      const resumed = resumeSurvival(t)
+      if (resumed) turn(t, resumed, now)
+    }
     for (const p of [...t.seats]) {
       if (!p.bot && !live.has(p.id) && room[i]) leave(room, i, p.id, now)
     }
@@ -420,7 +461,13 @@ export function act(room, me, cmd, now) {
       name: pets[pet].nick + ' · Máy',
     })
   }
-  if (t.phase !== 'play' || t.turn !== me.id || t.stamp !== cmd.stamp || t.stage === 'pause')
+  if (
+    t.phase !== 'play' ||
+    t.turn !== me.id ||
+    t.stamp !== cmd.stamp ||
+    t.stage === 'pause' ||
+    t.stage === 'wire'
+  )
     fail('Lượt đã thay đổi')
   play(t, nowPlaying(t), cmd, now)
 }
@@ -437,7 +484,7 @@ export function snapshot(room, visitors, id, now, error) {
         ...publicState,
         pile: t.game === 'uno' ? pile.slice(-1) : pile,
         ...(deck && survivalView(t, id)),
-        seats: seats.map(({ hand, ...p }) => ({
+        seats: seats.map(({ hand, liveWire, ...p }) => ({
           ...p,
           count: hand.length,
           ...(p.id === id ? { hand } : {}),

@@ -1,4 +1,4 @@
-import { act, snapshot, tables, tick, visitor } from '../src/cafe/room.js'
+import { applyOnce, snapshot, tables, tick, visitor } from '../src/cafe/room.js'
 
 const lease = 45000
 const list = 'SELECT * FROM cafe WHERE id = ? OR (touched >= ? AND id GLOB ?)'
@@ -17,12 +17,21 @@ export async function cafeUser(token, vip = false) {
 
 // Sessions supply only their own pose and an intent. Updating a single versioned
 // seating plan keeps simultaneous joins, moves and timed turns atomic across workers.
-export async function handle(db, body, now = Date.now()) {
+export async function handle(db, body, now = Date.now(), publish) {
   if (!/^[a-f0-9]{48}$/.test(body?.token) || !body?.pose || typeof body?.type !== 'string') return null
   const vip = body.floor === 2
-  const roomId = vip ? 'vip' : 'room'
   const id = await cafeUser(body.token, vip)
-  const me = visitor(id, body.pose)
+  return processFloor(db, vip, visitor(id, body.pose), body, now, publish)
+}
+
+// The VM can advance an expired turn without impersonating a player or
+// renewing an absent guest. Other hosts continue to tick on requests.
+export function advanceFloor(db, floor, now, publish) {
+  return processFloor(db, floor === 2, null, null, now, publish)
+}
+async function processFloor(db, vip, me, body, now, publish) {
+  const roomId = vip ? 'vip' : 'room',
+    id = me?.id
   const stmt = (sql, ...args) => db.prepare(sql).bind(...args)
   let requested = true
   for (let attempt = 0; attempt < 6; attempt++) {
@@ -31,7 +40,7 @@ export async function handle(db, body, now = Date.now()) {
     const prev = rows.find((r) => r.id === id)
     const live = rows.filter((r) => r.id !== roomId && r.id !== id).map((r) => JSON.parse(r.data))
     const changes = []
-    if (body.type !== 'quit') {
+    if (me && body.type !== 'quit') {
       if (!prev && live.length >= 64) return { error: 'Tầng này đã đủ khách' }
       live.push(me)
       const data = JSON.stringify(me)
@@ -42,12 +51,13 @@ export async function handle(db, body, now = Date.now()) {
             stmt('DELETE FROM cafe WHERE id NOT IN (?,?) AND touched < ?', 'room', 'vip', now - lease)
           )
       }
-    } else if (requested) changes.push(stmt('DELETE FROM cafe WHERE id = ?', id))
+    } else if (me && requested) changes.push(stmt('DELETE FROM cafe WHERE id = ?', id))
     const room = saved ? JSON.parse(saved.data) : tables()
+    const previous = publish && room.map((t) => JSON.stringify(t))
     tick(room, live, now)
     let error
     try {
-      act(room, me, body, now)
+      if (me) applyOnce(room, me, body, now)
     } catch (e) {
       error = e.message
     }
@@ -60,11 +70,17 @@ export async function handle(db, body, now = Date.now()) {
       requested = false
       if (changed && !result.at(-1).meta.changes) continue
     }
-    return snapshot(room, live, id, now, error)
+    const revision = (saved?.revision || 0) + Number(changed)
+    if (changed && publish) {
+      const indices = room.flatMap((t, i) => (JSON.stringify(t) === previous[i] ? [] : [i]))
+      publish(vip ? 2 : 1, room, indices, now, revision)
+    }
+    if (!me) return
+    return { ...snapshot(room, live, id, now, error), revision }
   }
   return { error: 'Bàn đang thay đổi, thử lại nhé' }
 }
-export async function endpoint(request, db) {
+export async function endpoint(request, db, publish) {
   const origin = request.headers.get('origin')
   if (
     request.method !== 'POST' ||
@@ -82,7 +98,7 @@ export async function endpoint(request, db) {
     } catch {
       return new Response(null, { status: 400 })
     }
-    out = await handle(db, body)
+    out = await handle(db, body, Date.now(), publish)
   }
   return Response.json(out, { status: out ? 200 : 400, headers: { 'Cache-Control': 'private, no-store' } })
 }

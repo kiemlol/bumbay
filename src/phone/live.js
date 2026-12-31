@@ -4,6 +4,17 @@ import { motionBuffer, peerFrames } from '../remote.js'
 // immediately on a tab switch, so presence changes never wait for a game frame.
 export function realtime(state, tab, pulse) {
   const buffer = motionBuffer()
+  const tables = {
+    send(cmd) {
+      if (sleeping || socket?.readyState !== 1 || socket.bufferedAmount > 16384) return false
+      try {
+        socket.send(JSON.stringify({ cafe: cmd }))
+        return true
+      } catch {
+        return false
+      }
+    },
+  }
   let socket,
     keepAlive,
     nap,
@@ -53,6 +64,7 @@ export function realtime(state, tab, pulse) {
       if (socket !== s) return
       lastReceived = Date.now()
       transmit(lastReceived, true)
+      tables.resume?.()
       keepAlive = setInterval(() => {
         if (socket !== s || sleeping) return
         const now = Date.now()
@@ -73,6 +85,10 @@ export function realtime(state, tab, pulse) {
       const data = JSON.parse(event.data)
       failures = 0
       lastReceived = Date.now()
+      if (data.cafe) {
+        tables.receive?.(data.cafe)
+        return
+      }
       if (data.radio) state.radio = { ...data.radio, now: data.now, received: performance.now() }
       const players = unpack(data)
       if (!data.zone || data.zone === zone)
@@ -86,6 +102,7 @@ export function realtime(state, tab, pulse) {
     s.onclose = () => {
       if (socket !== s) return
       stop()
+      tables.lost?.()
       nextTry = sleeping
         ? 0
         : Date.now() + Math.min(30000, 1000 * 2 ** Math.min(5, failures++)) + Math.random() * 500
@@ -147,6 +164,7 @@ export function realtime(state, tab, pulse) {
   })
   return {
     stop,
+    tables,
     get revision() {
       return revision
     },

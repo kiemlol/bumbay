@@ -154,6 +154,7 @@ export function choreography(group, shop) {
     palm = new T.Vector3()
   let round,
     stamp,
+    previewOp,
     began = 0,
     event,
     latest,
@@ -169,30 +170,39 @@ export function choreography(group, shop) {
     if (roundId !== round) {
       round = roundId
       stamp = null
+      previewOp = null
       latest = null
       previousHands.clear()
       oldPile = []
       moves = []
       transfers = []
     }
-    if (!t || !round || t.stamp === stamp) return
-    stamp = t.stamp
-    event = t.event
-    fromPile = oldPile
+    const nextStamp = t?.localPlay?.op ?? t?.stamp
+    if (!t || !round || nextStamp === stamp) return
+    // Keep the same flight and the original hand position on confirmation.
+    // A rejected play restores the authoritative hand without replaying the
+    // preceding event. Draws and swaps still come only from the server.
+    const confirmed = previewOp && t.event?.op === previewOp
+    const rolledBack = previewOp && !confirmed && latest === t.event?.at
+    previewOp = t.localPlay?.op
+    stamp = nextStamp
+    event = t.localPlay ?? t.event
+    if (!confirmed) fromPile = oldPile
     oldPile = t.pile.slice()
-    const opening = !event && now - round < 2600 && t.phase === 'play'
-    const fresh = event && now - event.at < 2400 && latest !== event.at
+    const opening = !rolledBack && !event && now - round < 2600 && t.phase === 'play'
+    const fresh = event && (t.localPlay || confirmed || (now - event.at < 2400 && latest !== event.at))
     flip = fresh && event.kind === 'reveal'
     burst = fresh && event.kind === 'boom'
     sounded = false
-    latest = event?.at
-    moves = []
+    if (!previewOp) latest = event?.at
+    if (!confirmed) moves = []
     transfers = []
     // A late observer who arrives during the cut must already see the cards
     // on the felt. Allow the usual small network delay for a fresh reveal.
-    began =
-      clock -
-      (burst ? Math.max(0, (now - event.at) / 1000) : flip ? Math.max(0, (now - event.at - 120) / 1000) : 0)
+    if (!confirmed)
+      began =
+        clock -
+        (burst ? Math.max(0, (now - event.at) / 1000) : flip ? Math.max(0, (now - event.at - 120) / 1000) : 0)
     if (opening) {
       const players = t.seats.filter((p) => !p.wait && !p.out)
       const n = games[t.game].deal
@@ -201,7 +211,7 @@ export function choreography(group, shop) {
         for (const p of players) {
           moves.push({ to: p.id, index: i, card: p.hand?.[i], at: moves.length * step, opening: true })
         }
-    } else if (fresh && event.cards) {
+    } else if (!confirmed && fresh && event.cards) {
       const count = event.cards.length
       // Only the holder can reconstruct the departing slots. Never put the
       // identities of face-down cards in shared animation events.
@@ -254,7 +264,7 @@ export function choreography(group, shop) {
       pass(event.target, event.id)
       if (event.kind === 'swap') pass(event.id, event.target)
     }
-    for (const p of t.seats) if (p.hand) previousHands.set(p.id, p.hand)
+    if (!previewOp) for (const p of t.seats) if (p.hand) previousHands.set(p.id, p.hand)
   }
   function gesture(p, clock) {
     const seconds = clock - began

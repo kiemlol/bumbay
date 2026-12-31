@@ -37,6 +37,7 @@ export function connection(state, pet, save, notify) {
   let running, area, inventory, garageRead
   const disk = feedCache()
   const live = import.meta.env?.MODE === 'vm' && !offline ? realtime(state, tab, request) : null
+  if (live) Object.defineProperty(state, 'tableLink', { value: live.tables, configurable: true })
   let published = new Set(),
     canStream = false,
     warmed = ''

@@ -40,7 +40,7 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
     const data = input?.pose
     const casino = cafeId && (data?.zone === 'casino1' || data?.zone === 'casino2')
     // Never copy a hand, a table command, an account ID or a chosen floor ID
-    // from a player packet. The HTTP game owns seating and card state.
+    // from a pose packet. Only the table handler owns seating and cards.
     const p = casino
       ? { ...visitor((data.zone === 'casino2' ? 'v-' : '') + cafeId, data), zone: data.zone }
       : pose(data)
@@ -240,7 +240,7 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
   }
   const timer = setInterval(publish, Math.round(1000 / tickRate))
   timer.unref()
-  function upgrade(req, socket, head, user, cafeId) {
+  function upgrade(req, socket, head, user, cafeId, onTable) {
     if (wss.clients.size >= capacity)
       return socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n')
     wss.handleUpgrade(req, socket, head, (s) => {
@@ -264,6 +264,10 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
           message = JSON.parse(bytes.toString())
         } catch {
           return s.close(1007)
+        }
+        if (message?.cafe && onTable) {
+          if (clients.get(s.key)?.socket === s) onTable(s, message.cafe)
+          return
         }
         const c = update(user, message, s)
         if (!c) return s.close(c === null ? 1013 : 1008)

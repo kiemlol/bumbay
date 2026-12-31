@@ -410,6 +410,11 @@ export function tick(room, visitors, now) {
   const live = new Set(visitors.map((v) => v.id))
   room.forEach((t, i) => {
     if (!t) return
+    if (t.pranks?.length && now - t.pranks[0].at >= throwInterval) {
+      t.pranks = t.pranks.filter((e) => now - e.at < throwInterval)
+      if (!t.pranks.length) delete t.pranks
+    }
+    if (t.pan && now - t.pan.at >= 1500) delete t.pan
     if (t.phase === 'play' && games[t.game]?.survival) {
       const resumed = resumeSurvival(t)
       if (resumed) turn(t, resumed, now)
@@ -504,6 +509,30 @@ export function act(room, me, cmd, now) {
     fail('Lượt đã thay đổi')
   play(t, nowPlaying(t), cmd, now)
 }
+// Record successful intents in the same versioned write as the hand.
+// A delayed WebSocket reply and its HTTP retry can race on separate
+// workers. Only the winning transaction may create the effect.
+export function applyOnce(room, me, body, now) {
+  const op = body.op
+  if (body.type === 'sync' || body.type === 'quit' || typeof op !== 'string' || !/^[a-f0-9]{24}$/.test(op))
+    return act(room, me, body, now)
+  const table = () => room.find((t) => t?.seats.some((p) => p.id === me.id))
+  const before = table()
+  if (before?.seats.find((p) => p.id === me.id)?.receipts?.includes(op)) return
+  const lastEvent = before?.event,
+    lastWave = before?.wave,
+    lastPan = before?.pan
+  act(room, me, body, now)
+  const t = table()
+  if (!t) return
+  const seat = t.seats.find((p) => p.id === me.id)
+  seat.receipts = [...(seat.receipts || []).slice(-7), op]
+  if (body.type === 'prank') t.pranks.at(-1).op = op
+  if (t.wave && t.wave !== lastWave) t.wave.op = op
+  if (t.pan && t.pan !== lastPan) t.pan.op = op
+  if (t.event && t.event !== lastEvent && t.event.id === me.id) t.event.op = op
+}
+
 export function snapshot(room, visitors, id, now, error) {
   return {
     id,
@@ -517,7 +546,7 @@ export function snapshot(room, visitors, id, now, error) {
         ...publicState,
         pile: t.game === 'uno' ? pile.slice(-1) : pile,
         ...(deck && survivalView(t, id)),
-        seats: seats.map(({ hand, liveWire, ...p }) => ({
+        seats: seats.map(({ hand, liveWire, receipts, ...p }) => ({
           ...p,
           count: hand.length,
           ...(p.id === id ? { hand } : {}),

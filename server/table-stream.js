@@ -1,0 +1,112 @@
+import { advanceFloor, handle } from './cafe.js'
+import { snapshot } from '../src/cafe/room.js'
+
+// The motion socket carries a separate, private table stream. Never put a
+// personalised snapshot in the broadcast frames shared by nearby players.
+export function tableStream(db) {
+  const watchers = new Map()
+  const timers = new Map()
+  let closed = false
+  function send(socket, data) {
+    if (closed || socket.readyState !== 1 || socket.bufferedAmount > 128 * 1024) return
+    socket.send(data)
+  }
+  function schedule(floor, tables, revision) {
+    const last = timers.get(floor)
+    if (closed || last?.revision >= revision) return
+    clearTimeout(last?.timer)
+    const due = Math.min(...tables.map((t) => (t?.phase === 'play' ? t.until : Infinity)))
+    if (!Number.isFinite(due)) {
+      timers.delete(floor)
+      return
+    }
+    const timer = setTimeout(
+      async () => {
+        timers.delete(floor)
+        if (closed || ![...watchers.values()].some((p) => p.floor === floor)) return
+        try {
+          await advanceFloor(db, floor, Date.now(), publish)
+        } catch {
+          // The next sync will also tick the tables and re-arm their deadlines.
+        }
+      },
+      Math.max(1, due - Date.now() + 5)
+    )
+    timer.unref()
+    timers.set(floor, { timer, revision })
+  }
+  function publish(floor, room, indices, now, revision, except) {
+    if (closed) return
+    // Position samples already travel on the motion stream. Publish just
+    // the affected tables, materialising the public view only once.
+    const updates = indices.map((i) => room[i])
+    const seated = new Set(updates.flatMap((t) => t?.seats.map((p) => p.id) ?? []))
+    function encode(id) {
+      const { tables } = snapshot(updates, [], id, now)
+      return JSON.stringify({ cafe: { floor, state: { indices, now, revision, tables } } })
+    }
+    let publicFrame
+    for (const [socket, peer] of watchers) {
+      if (socket === except || peer.floor !== floor || socket.readyState !== 1) continue
+      send(socket, seated.has(peer.id) ? encode(peer.id) : (publicFrame ??= encode(null)))
+    }
+    schedule(floor, room, revision)
+  }
+  async function request(socket, account, packet) {
+    const { rid, cmd } = packet
+    if (closed || !cmd || typeof rid !== 'string' || !/^[\w-]{1,56}$/.test(rid)) return
+    if (!socket.tableSession) {
+      socket.tableSession = 0
+      socket.once('close', () => watchers.delete(socket))
+    }
+    const session = ++socket.tableSession
+    const floor = cmd.floor === 2 ? 2 : 1
+    if (cmd.type === 'unsubscribe') {
+      watchers.delete(socket)
+      return
+    }
+    try {
+      let changes
+      const state = await handle(
+        db,
+        { ...cmd, token: account },
+        Date.now(),
+        (side, room, indices, now, version) => {
+          changes = indices
+          publish(side, room, indices, now, version, socket)
+        }
+      )
+      if (closed || socket.readyState !== 1 || !state) return
+      if (session === socket.tableSession && state.tables) {
+        watchers.set(socket, { id: state.id, floor })
+        schedule(floor, state.tables, state.revision)
+      }
+      // Send a full snapshot at join, periodic resync and after any gap.
+      // In particular never trust the client to select another hand.
+      const reply =
+        changes && cmd.type !== 'sync' && packet.base === state.revision - 1
+          ? {
+              indices: changes,
+              tables: changes.map((i) => state.tables[i]),
+              now: state.now,
+              revision: state.revision,
+              error: state.error,
+            }
+          : state
+      send(socket, JSON.stringify({ cafe: { rid, floor, state: reply } }))
+    } catch {
+      // Recover on the independent HTTP path using the same intent id.
+      send(socket, JSON.stringify({ cafe: { rid, floor, retry: true } }))
+    }
+  }
+  return {
+    request,
+    publish,
+    close() {
+      closed = true
+      watchers.clear()
+      for (const { timer } of timers.values()) clearTimeout(timer)
+      timers.clear()
+    },
+  }
+}

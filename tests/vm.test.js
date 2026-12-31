@@ -409,3 +409,102 @@ test(
     watcher.close()
   }
 )
+
+test(
+  'Casino stream pushes private hands and timed moves, isolating VIP and ignoring retries',
+  { timeout: 10000 },
+  async (t) => {
+    const { joinGame, socket, post } = await fixture(t)
+    async function player(floor = 1) {
+      const cookie = await joinGame(),
+        ws = socket(cookie)
+      const packets = []
+      ws.on('message', (raw) => {
+        const msg = JSON.parse(raw)
+        if (msg.cafe) packets.push(msg.cafe)
+      })
+      await once(ws, 'open')
+      const pose = { zone: 'casino' + floor, x: 0, z: 1, a: 0, pet: 1 }
+      ws.send(JSON.stringify({ wire: 2, pose, tab: randomBytes(12).toString('hex') }))
+      async function take(match) {
+        const deadline = Date.now() + 4000
+        while (Date.now() < deadline) {
+          const result = packets.find(match)
+          if (result) return result.state
+          await new Promise((resolve) => setTimeout(resolve, 10))
+        }
+        assert.fail('Missing table update')
+      }
+      async function send(type, options = {}) {
+        const rid = randomBytes(10).toString('hex')
+        ws.send(
+          JSON.stringify({
+            cafe: { rid, cmd: { type, pose, floor, table: 0, op: rid + 'ffff', ...options } },
+          })
+        )
+        return take((p) => p.rid === rid)
+      }
+      const { id } = await send('sync')
+      const retry = async (opts) =>
+        (await post('/api/cafe', { pose, floor, table: 0, ...opts }, cookie)).json()
+      return { ws, id, send, retry, packets, take }
+    }
+    const a = await player(),
+      b = await player(),
+      vip = await player(2)
+    const game = { game: 'bluff', stake: 10 }
+    await a.send('sit', { token: 'f'.repeat(48) })
+    await a.send('create', game)
+    await b.send('join', game)
+    const deal = await a.send('start')
+    const seen = await b.take((p) => !p.rid && p.state.revision === deal.revision)
+    const first = deal.tables[0],
+      second = seen.tables[0]
+    assert.equal(first.turn, a.id)
+    assert.equal(second.turn, a.id)
+    for (const [table, id] of [
+      [first, a.id],
+      [second, b.id],
+    ]) {
+      assert(!('deck' in table))
+      for (const p of table.seats) {
+        assert.equal('hand' in p, p.id === id)
+        assert(!('receipts' in p || 'liveWire' in p))
+      }
+    }
+    const play = {
+      type: 'play',
+      stamp: first.stamp,
+      cards: first.seats[0].hand.slice(0, 1),
+      op: 'c'.repeat(24),
+    }
+    const ok = await a.send('play', play)
+    assert.equal(ok.error, undefined)
+    const peer = await b.take((p) => !p.rid && p.state.revision === ok.revision)
+    assert.deepEqual(peer.tables[0].event.cards, [-1])
+    assert.equal(ok.tables[0].event.op, play.op)
+    const replay = await a.retry(play)
+    assert.equal(replay.error, undefined)
+    assert.equal(replay.revision, ok.revision)
+    const toy = { type: 'prank', item: 'bomb', round: first.round, target: b.id, op: 'd'.repeat(24) }
+    const [throw1, throw2] = await Promise.all([a.retry(toy), a.send('prank', toy)])
+    assert.equal(throw1.error, undefined)
+    assert.equal(throw2.error, undefined)
+    assert.equal(throw1.revision, throw2.revision)
+    const hit = await b.take((p) => !p.rid && p.state.revision === throw2.revision)
+    assert.equal(hit.tables[0].pranks.length, 1)
+    assert.equal(hit.tables[0].pranks[0].op, toy.op)
+    assert.equal(b.packets.filter((p) => !p.rid && p.state.revision === hit.revision).length, 1)
+    assert(!vip.packets.some((p) => !p.rid))
+    // Nobody polls during this bot turn.
+    await vip.send('sit')
+    await vip.send('create', { game: 'uno', stake: 10 })
+    await vip.send('bot')
+    const round = await vip.send('start')
+    const drawn = await vip.send('draw', { stamp: round.tables[0].stamp })
+    const bot = await vip.take((p) => !p.rid && p.state.revision > drawn.revision)
+    assert.equal(bot.tables[0].event.id, drawn.tables[0].turn)
+    assert.equal(a.packets.filter((p) => p.floor !== 1).length, 0)
+    for (const p of [a, b, vip]) p.ws.close()
+  }
+)

@@ -86,4 +86,12 @@ Dùng Node.js 24 cho máy chủ thử nghiệm. Chạy `npm ci`, sau đó `npm r
 - `npm run offline` tạo `dist/BumpBay.html`. Bản này chơi với bạn máy ở chế độ ngoại tuyến. Máy chủ Vite cho phát triển và xem thử dùng cùng API với SQLite trong bộ nhớ. Khi khởi động lại máy chủ cục bộ, Casino trở về trạng thái trống.
 - `npm run worker` tạo `dist/client` cho tài nguyên tĩnh, `dist/server/index.js` cho Worker và `dist/drizzle` cho lược đồ D1. Worker cần liên kết `DB` và tài nguyên `ASSETS`. Máy chủ nhận yêu cầu POST cùng nguồn tại `/api/cafe`. Áp dụng các tệp SQL trong `drizzle/` theo thứ tự trước khi chạy máy chủ.
 
-Giao diện phản hồi ngay khi chọn ghế, mở bàn hoặc đứng dậy. Nếu có người giành ghế trước, giao diện khôi phục trạng thái đã xác nhận và báo lý do. Máy chủ chia bài, kiểm tra lượt đánh và tính xu. Trong ván, mỗi phiên chỉ nhận giá trị các lá trên tay mình. Mỗi lượt có mã riêng để loại thao tác tới muộn. Bản ghi phòng có số phiên bản để hai người tranh ghế không thể cùng ngồi. Máy khách nhận vị trí và trạng thái định kỳ, nội suy chuyển động giữa hai lần nhận. Phiên không gửi tín hiệu trong 45 giây được dọn ở yêu cầu tiếp theo. Chỉ phần bên trong Casino dùng phòng chơi chung.
+## Đồng bộ bàn chơi
+
+Giao diện phản hồi ngay khi chọn ghế, mở bàn hoặc đứng dậy. Nếu có người giành ghế trước, giao diện khôi phục trạng thái đã xác nhận và báo lý do. Máy chủ chia bài, kiểm tra lượt đánh và tính xu. Trong ván, mỗi phiên chỉ nhận giá trị các lá trên tay mình. Mỗi lượt có mã riêng để loại thao tác tới muộn. Bản ghi phòng có số phiên bản để hai người tranh ghế không thể cùng ngồi. Phiên không gửi tín hiệu trong 45 giây được dọn ở lần kiểm tra tiếp theo.
+
+Trên VM, mỗi lần có thay đổi, máy chủ gửi các bàn vừa cập nhật qua WebSocket `/api/live`. Mỗi người nhận riêng nội dung họ được xem. Máy chủ tự xử lý lượt của bạn máy và lượt hết giờ. Khi thiếu một bản cập nhật hoặc kết nối lại, game lấy lại trạng thái toàn tầng.
+
+Khi bạn ra bài, lá đã chọn rời tay ngay. Nếu lượt không hợp lệ, game trả bài về tay. Mỗi lần ném và mỗi lượt đánh có một mã riêng. Sau 650 ms chưa có xác nhận, game thử lại qua `/api/cafe` với cùng mã. Máy chủ lưu tám mã gần nhất trên mỗi ghế để tránh tính lượt hai lần. Đồng hồ hoạt ảnh chỉ chạy tới, giữ thời điểm bắt đầu ném khi nhận xác nhận muộn.
+
+Để kiểm tra tải, chạy `npm run build:vm` rồi `node tools/bench-casino.mjs` với Node 24. Bài thử tạo 40 phiên cục bộ trên 8 bàn UNO, gửi vị trí và thực hiện 120 lượt rút bài. Bài thử kiểm tra số kết nối, thứ tự phiên bản, bài riêng và thời gian phản hồi. Cơ sở dữ liệu thử nằm trong bộ nhớ và tự xóa khi chạy xong.

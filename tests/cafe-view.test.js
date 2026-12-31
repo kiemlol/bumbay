@@ -406,3 +406,58 @@ test('Only the penalized player lifts the kit. A delayed blast releases both pro
   assert.equal(visible(8100).length, 0)
   assert(!root.children.some((m) => m.visible))
 })
+
+test('A local play leaves the hand on tap and does not fly again on late confirmation or rollback', () => {
+  const group = new T.Group(),
+    stage = choreography(group, shop)
+  const p = { id: '001122', count: 4, hand: [0, 4, 8, 12] }
+  const t = {
+    phase: 'play',
+    started: 1000,
+    round: 1,
+    stamp: 4,
+    game: 'tien',
+    turn: p.id,
+    seats: [p],
+    pile: [],
+    event: null,
+  }
+  const initial = { id: p.id, tables: [t] }
+  const cmd = { type: 'play', cards: [8, 4, 0], stamp: 4, op: 'c'.repeat(24), startedAt: 5000 }
+  const guests = new Map([[p.id, { right: new T.Vector3(0.32, 0.4, 1.9), fan: { held() {} } }]])
+  stage.sync(t, 4900, 9.9, guests)
+  const local = preview(initial, {}, [cmd], 5000).tables[0]
+  assert.deepEqual(local.seats[0].hand, [12])
+  assert.deepEqual(p.hand, [0, 4, 8, 12])
+  assert.equal(local.turn, p.id)
+  assert.deepEqual(local.pile, [0, 4, 8])
+  stage.sync(local, 5000, 10, guests)
+  stage.render(local, 10.22, guests, false)
+  assert(stage.gesture(p, 10.22).toss > 0)
+  const confirmed = {
+    ...local,
+    stamp: 5,
+    localPlay: undefined,
+    event: { ...local.localPlay, at: 6300, kind: 'play' },
+  }
+  stage.sync(confirmed, 6400, 11.4, guests)
+  stage.render(confirmed, 11.62, guests, false)
+  assert.equal(stage.gesture(p, 11.62).toss, 0)
+  assert(
+    group.children
+      .filter((m) => m.visible && String(m.material).startsWith('tien/'))
+      .every((m) => m.position.y < 0.06)
+  )
+  const pending = preview(
+    { ...initial, tables: [confirmed] },
+    {},
+    [{ ...cmd, stamp: 5, cards: [12], op: '0'.repeat(24) }],
+    6500
+  ).tables[0]
+  stage.sync(pending, 6500, 11.7, guests)
+  stage.sync(confirmed, 6620, 11.82, guests)
+  assert.equal(stage.gesture(p, 12.04).toss, 0)
+  const masked = preview({ ...initial, tables: [{ ...t, game: 'bluff' }] }, {}, [cmd], 5000).tables[0]
+  assert.deepEqual(masked.localPlay.cards, [-1, -1, -1])
+  assert.deepEqual(masked.pile, [-1, -1, -1])
+})

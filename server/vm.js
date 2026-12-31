@@ -11,6 +11,7 @@ import { tracks } from '../src/station.js'
 import { createLobby } from './live.js'
 import { phoneEndpoint, phoneUser } from './phone.js'
 import { endpoint as cafe, cafeUser } from './cafe.js'
+import { tableStream } from './table-stream.js'
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -73,6 +74,7 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
   const meters = Object.keys(tracks).filter((track) => files.has('/radio/' + track + '.levels.bin'))
   const welcome = readFileSync(new URL('./join.html', import.meta.url))
   const db = openBayDatabase(database)
+  const stream = tableStream(db)
   const radio = createRadio(db)
   const lobby = createLobby({ capacity, radio })
   const name = secure ? '__Host-bay' : 'bay'
@@ -210,7 +212,7 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
                   : undefined
               )
             )
-          : await cafe(request, db)
+          : await cafe(request, db, stream.publish)
         res.writeHead(result.status, Object.fromEntries(result.headers))
         if (!result.body) return res.end()
         return await pipeline(Readable.fromWeb(result.body), res)
@@ -265,7 +267,9 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
     if (!account || req.url !== '/api/live' || req.headers.origin !== origin || !allowed(account, 1200))
       return socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
     try {
-      lobby.upgrade(req, socket, head, await phoneUser(account), await cafeUser(account))
+      lobby.upgrade(req, socket, head, await phoneUser(account), await cafeUser(account), (s, packet) => {
+        if (allowed(account, 1200)) void stream.request(s, account, packet)
+      })
     } catch {
       socket.destroy()
     }
@@ -275,6 +279,7 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
     server,
     close: () =>
       new Promise((resolve) => {
+        stream.close()
         lobby.close()
         server.close(resolve)
       }),

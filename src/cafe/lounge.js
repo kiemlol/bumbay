@@ -27,7 +27,7 @@ import { sound, paperSound } from '../effects.js'
 import { indoorActions } from '../indoor.js'
 import { clearInput } from '../input.js'
 import { pageSize } from './deal.js'
-import { connect, preview } from './connection.js'
+import { connect, preview, tableClock } from './connection.js'
 import { dist, collide, route, layout, nearest } from './plan.js'
 import { dragOrbit } from './orbit.js'
 import { atTable, canPay, stakes, toys, canThrow, throwInterval } from './room.js'
@@ -120,11 +120,11 @@ export function openCafe(view, pet, outfit, exit, presence) {
     stake = 10,
     modal = '',
     selected = [],
-    skew = 0,
     expires = 0,
     page = 0,
     confirmed
   const pending = []
+  const clock = tableClock()
   let angle = 0,
     tilt = 0,
     door = 1,
@@ -158,7 +158,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
     return table()?.seats.find((p) => p.id === state.id)
   }
   function now() {
-    return Date.now() + skew
+    return clock.read()
   }
   function tell(s) {
     notice = s
@@ -177,20 +177,20 @@ export function openCafe(view, pet, outfit, exit, presence) {
     if (!confirmed || closed || pending.length >= 10) return
     if (pending.some((c) => isTurn(c) || c.type === 'start')) return
     if (type === 'start') paperSound('shuffle')
-    pending.push({ type, stamp: table()?.stamp, ...props })
+    pending.push(clock.intent(type, { stamp: table()?.stamp, ...props }))
     if (!reconcile()) return
     if (pending.length === 1) channel.send(pending[0])
   }
-  function receive(next, cmd) {
+  function receive(next, cmd, rtt) {
     if (closed) return
     confirmed = next
-    skew = next.now - Date.now()
+    clock.sync(next, rtt)
     me.id = next.id
     if (cmd.type !== 'sync') pending.shift()
     if (next.error) pending.length = 0
     reconcile()
     if (next.error) tell(next.error)
-    if (pending.length) channel.send(pending[0])
+    if (pending.length && cmd.type !== 'sync') channel.send(pending[0])
   }
   function reconcile() {
     const old = table(),
@@ -285,7 +285,8 @@ export function openCafe(view, pet, outfit, exit, presence) {
         }
         status.textContent = msg
       },
-      floor
+      floor,
+      presence?.tableLink
     )
   }
   // Keep the first table sync out of the GPU upload. The first frame can
@@ -491,8 +492,8 @@ export function openCafe(view, pet, outfit, exit, presence) {
     }
     if (id === state.id || !canThrow(t, seat()) || !canThrow(t, p) || pending.some(isTurn)) return
     const last = t.pranks?.find((e) => e.id === state.id)
-    if (last && now() - last.at < throwInterval)
-      return tell('Chờ ' + Math.ceil((throwInterval - now() + last.at) / 1000) + ' giây để ném tiếp')
+    const remaining = last && throwInterval - now() + (last.serverAt ?? last.at)
+    if (remaining > 0) return tell('Chờ ' + Math.ceil(remaining / 1000) + ' giây để ném tiếp')
     prankTarget = id
     show('prank')
   }
@@ -1324,8 +1325,8 @@ export function openCafe(view, pet, outfit, exit, presence) {
         ? 'Đang cắt dây…'
         : inCut
           ? t.event.message
-          : pending.some(isTurn)
-            ? 'Đang gửi lượt…'
+          : pending.some((cmd) => isTurn(cmd) && now() - cmd.startedAt > 1200)
+            ? 'Đang đồng bộ lượt…'
             : now() < expires
               ? notice
               : watching?.phase === 'play' && watching.event && now() - watching.event.at < 1450

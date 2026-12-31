@@ -1,6 +1,13 @@
 # Bump Bay · Bàn giao Casino
 
-**Đã triển khai Casino lên [Bump Bay Online](https://bump-bay-vn.style.dev/).** Bản máy chủ `bay-ea53aff` dùng mã game tại `ea53affe1bf6d7394e352e2b87de0b4d332ddbd7`. Tiếp tục trên `feature/v10-freestyle-server`. Giữ nguyên `main` và mẫu bài người dùng đã duyệt.
+**Đã triển khai Casino lên [Bump Bay Online](https://bump-bay-vn.style.dev/).** Bản máy chủ `bay-7a1109c` dùng mã game tại `7a1109c3bc4fafda6c73c6dda7ec017419e0977a`. Tiếp tục trên `feature/v10-freestyle-server`. Giữ nguyên `main` và mẫu bài người dùng đã duyệt.
+
+## Cập nhật góc nhìn và tương tác trong Casino
+
+- [Người bốc trúng bom](docs/v10/casino-7a1109c/tu-boc-bom.jpg) giữ góc nhìn từ ghế, lá lớn giữa màn hình và nút Gỡ. [Người khác](docs/v10/casino-7a1109c/nguoi-khac-boc.jpg) thấy lá và thanh thời gian trên đầu thú bốc trúng. Khi [xoay camera](docs/v10/casino-7a1109c/xoay-goc-nhin.jpg), lá vẫn gắn với thú.
+- Sau khi bị loại, [camera nhìn xuống toàn bàn](docs/v10/casino-7a1109c/xem-ban.jpg). Vuốt dọc để thay đổi độ cao, vuốt ngang để xoay quanh bàn. Thú đã bị loại không xoay đầu theo camera.
+- Dùng [Úp chảo](docs/v10/casino-7a1109c/up-chao.jpg) rồi chạm trực tiếp vào thú. Khi chơi bình thường, chạm thú khác để [chọn món đồ](docs/v10/casino-7a1109c/tuong-tac.jpg). Hiệu ứng [bom khói](docs/v10/casino-7a1109c/bom-khoi.jpg), ném đá, vỏ chuối và bánh kem chỉ để trêu bạn. Mỗi người chờ 4,5 giây giữa hai lần ném.
+- Xem `src/cafe/orbit.js` cho camera và chọn thú, `playthings.js` cho đạo cụ, `seated.js` cho cử động, `room.js` và `survival.js` cho trạng thái bàn. Các kiểm thử nằm ở `tests/cafe-*.test.js`.
 
 ## 1. Tiếp tục trong Codex
 
@@ -20,6 +27,10 @@ Mở nhánh này của `kiemlol/bumbay`, đọc [AGENTS.md](AGENTS.md) và [lu�
 
 ## 3. Kết quả kiểm tra
 
+Bản `7a1109c` đạt 273/273 kiểm thử tự động, gồm 43 kiểm thử Casino. Đã dựng thành công bản VM và HTML ngoại tuyến. Đã thử thao tác chạm, kéo và gỡ bom bằng Chromium với WebGL phần mềm, dùng trạng thái ván đặt trước để so sánh các góc nhìn dọc và ngang. Cần kiểm tra thêm trên iPhone thật. Máy chủ đóng gói chạy thử cục bộ với bảy phiên độc lập. Cả hai tầng nhận cùng sự kiện ném trong từng bàn, vẫn giữ kín bài và từ chối ném lặp. Ván Mèo nổ sáu người đã tính xu sau khi năm người bị loại.
+
+### Hồ sơ kiểm tra bản trước `ea53aff`
+
 | Hạng mục | Trạng thái |
 |---|---|
 | Mã nguồn | Đã commit và kiểm tra `git diff --check`. Đã đưa lên nhánh tính năng. |
@@ -34,9 +45,9 @@ Mở nhánh này của `kiemlol/bumbay`, đọc [AGENTS.md](AGENTS.md) và [lu�
 ## 4. Bản đang chạy trên máy chủ
 
 - Tên miền `bump-bay-vn.style.dev`, cổng 3210, dịch vụ `bump-bay`. Máy chủ trống khi triển khai. Đã sao lưu SQLite và kiểm tra bản sao bằng `PRAGMA quick_check` trước khi chạy [deploy/install.sh](deploy/install.sh).
-- Thư mục hiện tại là `/opt/bump-bay/releases/bay-ea53aff`. Giữ `/opt/bump-bay/releases/bay-1c56f19` để phục hồi nếu cần. Không cài lại bản này khi tiếp nhận công việc.
-- Gói mã ban đầu có SHA-256 `a5ba42007128b08b848224320b931533ba107f92cbf733696d436eeaa038a099` và thiếu `client/radio` có chủ đích. Thư mục này được sao chép nguyên vẹn tại VM. Luôn giữ nhạc, cấu hình, cơ sở dữ liệu và các bản sao lưu ngoài GitHub.
-- SHA-256 của gói đầy đủ đã cài là `6ed697323a9c3f407b1b9e0469ad7433e2832bbbaec6ec62f092fe50cd3764a2`. [Danh sách 98 tệp](docs/v10/casino-ea53aff/Kiem-thu/build-vm.sha256) có SHA-256 `3a74cbd91fbdf823b3c9fb6eae6996e41ab4a8243dfafc3932668d7550f2259b`. Tệp chính `/assets/main-Zl7S10WP.js` khớp từng byte với bản đã duyệt.
+- Bản đang chạy là `/opt/bump-bay/releases/bay-7a1109c`. Bản liền trước là `bay-ea53aff`. Kiểm tra lại liên kết `/opt/bump-bay/current` trước lần cập nhật tiếp theo.
+- Gói mã ban đầu có SHA-256 `65dfe92c00e73908a617565688a2492549ec794620e0e540b24054843d13a61d`. Thư mục `client/radio` được sao chép nguyên vẹn tại VM. Giữ nhạc, cấu hình, cơ sở dữ liệu và các bản sao lưu ngoài GitHub.
+- SHA-256 của gói đầy đủ đã cài là `be852bf1ebd1ea300d9935b44d0920e54908af67a4182905bcab81544196f8a6`. [Danh sách 98 tệp](docs/v10/casino-7a1109c/build-vm.sha256) có SHA-256 `841f12955963eff32f8b9db34973643b49842f4b2a88c04faa124add6e2649dd`. Đã kiểm tra `/healthz` qua tên miền thật, đối chiếu toàn bộ tệp trên VM và xác nhận tệp `/assets/main-BhzFN7xN.js` do dịch vụ trả về khớp bản dựng.
 
 ## 5. Kiểm tra lại khi phát triển tiếp
 

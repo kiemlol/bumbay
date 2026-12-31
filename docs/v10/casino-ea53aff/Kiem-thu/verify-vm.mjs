@@ -1,10 +1,10 @@
-import {bayServer} from '../../../dist/vm/server/vm.js'
-import {catFace} from '../../../dist/vm/src/cafe/cards.js'
+import {bayServer} from '../../../../dist/vm/server/vm.js'
+import {catFace} from '../../../../dist/vm/src/cafe/cards.js'
 import {once} from 'node:events'
 import {randomBytes} from 'node:crypto'
 import assert from 'node:assert/strict'
 const pause=ms=>new Promise(r=>setTimeout(r,ms))
-const root=new URL('../../../dist/vm/client',import.meta.url).pathname
+const root=new URL('../../../../dist/vm/client',import.meta.url).pathname
 const origin='https://bay.test'
 const invite='BAYTESTA1234'
 const app=bayServer({origin,invite,secret:randomBytes(32).toString('hex'),root,database:':memory:'})

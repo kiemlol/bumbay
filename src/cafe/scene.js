@@ -147,14 +147,18 @@ function tabletop(scene, shop, { x, z }) {
   group.position.set(x, 1.68, z)
   scene.add(group)
   const menu = [
-    ['uno', -0.86, -0.69],
-    ['tien', 0.86, -0.69],
-    ['xi', 0, 0.46],
-  ].map(([game, x, z]) => {
-    const tile = shop.paper(group, game, 1.7, 1.1)
+    ['uno', -1.3, -0.59, 1.28],
+    ['tien', 0, -0.59, 1.28],
+    ['xi', 1.3, -0.59, 1.28],
+    ['bluff', -0.82, 0.4, 1.6],
+    ['cats', 0.82, 0.4, 1.6],
+  ].map(([game, x, z, width]) => {
+    const tile = shop.paper(group, game, width, (width * 330) / 512)
     tile.position.set(x, 0.012, z)
-    return { tile, game }
+    return { tile, game, width }
   })
+  const suit = shop.paper(group, 'bluff/0', 0.62, 0.87)
+  suit.position.set(1.43, 0.04, 0)
   const seal = shop.paper(group, 'seal', 2.4, 2.4)
   seal.position.y = 0.012
   const circle = shop.paper(group, 'arrows', 2.78, 2.78)
@@ -179,17 +183,19 @@ function tabletop(scene, shop, { x, z }) {
     group.visible = !!t
     if (!t) return
     seal.visible = t.phase === 'wait' || (t.phase === 'end' && !t.pile.length)
-    for (const [i, { tile }] of menu.entries()) {
+    suit.visible = t.game === 'bluff' && t.phase === 'play'
+    if (suit.visible) suit.material = shop.stock('bluff/' + t.theme * 6)
+    for (const [i, { tile, width }] of menu.entries()) {
       tile.visible = choosing
       if (choosing) {
         const k = clamp((time - shownAt - i * 0.034) / 0.255, 0, 1)
         const spring = 1 - 0.24 * (1 - k) ** 3 + 0.048 * sin(PI * k)
-        tile.scale.set(1.7 * spring, 1.1 * spring, 1)
+        tile.scale.set(width * spring, ((width * 330) / 512) * spring, 1)
         tile.rotation.z = (i === 0 ? -1 : 1) * 0.055 * (1 - k) ** 2
         tile.position.y = 0.012 + 0.106 * sin(k * PI)
       }
     }
-    circle.visible = t.phase === 'play' && t.game === 'uno'
+    circle.visible = t.phase === 'play' && (t.game === 'uno' || t.game === 'cats')
     circle.scale.x = 2.78 * (t.direction || 1)
     for (const [i, card] of deck.entries()) {
       card.visible =
@@ -376,9 +382,9 @@ export function cafeScene(renderer, crew, resize, library) {
       const nearby = idx < 0 && watch < 0 ? clamp(1 - dist(me, layout[i]) / 8, 0, 1) : 0
       render(t, now, clock, guests, i === idx || i === watch ? 1 : nearby * 0.53)
       if (idx === i && chooser)
-        for (const { game, tile } of menu) {
-          const a = project(x + tile.position.x - 0.82, 1.7, z + tile.position.z - 0.5)
-          const b = project(x + tile.position.x + 0.82, 1.7, z + tile.position.z + 0.5)
+        for (const { game, tile, width } of menu) {
+          const a = project(x + tile.position.x - width * 0.49, 1.7, z + tile.position.z - width * 0.315)
+          const b = project(x + tile.position.x + width * 0.49, 1.7, z + tile.position.z + width * 0.315)
           gameButton(game, a, b)
         }
       if (idx < 0 && watch < 0) tag(null, project(x, t ? 4.69 : 2.36, z), t, i)

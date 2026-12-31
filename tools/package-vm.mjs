@@ -28,6 +28,7 @@ for (const path of [
   'src/fleet.js',
   'src/cafe/cards.js',
   'src/cafe/room.js',
+  'src/cafe/survival.js',
   'drizzle/0000_cafe.sql',
   'drizzle/0001_phone.sql',
   'node_modules/ws',

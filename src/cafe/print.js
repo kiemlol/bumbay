@@ -134,7 +134,215 @@ function jester(g) {
   }
 }
 
+// Artwork in a 128 x 180 design space. Large corner marks stay legible when
+// the middle of a card is hidden behind the next leaf of a fan.
+function artFace(g, info, night) {
+  const { key, value, color } = info
+  const gold = '#ffce52',
+    cream = '#fff5cf',
+    ink = '#211940'
+  const circle = (x, y, r, fill, stroke, w = 2) => {
+    g.beginPath()
+    g.arc(x, y, r, 0, Math.PI * 2)
+    g.fillStyle = fill
+    g.fill()
+    if (stroke) {
+      g.lineWidth = w
+      g.strokeStyle = stroke
+      g.stroke()
+    }
+  }
+  const shape = (path, fill, edge = ink, width = 2) => {
+    const d = new Path2D(path)
+    g.lineJoin = g.lineCap = 'round'
+    if (fill) {
+      g.fillStyle = fill
+      g.fill(d)
+    }
+    if (edge) {
+      g.strokeStyle = edge
+      g.lineWidth = width
+      g.stroke(d)
+    }
+  }
+  const rays = (n, r, s, fill, stroke, rotation = -Math.PI / 2) => {
+    g.beginPath()
+    for (let i = 0; i < 2 * n; i++) {
+      const a = rotation + (Math.PI * i) / n,
+        d = i % 2 ? s : r
+      g.lineTo(Math.cos(a) * d, Math.sin(a) * d)
+    }
+    g.closePath()
+    g.fillStyle = fill
+    g.fill()
+    g.lineWidth = 2
+    g.strokeStyle = stroke
+    g.stroke()
+  }
+  function eyes(y) {
+    for (const side of [-1, 1]) {
+      circle(11 * side, y, 3.8, ink)
+      circle(11 * side - 1, y - 1.2, 1.25, '#fff')
+      circle(16 * side, y + 6, 3.8, '#ff9279')
+    }
+    shape('M-5 5 Q0 11 5 5', null, ink, 2.5)
+  }
+  // Independent silhouettes for the four suits and nine cat actions.
+  function sign() {
+    switch (key) {
+      case 'sun':
+        rays(12, 41, 29, '#ffae32', cream)
+        circle(0, 0, 26, '#ffe368', '#a95326')
+        shape('M-19 -9 Q-9 -26 9 -19', null, '#fffcba', 4)
+        eyes(-1)
+        break
+      case 'moon':
+        shape('M16 -34 C-39 -49 -56 28 -5 36 Q22 40 35 12 Q-5 27 -7 -9 Q-7 -25 16 -34Z', '#fff3b0', cream, 3)
+        shape('M-26 -10 Q-21 -6 -16 -11 M-23 0 Q-17 5 -13 0', null, ink, 3)
+        circle(-27, -2, 3, '#ffb081')
+        star(g, 17, -11, 15, gold)
+        star(g, 27, -26, 4, cream)
+        break
+      case 'star':
+        rays(5, 41, 22, '#ffe371', cream)
+        eyes(-1)
+        break
+      case 'wild':
+        shape(
+          'M-28 25 L-16 20 L-5 -36 Q8 -45 30 -15 L14 -19 L25 16 L36 20 Q14 40 -28 25Z',
+          '#7045bb',
+          cream,
+          3
+        )
+        shape('M-14 4 Q-3 12 19 0 L23 13 Q7 24 -17 18Z', gold, ink)
+        star(g, -1, -12, 9, cream)
+        star(g, 30, -30, 9, gold)
+        break
+      case 'bomb':
+        rays(10, 33, 19, '#ff7145', '#ffdd6b')
+        circle(0, 4, 20, ink, cream)
+        shape('M-5 -16 L-5 -23 L5 -23 L5 -16', ink, cream)
+        shape('M0 -23 Q-1 -33 13 -30', null, cream, 3)
+        star(g, 15, -29, 8, '#ffed50')
+        type(g, '!', 0, 8, 25, cream)
+        break
+      case 'pan':
+        shape('M-6 4 L18 -30 Q24 -36 28 -30 Q31 -26 24 -20 L4 10Z', '#fa9654', cream, 3)
+        circle(-7, 6, 23, '#36375a', cream, 3)
+        circle(-7, 6, 17, ink, '#8685ab')
+        type(g, '×2', -6, 7, 20, gold)
+        break
+      case 'skip':
+        shape('M-24 -20 L5 0 L-24 20Z M5 -20 L32 0 L5 20Z', cream, ink, 3)
+        break
+      case 'reverse':
+        for (let i = 0; i < 2; i++) {
+          shape('M-29 2 Q-27 -21 5 -20 L5 -29 L28 -15 L6 1 L6 -9 Q-16 -11 -29 2Z', i ? gold : cream, ink)
+          g.rotate(Math.PI)
+        }
+        break
+      case 'swap':
+        for (let i = 0; i < 2; i++) {
+          rounded(g, -28, -18, 20, 29, 4, i ? gold : cream, ink, 2)
+          shape('M-6 -15 L7 -15 L7 -23 L23 -11 L7 0 L7 -6 L-6 -6Z', i ? cream : gold, ink)
+          g.rotate(Math.PI)
+        }
+        break
+      case 'shuffle':
+        for (let i = -1; i <= 1; i++) {
+          g.save()
+          g.translate(i * 14, Math.abs(i) * 5)
+          g.rotate(i * 0.44)
+          rounded(g, -13, -22, 26, 40, 4, i ? cream : gold, ink, 2)
+          star(g, 0, -2, 10, color)
+          g.restore()
+        }
+        break
+      case 'peek':
+        shape('M-33 0 Q0 -40 33 0 Q0 40 -33 0Z', cream, ink, 2)
+        circle(0, 0, 14, '#4bcfec', ink)
+        circle(0, 0, 9, ink)
+        star(g, -4, -4, 5, cream)
+        break
+      case 'steal':
+        for (const [x, y] of [
+          [-21, -6],
+          [-8, -19],
+          [9, -19],
+          [22, -5],
+        ])
+          circle(x, y, 7, gold, ink)
+        shape('M-18 10 Q0 -17 18 10 Q27 25 0 19 Q-26 25 -18 10Z', cream, ink)
+        break
+      case 'defuse':
+        shape(
+          'M-27 -16 L-13 -30 L2 -14 L-5 -4 L14 15 L24 8 Q35 22 11 32 L-12 8 L-4 1 L-14 -9Z',
+          '#ffd04f',
+          ink,
+          3
+        )
+        shape('M-23 -15 L-13 -24 L-6 -15 L-14 -9Z', color, ink, 1.8)
+        star(g, 18, -17, 11, cream)
+    }
+  }
+  rounded(g, 1, 1, 126, 178, 12, gradient(g, 180, cream, gold, cream), '#be793d', 2)
+  rounded(g, 5, 5, 118, 170, 9, gradient(g, 178, color, night ? ink : color, ink), cream, 1.5)
+  for (let i = 0; i < 22; i++) {
+    const a = (i * Math.PI) / 11
+    star(g, 64 + 51 * Math.cos(a), 86 + 50 * Math.sin(a), i % 3 ? 2 : 4, '#ffedb9a0')
+  }
+  g.save()
+  g.translate(64, 84)
+  if (night) {
+    circle(0, 0, 45, '#ffffff13', '#ffd97699', 1.2)
+    sign()
+  } else {
+    // A sailor kitten in a life ring, holding its action medallion.
+    circle(0, 0, 43, '#ffffff24', '#ffe7ac', 2)
+    shape(
+      'M-32 -18 L-34 -46 Q-33 -53 -11 -37 Q1 -40 11 -37 Q33 -54 34 -46 L32 -18 Q47 19 0 20 Q-44 17 -32 -18Z',
+      key === 'bomb' ? '#75658c' : '#fff1cf',
+      ink,
+      2
+    )
+    for (const s of [-1, 1]) {
+      g.save()
+      g.scale(s, 1)
+      shape('M20 -34 L29 -41 L29 -27Z', '#ec8e81', null)
+      shape('M24 -11 L38 -15 M24 -7 L38 -6', null, ink, 1.3)
+      g.restore()
+    }
+    g.save()
+    g.translate(0, -15)
+    eyes(0)
+    shape('M-3 2 Q0 0 3 2 L0 5Z', '#a7473e', ink, 1)
+    g.restore()
+    circle(0, 20, 26, color, cream, 2)
+    for (const s of [-1, 1]) circle(s * 26, 17, 7, '#fff2d1', ink, 2)
+    g.translate(0, 20)
+    g.scale(0.7, 0.7)
+    sign()
+  }
+  g.restore()
+  for (const [x, y] of [
+    [19, 22],
+    [109, 158],
+  ]) {
+    circle(x, y, 15, color, cream)
+    g.save()
+    g.translate(x, y)
+    const size = night ? 0.32 : 0.4
+    g.scale(size, size)
+    sign()
+    g.restore()
+  }
+  if (!night) type(g, key === 'pan' ? '×2' : key === 'peek' ? '×3' : '', 19, 47, 15, cream, ink, 2)
+  else star(g, 106, 21, 9, gold)
+  type(g, value, 62, 141, 16.5, cream, ink, 3)
+}
+
 function card(g, id, game) {
+  if (id !== -1 && games[game]?.survival) return artFace(g, face(id, game), game === 'bluff')
   const back = id === -1
   const { value, suit, color } = back ? {} : face(id, game)
   const uno = game === 'uno'
@@ -255,6 +463,8 @@ function tile(g, game) {
     uno: ['#844dfb', '#461b8f'],
     tien: ['#0bb499', '#02565e'],
     xi: ['#fb4162', '#970f41'],
+    bluff: ['#3276ef', '#212165'],
+    cats: ['#ffae43', '#ae3228'],
   }[game]
   rounded(g, 6, 12, 500, 312, 53, '#9b4728')
   rounded(g, 6, 4, 500, 308, 51, gradient(g, 310, '#fff6ae', '#ffac2a', '#ffe48b'))
@@ -275,7 +485,13 @@ function tile(g, game) {
     star(g, x, 258, 15, '#ffdf47')
     star(g, x === 56 ? 96 : 416, 55, 9, 'ivory')
   }
-  const cards = { uno: [57, 29, 14], tien: [36, 41, 46], xi: [45, 34, 47] }[game]
+  const cards = {
+    uno: [57, 29, 14],
+    tien: [36, 41, 46],
+    xi: [45, 34, 47],
+    bluff: [6, 18, 0],
+    cats: [0, 96, 84],
+  }[game]
   cards.forEach((id, j) => {
     g.save()
     g.translate(256 + (j - 1) * 66, 112 + Math.abs(j - 1) * 12)
@@ -289,8 +505,9 @@ function tile(g, game) {
     g.restore()
   })
   const label = games[game].title.toLocaleUpperCase('vi')
-  type(g, label, 256, 191, 79, '#ffb32d', '#260f36', 20)
-  type(g, label, 256, 183, 79, '#fff5cc', '#301a31', 10)
+  const size = game === 'bluff' ? 49 : 79
+  type(g, label, 256, 191, size, '#ffb32d', '#260f36', 20)
+  type(g, label, 256, 183, size, '#fff5cc', '#301a31', 10)
   rounded(g, 144, 233, 224, 54, 26, gradient(g, 300, '#fff', '#ffdb48', '#ffb622'), '#fff4ad', 3)
   type(g, '▶  Chọn', 256, 262, 36, '#532339')
 }
@@ -336,6 +553,11 @@ export function printShop() {
   const materials = new Map(),
     geometry = new T.PlaneGeometry(1, 1)
   function stock(key) {
+    const [game, id] = key.split('/')
+    if (games[game]?.survival && id != null) {
+      if (+id === -1) key = 'back/-1'
+      else key = game + '/' + face(+id, game).key
+    }
     if (materials.has(key)) return materials.get(key)
     const page = document.createElement('canvas')
     const isTile = Object.hasOwn(games, key)
@@ -371,7 +593,11 @@ export function printShop() {
     else if (key === 'arrows') arrows(g)
     else if (key === 'seal') seal(g)
     else {
-      const [game, id] = key.split('/')
+      if (games[game]?.survival && +id >= 0) {
+        page.width = 256
+        page.height = 360
+        g.scale(2, 2)
+      }
       card(g, +id, game)
     }
     const texture = new T.CanvasTexture(page)

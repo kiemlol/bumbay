@@ -117,7 +117,12 @@ export function guest(crew, scene, id, shop) {
       const { toss, catchCard, age, kind } = motion
       anticipation += ((t.preparing?.id === p.id ? 0.41 : 0) - anticipation) * (1 - exp(-dt * 14))
       const lift = Math.max(anticipation, motion.lift)
-      const shock = kind === 'shock' && age < 1.26 ? sin(age * 47) * 0.11 : 0
+      const shock =
+        kind === 'shock' && age < 1.26
+          ? sin(age * 47) * 0.11
+          : kind === 'boom' && age < 0.84
+            ? sin(age * 32) * 0.26 * (1 - age / 0.84)
+            : 0
       const wave = t.wave?.id === p.id ? sin(PI * clamp((now - t.wave.at) / 1150, 0, 1)) : 0
       if (shock) {
         lightning.visible = !fp

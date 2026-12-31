@@ -1,5 +1,13 @@
 import { accepts, beats, combination, deck, face, games, points, sortHand, suggestion } from './cards.js'
 import { pets } from '../pets.js'
+import {
+  startSurvival,
+  survivors,
+  survivalAuto,
+  survivalLeave,
+  survivalMove,
+  survivalView,
+} from './survival.js'
 
 export const tables = () => Array(8).fill(null)
 export const atTable = (room, id) => room.findIndex((t) => t?.seats.some((p) => p.id === id))
@@ -49,7 +57,7 @@ function seat(t, person) {
 function turn(t, p, now) {
   t.turn = p.id
   t.stamp++
-  t.until = now + (p.bot ? 1250 : 20000)
+  t.until = now + (t.stage === 'pause' ? 2200 : p.bot ? (t.stage === 'wire' ? 2750 : 1250) : 20000)
 }
 function announce(t, p, now, kind, message, amount = 0) {
   t.event = { id: p.id, at: now, kind, message, amount, chair: p.chair }
@@ -75,7 +83,8 @@ function start(t, now) {
   t.phase = 'play'
   t.round++
   t.started = now
-  t.deck = deck(t.game)
+  const survival = games[t.game].survival
+  if (!survival) t.deck = deck(t.game)
   t.pile = []
   t.hue = t.opening = t.lead = null
   t.debt = t.shock = 0
@@ -84,9 +93,10 @@ function start(t, now) {
   t.event = null
   for (const p of t.seats) {
     p.wait = p.passed = p.done = false
-    p.hand = sortHand(t.deck.splice(-games[t.game].deal), t.game)
+    if (!survival) p.hand = sortHand(t.deck.splice(-games[t.game].deal), t.game)
   }
   let first = t.seats[(t.round - 1) % t.seats.length]
+  if (survival) return turn(t, startSurvival(t, first, now), now)
   if (t.game === 'uno') {
     t.pile.push(
       t.deck.splice(
@@ -171,6 +181,13 @@ function leave(room, i, id, now) {
   }
   if (t.host === id) t.host = host.id
   if (t.phase !== 'play' || p.wait) return
+  if (games[t.game].survival) {
+    const alive = survivors(t)
+    if (alive.length === 1) return win(t, alive[0])
+    const successor = survivalLeave(t, p, now)
+    if (successor) turn(t, successor, now)
+    return
+  }
   const left = active(t)
   if (t.game === 'xi' && id === t.dealer)
     return finish(t, { title: 'Nhà cái rời bàn · Hoàn cược', lines: [] })
@@ -218,12 +235,17 @@ function win(t, p) {
       id: q.id,
       payout: q === p ? t.pot : 0,
       name: q.name,
-      label: q.hand.length + ' lá',
+      label: games[t.game].survival ? (q === p ? 'Trụ cuối' : 'Đã loại') : q.hand.length + ' lá',
       verdict: q === p ? 'Thắng' : '',
     })),
   })
 }
 function play(t, p, cmd, now) {
+  if (games[t.game].survival) {
+    const next = survivalMove(t, p, cmd, now)
+    if (survivors(t).length === 1) return win(t, next)
+    return turn(t, next, now)
+  }
   const people = active(t)
   if (t.game === 'xi') {
     const limit = p.id === t.dealer ? 15 : 16
@@ -309,6 +331,7 @@ function play(t, p, cmd, now) {
 }
 
 function auto(t, p, now) {
+  if (games[t.game].survival) return play(t, p, survivalAuto(t, p), now)
   let cmd = { type: 'draw' }
   if (t.game === 'tien') {
     const cards = suggestion(p.hand, t.pile, t.opening)
@@ -397,7 +420,8 @@ export function act(room, me, cmd, now) {
       name: pets[pet].nick + ' · Máy',
     })
   }
-  if (t.phase !== 'play' || t.turn !== me.id || t.stamp !== cmd.stamp) fail('Lượt đã thay đổi')
+  if (t.phase !== 'play' || t.turn !== me.id || t.stamp !== cmd.stamp || t.stage === 'pause')
+    fail('Lượt đã thay đổi')
   play(t, nowPlaying(t), cmd, now)
 }
 export function snapshot(room, visitors, id, now, error) {
@@ -408,10 +432,11 @@ export function snapshot(room, visitors, id, now, error) {
     visitors,
     tables: room.map((t) => {
       if (!t) return null
-      const { deck, pile, seats, ...publicState } = t
+      const { deck, pile, seats, loose, ...publicState } = t
       return {
         ...publicState,
         pile: t.game === 'uno' ? pile.slice(-1) : pile,
+        ...(deck && survivalView(t, id)),
         seats: seats.map(({ hand, ...p }) => ({
           ...p,
           count: hand.length,

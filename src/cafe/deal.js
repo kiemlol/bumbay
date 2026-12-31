@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { paperSound } from '../effects.js'
+import { paperSound, sound } from '../effects.js'
 import { games } from './cards.js'
 
 const { sin, cos, PI } = Math
@@ -142,6 +142,8 @@ export function choreography(group, shop) {
     began = 0,
     event,
     latest,
+    flip = false,
+    burst = false,
     oldPile = [],
     fromPile = [],
     moves = []
@@ -163,11 +165,14 @@ export function choreography(group, shop) {
     oldPile = t.pile.slice()
     const opening = !event && now - round < 2600 && t.phase === 'play'
     const fresh = event && now - event.at < 2400 && latest !== event.at
+    flip = fresh && event.kind === 'reveal'
+    burst = fresh && event.kind === 'boom'
+    sounded = false
     latest = event?.at
     moves = []
     began = clock
     if (opening) {
-      const players = t.seats.filter((p) => !p.wait)
+      const players = t.seats.filter((p) => !p.wait && !p.out)
       const n = games[t.game].deal
       const step = Math.min(0.125, 1.19 / (n * players.length))
       for (let i = 0; i < n; i++)
@@ -176,6 +181,10 @@ export function choreography(group, shop) {
         }
     } else if (fresh && event.cards) {
       const count = event.cards.length
+      // Only the holder can reconstruct the departing slots. Never put the
+      // identities of face-down cards in shared animation events.
+      const left = t.seats.find((p) => p.id === event.id)?.hand
+      const released = left && previousHands.get(event.id)?.filter((c) => !left.includes(c))
       for (const [index, card] of event.cards.entries())
         moves.push({
           from: event.id,
@@ -183,7 +192,10 @@ export function choreography(group, shop) {
           index,
           count,
           at: Math.min(0.049, 0.21 / count) * index,
-          held: guests.get(event.id)?.fan.held(card)?.sub(group.position),
+          held: guests
+            .get(event.id)
+            ?.fan.held(card === -1 ? released?.[index] : card)
+            ?.sub(group.position),
         })
     } else if (fresh && (event.kind === 'draw' || event.kind === 'shock')) {
       const p = t.seats.find((p) => p.id === event.id)
@@ -200,7 +212,7 @@ export function choreography(group, shop) {
   }
   function gesture(p, clock) {
     const seconds = clock - began
-    const age = event?.id === p.id && moves.length ? seconds : 10
+    const age = event?.id === p.id && (moves.length || burst) ? seconds : 10
     const throwing = !!event?.cards && age < 1
     const toss = throwing ? ease(age, 0.13, 0.33) * (1 - ease(age, 0.42, 0.79)) : 0
     const lift = throwing ? sin(PI * unit(age / 0.305)) : 0
@@ -246,12 +258,21 @@ export function choreography(group, shop) {
       point.visible = size > 0.002
     }
   }
+  let sounded = false
   function render(t, clock, guests, audible) {
     for (const m of flights) m.visible = m.shadow.visible = false
     for (const m of pile) m.visible = false
     for (const m of glints) m.visible = false
     if (!t || !round) return
     const seconds = clock - began
+    if ((flip || burst) && !sounded) {
+      sounded = true
+      if (audible) {
+        if (burst && audible === 1) sound('explode')
+        else paperSound('throw', audible)
+      }
+    }
+    if (burst && seconds < 0.55) sparkle(end.set(0, 0, 0), seconds * 0.67, 0.94)
     const thrown = moves[0]?.from
     const last = moves.at(-1)
     const settled = !last || seconds > last.at + (thrown ? tossTime + landTime + 0.4 : catchTime + 0.31)
@@ -327,7 +348,7 @@ export function choreography(group, shop) {
           )
           const size = lerp(0.351, width, glide)
           m.scale.set(size, size * 1.406, 1)
-          m.material = shop.stock(t.game + '/' + move.card)
+          m.material = shop.stock(move.card === -1 ? back : t.game + '/' + move.card)
           if (uno && u === 1 && move !== last) m.visible = false
         } else {
           const k = unit(age / catchTime),
@@ -361,7 +382,12 @@ export function choreography(group, shop) {
     for (const [i, c] of faces.entries()) {
       const m = (pile[i] ??= shop.paper(group, back, 1, 1))
       landing(m, i, faces.length)
-      m.material = shop.stock(t.game + '/' + c)
+      const u = flip ? ease(seconds - i * 0.12, 0, 0.53) : 1
+      if (u < 1) {
+        m.position.y += 0.42 * sin(PI * u)
+        m.rotation.y = PI * (u > 0.5 ? u - 1 : u)
+      }
+      m.material = shop.stock(c === -1 || u < 0.5 ? back : t.game + '/' + c)
       m.visible = true
     }
     if (settled && moves.length) moves = []

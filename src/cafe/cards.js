@@ -3,7 +3,29 @@ export const games = {
   uno: { title: 'UNO', max: 6, deal: 6 },
   tien: { title: 'Tiến lên', max: 4, deal: 13 },
   xi: { title: 'Xì dách', max: 6, deal: 2 },
+  bluff: { title: 'Ăn gian nói dối', max: 4, deal: 5, survival: true },
+  cats: { title: 'Mèo nổ', max: 6, deal: 5, survival: true },
 }
+export const symbols = [
+  { key: 'sun', value: 'Mặt trời', color: '#ba5614' },
+  { key: 'moon', value: 'Mặt trăng', color: '#394fc1' },
+  { key: 'star', value: 'Ngôi sao', color: '#007f7c' },
+  { key: 'wild', value: 'Phép thuật', color: '#932a85' },
+]
+// One block of twelve unique IDs per print. Only the server deals actual IDs.
+export const catFaces = [
+  { key: 'pan', value: 'Úp chảo', color: '#ce5a0a', tip: 'Chuyển lượt và cộng thêm 2 lần rút' },
+  { key: 'skip', value: 'Bỏ qua', color: '#007da5', tip: 'Bỏ qua 1 lần rút' },
+  { key: 'reverse', value: 'Đổi chiều', color: '#514cc5', tip: 'Đảo chiều và chuyển mọi lần rút' },
+  { key: 'shuffle', value: 'Xáo bài', color: '#007d65', tip: 'Trộn lại chồng bài' },
+  { key: 'peek', value: 'Soi bài', color: '#2c57ac', tip: 'Xem riêng 3 lá tiếp theo' },
+  { key: 'steal', value: 'Cướp bài', color: '#9b3d92', tip: 'Lấy ngẫu nhiên 1 lá của đối thủ' },
+  { key: 'swap', value: 'Đổi bài', color: '#8842d3', tip: 'Đổi toàn bộ bài với đối thủ' },
+  { key: 'defuse', value: 'Gỡ bom', color: '#c52752', tip: 'Tự dùng khi rút trúng Mèo nổ' },
+  { key: 'bomb', value: 'Mèo nổ', color: '#ab2434' },
+]
+export const catFace = (c) => catFaces[Math.floor(c / 12)]
+export const bluffFace = (c) => symbols[Math.floor(c / 6)]
 export const hues = ['Đỏ', 'Lam', 'Lục', 'Vàng']
 export const colors = ['#e83052', '#1372df', '#00a775', '#f7a313']
 export const ranks = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2']
@@ -11,6 +33,8 @@ export const suits = ['♠', '♣', '♦', '♥']
 const rank = (c) => Math.floor(c / 4)
 const icons = ['+2', '⚡', '◌', '↺']
 export function face(c, game) {
+  if (game === 'bluff') return bluffFace(c)
+  if (game === 'cats') return catFace(c)
   if (game !== 'uno')
     return { value: ranks[rank(c)], suit: suits[c % 4], color: c % 4 > 1 ? '#d92745' : '#132644' }
   const k = c % 27,
@@ -25,8 +49,19 @@ export function face(c, game) {
 export function sortHand(hand, game) {
   return hand.sort((a, b) => (game === 'xi' ? ((a + 8) % 52) - ((b + 8) % 52) : a - b))
 }
-export function deck(game) {
-  const cards = Array.from({ length: game === 'uno' ? 116 : 52 }, (_, i) => i)
+export function deck(game, players = 6) {
+  if (game === 'cats') {
+    // Scale the draw pile to the table. Five in hand, six in stock per seat.
+    const cards = []
+    const counts = [2, 2, 1, 1, 1, 1, 1, 1, 1].map((n) => n * players)
+    counts[7]++
+    counts[8]--
+    for (const [kind, n] of counts.entries()) for (let j = 0; j < n; j++) cards.push(kind * 12 + j)
+    return shuffle(cards)
+  }
+  return shuffle(Array.from({ length: game === 'uno' ? 116 : game === 'bluff' ? 20 : 52 }, (_, i) => i))
+}
+export function shuffle(cards) {
   for (let i = cards.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
     ;[cards[i], cards[j]] = [cards[j], cards[i]]

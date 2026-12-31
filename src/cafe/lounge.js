@@ -16,6 +16,10 @@ import {
   UserRound,
   ArrowDown,
   ScanEye,
+  Eye,
+  Bomb,
+  Scissors,
+  Shuffle,
 } from 'lucide'
 import { sound, paperSound } from '../effects.js'
 import { indoorActions } from '../indoor.js'
@@ -24,7 +28,20 @@ import { handSize } from './deal.js'
 import { connect, preview } from './connection.js'
 import { dist, collide, route, layout, nearest } from './plan.js'
 import { atTable, canPay, stakes } from './room.js'
-import { games, accepts, beats, suggestion, points, face, colors, hues } from './cards.js'
+import {
+  games,
+  accepts,
+  beats,
+  suggestion,
+  points,
+  face,
+  colors,
+  hues,
+  symbols,
+  catFace,
+  catFaces,
+} from './cards.js'
+import { mustChallenge, survivors, wireColors } from './survival.js'
 import './lounge.css'
 
 const icons = new Map()
@@ -58,7 +75,12 @@ const title = (t) => games[t?.game]?.title || 'Chọn trò'
 const badge = (t) =>
   t ? (t.game ? title(t) + ' · ' + t.seats.length + '/' + cap(t) : 'Đang chọn trò') : 'Bàn trống'
 const coin = (amount) => '<span class="mayCoin">★</span> ' + amount
+const turnCommands = new Set(['play', 'pass', 'draw', 'challenge', 'cut', 'bury'])
+const isTurn = (cmd) => turnCommands.has(cmd.type)
 const hints = {
+  bluff:
+    'Mỗi vòng có một bài chủ. Bộ 20 lá gồm 6 Mặt trời, 6 Mặt trăng, 6 Ngôi sao và 2 Phép thuật thay được mọi chủ. Chọn 1–3 lá bất kỳ để úp xuống, coi như tất cả đều là bài chủ. Bạn có thể đánh thật hoặc nói dối.',
+  cats: 'Trụ lại cuối cùng để thắng. Mỗi người có 4 lá hành động và 1 Gỡ bom. Bạn được đánh từng lá tùy ý trước khi rút. Hết bài trên tay vẫn phải rút. Số bom ban đầu ít hơn số người một quả.',
   uno: 'Đánh cùng màu hoặc cùng ký hiệu. Có thể chọn nhiều lá giống số hoặc ký hiệu, lá cuối quyết định màu. ✦ và +4 cho chọn màu. +2 và +4 cộng dồn. ⚡ phạt rút 3. Dùng ◌ để tàng hình chuyển phạt, hoặc ↺ để đảo chiều. Nếu chưa bị phạt, ◌ bỏ qua người kế tiếp. Rút bài sẽ kết thúc lượt. Còn một lá sẽ tự hô UNO!',
   tien: 'Đánh hết 13 lá trước để thắng. Ván mở bằng lá nhỏ nhất đã chia. Chặn bằng bộ cùng kiểu lớn hơn. Sảnh từ ba lá, không chứa 2. Ba đôi thông chặt một 2, tứ quý chặt cả đôi 2, bốn đôi thông chặt tứ quý. Bỏ lượt phải chờ vòng mới.',
   xi: 'Rút thêm hoặc dằn từ 16 điểm, nhà cái từ 15. Quá 21 là quắc. Xì bàng, xì dách và ngũ linh thắng điểm thường. Mỗi người so riêng với nhà cái. Bài được lật khi nhà cái kết thúc lượt. Ghế nhà cái luân phiên theo ván.',
@@ -136,7 +158,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
   }
   function command(type, props = {}) {
     if (!confirmed || closed || pending.length >= 10) return
-    if (pending.some((c) => ['play', 'pass', 'draw', 'start'].includes(c.type))) return
+    if (pending.some((c) => isTurn(c) || c.type === 'start')) return
     if (type === 'start') paperSound('shuffle')
     pending.push({ type, stamp: table()?.stamp, ...props })
     if (!reconcile()) return
@@ -185,6 +207,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
       if (t?.phase !== old?.phase) page = 0
       else page = Math.min(page, Math.max(0, Math.ceil((seat()?.count || 0) / handSize) - 1))
       if (modal !== 'help' && modal !== 'confirm' && !(modal === 'bet' && t?.phase === 'choose')) modal = ''
+      if (t?.peek && !modal) modal = 'peek'
       if (t?.phase === 'starting') angle = tilt = 0
     }
     draw()
@@ -302,7 +325,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
       clearInput()
       draw()
     } else if (idx >= 0) {
-      if (table().phase === 'play' && !seat().wait) show('confirm')
+      if (table().phase === 'play' && !seat().wait && !seat().out) show('confirm')
       else command('leave')
     } else {
       toLift = false
@@ -317,7 +340,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
   function labelsFor(p, at, t, i) {
     if (watch >= 0 && (i !== watch || !p)) return
     if (!at.visible || at.x < 8 || at.x > innerWidth - 8 || at.y < 58 || at.y > innerHeight - 70) return
-    const margin = t?.game ? 69 : 34
+    const margin = t?.game === 'bluff' && !p ? 92 : t?.game ? 69 : 34
     at.x = Math.min(innerWidth - margin, Math.max(margin, at.x))
     if (p && idx >= 0 && i >= 0 && i !== idx) return
     const key = p?.id ?? i
@@ -344,11 +367,16 @@ export function openCafe(view, pet, outfit, exit, presence) {
         (t?.phase === 'play'
           ? p.wait
             ? ' · Chờ'
-            : p.passed
-              ? ' · Bỏ lượt'
-              : p.done
-                ? ' · Dằn'
-                : ' · ' + p.count + ' lá'
+            : p.out
+              ? ' · Đã loại'
+              : p.passed
+                ? ' · Bỏ lượt'
+                : p.done
+                  ? ' · Dằn'
+                  : ' · ' +
+                    p.count +
+                    ' lá' +
+                    (p.cut ? ' · ' + (wireColors.length - p.cut.length) + ' dây' : '')
           : '')
       : 'Bàn ' + (i + 1) + (t ? ' · ' + badge(t) : '')
     setHTML(
@@ -372,11 +400,15 @@ export function openCafe(view, pet, outfit, exit, presence) {
     if (
       table()?.phase !== 'play' ||
       seat()?.wait ||
-      pending.some((c) => ['play', 'draw', 'pass'].includes(c.type))
+      seat()?.out ||
+      (table()?.stage && table().stage !== 'play') ||
+      pending.some(isTurn)
     )
       return
     paperSound('pick')
     if (selected.includes(c)) selected = selected.filter((k) => k !== c)
+    else if (table().game === 'cats') selected = [c]
+    else if (table().game === 'bluff' && selected.length === 3) tell('Mỗi lượt được úp tối đa 3 lá')
     else if (
       table().game === 'uno' &&
       selected.length &&
@@ -386,7 +418,8 @@ export function openCafe(view, pet, outfit, exit, presence) {
     else selected.push(c)
   }
   function play() {
-    if (table().game === 'uno' && face(selected.at(-1), 'uno').hue === -1) show('color')
+    if (table().game === 'cats' && ['swap', 'steal'].includes(catFace(selected[0])?.key)) show('target')
+    else if (table().game === 'uno' && face(selected.at(-1), 'uno').hue === -1) show('color')
     else command('play', { cards: selected })
   }
   function action(key) {
@@ -442,7 +475,21 @@ export function openCafe(view, pet, outfit, exit, presence) {
       case 'bot':
       case 'draw':
       case 'pass':
+      case 'challenge':
         command(type)
+        break
+      case 'cut':
+        command('cut', { wire: +n })
+        break
+      case 'bury':
+      case 'peek':
+        show(type)
+        break
+      case 'depth':
+        command('bury', { position: +n })
+        break
+      case 'target':
+        command('play', { cards: selected, target: t.seats.find((p) => p.chair === +n)?.id })
         break
       case 'play':
         play()
@@ -550,7 +597,50 @@ export function openCafe(view, pet, outfit, exit, presence) {
     const close = round('cancel', 'Đóng', X)
     let heading = '',
       body = ''
-    if (modal === 'bet') {
+    if (modal === 'target') {
+      const card = catFace(selected[0])
+      heading = card.value + ' với ai?'
+      body =
+        '<p>' +
+        card.tip +
+        '.</p><div class="mayTargets">' +
+        survivors(t)
+          .filter((p) => p.id !== state.id)
+          .map((p) =>
+            btn(
+              'target-' + p.chair,
+              icon(UserRound) + p.name + ' · ' + p.count + ' lá',
+              'plain wide',
+              card.key === 'steal' && !p.count
+            )
+          )
+          .join('') +
+        '</div>'
+    } else if (modal === 'bury') {
+      heading = 'Giấu lại Mèo nổ'
+      const n = t.stock + 1
+      body =
+        '<p>Chỉ bạn biết vị trí. Số 1 là lá sẽ được rút ngay sau khi đặt bom.</p><div class="mayRow">' +
+        btn('depth-1', 'Trên cùng', 'gold') +
+        btn('depth-' + n, 'Dưới đáy', 'plain') +
+        btn('depth-0', icon(Shuffle) + 'Ngẫu nhiên') +
+        '</div>' +
+        '<div class="mayDepths">' +
+        Array.from({ length: n }, (_, i) => btn('depth-' + (i + 1), i + 1, 'cream')).join('') +
+        '</div>'
+    } else if (modal === 'peek' && t.peek) {
+      heading = 'Soi bài · Chỉ mình bạn thấy'
+      body =
+        '<p>Thứ tự rút từ trái sang phải.</p><div class="mayPeek">' +
+        t.peek
+          .map(
+            (c, i) =>
+              '<div><span data-face="' + c + '"></span><b>' + (i + 1) + '. ' + catFace(c).value + '</b></div>'
+          )
+          .join('') +
+        '</div>' +
+        btn('cancel', 'Tiếp tục', 'gold wide')
+    } else if (modal === 'bet') {
       heading = games[game].title + ' · Bàn ' + (idx + 1)
       body =
         '<div class="mayBet"><div><b>2–' +
@@ -559,7 +649,9 @@ export function openCafe(view, pet, outfit, exit, presence) {
         games[game].deal +
         ' lá mỗi người</div></div><h3>Chọn mức cược mỗi ván</h3><div class="mayRow">' +
         stakes.map((n) => btn('stake-' + n, coin(n), stake === n ? 'gold chosen' : 'plain')).join('') +
-        '</div><p>Bạn có 500 xu ảo khi ngồi vào bàn. Xu chỉ dùng tại bàn này và không quy đổi ra tiền.</p>' +
+        '</div>' +
+        (games[game].survival ? '<p>' + hints[game] + '</p>' : '') +
+        '<p>Bạn có 500 xu ảo khi ngồi vào bàn. Xu chỉ dùng tại bàn này và không quy đổi ra tiền.</p>' +
         btn('create', 'Mở bàn · ' + stake + ' xu', 'gold wide')
     } else if (modal === 'list') {
       heading = floor === 1 ? 'Tầng 1 · Sảnh thường' : 'Tầng 2 · Phòng VIP'
@@ -616,7 +708,27 @@ export function openCafe(view, pet, outfit, exit, presence) {
         '<p>' +
         (hints[t?.game] ||
           'Chạm vào bàn để đi tới. Khi ở gần, chạm bàn trống để ngồi, chọn trò và đặt cược. Bàn đang chơi còn ghế sẽ nhận bạn vào chờ ván sau. Vuốt nền để xoay camera.') +
-        '</p><p>Chạm lá bài trên tay để chọn. Vuốt để quay đầu và nhìn lên xuống. Bấm biểu tượng mắt hoặc phím R để nhìn về bàn.</p><p>Chủ bàn có thể thêm bạn máy hoặc chờ người thật rồi bấm Bắt đầu. Mỗi lượt kéo dài 20 giây. Người hết bài trước nhận tiền cược cả bàn, riêng xì dách tính thắng thua với nhà cái.</p><p>500 xu ảo mỗi lần ngồi, không quy đổi. Bài riêng chỉ mình bạn thấy trong ván.</p>'
+        '</p>' +
+        (t?.game === 'bluff'
+          ? '<p><b>Nghi ngờ</b> để lật lượt úp gần nhất. Chỉ cần 1 lá sai, người vừa đánh phải cắt dây. Nếu đúng hết, bạn cắt. Hết bài thì chờ vòng sau. Người cuối còn bài phải lật.</p><p>Mỗi người có 5 dây, một dây gây nổ. Dây an toàn đã cắt sẽ mất đi. Sau mỗi lần cắt, người còn lại nhận bài mới. Người trụ cuối cùng thắng cả bàn.</p>'
+          : t?.game === 'cats'
+            ? '<p>Rút trúng Mèo nổ sẽ tự dùng Gỡ bom. Chọn vị trí giấu lại bom hoặc để máy đặt ngẫu nhiên khi hết giờ. Hết Gỡ bom thì bị loại. Úp chảo có thể cộng dồn.</p><div class="mayLegend">' +
+              catFaces
+                .slice(0, -1)
+                .map(
+                  (f) =>
+                    '<div><span data-face="' +
+                    catFaces.indexOf(f) * 12 +
+                    '"></span><div><b>' +
+                    f.value +
+                    '</b><br>' +
+                    f.tip +
+                    '</div></div>'
+                )
+                .join('') +
+              '</div>'
+            : '') +
+        '<p>Chạm lá bài trên tay để chọn. Vuốt để quay đầu và nhìn lên xuống. Bấm biểu tượng mắt hoặc phím R để nhìn về bàn.</p><p>Chủ bàn có thể thêm bạn máy hoặc chờ người thật rồi bấm Bắt đầu. Mỗi lượt kéo dài 20 giây. Người thắng nhận tổng cược, riêng Xì dách so bài với nhà cái.</p><p>500 xu ảo mỗi lần ngồi, không quy đổi. Bài riêng chỉ mình bạn thấy trong ván.</p>'
     }
     return (
       '<section role="dialog" aria-modal="true"><header><h2>' +
@@ -628,31 +740,135 @@ export function openCafe(view, pet, outfit, exit, presence) {
       '</section>'
     )
   }
+  function survivalControls(t, p, mine, sending) {
+    const disabled = !mine || sending
+    const actor = t.seats.find((q) => q.id === t.turn)
+    if (p.out)
+      return ['Bạn đã bị loại · Còn ' + survivors(t).length + ' người', btn('exit', 'Đứng dậy', 'plain')]
+    if (t.game === 'cats') {
+      if (t.stage === 'bury')
+        return [
+          mine ? 'Đã dùng Gỡ bom · Chọn chỗ giấu' : 'Đang chờ ' + actor.name + ' đặt lại bom',
+          mine ? btn('bury', icon(Bomb) + 'Đặt lại bom', 'gold', sending) : '',
+        ]
+      const card = catFace(selected[0])
+      const possible =
+        card &&
+        card.key !== 'defuse' &&
+        (card.key !== 'steal' || survivors(t).some((q) => q.id !== p.id && q.count))
+      return [
+        card
+          ? card.tip
+          : t.debt
+            ? 'Còn ' + t.debt + ' lần rút · Có thể đánh lá khác'
+            : 'Đánh tùy ý rồi rút 1 lá để qua lượt',
+        (t.peek ? btn('peek', icon(Eye), 'plain', sending) : '') +
+          btn('play', card?.value || 'Đánh', 'blue', disabled || !possible) +
+          btn('draw', icon(ArrowDown) + 'Rút' + (t.debt ? ' ×' + t.debt : ''), 'gold', disabled),
+      ]
+    }
+    const theme = symbols[t.theme].value
+    if (t.stage === 'pause') return [t.event.message + ' · Chia vòng mới', '']
+    if (t.stage === 'wire') {
+      const lives = wireColors.length - actor.cut.length
+      const wires = wireColors
+        .map((color, i) => {
+          const cut = actor.cut.includes(i)
+          return (
+            '<button class="mayWire" style="--wire:' +
+            color +
+            '" data-may="cut-' +
+            i +
+            '" aria-label="Cắt dây ' +
+            (i + 1) +
+            '" ' +
+            (cut || disabled ? 'disabled' : '') +
+            '><i class="' +
+            (cut ? 'snip' : '') +
+            '"></i><b>' +
+            (cut ? '×' : i + 1) +
+            '</b></button>'
+          )
+        })
+        .join('')
+      return [
+        mine ? icon(Scissors) + ' Cắt 1 dây · Nguy cơ nổ 1/' + lives : actor.name + ' phải cắt dây',
+        '<div class="mayWires">' + wires + '</div>',
+      ]
+    }
+    const forced = mustChallenge(t)
+    const message = !p.count
+      ? 'Đã hết bài · Chờ lật bài'
+      : forced && mine
+        ? 'Chỉ còn bạn có bài · Hãy lật bài'
+        : t.lead
+          ? 'Vừa úp ' + t.pile.length + ' lá ' + theme
+          : 'Úp 1–3 lá, có thể nói dối'
+    return [
+      message,
+      btn('challenge', icon(Eye) + 'Nghi ngờ', 'bluff', disabled || !t.lead) +
+        btn('play', 'Úp ' + (selected.length || 'bài'), 'gold', disabled || !selected.length || forced),
+    ]
+  }
+  function survivalBadge(t) {
+    if (t?.phase !== 'play' || !games[t.game].survival) return ''
+    if (t.game === 'bluff') {
+      const theme = symbols[t.theme]
+      return (
+        '<div class="mayGauge theme"><i style="background:' +
+        theme.color +
+        '">' +
+        ['☀', '☾', '★'][t.theme] +
+        '</i>Bài chủ · ' +
+        theme.value +
+        '</div>'
+      )
+    }
+    const odds = t.stock ? Math.round((t.bombs * 100) / t.stock) : 0
+    return (
+      '<div class="mayGauge ' +
+      (odds >= 35 ? 'risk' : '') +
+      '">' +
+      (t.direction === 1 ? '↻' : '↺') +
+      ' ' +
+      t.stock +
+      ' lá <b>' +
+      icon(Bomb) +
+      ' ' +
+      t.bombs +
+      ' · ' +
+      odds +
+      '%</b></div>'
+    )
+  }
   function playing(t, p) {
     const mine = t.turn === state.id
     const xi = t.game === 'xi',
       uno = t.game === 'uno'
-    const sending = pending.some((c) => ['play', 'pass', 'draw'].includes(c.type))
+    const sending = pending.some(isTurn)
+    const special = games[t.game].survival && survivalControls(t, p, mine, sending)
     const hand = p.hand,
-      allowed = mine && (uno ? accepts(t, selected) : !xi && beats(selected, t.pile, t.opening))
+      allowed = mine && (uno ? accepts(t, selected) : t.game === 'tien' && beats(selected, t.pile, t.opening))
     const extra = xi ? points(hand) : null
     const valid = xi && (t.dealer === state.id ? 15 : 16)
-    const message = xi
-      ? extra.label +
-        (extra.best < valid ? ' · Từ ' + valid + ' để dằn' : '') +
-        (t.dealer === state.id ? ' · Nhà cái' : '')
-      : uno
-        ? '<b style="color:' +
-          colors[t.hue] +
-          '">●</b> ' +
-          hues[t.hue] +
-          (t.debt ? ' · Cộng dồn +' + t.debt : t.shock ? ' · Điện giật +' + t.shock : '') +
-          (t.direction === 1 ? ' ↻' : ' ↺')
-        : t.opening != null
-          ? 'Mở vòng bằng ' + face(t.opening, 'tien').value + face(t.opening, 'tien').suit
-          : t.pile.length
-            ? 'Chặn bộ trên bàn'
-            : 'Mở vòng mới'
+    const message = special
+      ? special[0]
+      : xi
+        ? extra.label +
+          (extra.best < valid ? ' · Từ ' + valid + ' để dằn' : '') +
+          (t.dealer === state.id ? ' · Nhà cái' : '')
+        : uno
+          ? '<b style="color:' +
+            colors[t.hue] +
+            '">●</b> ' +
+            hues[t.hue] +
+            (t.debt ? ' · Cộng dồn +' + t.debt : t.shock ? ' · Điện giật +' + t.shock : '') +
+            (t.direction === 1 ? ' ↻' : ' ↺')
+          : t.opening != null
+            ? 'Mở vòng bằng ' + face(t.opening, 'tien').value + face(t.opening, 'tien').suit
+            : t.pile.length
+              ? 'Chặn bộ trên bàn'
+              : 'Mở vòng mới'
     const cards = hand
       .map((c) => {
         const info = face(c, t.game)
@@ -663,7 +879,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
           '" aria-label="' +
           info.value +
           ' ' +
-          (info.suit || hues[info.hue] || 'Tự chọn') +
+          (info.key ? '' : info.suit || hues[info.hue] || 'Tự chọn') +
           '" aria-pressed="' +
           raised +
           '"></button>'
@@ -676,19 +892,20 @@ export function openCafe(view, pet, outfit, exit, presence) {
       'gold',
       !mine || sending
     )
-    const actions =
-      (uno || xi ? draw : btn('hint', 'Gợi ý', 'plain', !mine || sending)) +
-      (!uno
-        ? btn(
-            'pass',
-            xi ? 'Dằn' : 'Bỏ lượt',
-            'blue',
-            sending || !mine || (xi ? extra.best < valid : !t.pile.length)
-          )
-        : '') +
-      (!xi
-        ? btn('play', 'Đánh' + (selected.length ? '  ' + selected.length : ''), 'gold', sending || !allowed)
-        : '')
+    const actions = special
+      ? special[1]
+      : (uno || xi ? draw : btn('hint', 'Gợi ý', 'plain', !mine || sending)) +
+        (!uno
+          ? btn(
+              'pass',
+              xi ? 'Dằn' : 'Bỏ lượt',
+              'blue',
+              sending || !mine || (xi ? extra.best < valid : !t.pile.length)
+            )
+          : '') +
+        (!xi
+          ? btn('play', 'Đánh' + (selected.length ? '  ' + selected.length : ''), 'gold', sending || !allowed)
+          : '')
     return (
       '<div class="mayPrompt">' +
       message +
@@ -852,7 +1069,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
           round('flower', 'Tặng hoa', Flower2) +
           '</div>'
         : ''
-    setHTML(bottom, content + emotes)
+    setHTML(bottom, content + emotes + survivalBadge(t || state.tables[watch]))
     setHTML(
       buttons,
       chooser
@@ -869,6 +1086,13 @@ export function openCafe(view, pet, outfit, exit, presence) {
       const bet = sheet.querySelector('.mayBet')
       if (!bet.querySelector('canvas')) bet.prepend(scene.image(game))
     }
+    if (modal === 'peek' || modal === 'help')
+      for (const slot of sheet.querySelectorAll('[data-face]:empty')) {
+        const original = scene.image('cats/' + slot.dataset.face)
+        const copy = original.cloneNode()
+        copy.getContext('2d').drawImage(original, 0, 0)
+        slot.append(copy)
+      }
     get('Lift').hidden = controlled
     get('Lift').innerHTML =
       icon(ArrowUpDown) + (toLift ? 'Đến thang máy…' : floor === 1 ? 'Lên VIP' : 'Xuống tầng 1')
@@ -964,36 +1188,39 @@ export function openCafe(view, pet, outfit, exit, presence) {
     me.a = hero.a
     me.y = hero.y
     const watching = state?.tables[watch]
-    const recent = t?.event && now() - t.event.at < 1050
+    const recent =
+      t?.event && now() - t.event.at < (['boom', 'safe', 'reveal'].includes(t.event.kind) ? 2050 : 1050)
     const myEvent = recent && t.event.id === state.id
     const actor = recent && t.seats.find((p) => p.id === t.event.id)
     const reaction = actor && !myEvent ? actor.name.split(' ')[0] + ' · ' + t.event.message : ''
-    const hint = pending.some((c) => ['play', 'pass', 'draw'].includes(c.type))
+    const hint = pending.some(isTurn)
       ? 'Đang gửi lượt…'
       : now() < expires
         ? notice
-        : watching?.phase === 'play'
-          ? 'Lượt ' +
-            watching.seats.find((p) => p.id === watching.turn)?.name +
-            ' · ' +
-            Math.max(0, Math.ceil((watching.until - now()) / 1000)) +
-            ' s'
-          : recent
-            ? myEvent
-              ? t.event.message
-              : reaction
-            : t?.phase === 'play'
-              ? (t.turn === state.id
-                  ? 'Lượt của bạn'
-                  : 'Lượt ' + t.seats.find((p) => p.id === t.turn)?.name) +
-                ' · ' +
-                Math.max(0, Math.ceil((t.until - now()) / 1000)) +
-                ' s'
-              : idx < 0 && entry >= 1 && destination >= 0
-                ? 'Đi đến bàn ' + (destination + 1)
-                : ''
+        : watching?.phase === 'play' && watching.event && now() - watching.event.at < 1450
+          ? watching.event.message
+          : watching?.phase === 'play'
+            ? 'Lượt ' +
+              watching.seats.find((p) => p.id === watching.turn)?.name +
+              ' · ' +
+              Math.max(0, Math.ceil((watching.until - now()) / 1000)) +
+              ' s'
+            : recent
+              ? myEvent
+                ? t.event.message
+                : reaction
+              : t?.phase === 'play'
+                ? (t.turn === state.id
+                    ? 'Lượt của bạn'
+                    : 'Lượt ' + t.seats.find((p) => p.id === t.turn)?.name) +
+                  ' · ' +
+                  Math.max(0, Math.ceil((t.until - now()) / 1000)) +
+                  ' s'
+                : idx < 0 && entry >= 1 && destination >= 0
+                  ? 'Đi đến bàn ' + (destination + 1)
+                  : ''
     if (note.textContent !== hint) note.textContent = hint
-    note.classList.toggle('zap', !!myEvent && t.event.kind === 'shock')
+    note.classList.toggle('zap', !!myEvent && ['shock', 'boom'].includes(t.event.kind))
     note.classList.toggle('mine', !recent && !!t && t.turn === state.id)
     visible.clear()
     scene.render({

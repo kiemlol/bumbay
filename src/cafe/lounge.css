@@ -809,3 +809,115 @@
     font-size: 0.94em;
   }
 }
+
+#may .mayTag.orbitTag {
+  font-size: clamp(10px, 2.7vmin, 14px);
+  padding: 0.26em 0.65em;
+  max-width: 22vmin;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  pointer-events: none;
+}
+#may .mayTag.aimTag {
+  color: #fff6cb;
+  border: 1.5px solid #ffd075;
+  background: linear-gradient(#592249, #341938);
+  padding: 0.26em 0.64em;
+  pointer-events: auto;
+  cursor: pointer;
+}
+#may .aimTag svg {
+  width: 1.21em;
+  height: 1.21em;
+  vertical-align: middle;
+  margin-right: 0.3em;
+  color: #ffca55;
+}
+.mayAim {
+  display: flex;
+  align-items: center;
+  gap: 0.68em;
+  background: linear-gradient(#452044f7, #291a35fa);
+  border: 2px solid #ffdc8e;
+  color: #fff8e8;
+  border-radius: 3em;
+  padding: 0.32em 0.32em 0.32em 1em;
+  box-shadow: var(--shadow);
+}
+.mayAim > svg {
+  color: #ffda65;
+}
+.mayAim button {
+  min-height: 2.7em;
+}
+.mayToys {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.8em;
+  padding: 0.7em 0 0.22em;
+}
+#may .mayToys .toy {
+  border-radius: 1.25em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.7em 0.35em 0.84em;
+  border-color: #fff6d8;
+  gap: 0.4em;
+}
+#may .toy span {
+  display: grid;
+  place-items: center;
+  width: 3.2em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff6db;
+  box-shadow:
+    0 0.2em #270f4133,
+    inset 0 -0.2em #ffdf97;
+}
+#may .toy svg {
+  width: 1.85em;
+  height: 1.85em;
+  stroke-width: 2.3;
+}
+#may .toy.bomb {
+  background: linear-gradient(#e24754, #ab2142);
+}
+#may .toy.bomb svg {
+  color: #9a2144;
+  fill: #4b2847;
+  stroke: #421936;
+}
+#may .toy.stone {
+  background: linear-gradient(#308de3, #2754a6);
+}
+#may .toy.stone svg {
+  color: #21487d;
+  fill: #83cdf8;
+}
+#may .toy.banana {
+  background: linear-gradient(#ffc947, #f79226);
+  color: #532917;
+}
+#may .toy.banana svg {
+  color: #a4591d;
+  fill: #ffdd47;
+}
+#may .toy.pie {
+  background: linear-gradient(#ac64e1, #783cb4);
+}
+#may .toy.pie svg {
+  color: #852452;
+  fill: #ff99bb;
+}
+@media (max-height: 520px) {
+  #may .mayToys .toy {
+    flex-direction: row;
+    justify-content: center;
+  }
+  #may.aiming #mayBottom {
+    align-items: flex-end;
+    padding-right: 1.1em;
+  }
+}

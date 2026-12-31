@@ -102,6 +102,17 @@ test('Seated eyes remain on the rig and every rank is in reach on each of the el
       scene.traverse((m) => {
         if (m.userData.card != null) assert.equal(m.material, 'guest')
       })
+      // The orbit belongs to the viewer. Even an old network look packet
+      // must not turn a knocked-out animal's neck.
+      p.out = true
+      pose(0, 0, true)
+      const resting = eyes.parent.quaternion.clone()
+      for (const local of [true, false]) {
+        pose(1.4, -0.7, local)
+        assert(eyes.parent.quaternion.angleTo(resting) < 1e-6, name)
+        assert.equal(eyes.parent.visible, true)
+        assert.equal(body.geometry, original)
+      }
     }
   } finally {
     delete globalThis.document

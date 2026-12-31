@@ -147,7 +147,7 @@ export function preview(state, pose, commands, now) {
     } else if (t && (cmd.type === 'draw' || cmd.type === 'play')) {
       // The client may anticipate a gesture, never the result of a turn.
       t.preparing = { id: state.id, type: cmd.type }
-    } else if (['sit', 'join', 'bot', 'create', 'wave'].includes(cmd.type)) {
+    } else if (['sit', 'join', 'bot', 'create', 'wave', 'prank'].includes(cmd.type)) {
       act(next.tables, me, cmd, now)
       for (const p of next.tables[cmd.table ?? i].seats) p.count ??= 0
     }

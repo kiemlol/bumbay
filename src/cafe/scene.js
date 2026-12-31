@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { phoneRig } from '../phone/rig.js'
 import { reaction, tableProps } from './props.js'
+import { tableView, pickPlayer } from './orbit.js'
+import { tableEffects } from './playthings.js'
 import { guest } from './seated.js'
 import { choreography, deckBack } from './deal.js'
 import { chair, chairRadius, dist, layout } from './plan.js'
@@ -165,6 +167,7 @@ function tabletop(scene, shop, { x, z }) {
   const circle = shop.paper(group, 'arrows', 2.78, 2.78)
   const deal = choreography(group, shop)
   const props = tableProps(group)
+  const effects = tableEffects(group, shop)
   const deck = Array.from({ length: 3 }, (_, i) => {
     const m = shop.paper(group, 'back/-1', 0.55, 0.78)
     m.position.set(-1.41 + i * 0.018, 0.02 + i * 0.014, 0.17)
@@ -179,7 +182,7 @@ function tabletop(scene, shop, { x, z }) {
   group.add(pointer)
   let choosing = false,
     shownAt = 0
-  function render(t, now, time, guests, audible) {
+  function render(t, now, time, guests, audible, camera, viewer) {
     if (!choosing && t?.phase === 'choose') shownAt = time
     choosing = t?.phase === 'choose'
     group.visible = !!t
@@ -221,7 +224,8 @@ function tabletop(scene, shop, { x, z }) {
       pointer.scale.setScalar(1.15 + 0.038 * sin(now * 0.01))
     }
     props(t, guests, now)
-    deal.render(t, time, guests, audible)
+    effects(t, guests, now, camera, viewer)
+    deal.render(t, time, guests, audible, camera.position.y > 7.4 && audible === 1)
   }
   return { render, menu, deal }
 }
@@ -246,10 +250,14 @@ export function cafeScene(renderer, crew, resize, library) {
   warmup.frustumCulled = false
   warmup.position.y = -15
   const ray = new T.Raycaster()
-  let localHand
+  const orbitCamera = tableView()
+  let localHand, pointed
   function hit(x, y) {
     ray.setFromCamera({ x: (x / innerWidth) * 2 - 1, y: 1 - (2 * y) / innerHeight }, camera)
-    if (localHand) return { card: localHand.pick(ray) }
+    const card = localHand?.pick(ray)
+    if (card != null) return { card }
+    if (pointed)
+      return { player: pickPlayer(ray.ray, pointed.table, pointed.idx, guests, pointed.id, pointed.aiming) }
     if (ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -1.67), vec)) {
       const i = layout.findIndex((p) => dist(p, vec) < 2.4)
       if (i >= 0) return { i }
@@ -264,7 +272,8 @@ export function cafeScene(renderer, crew, resize, library) {
       visible: vec.z >= -1 && vec.z <= 1,
     }
   }
-  let focus = null,
+  let frameLift = 0,
+    focus = null,
     switched = 0,
     ready = false
   function render({
@@ -284,6 +293,8 @@ export function cafeScene(renderer, crew, resize, library) {
     gameButton,
     angle,
     tilt,
+    orbit = { yaw: 0, pitch: 0 },
+    aiming = false,
     selected = [],
     page = 0,
   }) {
@@ -295,11 +306,18 @@ export function cafeScene(renderer, crew, resize, library) {
     const chooser = table?.phase === 'choose'
     const seat = table?.seats.find((p) => p.id === state.id)
     const out = seat?.out && reaction(table, seat, now).watch
-    const first = table && !chooser && !out
-    const watching = watch >= 0
+    const selfFuse = table?.phase === 'play' && table.stage === 'fuse' && table.turn === state.id
+    const striking =
+      table?.phase === 'play' &&
+      table.pan?.id === state.id &&
+      now - table.pan.at < 1350 &&
+      table.stage === 'play'
+    const mode = out || watch >= 0 ? 'out' : aiming || striking ? 'pan' : ''
+    const first = table && !chooser && !mode
+    pointed = table && !chooser ? { table, idx, id: state.id, aiming } : null
     const center = place || layout[watch] || me
     const clock = performance.now() * 0.001
-    const key = idx + ':' + chooser + ':' + watch + ':' + !!out
+    const key = idx + ':' + chooser + ':' + watch + ':' + mode
     if (key !== focus) {
       if (ready) switched = clock
       focus = key
@@ -343,13 +361,21 @@ export function cafeScene(renderer, crew, resize, library) {
         motion,
         selected,
         page,
-        self ? { device, phone, hero } : null
+        self ? { device, phone, hero, overview: !!mode } : null
       )
-      if (!self) tag(p, project(f.x, f.y + 3.73, f.z), t, i)
+      const decorated = t?.pranks?.some((e) => e.target === p.id && now - e.at > 960 && now - e.at < 4340)
+      if ((!self || aiming) && !(t?.stage === 'fuse' && t.turn === p.id) && (!decorated || aiming)) {
+        if (mode && i === (idx >= 0 ? idx : watch)) {
+          const at = project(m.head.x, m.head.y, m.head.z)
+          at.y -= Math.min(innerWidth, innerHeight) * 0.109
+          tag(p, at, t, i, true)
+        } else if (!mode) tag(p, project(f.x, f.y + 3.73, f.z), t, i)
+      }
       return m
     }
     for (const [i, s] of surfaces.entries()) s.deal.sync(state?.tables[i], now, clock, guests)
     localHand = null
+    if (!first || selfFuse) frameLift = 0
     if (first) {
       const self = person(
         table.seats.find((p) => p.id === state.id),
@@ -357,29 +383,29 @@ export function cafeScene(renderer, crew, resize, library) {
         table
       )
       self.eyes(camera)
+      // Make room above the opposite seats for the fuse or the throw.
+      // This optical tilt stays local and never steers another rig.
+      const fuse = table.phase === 'play' && table.stage === 'fuse'
+      const throwing = table.pranks?.some((e) => e.id === state.id && now - e.at > 220 && now - e.at < 3690)
+      const raise = selfFuse ? 0 : fuse ? 0.42 : throwing ? 0.235 : 0
+      frameLift += (raise - frameLift) * (1 - exp(-dt * 10))
+      camera.rotateX(frameLift * clamp(1 + tilt * 1.5, 0, 1))
       localHand = self.fan
       camera.fov = clamp((2 * Math.atan(0.665 / aspect) * 180) / PI, 91, 119)
+    } else if (mode) {
+      const zoom = 1 - 0.23 * clamp(1 - (clock - switched) / 0.32, 0, 1) ** 3
+      orbitCamera(camera, center, seat, orbit, mode, dt, !ready, zoom)
     } else {
       const elevation = 0.352 + tilt * 0.385
-      const radius = out ? 7.9 + portrait * 2.7 : watching ? 5.75 : chooser ? 1.08 : 9.69 * cos(elevation)
-      const yaw = out ? (seat.chair * PI) / 3 + 0.81 + angle : chooser ? 0 : angle
-      const height = out
-        ? 5.15 + tilt * 1.8
-        : watching
-          ? 11.95
-          : chooser
-            ? 8.03
-            : 2.21 + 9.69 * sin(elevation)
+      const radius = chooser ? 1.08 : 9.69 * cos(elevation)
+      const yaw = chooser ? 0 : angle
+      const height = chooser ? 8.03 : 2.21 + 9.69 * sin(elevation)
       const k = ready ? 1 - exp(-dt * 12) : 1
-      const width = out ? 9.1 : watching ? 9.55 : chooser ? 5.04 : 10.48
+      const width = chooser ? 5.04 : 10.48
       const distance = Math.hypot(radius, height - (chooser ? 1.65 : 1.1))
       camera.fov = clamp((360 / PI) * Math.atan(width / 2 / distance / aspect), chooser ? 43 : 55, 84)
       eye.set(center.x + radius * sin(yaw), height, center.z + radius * cos(yaw))
-      aim.set(
-        center.x + (out ? sin((seat.chair * PI) / 3) * (1.55 + portrait * 1.3) : 0),
-        out ? 1.73 : watching ? 1.22 : chooser ? 1.65 : 2.21 + portrait * 0.097,
-        center.z - (chooser ? 0.16 : 0) + (out ? cos((seat.chair * PI) / 3) * (1.55 + portrait * 1.3) : 0)
-      )
+      aim.set(center.x, chooser ? 1.65 : 2.21 + portrait * 0.097, center.z - (chooser ? 0.16 : 0))
       camera.position.lerp(eye, k)
       look.lerp(aim, k)
       camera.lookAt(look)
@@ -387,7 +413,7 @@ export function cafeScene(renderer, crew, resize, library) {
     ready = true
     // Settle optically instead of interpolating through another occupant.
     // The eye stays on the head socket throughout the transition.
-    camera.fov += 4.2 * clamp(1 - (clock - switched) / 0.26, 0, 1) ** 3
+    if (!mode) camera.fov += 4.2 * clamp(1 - (clock - switched) / 0.26, 0, 1) ** 3
     if (idx < 0) person(me)
     if (phone?.mode && idx < 0) device.draw(camera, phone)
     camera.updateProjectionMatrix()
@@ -398,7 +424,7 @@ export function cafeScene(renderer, crew, resize, library) {
       const { x, z } = layout[i]
       for (const p of t?.seats || []) if (!used.has(p.id)) person(p, i, t)
       const nearby = idx < 0 && watch < 0 ? clamp(1 - dist(me, layout[i]) / 8, 0, 1) : 0
-      render(t, now, clock, guests, i === idx || i === watch ? 1 : nearby * 0.53)
+      render(t, now, clock, guests, i === idx || i === watch ? 1 : nearby * 0.53, camera, state?.id)
       if (idx === i && chooser)
         for (const { game, tile, width } of menu) {
           const a = project(x + tile.position.x - width * 0.49, 1.7, z + tile.position.z - width * 0.315)
@@ -432,6 +458,7 @@ export function cafeScene(renderer, crew, resize, library) {
     image: shop.image,
     reset() {
       device.clear()
+      frameLift = 0
       switched = 0
       ready = false
     },

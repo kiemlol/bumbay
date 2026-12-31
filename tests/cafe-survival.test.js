@@ -186,9 +186,12 @@ test('Pan designates the next player, even across seats or yourself, then one dr
   assert.throws(() => play(0))
   play(0, d)
   assert.equal(t.turn, d.id)
+  assert.deepEqual(t.pan, { id: a.id, target: d.id, at: t.event.at })
   play(1, d)
   assert.equal(t.turn, d.id)
+  const hit = structuredClone(t.pan)
   doMove('draw')
+  assert.deepEqual(t.pan, hit)
   assert.deepEqual(d.hand, [2])
   assert.equal(t.turn, a.id)
   a.hand = [13]
@@ -351,6 +354,16 @@ test('SQLite sync separates both floors, observers and out-of-turn commands', as
     await send(2, f, 'join')
     const t = (await send(1, f, 'start')).tables[0]
     const stamp = t.stamp
+    const toy = { item: 'bomb', target: t.host, round: t.round }
+    assert((await send(3, f, 'prank', toy)).error)
+    const thrown = (await send(2, f, 'prank', toy)).tables[0]
+    assert.equal(thrown.stamp, stamp)
+    assert.equal(thrown.until, t.until)
+    assert.equal(thrown.pranks[0].target, t.host)
+    assert.equal(thrown.pranks[0].id, t.seats[1].id)
+    const received = (await send(1, f, 'sync')).tables[0]
+    assert.deepEqual(received.pranks, thrown.pranks)
+    assert((await send(2, f, 'prank', toy)).error)
     const move = { stamp, cards: [t.seats[0].hand[0]] }
     const action = f === 1 ? 'play' : 'draw'
     assert((await send(2, f, action, move)).error)
@@ -359,6 +372,7 @@ test('SQLite sync separates both floors, observers and out-of-turn commands', as
     const visible = (await send(3, f, 'sync')).tables[0]
     assert(visible.seats.every((p) => !('hand' in p)))
     assert(!('deck' in visible))
+    assert.deepEqual(visible.pranks, thrown.pranks)
     if (f === 1) assert.deepEqual(visible.pile, [-1])
   }
   db.close()
@@ -403,4 +417,52 @@ test('Final survivor disconnecting during impact cannot strand the players watch
   assert.equal(t.turn, null)
   assert.equal(a.coins, 500)
   assert.equal(t.pot, 0)
+})
+
+test('Table pranks are shared, time limited per sender and independent of every card game', () => {
+  for (const game of Object.keys(games)) {
+    const { room, t, view } = table(game, 4)
+    const [a, b, c, d] = t.seats
+    const clean = structuredClone(t)
+    const cmd = { type: 'prank', item: 'bomb', round: t.round, target: b.id }
+    act(room, a, cmd, 500)
+    const { pranks, ...unchanged } = t
+    assert.deepEqual(clean, unchanged)
+    assert.deepEqual(pranks, [{ id: a.id, target: b.id, item: 'bomb', at: 500 }])
+    assert.deepEqual(view(b.id).pranks, pranks)
+    assert.equal(view(b.id).seats[0].hand, undefined)
+    assert.throws(() => act(room, a, cmd, 4999))
+    act(room, c, { ...cmd, item: 'banana' }, 650)
+    act(room, d, { ...cmd, item: 'stone' }, 760)
+    assert.equal(t.pranks.length, 3)
+    act(room, a, { ...cmd, item: 'pie' }, 5000)
+    assert.equal(t.pranks.length, 3)
+    assert(!t.pranks.some((e) => e.item === 'bomb'))
+    act(room, b, { type: 'leave' }, 5001)
+    assert.equal(t.pranks.length, 0)
+  }
+})
+
+test('Reject stale pranks, invalid items, cross-table, eliminated and waiting players', () => {
+  const { room, t } = table('cats', 4)
+  const [a, b, c, d] = t.seats
+  const cmd = { type: 'prank', item: 'bomb', round: t.round, target: b.id }
+  for (const props of [
+    { item: '__proto__' },
+    { item: 'pan' },
+    { target: a.id },
+    { target: 'elsewhere' },
+    { round: 0 },
+  ]) {
+    assert.throws(() => act(room, a, { ...cmd, ...props }, 500))
+  }
+  c.out = true
+  d.wait = true
+  for (const inactive of [c, d]) {
+    assert.throws(() => act(room, inactive, cmd, 500))
+    assert.throws(() => act(room, a, { ...cmd, target: inactive.id }, 500))
+  }
+  t.stage = 'fuse'
+  assert.throws(() => act(room, a, cmd, 500))
+  assert.equal(t.pranks, undefined)
 })

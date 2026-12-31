@@ -1,3 +1,4 @@
+import { impact } from './playthings.js'
 import { catFace, catFaces } from './cards.js'
 import { paintAction } from './cat-art.js'
 import { blastDelay, fuseTime, wireDelay } from './survival.js'
@@ -45,10 +46,32 @@ function action(root, info, other) {
   banner.textContent = info.value + (other ? ' · ' + other : '')
   root.append(token, banner)
 }
+const splats = { bomb: 'ném bom khói', stone: 'ném đá', banana: 'ném vỏ chuối', pie: 'ném bánh kem' }
 export function theatre(root, image) {
+  // Only a short peripheral cue for the recipient. No camera shake, no
+  // change to the running turn or to the stage used for the card itself.
+  const cue = document.createElement('div')
+  cue.id = 'mayImpact'
+  cue.innerHTML = '<span>✦</span><span>★</span><span>✦</span><b></b>'
+  cue.hidden = true
+  root.before(cue)
   let last = '',
-    bar
+    bar,
+    hitAt
   return (t, me, now, scene, index) => {
+    const hit =
+      t &&
+      (t.phase === 'wait' || (t.phase === 'play' && (!t.stage || t.stage === 'play'))) &&
+      impact(t, me, now)
+    if (!hit) cue.hidden = true
+    else if (hit.at !== hitAt) {
+      hitAt = hit.at
+      const sender = t.seats.find((p) => p.id === hit.id)?.name.split(' ')[0]
+      cue.hidden = false
+      cue.className = hit.item
+      cue.lastElementChild.textContent = sender + ' ' + splats[hit.item] + '!'
+      cue.getAnimations({ subtree: true }).forEach((anim) => (anim.currentTime = 0))
+    }
     const ev = t?.phase === 'play' ? t.event : null
     const age = ev ? now - ev.at : Infinity
     const cat = t?.game === 'cats'
@@ -59,13 +82,13 @@ export function theatre(root, image) {
     else if (ev && !cat && ev.kind === 'reveal' && age < wireDelay) key = 'reveal'
     else if (ev && ev.kind === 'boom' && age < (cat ? 1200 : blastDelay + 1320)) key = 'boom'
     else if (ev && ev.kind === 'safe' && age < 2900) key = 'safe'
-    else if (ev && cat && ev.cards?.length && age < 1260) key = 'action'
+    else if (ev && cat && ev.kind !== 'pan' && ev.cards?.length && age < 1260) key = 'action'
     const identity = key ? index + '/' + ev.at + '/' + key : ''
     if (last !== identity) {
       last = identity
       root.replaceChildren()
-      root.className = ''
       bar = null
+      root.className = ''
       if (!key) return
       const target = t.seats.find((q) => q.id === (ev.target || ev.id))
       const label = target?.id === me ? 'Bạn' : target?.name.split(' ')[0]
@@ -88,9 +111,8 @@ export function theatre(root, image) {
         setLanding()
         action(root, catFace(ev.cards[0]), ev.target ? label : '')
       }
-      if (key === 'fuse') {
-        setLanding()
-        root.className = 'danger' + (mine ? ' local' : '')
+      if (key === 'fuse' && mine) {
+        root.className = 'danger local'
         bar = showFuse(root, image)
       }
     }

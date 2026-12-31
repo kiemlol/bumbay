@@ -26,7 +26,7 @@ export function handFan(root, shop) {
   const grip = new T.Vector3()
   let start = 0,
     n = 0
-  function arrange(p, t, self, selected, page, motion, right, left, dt) {
+  function arrange(p, t, self, selected, page, motion, right, left, dt, throwWeight = 0) {
     const limit = pageSize(t.game)
     start = self ? page * limit : 0
     n = Math.min(limit, p.count - start)
@@ -37,7 +37,7 @@ export function handFan(root, shop) {
       positions.clear()
       return
     }
-    const shift = clamp(motion.toss + motion.lift, 0, 1)
+    const shift = clamp(motion.toss + motion.lift + throwWeight, 0, 1)
     const wave = clamp((left.y - right.y - 0.14) * 2.6, 0, 1)
     // Move the remaining cards into the supporting paw before release.
     grip.lerpVectors(left, right, 0.5 * (1 - shift + wave))
@@ -134,9 +134,9 @@ export function handFan(root, shop) {
   }
 }
 
-function landing(mesh, i, n) {
+function landing(mesh, i, n, overview) {
   const u = i - (n - 1) * 0.5,
-    size = n > 6 ? 0.5 : 0.72
+    size = n > 6 ? 0.5 : overview && n === 1 ? 1.03 : 0.72
   mesh.position.set(u * Math.min(0.48, 2.38 / n), 0.024 + i * 0.008, 0.011 * u * u)
   mesh.scale.set(size, size * 1.406, 1)
   mesh.rotation.set(-PI / 2, 0, n === 1 ? 0.14 : -u * 0.052)
@@ -341,7 +341,7 @@ export function choreography(group, shop) {
       }
     }
   }
-  function render(t, clock, guests, audible) {
+  function render(t, clock, guests, audible, overview = false) {
     for (const m of flights) m.visible = m.shadow.visible = false
     for (const m of pile) m.visible = false
     for (const m of glints) m.visible = false
@@ -416,7 +416,7 @@ export function choreography(group, shop) {
           }
           origin.copy(move.release || palm)
           const uno = t.game === 'uno'
-          landing(m, uno ? 0 : i, uno ? 1 : move.count)
+          landing(m, uno ? 0 : i, uno ? 1 : move.count, overview)
           end.copy(m.position)
           const width = m.scale.x,
             spin = m.rotation.z
@@ -468,7 +468,7 @@ export function choreography(group, shop) {
     const faces = last && !settled ? (seconds < tossTime + landTime ? fromPile : []) : t.pile
     for (const [i, c] of faces.entries()) {
       const m = (pile[i] ??= shop.paper(group, back, 1, 1))
-      landing(m, i, faces.length)
+      landing(m, i, faces.length, overview)
       const u = flip ? ease(seconds - i * 0.12, 0, 0.53) : 1
       if (u < 1) {
         m.position.y += 0.42 * sin(PI * u)

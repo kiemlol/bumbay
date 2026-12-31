@@ -53,7 +53,7 @@ Mỗi người nhận 4 lá hành động và 1 lá **Gỡ**. Chồng bài còn 
 
 | Lá | Tác dụng |
 | --- | --- |
-| Úp chảo | Kết thúc lượt và chỉ định người đi ngay. Có thể chọn chính mình. |
+| Úp chảo | Bấm **Ra bài** để nhìn toàn bàn. Chạm thẳng vào thú muốn cho đi lượt kế tiếp, kể cả chính bạn. Bấm **Hủy** để quay lại trước khi chọn. |
 | Qua | Kết thúc lượt mà không cần bốc bài. |
 | Đổi chiều | Đổi hướng và chuyển lượt. |
 | Xáo bài | Trộn lại chồng bài. |
@@ -62,12 +62,20 @@ Mỗi người nhận 4 lá hành động và 1 lá **Gỡ**. Chồng bài còn 
 | Lời tiên tri | Chỉ người dùng thấy vị trí quả bom gần nhất tính từ trên xuống. |
 | Yêu cầu | Chọn một người còn bài. Người đó có 10 giây để đưa 1 lá. Hết giờ máy tự chọn. Lá trao đi luôn úp đối với người ngoài. |
 | Đổi | Hoán đổi toàn bộ bài còn lại với người được chọn. |
-| Mèo nổ | Bắt đầu đếm ngược 3,6 giây. Hết giờ mà chưa gỡ thì bị loại. |
+| Mèo nổ | Bạn bốc trúng bom sẽ thấy lá lớn và thanh đếm ngược 3,6 giây ở giữa màn hình như trước. Những người khác thấy lá bom lơ lửng trên đầu bạn. Hết giờ mà chưa gỡ thì bị loại. |
 | Gỡ | Nhấn **Gỡ** trước khi hết giờ. Lá Gỡ được dùng một lần và bom được đặt lại ngẫu nhiên. |
 
 Người về nhất được thêm một mức cược, người chót mất một mức. Từ 4 người trở lên, hạng nhì được thêm nửa mức và áp chót mất nửa mức, làm tròn xuống theo xu nguyên. Các hạng còn lại hòa. Tiền cược bỏ lại khi rời bàn thuộc về người thắng.
 
 Lượt thường của Ăn gian nói dối kéo dài 30 giây, của Mèo nổ là 20 giây. Người bị loại có thể ở lại xem hoặc đứng dậy. Cả hai trò dùng chung luật trên hai tầng và khi chơi với máy.
+
+## Xem bàn và trêu bạn
+
+Khi thú ngả hẳn ra ghế sau khi bị loại, camera chuyển lên cao để thấy cả bàn và lá vừa đánh. Vuốt ngang để xoay quanh bàn, vuốt dọc để nâng hoặc hạ góc nhìn. Nút nhìn về bàn hoặc phím **R** đưa camera về góc mặc định. Thao tác xem bàn chỉ diễn ra trên máy bạn.
+
+Chạm một thú khác cùng bàn để chọn **Bom khói**, **Ném đá**, **Vỏ chuối** hoặc **Bánh kem**. Sau khi ném, chờ 4,5 giây để ném tiếp. Mọi người cùng thấy hoạt ảnh trên cả hai tầng Casino. Mặt ám khói, dính kem, vỏ chuối và sao chóng mặt sẽ tự biến mất. Đồ ném không ảnh hưởng đến lượt, lá bài hay xu.
+
+Tính năng này dùng được khi chờ bắt đầu và trong lượt chơi thông thường của cả năm trò. Người chờ ván sau hoặc đã bị loại không tham gia. Khi đang chọn người để Úp chảo, thao tác chạm sẽ chọn người đó cho lá bài.
 
 ## Chạy và kiểm tra
 

@@ -12,6 +12,16 @@ import {
 } from './survival.js'
 
 export const tables = () => Array(8).fill(null)
+export const toys = { bomb: 'Bom khói', stone: 'Ném đá', banana: 'Vỏ chuối', pie: 'Bánh kem' }
+export const throwInterval = 4500
+export function canThrow(t, p) {
+  return (
+    !!p &&
+    !p.wait &&
+    !p.out &&
+    (t.phase === 'wait' || (t.phase === 'play' && (!t.stage || t.stage === 'play')))
+  )
+}
 export const atTable = (room, id) => room.findIndex((t) => t?.seats.some((p) => p.id === id))
 const active = (t) => t.seats.filter((p) => !p.wait)
 const nowPlaying = (t) => t.seats.find((p) => p.id === t.turn)
@@ -90,6 +100,8 @@ function start(t, now) {
     t.pot += p.staked
   }
   t.phase = 'play'
+  delete t.pranks
+  delete t.pan
   t.round++
   t.started = now
   const survival = games[t.game].survival
@@ -183,6 +195,8 @@ function leave(room, i, id, now) {
     p = t.seats.find((p) => p.id === id)
   const next = pick(active(t), id, t.direction)
   t.seats = t.seats.filter((q) => q !== p)
+  if (t.pranks) t.pranks = t.pranks.filter((e) => e.id !== id && e.target !== id)
+  if (t.pan && (t.pan.id === id || t.pan.target === id)) delete t.pan
   const host = t.seats.find((q) => !q.bot)
   if (!host) {
     room[i] = null
@@ -448,6 +462,25 @@ export function act(room, me, cmd, now) {
   if (cmd.type === 'wave') {
     if (!t.wave || now - t.wave.at > 850)
       t.wave = { id: me.id, at: now, icon: cmd.icon === 'heart' ? 'heart' : 'flower' }
+    return
+  }
+  if (cmd.type === 'prank') {
+    // One independent animation per thrower, even across rapid card changes.
+    // Do not touch the turn stamp, deck, wager, deadline or private card event.
+    const from = t.seats.find((s) => s.id === me.id)
+    const to = t.seats.find((s) => s.id === cmd.target)
+    if (
+      cmd.round !== t.round ||
+      from === to ||
+      !canThrow(t, from) ||
+      !canThrow(t, to) ||
+      typeof cmd.item !== 'string' ||
+      !Object.hasOwn(toys, cmd.item)
+    )
+      fail('Không thể ném lúc này')
+    const recent = (t.pranks || []).filter((e) => now - e.at < throwInterval)
+    if (recent.some((e) => e.id === me.id)) fail('Chờ một chút rồi ném tiếp nhé')
+    t.pranks = [...recent, { id: me.id, target: to.id, item: cmd.item, at: now }]
     return
   }
   if (cmd.type === 'bot' || cmd.type === 'start') {

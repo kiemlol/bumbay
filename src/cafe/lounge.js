@@ -18,6 +18,10 @@ import {
   ScanEye,
   Eye,
   Bomb,
+  Banana,
+  Gem,
+  CakeSlice,
+  Crosshair,
 } from 'lucide'
 import { sound, paperSound } from '../effects.js'
 import { indoorActions } from '../indoor.js'
@@ -25,7 +29,8 @@ import { clearInput } from '../input.js'
 import { pageSize } from './deal.js'
 import { connect, preview } from './connection.js'
 import { dist, collide, route, layout, nearest } from './plan.js'
-import { atTable, canPay, stakes } from './room.js'
+import { dragOrbit } from './orbit.js'
+import { atTable, canPay, stakes, toys, canThrow, throwInterval } from './room.js'
 import {
   games,
   accepts,
@@ -43,6 +48,7 @@ import { theatre } from './theatre.js'
 import { mustChallenge, survivors, wireColors, wireDelay, blastDelay } from './survival.js'
 import './lounge.css'
 
+const toyIcons = { bomb: Bomb, banana: Banana, stone: Gem, pie: CakeSlice }
 const icons = new Map()
 function icon(shape) {
   if (!icons.has(shape)) icons.set(shape, createElement(shape).outerHTML)
@@ -131,6 +137,13 @@ export function openCafe(view, pet, outfit, exit, presence) {
   const scene = view.cafe()
   scene.reset()
   const effects = theatre(get('Stage'), scene.image)
+  let aiming = false,
+    orbit = { yaw: 0, pitch: 0 },
+    prankTarget
+  function resetOrbit() {
+    orbit = { yaw: 0, pitch: 0 }
+    drag = null
+  }
   let drag,
     playback = 0
   const labels = new Map(),
@@ -152,6 +165,10 @@ export function openCafe(view, pet, outfit, exit, presence) {
     expires = now() + 2400
   }
   function show(m = '') {
+    if (aiming) {
+      aiming = false
+      resetOrbit()
+    }
     modal = m
     clearInput()
     draw()
@@ -189,6 +206,8 @@ export function openCafe(view, pet, outfit, exit, presence) {
     idx = atTable(state.tables, state.id)
     if (last !== idx || (watch >= 0 && !state.tables[watch])) {
       watch = -1
+      aiming = false
+      resetOrbit()
       clearInput()
       angle = tilt = me.look = me.tilt = 0
       drag = null
@@ -200,13 +219,37 @@ export function openCafe(view, pet, outfit, exit, presence) {
       sound('bell')
     }
     const t = table()
+    const wasOut = old?.seats.find((p) => p.id === state.id)?.out
+    if (!!seat()?.out !== !!wasOut) {
+      resetOrbit()
+      if (seat()?.out) angle = tilt = me.look = me.tilt = 0
+    }
+    if (
+      modal === 'prank' &&
+      (!canThrow(t, seat()) ||
+        !canThrow(
+          t,
+          t?.seats.find((p) => p.id === prankTarget)
+        ))
+    )
+      modal = ''
     if (t?.stamp !== old?.stamp || t?.phase !== old?.phase) {
+      if (aiming) {
+        aiming = false
+        drag = null
+      }
       if (t?.phase === 'end' && old?.phase !== 'end') sound('goal')
       else if (t?.turn === state.id && old?.turn !== state.id) sound('count')
       selected = []
       if (t?.phase !== old?.phase) page = 0
       else page = Math.min(page, Math.max(0, Math.ceil((seat()?.count || 0) / pageSize(t.game)) - 1))
-      if (modal !== 'help' && modal !== 'confirm' && !(modal === 'bet' && t?.phase === 'choose')) modal = ''
+      if (
+        modal !== 'help' &&
+        modal !== 'confirm' &&
+        modal !== 'prank' &&
+        !(modal === 'bet' && t?.phase === 'choose')
+      )
+        modal = ''
       if ((t?.peek || t?.oracle) && !modal) modal = 'peek'
       if (t?.stage === 'fuse' && t.turn === state.id && modal === 'help') modal = ''
       if (t?.stage === 'wire') angle = tilt = 0
@@ -339,10 +382,11 @@ export function openCafe(view, pet, outfit, exit, presence) {
       if (!walking.length) walking = [{ x: 0, z: 12.5 }]
     }
   }
-  function labelsFor(p, at, t, i) {
+  function labelsFor(p, at, t, i, overview = false) {
+    if (aiming && (!p || p.out || p.wait)) return
     if (watch >= 0 && (i !== watch || !p)) return
     if (!at.visible || at.x < 8 || at.x > innerWidth - 8 || at.y < 58 || at.y > innerHeight - 70) return
-    const margin = t?.game === 'bluff' && !p ? 92 : t?.game ? 69 : 34
+    const margin = overview ? 35 : t?.game === 'bluff' && !p ? 92 : t?.game ? 69 : 34
     at.x = Math.min(innerWidth - margin, Math.max(margin, at.x))
     if (p && idx >= 0 && i >= 0 && i !== idx) return
     const key = p?.id ?? i
@@ -361,9 +405,15 @@ export function openCafe(view, pet, outfit, exit, presence) {
     }
     if (t?.game === 'bluff' && t.stage === 'pause' && now() - t.event.at < blastDelay && p?.id === t.event.id)
       return
-    if (p && idx >= 0 && at.y < (innerHeight < 520 ? 68 : 141)) return
+    if (!overview && p && idx >= 0 && at.y < (innerHeight < 520 ? 68 : 141)) return
     visible.add(key)
     el.className = 'mayTag ' + (p ? 'guest' : 'desk ' + (t?.game || '')) + (turn ? ' current' : '')
+    if (overview) {
+      el.classList.add('orbitTag')
+      if (aiming) el.classList.add('aimTag')
+      if (aiming) el.dataset.may = 'aim-' + p.chair
+      else delete el.dataset.may
+    } else delete el.dataset.may
     const words = p
       ? (wave ? (t.wave.icon === 'heart' ? '♥' : '🌸') + ' ' : '') +
         p.name +
@@ -385,7 +435,11 @@ export function openCafe(view, pet, outfit, exit, presence) {
       : 'Bàn ' + (i + 1) + (t ? ' · ' + badge(t) : '')
     setHTML(
       el,
-      (event ? '<b class="mayBubble ' + t.event.kind + '">' + t.event.message + '</b>' : '') + words
+      overview
+        ? (aiming ? icon(Crosshair) : '') +
+            (p.id === state.id ? 'Bạn' : p.name.split(' ')[0]) +
+            (aiming || t.phase !== 'play' ? '' : p.out ? ' · Loại' : p.wait ? ' · Chờ' : ' · ' + p.count)
+        : (event ? '<b class="mayBubble ' + t.event.kind + '">' + t.event.message + '</b>' : '') + words
     )
     el.style.transform = 'translate(-50%,-100%) translate(' + at.x + 'px,' + at.y + 'px)'
     el.hidden = false
@@ -421,8 +475,33 @@ export function openCafe(view, pet, outfit, exit, presence) {
       selected = [c]
     else selected.push(c)
   }
+  function tapPlayer(id) {
+    const t = table(),
+      p = t?.seats.find((q) => q.id === id)
+    if (!p || p.wait || p.out) return
+    if (aiming) {
+      if (
+        t.turn === state.id &&
+        t.stage === 'play' &&
+        catFace(selected[0])?.key === 'pan' &&
+        !pending.some(isTurn)
+      )
+        command('play', { cards: selected, target: id })
+      return
+    }
+    if (id === state.id || !canThrow(t, seat()) || !canThrow(t, p) || pending.some(isTurn)) return
+    const last = t.pranks?.find((e) => e.id === state.id)
+    if (last && now() - last.at < throwInterval)
+      return tell('Chờ ' + Math.ceil((throwInterval - now() + last.at) / 1000) + ' giây để ném tiếp')
+    prankTarget = id
+    show('prank')
+  }
   function play() {
-    if (table().game === 'cats' && ['pan', 'swap', 'steal'].includes(catFace(selected[0])?.key))
+    if (table().game === 'cats' && catFace(selected[0])?.key === 'pan') {
+      aiming = true
+      resetOrbit()
+      clearInput()
+    } else if (table().game === 'cats' && ['swap', 'steal'].includes(catFace(selected[0])?.key))
       show('target')
     else if (table().game === 'uno' && face(selected.at(-1), 'uno').hue === -1) show('color')
     else command('play', { cards: selected })
@@ -441,6 +520,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
         modal = ''
         const c = layout[near]
         watch = near
+        resetOrbit()
         walking = []
         destination = -1
         angle = Math.atan2(me.x - c.x, me.z - c.z)
@@ -450,7 +530,20 @@ export function openCafe(view, pet, outfit, exit, presence) {
       case 'leave':
         command('leave')
         break
+      case 'aim':
+        if (aiming) tapPlayer(t.seats.find((p) => p.chair === +n)?.id)
+        break
+      case 'throw':
+        if (modal === 'prank') {
+          modal = ''
+          command('prank', { target: prankTarget, item: n, round: t.round })
+        }
+        break
       case 'cancel':
+        if (aiming) {
+          aiming = false
+          resetOrbit()
+        }
         modal = ''
         break
       case 'table':
@@ -517,28 +610,35 @@ export function openCafe(view, pet, outfit, exit, presence) {
         page = (page + 1) % Math.ceil(seat().count / pageSize(t.game))
         break
       case 'reset':
+        resetOrbit()
         angle = tilt = 0
         break
     }
     draw()
   }
+  // On touch screens the synthetic click may land on the sheet just
+  // opened by pointerup. Only a new gesture may choose or dismiss it.
+  let openedOnRelease = false
   root.addEventListener('click', (e) => {
+    if (openedOnRelease && e.detail > 0) return
     const b = e.target.closest('[data-may]')
     if (b && !b.disabled) action(b.dataset.may)
     else if (e.target === sheet) show()
   })
   root.addEventListener('pointerdown', (e) => {
+    openedOnRelease = false
     if (
       entry < 1 ||
       modal ||
       leaving ||
       riding ||
-      e.target.closest('button') ||
+      e.target.closest('[data-may]') ||
       table()?.phase === 'choose' ||
       drag
     )
       return
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, angle, tilt }
+    const around = aiming || seat()?.out || watch >= 0
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, angle, tilt, orbit: around ? orbit : null }
     root.setPointerCapture(e.pointerId)
   })
   root.addEventListener('pointermove', (e) => {
@@ -547,6 +647,10 @@ export function openCafe(view, pet, outfit, exit, presence) {
       dy = e.clientY - drag.y
     if (Math.hypot(dx, dy) < 7 && !drag.moved) return
     drag.moved = true
+    if (drag.orbit) {
+      orbit = dragOrbit(drag.orbit, dx, dy, innerWidth, innerHeight)
+      return
+    }
     angle = drag.angle - (dx * 3.8) / innerWidth
     if (idx >= 0) {
       angle = Math.max(-1.53, Math.min(1.53, drag.angle + (dx * 2.7) / innerWidth))
@@ -559,8 +663,12 @@ export function openCafe(view, pet, outfit, exit, presence) {
   root.addEventListener('pointerup', (e) => {
     if (drag?.id !== e.pointerId) return
     if (!drag.moved && idx >= 0 && !modal) {
-      const c = scene.hit(e.clientX, e.clientY)?.card
-      if (c != null && seat()?.hand?.includes(c)) action('card-' + c)
+      const hit = scene.hit(e.clientX, e.clientY)
+      if (!aiming && hit?.card != null && seat()?.hand?.includes(hit.card)) action('card-' + hit.card)
+      else if (hit?.player != null) {
+        tapPlayer(hit.player)
+        openedOnRelease = modal === 'prank'
+      }
     } else if (!drag.moved && idx < 0 && watch < 0) {
       const p = scene.hit(e.clientX, e.clientY)
       if (p?.i != null) visit(p.i)
@@ -586,10 +694,10 @@ export function openCafe(view, pet, outfit, exit, presence) {
       return true
     }
     if (code === 'Escape') {
-      if (modal) show()
+      if (modal || aiming) show()
       else if (!leaving) askExit()
     } else if (!modal && code === 'KeyE' && idx < 0) visit(near)
-    else if (!modal && code === 'KeyR') angle = tilt = 0
+    else if (!modal && code === 'KeyR') action('reset')
     else if (!modal && code === 'KeyM' && idx < 0 && watch < 0) show('list')
     else return false
     return true
@@ -599,13 +707,24 @@ export function openCafe(view, pet, outfit, exit, presence) {
     const close = round('cancel', 'Đóng', X)
     let heading = '',
       body = ''
-    if (modal === 'target') {
+    if (modal === 'prank') {
+      const target = t.seats.find((p) => p.id === prankTarget)
+      heading = 'Trêu ' + target.name
+      body =
+        '<div class="mayToys">' +
+        Object.entries(toys)
+          .map(([id, title]) =>
+            btn('throw-' + id, '<span>' + icon(toyIcons[id]) + '</span>' + title, 'toy ' + id)
+          )
+          .join('') +
+        '</div>'
+    } else if (modal === 'target') {
       const card = catFace(selected[0])
       heading = card.value + ' với ai?'
       body =
         '<div class="mayTargets">' +
         survivors(t)
-          .filter((p) => p.id !== state.id || card.key === 'pan')
+          .filter((p) => p.id !== state.id)
           .map((p) =>
             btn(
               'target-' + p.chair,
@@ -707,7 +826,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
         (t?.game === 'bluff'
           ? '<p><b>Nghi ngờ</b> để lật lượt úp gần nhất. Chỉ cần 1 lá sai, người vừa đánh phải cắt dây. Nếu đúng hết, bạn cắt. Hết bài thì chờ vòng sau. Người cuối còn bài phải lật.</p><p>Thú tự cắt ngẫu nhiên 1 trong 3 dây còn nguyên. Có đúng 1 dây gây nổ. Bài lật xanh là đúng, đỏ là nói dối. Dây an toàn đã cắt sẽ mất đi. Sau mỗi lần cắt, người còn lại nhận bài mới. Người trụ cuối cùng thắng cả bàn.</p>'
           : t?.game === 'cats'
-            ? '<p>Gặp Mèo nổ, nhấn Gỡ trước khi ngòi cháy hết. Sau khi gỡ, bom trở lại một vị trí ngẫu nhiên. Nếu không gỡ kịp, bạn bị loại. Vẫn có thể ở lại xem bàn.</p><p>Nhất nhận thêm một mức cược, chót mất một mức. Từ 4 người, hạng nhì được thêm nửa mức, áp chót mất nửa mức (làm tròn xuống). Các hạng khác hòa.</p><div class="mayLegend">' +
+            ? '<p>Gặp Mèo nổ, nhấn Gỡ trước khi ngòi cháy hết. Sau khi gỡ, bom trở lại một vị trí ngẫu nhiên. Nếu không gỡ kịp, bạn bị loại. Sau khi bị loại, vuốt ngang để xoay quanh bàn, vuốt dọc để đổi độ cao.</p><p>Ra lá Úp chảo rồi chạm vào thú muốn chọn, kể cả chính bạn.</p><p>Nhất nhận thêm một mức cược, chót mất một mức. Từ 4 người, hạng nhì được thêm nửa mức, áp chót mất nửa mức (làm tròn xuống). Các hạng khác hòa.</p><div class="mayLegend">' +
               catFaces
                 .map(
                   (f) =>
@@ -722,7 +841,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
                 .join('') +
               '</div>'
             : '') +
-        '<p>Chạm lá bài trên tay để chọn. Vuốt để quay đầu và nhìn lên xuống. Bấm biểu tượng mắt hoặc phím R để nhìn về bàn.</p><p>Chủ bàn có thể thêm bạn máy hoặc chờ người thật rồi bấm Bắt đầu. Lượt thường kéo dài 20 giây, riêng Ăn gian nói dối là 30 giây. Xì dách so với nhà cái, Mèo nổ tính theo hạng, các trò còn lại người thắng nhận tổng cược.</p><p>500 xu ảo mỗi lần ngồi, không quy đổi. Bài riêng chỉ mình bạn thấy trong ván.</p>'
+        '<p>Chạm vào thú khác cùng bàn để ném đồ trêu bạn. Mỗi lần ném cách nhau 4,5 giây và không ảnh hưởng ván bài.</p><p>Chạm lá bài trên tay để chọn. Vuốt để quay đầu và nhìn lên xuống. Bấm biểu tượng mắt hoặc phím R để nhìn về bàn.</p><p>Chủ bàn có thể thêm bạn máy hoặc chờ người thật rồi bấm Bắt đầu. Lượt thường kéo dài 20 giây, riêng Ăn gian nói dối là 30 giây. Xì dách so với nhà cái, Mèo nổ tính theo hạng, các trò còn lại người thắng nhận tổng cược.</p><p>500 xu ảo mỗi lần ngồi, không quy đổi. Bài riêng chỉ mình bạn thấy trong ván.</p>'
     }
     return (
       '<section role="dialog" aria-modal="true"><header><h2>' +
@@ -991,7 +1110,13 @@ export function openCafe(view, pet, outfit, exit, presence) {
     } else if (chooser) content = btn('exit', icon(ChevronLeft) + 'Đứng dậy', 'blue')
     else if (t.phase === 'starting') content = '<div class="mayPrompt">Đang chia bài…</div>'
     else if (active && !p.wait) {
-      content = playing(t, p)
+      content = aiming
+        ? '<div class="mayAim">' +
+          icon(Crosshair) +
+          '<span>Chạm vào thú để Úp chảo</span>' +
+          btn('cancel', 'Hủy', 'plain', pending.some(isTurn)) +
+          '</div>'
+        : playing(t, p)
     } else {
       const finished = t.phase === 'end'
       let heading = p.wait
@@ -1055,7 +1180,8 @@ export function openCafe(view, pet, outfit, exit, presence) {
           round('flower', 'Tặng hoa', Flower2) +
           '</div>'
         : ''
-    setHTML(bottom, content + emotes + survivalBadge(t || state.tables[watch]))
+    root.classList.toggle('aiming', aiming)
+    setHTML(bottom, aiming ? content : content + emotes + survivalBadge(t || state.tables[watch]))
     setHTML(
       buttons,
       chooser
@@ -1160,7 +1286,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
       if (dist(old, me) > 0.01 || me.y) channel?.moved()
     }
     if (closed) return
-    if (idx >= 0 && (me.look !== angle || me.tilt !== tilt)) {
+    if (idx >= 0 && !seat()?.out && (me.look !== angle || me.tilt !== tilt)) {
       me.look = angle
       me.tilt = tilt
       channel.moved()
@@ -1237,6 +1363,8 @@ export function openCafe(view, pet, outfit, exit, presence) {
       hero,
       idx,
       watch,
+      orbit,
+      aiming,
       selected,
       page,
       door,

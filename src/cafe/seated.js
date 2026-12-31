@@ -6,6 +6,7 @@ import { actor, plazaSize } from '../actors.js'
 import { sit } from '../motion.js'
 import { reach } from '../limbs.js'
 import { chair } from './plan.js'
+import { antics, faceDust } from './playthings.js'
 import { reaction } from './props.js'
 import { handFan } from './deal.js'
 
@@ -68,7 +69,10 @@ export function guest(crew, scene, id, shop) {
   const skin = a.parts.Tummy.children.find((m) => m.isMesh),
     whole = skin.geometry
   const f = { x: 0, y: 0, z: 0, a: 0, i: id, vx: 0, vz: 0, walk: 0, run: 0, punch: 0 }
-  const target = new T.Vector3()
+  const target = new T.Vector3(),
+    tossTo = new T.Vector3(),
+    head = new T.Vector3()
+  const dust = faceDust(skin)
   const right = new T.Vector3(),
     left = new T.Vector3()
   let walking = false
@@ -101,7 +105,7 @@ export function guest(crew, scene, id, shop) {
       gait(f, f.x - x, f.z - z, dt, plazaSize(false))
     }
     const poseState = seated && reaction(t, p, now)
-    const fp = seated && self && t.phase !== 'choose' && !poseState.watch
+    const fp = seated && self && t.phase !== 'choose' && !poseState.watch && !local?.overview
     const action = (!seated && p.swing) || 0
     f.punch = Math.abs(action)
     f.hand = action < 0 ? -1 : 1
@@ -109,6 +113,8 @@ export function guest(crew, scene, id, shop) {
     f.dance = seated ? null : local?.hero?.dance || (p.dance ? { age: p.dance[0], weight: p.dance[1] } : null)
     a.pose(f, time, dt, true, p)
     a.root.scale.setScalar(plazaSize(false))
+    const trick = seated && antics(t, p, now)
+    dust(trick)
     a.parts.Face.visible = !fp
     skin.geometry = fp ? belowNeck(whole) : whole
     lightning.visible = false
@@ -121,9 +127,9 @@ export function guest(crew, scene, id, shop) {
       const lift = Math.max(anticipation, motion.lift)
       const { slump, recoil, lift: holding, snip, focus, age: seconds, since } = poseState
       const pan =
-        t.event?.kind === 'pan' && t.event.target === p.id
-          ? Math.max(0, 1 - Math.abs(seconds - 0.74) * 4.6)
-          : 0
+        t.pan?.target === p.id ? Math.max(0, 1 - Math.abs((now - t.pan.at) * 0.001 - 0.74) * 4.6) : 0
+      const daze = (!fp && trick?.daze) || 0
+      const spin = (trick?.age || 0) * 8.4
       const shock = kind === 'shock' && age < 1.26 ? sin(age * 47) * 0.11 : 0
       const wave = t.wave?.id === p.id ? sin(PI * clamp((now - t.wave.at) / 1150, 0, 1)) : 0
       if (shock) {
@@ -146,13 +152,21 @@ export function guest(crew, scene, id, shop) {
       const glance = holding ? -0.02 : ((relative - 3) * PI) / 6
       yaw += (T.MathUtils.lerp(gaze?.look || 0, glance, attention) - yaw) * blend
       pitch += (T.MathUtils.lerp(gaze?.tilt || 0, holding ? 0.1 : -0.245, attention) - pitch) * blend
+      if (p.out) yaw = pitch = 0
       // Turn at the neck. Let the eyes travel the remainder of a downward
       // glance without folding the muzzle all the way through the chest.
       const nod = pitch * 0.34
       const fall = slump + 0.27 * recoil
       const rebound = since > 0 ? Math.sin(12 * since) * Math.exp(-since * 3.3) : 0
       a.pivot.rotation.set(
-        -0.223 + 0.035 * toss + 0.08 * holding - 0.53 * fall - 0.41 * recoil + 0.09 * rebound + 0.17 * pan,
+        -0.223 +
+          0.035 * toss +
+          0.08 * holding -
+          0.53 * fall -
+          0.41 * recoil +
+          0.09 * rebound +
+          0.17 * pan -
+          (fp ? 0 : 0.19 * (trick?.kick || 0)),
         0.08 * slump,
         (fp ? 0 : shock - 0.1 * wave) - 0.13 * slump + 0.12 * rebound
       )
@@ -163,6 +177,11 @@ export function guest(crew, scene, id, shop) {
       a.parts.Face.rotation.set(0.223, yaw, 0, 'XYZ')
       a.parts.Face.rotateX(nod - 0.43 * slump - 0.23 * recoil + 0.26 * pan)
       a.parts.Face.rotation.z -= 0.32 * slump
+      if (daze) {
+        a.parts.Face.rotateY(0.39 * daze * sin(spin))
+        a.parts.Face.rotateX(0.22 * daze * cos(spin))
+        a.parts.Face.rotateZ(0.31 * daze * sin(spin + 0.67))
+      }
       ocular = 0.622 + pitch - nod
       const playing = p.count > 0 || toss || lift || catchCard
       const lap = T.MathUtils.smoothstep(pitch, 0.41, 1.02)
@@ -183,6 +202,16 @@ export function guest(crew, scene, id, shop) {
           0.719 + 0.32 * throwing - 0.035 * windup - 0.4 * greet - 0.06 * catchCard
         )
         if (!playing && !greet) target.set(s * 0.746, 0.58, 0.46)
+        if (s === -1 && trick?.take) {
+          const { load, pitch, aim, take } = trick
+          // Present the toy over the rim, wind up, then release towards
+          // the chosen chair. Both cameras use the same arm and grip.
+          tossTo.set(-0.33 - 0.43 * load, 1.08 + 0.59 * load, 1.08 - 1.16 * load)
+          tossTo.x += pitch * (0.51 + 0.86 * sin(aim))
+          tossTo.y -= 0.42 * pitch
+          tossTo.z += pitch * (0.35 + 0.89 * cos(aim))
+          target.lerp(tossTo, take)
+        }
         if (holding) {
           const tool = s === 1
           target.x += ((tool ? 0.52 - 0.13 * snip : -0.335) - target.x) * holding
@@ -220,10 +249,13 @@ export function guest(crew, scene, id, shop) {
     sleepPose(a, !self && gaze?.sleeping, dt, seated)
     a.skin()
     if (seated) {
+      a.parts.Eyes.getWorldPosition(head)
+      head.x -= sin(f.a) * 0.52
+      head.z -= cos(f.a) * 0.52
       a.parts['Paw-1'].getWorldPosition(right)
       a.parts.Paw1.getWorldPosition(left)
       if (poseState.lift > 0.08 || p.out) fan.hide()
-      else fan.arrange(p, t, fp, selected, page, motion, right, left, dt)
+      else fan.arrange(p, t, fp, selected, page, motion, right, left, dt, trick?.take)
     } else fan.hide()
     return f
   }
@@ -240,10 +272,12 @@ export function guest(crew, scene, id, shop) {
     id,
     pose,
     eyes,
+    head,
     right,
     left,
     fan,
     hide: () => {
+      dust(null)
       handset.hide()
       clearSleep(a)
       a.hide()

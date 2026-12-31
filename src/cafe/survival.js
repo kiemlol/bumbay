@@ -207,6 +207,7 @@ function cats(t, p, cmd, now) {
   switch (key) {
     case 'pan':
       t.event.message = 'Úp chảo · Lượt +1'
+      t.pan = { id: p.id, target: q.id, at: now }
       return q
     case 'skip':
       return nextSeat(t, p)

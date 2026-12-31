@@ -59,9 +59,6 @@
   font-size: clamp(14px, 2vmin, 19px);
   animation: bb-caption 0.93s 0.17s both;
 }
-#mayStage.pan {
-  --move: bb-pan;
-}
 #mayStage.reverse {
   --move: bb-spin;
 }
@@ -94,13 +91,8 @@
 }
 .mayBuoy {
   position: absolute;
-  left: var(--aim-x);
-  top: var(--aim-y);
   translate: -50% -50%;
-  width: clamp(54px, 16vmin, 108px);
   animation: mayPop 0.21s ease-out;
-}
-.local .mayBuoy {
   left: 50%;
   top: 45%;
   width: min(44vw, 32vh);
@@ -299,37 +291,6 @@
     scale: 0.65;
   }
 }
-@keyframes bb-pan {
-  0% {
-    scale: 0;
-    rotate: -55deg;
-  }
-  24% {
-    scale: 1.45;
-    rotate: 1deg;
-  }
-  42% {
-    top: 23%;
-    rotate: -17deg;
-  }
-  62% {
-    left: var(--aim-x);
-    top: var(--aim-y);
-    scale: 0.86;
-    rotate: 34deg;
-  }
-  77% {
-    left: var(--aim-x);
-    top: calc(var(--aim-y) - 5vh);
-    rotate: 13deg;
-  }
-  100% {
-    left: var(--aim-x);
-    top: var(--aim-y);
-    scale: 0;
-    opacity: 0;
-  }
-}
 @keyframes bb-spin {
   0% {
     rotate: 170deg;
@@ -467,5 +428,87 @@
   #mayStage :is(canvas, svg, strong, g, .maySpark, .mayFuseCard),
   #mayStage.boom.local:before {
     animation: none !important;
+  }
+}
+
+#mayImpact {
+  --splash: #302440ab;
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(ellipse at center, transparent 43%, var(--splash) 110%);
+  animation: bb-impact 1.55s ease-out both;
+}
+#mayImpact.stone {
+  --splash: #429bdfa6;
+}
+#mayImpact.banana {
+  --splash: #ffad15ad;
+}
+#mayImpact.pie {
+  --splash: #fff5dacf;
+}
+#mayImpact b {
+  position: absolute;
+  top: max(23%, 9.8em);
+  left: 50%;
+  transform: translate(-50%);
+  background: #291930eb;
+  color: #ffeda1;
+  border: 1.5px solid #ffce78;
+  border-radius: 2em;
+  padding: 0.45em 0.95em;
+  white-space: nowrap;
+  box-shadow: 0 3px 7px #20102255;
+}
+#mayImpact span {
+  position: absolute;
+  left: 6%;
+  top: 36%;
+  color: #ffdc41;
+  text-shadow:
+    0 2px #ca6304,
+    0 0 15px #ffdd54;
+  font-size: clamp(24px, 7vmin, 44px);
+  animation: bb-impact-star 1.24s ease-out both;
+}
+#mayImpact span:nth-child(2) {
+  left: 84%;
+  top: 48%;
+  animation-delay: 60ms;
+}
+#mayImpact span:nth-child(3) {
+  left: 12%;
+  top: 62%;
+  animation-delay: 110ms;
+}
+@keyframes bb-impact {
+  0% {
+    opacity: 0;
+  }
+  10%,
+  61% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes bb-impact-star {
+  0% {
+    transform: scale(0.2);
+  }
+  40% {
+    transform: translateY(-1.2em) rotate(150deg) scale(1.3);
+  }
+  100% {
+    transform: translateY(-0.3em) rotate(295deg);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #mayImpact span {
+    display: none;
   }
 }

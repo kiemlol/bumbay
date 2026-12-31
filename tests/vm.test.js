@@ -334,3 +334,78 @@ test('Private AAC streams support initial probes, skips and invalid ranges', asy
   for (const range of ['-', '9-8', '10-', '-0', '0-1,5-6'])
     assert.equal((await get('/sample.m4a', a, { range: 'bytes=' + range })).status, 416)
 })
+
+test(
+  'Sleeping visitors remain in their room across socket suspension and wake under the same ID',
+  { timeout: 12000 },
+  async (t) => {
+    const { peerFrames } = await import('../src/remote.js')
+    const { post, socket, joinGame } = await fixture(t)
+    const [a, b] = await Promise.all([joinGame(), joinGame()])
+    const watcher = socket(b)
+    let player = socket(a)
+    await Promise.all([once(watcher, 'open'), once(player, 'open')])
+    const packet = (zone, revision = 0, sleeping = false) => ({
+      type: 'pulse',
+      wire: 2,
+      tab: 'a'.repeat(24),
+      revision,
+      sleeping,
+      pose: { zone, x: 3, z: 2, y: 0, a: 1, pet: 5, mode: 'home', dance: [1, 1], hand: 1 },
+    })
+    const unpack = peerFrames()
+    let peers = [],
+      count = 0,
+      room
+    watcher.on('message', (bytes) => {
+      const data = JSON.parse(bytes)
+      room = data.zone
+      count = data.count
+      peers = unpack(data)
+    })
+    async function check(zone, asleep) {
+      for (let tries = 0; tries < 150; tries++) {
+        if (room === zone && peers.length === 1 && !!peers[0].sleeping === asleep && count === 2)
+          return peers[0]
+        await new Promise((resolve) => setTimeout(resolve, 12))
+      }
+      assert.fail('Unexpected room ' + room + ' ' + JSON.stringify(peers))
+    }
+    let revision = 0
+    for (const zone of ['port', 'lake', 'garage', 'casino1', 'casino2']) {
+      watcher.send(JSON.stringify(packet(zone)))
+      player.send(JSON.stringify(packet(zone, revision)))
+      const original = await check(zone, false)
+      const asleep = packet(zone, ++revision, true)
+      player.send(JSON.stringify(asleep))
+      const still = await check(zone, true)
+      assert.equal(still.id, original.id)
+      assert.equal(still.mode, '')
+      assert.equal(still.dance, null)
+      if (zone.startsWith('casino')) {
+        assert.equal(still.hand, undefined)
+        const r = await post('/api/phone', asleep, a)
+        assert.equal(r.status, 200)
+        const id = (
+          await (await post('/api/cafe', { type: 'sync', floor: Number(zone.at(-1)), pose: {} }, a)).json()
+        ).id
+        assert.equal(id, still.id)
+      }
+      player.close()
+      await once(player, 'close')
+      const fallback = await (await post('/api/phone', packet(zone), b)).json()
+      assert.equal(fallback.peers[0].id, original.id)
+      assert.equal(fallback.peers[0].sleeping, true)
+      player = socket(a)
+      await once(player, 'open')
+      player.send(JSON.stringify(packet(zone, ++revision)))
+      assert.equal((await check(zone, false)).id, original.id)
+      await post('/api/phone', asleep, a)
+      const latest = await (await post('/api/phone', packet(zone), b)).json()
+      assert.ok(!latest.peers[0].sleeping)
+      assert.equal(latest.peers[0].id, original.id)
+    }
+    player.close()
+    watcher.close()
+  }
+)

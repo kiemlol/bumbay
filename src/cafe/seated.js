@@ -1,3 +1,4 @@
+import { sleepPose, clearSleep } from '../sleep.js'
 import { mountPhone } from '../phone/rig.js'
 import { gait } from '../balance.js'
 import * as T from 'three'
@@ -174,6 +175,7 @@ export function guest(crew, scene, id, shop) {
       local?.device.clear()
     } else if (local) local.device.pose(a, local.phone, time, dt)
     else handset.pose(a, p, time, dt)
+    sleepPose(a, !self && gaze?.sleeping, dt, seated)
     a.skin()
     if (seated) {
       a.parts['Paw-1'].getWorldPosition(right)
@@ -199,6 +201,7 @@ export function guest(crew, scene, id, shop) {
     fan,
     hide: () => {
       handset.hide()
+      clearSleep(a)
       a.hide()
     },
   }

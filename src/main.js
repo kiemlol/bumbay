@@ -1624,6 +1624,7 @@ window.addEventListener('blur', () => {
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    clearInput()
     danceAudio(null)
     motor(null)
     if (playing && !panel) pause()
@@ -1704,7 +1705,12 @@ function frame(time) {
       zone: 'port',
       hero: dancePaused && dancing ? { ...plaza.hero, dance: null } : plaza.hero,
     })
-  else phone.presence(area?.presence?.())
+  else if (area?.presence) phone.presence(area.presence())
+  // Riding and fishing use local rigs. If the browser is put away, other
+  // players can still see the resting animal at its spot in the social room.
+  else if (inTown || lake)
+    phone.presence(lake ? { zone: 'lake', hero: area.hero } : { zone: 'port', hero: plaza.hero }, true)
+  else phone.presence()
   onlineCount()
   if (!panel) t += delta
   motor(inPlaza && !panel && document.hasFocus() ? plaza.bike : null)

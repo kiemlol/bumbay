@@ -1,3 +1,4 @@
+import { sleepPose, clearSleep } from '../sleep.js'
 import { selfiePass } from './selfie.js'
 import * as T from 'three'
 import { makePhone } from './handset.js'
@@ -210,6 +211,7 @@ export function phoneRig(
     pool = new Map()
   function retire(id, g) {
     g.mount.hide()
+    clearSleep(g.model)
     g.model.hide()
     const reuse = pool.get(g.model.id) ?? []
     reuse.push(g)
@@ -274,6 +276,7 @@ export function phoneRig(
         model.pose(h, t, elapsed, !h.run, p)
         model.root.scale.setScalar(size)
         g.mount.pose(model, p, t, elapsed)
+        sleepPose(model, p.sleeping, elapsed)
         model.skin()
       } else {
         model.root.position.set(h.x, h.y, h.z)

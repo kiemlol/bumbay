@@ -10,7 +10,10 @@ Máy cấp một hồ sơ riêng qua cookie có chữ ký, thời hạn 90 ngày
 
 ## Chức năng trực tuyến
 
-- Tối đa 40 kết nối cùng lúc. Biểu tượng cạnh loa hiển thị số hồ sơ trực tuyến trong toàn game, bao gồm người xem. Nhiều tab của cùng một hồ sơ chỉ tính một lần. Khi tab chuyển sang nền, kết nối được đóng và tự nối lại lúc quay về.
+- Tối đa 40 kết nối cùng lúc. Biểu tượng cạnh loa hiển thị số hồ sơ trực tuyến trong toàn game, bao gồm người xem. Nhiều tab của cùng một hồ sơ chỉ tính một lần.
+- Khi chuyển tab hoặc đưa trình duyệt xuống nền, người cùng khu vực thấy thú khép mắt, gật gù và có chữ **Zzzzz** bay lên mỗi giây. Thú đứng tại chỗ hoặc giữ tư thế ngồi nếu đang ở bàn. Nhạc nhảy và thao tác đấm dừng phát cho người xung quanh. Quay lại tab để thức dậy.
+- Tab nền gửi tín hiệu khoảng 25 giây một lần khi trình duyệt còn cho chạy. Máy chủ ngừng gửi các khung chuyển động cho tab đó và giữ chỗ tối đa 3 phút từ tín hiệu cuối. Phản hồi WebSocket tự động của trình duyệt không gia hạn chỗ. Tab bị đóng băng quá lâu sẽ cần kết nối lại khi mở. Nếu trình duyệt báo đã đóng hẳn trang, máy chủ nhả chỗ ngay.
+- Đồng hồ ván bài và thời hạn giữ ghế của Casino vẫn áp dụng khi ngủ. Nếu mất liên lạc với bàn quá 45 giây, người chơi có thể mất ghế trước khi bị ngắt khỏi thị trấn.
 - Mỗi máy nhận thông tin của tất cả người chơi cùng khu vực. Ở thị trấn và trại, camera và sương mù quyết định phạm vi hiển thị. Đứng sát nhau vẫn thấy nhau. Bộ xương ở xa giảm tần số cập nhật biến dạng nhưng vị trí vẫn di chuyển theo từng khung hình.
 - WebSocket gửi các thay đổi ở tần số tối đa khoảng 15 lần mỗi giây. Trong Casino, thông tin di chuyển được nội suy riêng theo từng tầng. HTTP dự phòng cũng nội suy các mẫu theo thời điểm máy chủ. Kênh chuyển động chỉ truyền tư thế công khai, không chứa bài trên tay hay lệnh của bàn chơi.
 - Các máy trao đổi vị trí, hướng, ngoại hình, tư thế điện thoại, chạy, nhảy, nhảy múa và động tác đấm. Một số hoạt động riêng như lái xe, bơi hoặc câu cá tạm dừng hiển thị với người khác.

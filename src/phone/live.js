@@ -1,10 +1,15 @@
 import { motionBuffer, peerFrames } from '../remote.js'
-// VM builds use same-origin WebSockets. Keep session setup and heartbeats
-// independent from the duration of any one WebGL frame.
-export function realtime(state, tab) {
+
+// VM builds use same-origin WebSockets. The page can lose requestAnimationFrame
+// immediately on a tab switch, so presence changes never wait for a game frame.
+export function realtime(state, tab, pulse) {
   const buffer = motionBuffer()
   let socket,
     keepAlive,
+    nap,
+    resting,
+    revision = 0,
+    sleeping = document.hidden,
     nextTry = 0,
     failures = 0,
     connecting = 0,
@@ -23,14 +28,18 @@ export function realtime(state, tab) {
     state.population = null
     buffer.clear()
   }
+  function packet() {
+    return { wire: 2, tab, revision, sleeping, pose: sleeping ? resting : sample(false) }
+  }
   function transmit(now, force) {
-    if (socket?.readyState !== 1 || socket.bufferedAmount > 16384) return
-    const data = JSON.stringify({ wire: 2, tab, pose: sample() })
+    if (socket?.readyState !== 1 || socket.bufferedAmount > 16384) return false
+    const data = JSON.stringify(packet())
     next = now + 65
     if (force || last !== data) {
       socket.send(data)
       last = data
     }
+    return true
   }
   function connect(now) {
     connecting = now
@@ -45,12 +54,13 @@ export function realtime(state, tab) {
       lastReceived = Date.now()
       transmit(lastReceived, true)
       keepAlive = setInterval(() => {
-        if (socket !== s) return
+        if (socket !== s || sleeping) return
         const now = Date.now()
         // After a long WebGL frame, drain the queued messages before
         // deciding that a quiet socket is disconnected.
-        if (now - lastReceived > 25000 && !suspect) suspect = now
-        if (document.hidden || (suspect && now - suspect >= 2400)) {
+        if (now - lastReceived <= 25000) suspect = 0
+        else if (!suspect) suspect = now
+        else if (now - suspect >= 2400) {
           stop()
           return
         }
@@ -58,7 +68,7 @@ export function realtime(state, tab) {
       }, 2500)
     }
     s.onmessage = (event) => {
-      if (socket !== s) return
+      if (socket !== s || sleeping) return
       suspect = 0
       const data = JSON.parse(event.data)
       failures = 0
@@ -76,30 +86,80 @@ export function realtime(state, tab) {
     s.onclose = () => {
       if (socket !== s) return
       stop()
-      nextTry = Date.now() + Math.min(30000, 1000 * 2 ** Math.min(5, failures++)) + Math.random() * 500
+      nextTry = sleeping
+        ? 0
+        : Date.now() + Math.min(30000, 1000 * 2 ** Math.min(5, failures++)) + Math.random() * 500
     }
   }
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stop()
+
+  function renew() {
+    if (!sleeping || !resting) return
+    const version = revision
+    pulse({ type: 'pulse', ...packet() })
+      .then((result) => {
+        if (version === revision && result?.expired) clearInterval(nap)
+      })
+      .catch(() => {})
+  }
+  function hide() {
+    if (sleeping) return
+    sleeping = true
+    revision++
+    if (!sample) return
+    resting = sample(true)
+    // Send on both paths once. Safari can suspend the socket immediately.
+    // A slow keepalive cannot undo a newer wake-up (server checks revision).
+    transmit(Date.now(), true)
+    renew()
+    nap = setInterval(renew, 25000)
+  }
+  function wake() {
+    if (!sleeping || document.hidden) return
+    sleeping = false
+    resting = undefined
+    clearInterval(nap)
+    revision++
+    nextTry = failures = 0
+    buffer.clear()
+    const now = Date.now()
+    // A long suspension can leave a socket OPEN locally but dead upstream.
+    if (socket && now - lastReceived > 25000) stop()
+    if (sample && !transmit(now, true) && !socket) open(now)
+  }
+  function open(now) {
+    try {
+      connect(now)
+    } catch {
+      nextTry = now + 30000
+    }
+  }
+  document.addEventListener('visibilitychange', () => (document.hidden ? hide() : wake()))
+  document.addEventListener('freeze', hide)
+  document.addEventListener('resume', wake)
+  window.addEventListener('pageshow', wake)
+  window.addEventListener('pagehide', (event) => {
+    if (event.persisted) hide()
+    else {
+      clearInterval(nap)
+      if (sample) pulse({ type: 'pulse', tab, revision: ++revision, leave: true }).catch(() => {})
+    }
+    stop()
   })
-  window.addEventListener('pagehide', stop)
   return {
     stop,
+    get revision() {
+      return revision
+    },
     get connected() {
       return socket?.readyState === 1
     },
     send(now, area, makePose) {
+      if (sleeping) return true
       const changed = zone !== area
       if (changed) buffer.clear()
       zone = area
       sample = makePose
-      if (!socket && now >= nextTry) {
-        try {
-          connect(now)
-        } catch {
-          nextTry = now + 30000
-        }
-      }
+      if (!socket && now >= nextTry) open(now)
       if (!socket) return false
       if (socket.readyState === 0) {
         if (now - connecting > 30000) stop()

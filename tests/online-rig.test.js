@@ -92,3 +92,47 @@ test('The town actually draws the sixth player and co-located visitors, then reu
     assert.equal(mobile.children.filter((g) => g.isGroup && g.visible).length, count)
   }
 })
+
+test('Zzz starts above each crown, rises once a second, and never sticks to the next visitor', async (t) => {
+  const { scene, Plaza, physics } = await harness()
+  t.after(() => physics.clear())
+  const { friends, names } = await import('../src/actors.js')
+  scene.add(await friends(readFileSync('public/friends.bin')))
+  const { sleepPose, clearSleep } = await import('../src/sleep.js')
+  const hero = new Plaza().hero
+  const group = new T.Scene()
+  let texture
+  for (const [id, name] of names.entries()) {
+    const pet = actor(scene, group, id)
+    const style = { wear: [id % 6, 0, 0, 0], colors: [0, 0, 0, 0] }
+    function pose(frame, asleep) {
+      pet.pose(hero, frame / 20, 0.05, true, style)
+      sleepPose(pet, asleep, 0.05)
+    }
+    for (let i = 0; i < 9; i++) pose(i, true)
+    assert.equal(pet.parts.Lids.visible, true, name)
+    assert.equal(pet.parts.Eyes.visible, false, name)
+    assert.ok(pet.parts.Face.rotation.x > 0, name)
+    const [first, next] = pet.nap.signs
+    texture ??= first.material.map
+    assert.equal(next.material.map, texture)
+    assert.equal(first.material.map, texture)
+    assert.equal(first.visible, true)
+    assert.equal(next.visible, false)
+    assert.ok(first.position.y > 3.35)
+    const initial = first.position.y
+    for (let i = 9; i < 24; i++) pose(i, true)
+    assert.ok(first.position.y > initial + 0.4)
+    assert.ok(first.material.opacity < 0.25)
+    assert.ok(next.visible && next.material.opacity > 0.9)
+    assert.ok(next.position.y < initial)
+    pose(24, false)
+    assert.equal(next.visible, false)
+    for (let i = 25; i < 31; i++) pose(i, false)
+    assert.equal(pet.nap.blend, 0)
+    pose(31, true)
+    clearSleep(pet)
+    assert.equal(first.visible || next.visible, false)
+    assert.equal(pet.nap.age, 0)
+  }
+})

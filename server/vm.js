@@ -201,7 +201,15 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
         }
         const request = new Request(path, { body, method: req.method, headers })
         const result = social
-          ? await phoneEndpoint(request, db, false, account, lobby.pulse)
+          ? await phoneEndpoint(request, db, false, account, async (me, input) =>
+              lobby.pulse(
+                me,
+                input,
+                input.pose?.zone === 'casino1' || input.pose?.zone === 'casino2'
+                  ? await cafeUser(account)
+                  : undefined
+              )
+            )
           : await cafe(request, db)
         res.writeHead(result.status, Object.fromEntries(result.headers))
         if (!result.body) return res.end()

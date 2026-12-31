@@ -87,13 +87,20 @@ export function connect(pose, receive, status, floor = 1) {
     } finally {
       if (version === sequence) {
         pending = false
-        if (!closed) timer = setTimeout(poll, delay)
+        // Keep the card server's normal 45s seat lease, without fetching
+        // hundreds of unseen frames while the browser is in the background.
+        if (!closed) timer = setTimeout(poll, globalThis.document?.hidden ? 18000 : delay)
       }
     }
   }
-  function quit() {
+  function resume() {
+    if (!document.hidden) poll()
+  }
+  function quit(event) {
+    if (event?.persisted) return
     if (!offline) fetch(endpoint, { ...packet({ type: 'quit' }), keepalive: true }).catch(() => {})
   }
+  globalThis.document?.addEventListener?.('visibilitychange', resume)
   window.addEventListener('pagehide', quit)
   poll()
   return {
@@ -112,6 +119,7 @@ export function connect(pose, receive, status, floor = 1) {
     close() {
       closed = true
       clearTimeout(timer)
+      globalThis.document?.removeEventListener?.('visibilitychange', resume)
       window.removeEventListener('pagehide', quit)
       quit()
     },

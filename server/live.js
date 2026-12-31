@@ -6,7 +6,8 @@ import { visitor } from '../src/cafe/room.js'
 
 // One shared directory for WebSockets and HTTP fallback. No frame is written
 // to the phone database. These are visual poses, never authoritative game results.
-export function createLobby({ capacity = 40, tickRate = 15, radio } = {}) {
+export const sleepLease = 180_000
+export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.now } = {}) {
   const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false, maxPayload: 2048 })
   const clients = new Map()
   let serial = 0
@@ -23,7 +24,7 @@ export function createLobby({ capacity = 40, tickRate = 15, radio } = {}) {
     for (const side of [-1, 1, -3, 3, -5, 5, -7, 7]) spots.push({ x: side * 1.24, z: 6.96 + row * 2.5 })
   }
   function arrival(me) {
-    const now = Date.now()
+    const now = clock()
     for (const [user, r] of arrivals) if (now >= r.until) arrivals.delete(user)
     if (arrivals.has(me)) return arrivals.get(me).spot
     if (clients.size >= capacity) return null
@@ -35,20 +36,26 @@ export function createLobby({ capacity = 40, tickRate = 15, radio } = {}) {
     if (spot) arrivals.set(me, { spot, until: now + 30000 })
     return spot ?? spots[0]
   }
-  function update(me, input, socket) {
+  function update(me, input, socket, cafeId = socket?.cafeId) {
     const data = input?.pose
-    const casino = socket?.cafeId && (data?.zone === 'casino1' || data?.zone === 'casino2')
+    const casino = cafeId && (data?.zone === 'casino1' || data?.zone === 'casino2')
     // Never copy a hand, a table command, an account ID or a chosen floor ID
     // from a player packet. The HTTP game owns seating and card state.
     const p = casino
-      ? { ...visitor((data.zone === 'casino2' ? 'v-' : '') + socket.cafeId, data), zone: data.zone }
+      ? { ...visitor((data.zone === 'casino2' ? 'v-' : '') + cafeId, data), zone: data.zone }
       : pose(data)
     if (!p || !/^[a-f0-9]{24}$/.test(input?.tab)) return
     arrivals.delete(me)
     const key = keyOf(me, input.tab)
     if (socket?.key && socket.key !== key) return
     let c = clients.get(key)
+    const revision = Number.isSafeInteger(input.revision) && input.revision >= 0 ? input.revision : 0
+    const sleeping = input.sleeping === true
+    // The keepalive request may arrive after the tab has resumed over WS.
+    // It must neither put the player back to sleep nor extend a stale lease.
+    if (c && revision < c.revision) return c
     if (!c) {
+      if (sleeping) return
       if (clients.size >= capacity) return null
       c = { key, user: me, id: randomBytes(12).toString('hex'), slot: ++serial }
       clients.set(key, c)
@@ -60,6 +67,11 @@ export function createLobby({ capacity = 40, tickRate = 15, radio } = {}) {
       c.compact = input.wire === 2
       c.previous = c.users = ''
       c.ack = c.ping = 0
+      c.sent = 0
+      c.known = null
+    }
+    c.revision = revision
+    if (c.pose?.sleeping && !sleeping) {
       c.sent = 0
       c.known = null
     }
@@ -81,12 +93,23 @@ export function createLobby({ capacity = 40, tickRate = 15, radio } = {}) {
       p.id = c.id
       p.user = me
     }
+    if (sleeping) {
+      p.sleeping = true
+      if (p.zone !== 'away') {
+        Object.assign(p, { mode: '', record: false, dance: null, tilt: 0 })
+        if (casino) Object.assign(p, { y: 0, swing: 0, look: 0 })
+        else {
+          if (!p.on) p.y = Number.isFinite(data.ground) && Math.abs(data.ground - p.y) < 8 ? data.ground : 0
+          Object.assign(p, { on: true, sprinting: false, vy: 0, punch: 0 })
+        }
+      }
+    }
     for (const k of ['x', 'y', 'z', 'a', 'look', 'tilt', 'punch', 'vy'])
       if (Number.isFinite(p[k])) p[k] = Math.round(p[k] * 1000) / 1000
     c.pose = p
-    c.updated = Date.now()
+    c.updated = clock()
     // Appearance is sent only once per recipient, then again on edits.
-    c.style = JSON.stringify([p.zone, p.pet, p.wear, p.colors, p.mode, p.finish, p.tap, p.record])
+    c.style = JSON.stringify([p.zone, p.pet, p.wear, p.colors, p.mode, p.finish, p.tap, p.record, p.sleeping])
     c.move = casino
       ? [c.slot, p.x, p.y, p.z, p.a, p.tilt, p.look, [p.swing, p.dance]]
       : [
@@ -109,8 +132,12 @@ export function createLobby({ capacity = 40, tickRate = 15, radio } = {}) {
   function neighbours(c) {
     if (c.pose.zone === 'away') return []
     const out = new Map()
+    // Prefer a foreground tab even when the sleeping tab is in a different room.
+    const active = new Set()
+    for (const peer of clients.values()) if (!peer.pose.sleeping) active.add(peer.user)
     for (const peer of clients.values()) {
       if (peer.user === c.user || peer.pose.zone !== c.pose.zone) continue
+      if (peer.pose.sleeping && active.has(peer.user)) continue
       out.set(peer.user, peer)
     }
     return [...out.values()]
@@ -118,38 +145,59 @@ export function createLobby({ capacity = 40, tickRate = 15, radio } = {}) {
   function users(c) {
     return [...new Set(Array.from(clients.values(), (p) => p.user).filter((id) => id !== c.user))]
   }
-  function pulse(me, input) {
-    const c = update(me, input)
+  function pulse(me, input, cafeId) {
+    if (!/^[a-f0-9]{24}$/.test(input.tab)) return new Response(null, { status: 400 })
+    if (input.sleeping === true && !clients.has(keyOf(me, input.tab))) return Response.json({ expired: true })
+    if (input.leave === true) {
+      const c = clients.get(keyOf(me, input.tab))
+      if (c && Number.isSafeInteger(input.revision) && input.revision >= c.revision) {
+        clients.delete(c.key)
+        c.socket?.close(1000)
+      }
+      return Response.json({})
+    }
+    const c = update(me, input, null, cafeId)
     if (!c) return new Response(null, { status: c === null ? 503 : 400 })
+    if (input.sleeping === true) return Response.json({})
     const online = users(c)
     return Response.json(
       {
         peers: neighbours(c).map((v) => v.pose),
         online,
         count: online.length + 1,
-        radio: radio && { ...radio.current, now: Date.now() },
+        radio: radio && { ...radio.current, now: clock() },
       },
       { headers: { 'Cache-Control': 'no-store' } }
     )
   }
   function publish() {
     if (!clients.size) return
-    const now = Date.now()
+    const now = clock()
     for (const [k, c] of clients) {
       // A slow render can delay JS heartbeats even when the network is
       // healthy. Native WebSocket pongs get a bounded grace period.
       const idle = now - c.updated
-      if (idle > 60000 || (idle > 16000 && (!c.socket || now - c.ack > 16000))) {
+      // Hidden tabs may get just one JS timer per minute. A frozen or
+      // discarded page must expire even when native pongs still arrive.
+      const expired = c.pose.sleeping
+        ? idle >= sleepLease
+        : idle > 60000 || (idle > 16000 && (!c.socket || now - c.ack > 16000))
+      if (expired) {
         clients.delete(k)
         c.socket?.terminate()
-      } else if (c.socket?.readyState === WebSocket.OPEN && idle > 8000 && now - c.ping >= 8000) {
+      } else if (
+        !c.pose.sleeping &&
+        c.socket?.readyState === WebSocket.OPEN &&
+        idle > 8000 &&
+        now - c.ping >= 8000
+      ) {
         c.ping = now
         c.socket.ping()
       }
     }
     for (const c of clients.values()) {
       const s = c.socket
-      if (!s || s.readyState !== WebSocket.OPEN || s.bufferedAmount > 65536) continue
+      if (c.pose.sleeping || !s || s.readyState !== WebSocket.OPEN || s.bufferedAmount > 65536) continue
       const others = neighbours(c)
       const online = users(c)
       const ids = online.join(',')
@@ -198,16 +246,16 @@ export function createLobby({ capacity = 40, tickRate = 15, radio } = {}) {
     wss.handleUpgrade(req, socket, head, (s) => {
       s.cafeId = cafeId
       const hello = setTimeout(() => s.terminate(), 30000)
-      let since = Date.now(),
+      let since = clock(),
         count = 0
       s.on('error', () => s.terminate())
       s.on('pong', () => {
         const c = clients.get(s.key)
-        if (c?.socket === s) c.ack = Date.now()
+        if (c?.socket === s) c.ack = clock()
       })
       s.on('message', (bytes, binary) => {
-        if (Date.now() - since >= 1000) {
-          since = Date.now()
+        if (clock() - since >= 1000) {
+          since = clock()
           count = 0
         }
         if (binary || ++count > 36) return s.close(1008)
@@ -223,7 +271,10 @@ export function createLobby({ capacity = 40, tickRate = 15, radio } = {}) {
       })
       s.on('close', () => {
         clearTimeout(hello)
-        if (clients.get(s.key)?.socket === s) clients.delete(s.key)
+        const c = clients.get(s.key)
+        if (c?.socket !== s) return
+        if (c.pose.sleeping) c.socket = null
+        else clients.delete(s.key)
       })
     })
   }
@@ -232,7 +283,7 @@ export function createLobby({ capacity = 40, tickRate = 15, radio } = {}) {
     canSelect(user, tab) {
       if (typeof tab !== 'string') return false
       const c = clients.get(keyOf(user, tab))
-      return !!c && Date.now() - c.updated < 10000 && nearSpeaker(c.pose)
+      return !!c && !c.pose.sleeping && clock() - c.updated < 10000 && nearSpeaker(c.pose)
     },
     upgrade,
     pulse,

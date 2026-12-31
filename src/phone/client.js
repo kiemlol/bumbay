@@ -36,7 +36,7 @@ export function connection(state, pet, save, notify) {
     failures = 0
   let running, area, inventory, garageRead
   const disk = feedCache()
-  const live = import.meta.env?.MODE === 'vm' && !offline ? realtime(state, tab) : null
+  const live = import.meta.env?.MODE === 'vm' && !offline ? realtime(state, tab, request) : null
   let published = new Set(),
     canStream = false,
     warmed = ''
@@ -136,6 +136,7 @@ export function connection(state, pet, save, notify) {
     try {
       const payload = { key: session, pet: pet(), ...b }
       const options = { method: 'POST', signal: control.signal }
+      if (b.type === 'pulse' && (b.sleeping || b.leave)) options.keepalive = true
       if (file) {
         const { blob, thumb, w, h, seconds } = file
         const form = new FormData()
@@ -340,7 +341,8 @@ export function connection(state, pet, save, notify) {
     }
     return media(m.id)
   }
-  function update(zone, p, style) {
+  function update(room, p, style, sleepOnly = false) {
+    const zone = sleepOnly ? 'away' : room
     if (offline || document.hidden) return
     if (area !== zone) {
       area = zone
@@ -348,8 +350,8 @@ export function connection(state, pet, save, notify) {
     }
     const now = Date.now()
     const casino = zone === 'casino1' || zone === 'casino2'
-    const makePose = () =>
-      zone === 'away'
+    const makePose = (asleep = false) =>
+      zone === 'away' && !(sleepOnly && asleep)
         ? { zone }
         : casino
           ? {
@@ -357,7 +359,7 @@ export function connection(state, pet, save, notify) {
               y: p.y,
               z: p.z,
               a: state.mode ? state.heading : p.a,
-              zone,
+              zone: room,
               pet: pet(),
               wear: style.wear,
               colors: style.colors,
@@ -380,6 +382,7 @@ export function connection(state, pet, save, notify) {
                 hand: p.hand,
                 sprinting: p.sprinting,
                 on: p.on,
+                ground: p.on === false ? (p.swim ? p.y : p.ground) : undefined,
                 vy: p.vy,
                 dance: p.dance && !p.dance.stopping ? [p.dance.age, p.dance.weight] : null,
               }),
@@ -387,7 +390,7 @@ export function connection(state, pet, save, notify) {
               y: p.y,
               z: p.z,
               a: state.mode ? state.heading : p.a,
-              zone,
+              zone: room,
               pet: pet(),
               wear: style.wear,
               colors: style.colors,
@@ -405,9 +408,10 @@ export function connection(state, pet, save, notify) {
     ) {
       pulsing = true
       last = zone + state.mode
-      request({ type: 'pulse', tab, pose: casino ? { zone: 'away' } : makePose() })
+      const revision = live?.revision
+      request({ type: 'pulse', tab, revision, pose: casino && !live ? { zone: 'away' } : makePose() })
         .then((r) => {
-          if (live?.connected) return
+          if (live?.connected || revision !== live?.revision || document.hidden) return
           if (zone !== area) return
           state.peers = r.peers
           if (r.radio) state.radio = r.radio
@@ -416,7 +420,7 @@ export function connection(state, pet, save, notify) {
           failures = 0
         })
         .catch(() => {
-          if (live?.connected) return
+          if (live?.connected || revision !== live?.revision || document.hidden) return
           failures++
           state.population = null
           state.peers = []

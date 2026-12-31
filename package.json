@@ -16,7 +16,7 @@
     "models": "npm run rig",
     "models:portraits": "npm run models:rest && npm run rig && npm run models:friends",
     "test": "node --test tests/*.test.js",
-    "offline": "npm run build && node portable.mjs",
+    "offline": "npm run build -- --mode offline && node portable.mjs",
     "rig": "blender -b -t 4 --python-exit-code 1 -P models/rig.py",
     "models:rest": "blender -b -t 4 --python-exit-code 1 -P models/fighters.py",
     "build:vm": "node tools/package-vm.mjs",

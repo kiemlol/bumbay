@@ -1,10 +1,10 @@
 # Bump Bay · Bàn giao Casino
 
-**Đã lưu trên GitHub, chưa triển khai lên VM.** Nhánh `feature/v10-freestyle-server` đã có mã game tại commit `ea53affe1bf6d7394e352e2b87de0b4d332ddbd7` và hồ sơ này. Bản online tại thời điểm bàn giao vẫn chạy `1c56f19`. Giữ nguyên `main` và mẫu bài người dùng đã duyệt.
+**Đã triển khai Casino lên [Bump Bay Online](https://bump-bay-vn.style.dev/).** Bản máy chủ `bay-ea53aff` dùng mã game tại `ea53affe1bf6d7394e352e2b87de0b4d332ddbd7`. Tiếp tục trên `feature/v10-freestyle-server`. Giữ nguyên `main` và mẫu bài người dùng đã duyệt.
 
 ## 1. Tiếp tục trong Codex
 
-Mở nhánh này của `kiemlol/bumbay`, đọc [AGENTS.md](AGENTS.md) và [luật Casino](docs/v10/CAFE.md). Không cần lấy ZIP hay áp dụng bản vá. Máy cũ dùng `/workspace/bumbay-vm`. Máy mới dùng Node.js 24, chạy `npm ci` rồi `npm test`.
+Mở nhánh này của `kiemlol/bumbay`, đọc [AGENTS.md](AGENTS.md) và [luật Casino](docs/v10/CAFE.md). Dùng Node.js 24 và chạy `npm ci` rồi `npm test`. Xem mục 5 để kiểm tra bản ngoại tuyến và máy chủ đóng gói.
 
 [Ảnh đã duyệt và ảnh kiểm thử](docs/v10/casino-ea53aff/Anh/) · [Nhật ký và kịch bản thử nhiều phiên](docs/v10/casino-ea53aff/Kiem-thu/)
 
@@ -18,28 +18,41 @@ Mở nhánh này của `kiemlol/bumbay`, đọc [AGENTS.md](AGENTS.md) và [lu�
 - **Ăn gian nói dối** có 20 lá, 5 lá mỗi người, úp 1–3, lật khi nghi ngờ. Mỗi người có 3 dây, một dây nổ bí mật. Máy chủ tự chọn ngẫu nhiên trong số dây chưa cắt. Xác suất nổ khi còn 3, 2, 1 dây lần lượt là 1/3, 1/2, 1. Không có nút chọn dây hoặc bom án ngữ trước bài. Chỉ người bị phạt hạ bài, cầm kìm và bó bom. Có hiệu ứng đèn, kìm, khói, ngả người ra ghế và chuyển sang xem bàn. Xem `Anh/test-other.jpg`, `test-cut.jpg`, `test-death2.jpg`.
 - Các tệp chính trong `src/cafe/` gồm `cards.js`, `survival.js`, `room.js` cho luật và quyền xem, `cat-art.js`, `print.js`, `deal.js` cho bài, `props.js`, `seated.js`, `scene.js` cho đạo cụ và tư thế, `theatre.*`, `lounge.*` cho hiệu ứng và điều khiển. `src/view.js` và `portable.mjs` nạp bộ bài vào cả bản trực tuyến và ngoại tuyến. Có xử lý chuyển tiếp bàn cũ đang chờ đặt bom hoặc chọn trong 5 dây.
 
-## 3. Kết quả tại điểm dừng
+## 3. Kết quả kiểm tra
 
 | Hạng mục | Trạng thái |
 |---|---|
 | Mã nguồn | Đã commit và kiểm tra `git diff --check`. Đã đưa lên nhánh tính năng. |
 | Kiểm thử tự động | `npm test` đạt 267/267, không bỏ qua. Trong đó có 37 kiểm thử Casino. |
 | Kiểm tra hình | Chromium với WebGL phần mềm, dọc và ngang, hai tầng Casino. Ảnh dùng nhiều trạng thái ván được đặt sẵn trong trình thử để thấy đúng từng pha. Chưa thử trên iPhone thật. |
-| Đóng gói | `npm run offline` và `npm run build:vm` thành công. Có cảnh báo kích thước JS từ Vite. Bản VM nằm ở `/workspace/bumbay-vm/dist/vm`. |
-| Nhiều phiên | Máy chủ đóng gói chạy cục bộ với SQLite trong bộ nhớ và 7 phiên. Đã kiểm tra bàn 4 người lật bài và cắt tự động, bàn 6 người chơi tới kết quả với 40 lượt bốc, 6 lần xem, 7 lần gỡ. Không dùng dữ liệu thật. |
-| Bản HTML | `/workspace/BumpBay-Casino-V2/BumpBay-Casino.html` đã mở đến thị trấn. Dừng thử lúc nhân vật đang tự đi đến Casino theo yêu cầu tạm dừng. Chưa xác nhận trọn ván trong tệp HTML. |
-| Hệ thống đang chạy | Tên miền và VM đã khớp. Dịch vụ trước cập nhật hoạt động, 0 kết nối ở lần kiểm tra. Dữ liệu thật, nhạc riêng và cấu hình còn tại VM. Chưa cài bản mới, chưa chuyển đường dẫn đang chạy hoặc khởi động lại dịch vụ. |
+| Đóng gói | `npm run offline` và `npm run build:vm` thành công. Vite vẫn cảnh báo kích thước JS. Bản dựng VM mới khớp 93 tệp của hồ sơ. Kiểm tra đủ 98 tệp sau khi chép 5 tệp nhạc và dữ liệu âm lượng riêng tại VM. |
+| Nhiều phiên | Máy chủ đóng gói chạy cục bộ với SQLite trong bộ nhớ và 7 phiên. Đã kiểm tra bàn 4 người lật bài, cắt tự động, từ chối thao tác cắt lại và bàn 6 người Mèo nổ chơi tới khi còn một người. Bài riêng, thông tin xem trước và dây nổ được giữ kín. |
+| Bản HTML | Đã thử khi ngắt mạng với Chromium cảm ứng dọc. Từ **Khám phá → Casino Vịnh Bông**, nhân vật tự đi vào sảnh. Chọn bàn 7, đặt 5 xu, thêm máy, kiểm tra gỡ bom, chuyển trang, [kết quả Mèo nổ](docs/v10/casino-ea53aff/Anh/offline-meo-no.jpg) và nút Ván mới. |
+| Tầng VIP | Đã rời bàn 7, đi thang máy lên tầng 2 và chuyển sang màn hình ngang 844 × 390. Bàn 3 đã chơi hết ván Ăn gian nói dối với máy. Đã thử chọn lá, úp, nghi ngờ, cắt dây tự động và [tính xu cuối ván](docs/v10/casino-ea53aff/Anh/offline-vip.jpg). |
+| Hệ thống đang chạy | Dịch vụ `bump-bay` hoạt động. Đã xác nhận `/healthz`, mã JS, ảnh hai bộ bài, nội thất, phản hồi phát nhạc theo đoạn và 8 bàn ở mỗi tầng qua tên miền thật. Phiên thử đã rời cả hai tầng. |
 
-## 4. Gói chờ trên máy chủ
+## 4. Bản đang chạy trên máy chủ
 
-Tên miền `bump-bay-vn.style.dev`, cổng 3210, dịch vụ `bump-bay`. Phiên Freestyle tạm đã đăng xuất. Xác nhận lại máy đích qua tên miền trước khi triển khai. Giữ nguyên cấu hình, SQLite, nhạc và đường dẫn dự phòng `/opt/bump-bay/releases/bay-1c56f19`. Thư mục Kiem-thu tại [đây](docs/v10/casino-ea53aff/Kiem-thu/) có bảng kiểm tra bản dựng.
+- Tên miền `bump-bay-vn.style.dev`, cổng 3210, dịch vụ `bump-bay`. Máy chủ trống khi triển khai. Đã sao lưu SQLite và kiểm tra bản sao bằng `PRAGMA quick_check` trước khi chạy [deploy/install.sh](deploy/install.sh).
+- Thư mục hiện tại là `/opt/bump-bay/releases/bay-ea53aff`. Giữ `/opt/bump-bay/releases/bay-1c56f19` để phục hồi nếu cần. Không cài lại bản này khi tiếp nhận công việc.
+- Gói mã ban đầu có SHA-256 `a5ba42007128b08b848224320b931533ba107f92cbf733696d436eeaa038a099` và thiếu `client/radio` có chủ đích. Thư mục này được sao chép nguyên vẹn tại VM. Luôn giữ nhạc, cấu hình, cơ sở dữ liệu và các bản sao lưu ngoài GitHub.
+- SHA-256 của gói đầy đủ đã cài là `6ed697323a9c3f407b1b9e0469ad7433e2832bbbaec6ec62f092fe50cd3764a2`. [Danh sách 98 tệp](docs/v10/casino-ea53aff/Kiem-thu/build-vm.sha256) có SHA-256 `3a74cbd91fbdf823b3c9fb6eae6996e41ab4a8243dfafc3932668d7550f2259b`. Tệp chính `/assets/main-Zl7S10WP.js` khớp từng byte với bản đã duyệt.
 
-- Tệp chờ `/home/ubuntu/bay-ea53aff-code.tar.gz` đã tải xong, kiểm tra SHA-256 thành công. Bản trên máy làm việc tại `/workspace/scratch/casino-ref/bay-ea53aff-code.tar.gz`. SHA-256 là `a5ba42007128b08b848224320b931533ba107f92cbf733696d436eeaa038a099`.
-- **Gói chờ thiếu `client/radio` có chủ đích. Không cài trực tiếp gói này.** Nhạc riêng trên VM đã được so khớp với máy làm việc. Danh sách đầy đủ từng tệp của bản VM gồm cả nhạc nằm ở `Kiem-thu/build-vm.sha256`. SHA-256 của danh sách là `3a74cbd91fbdf823b3c9fb6eae6996e41ab4a8243dfafc3932668d7550f2259b`.
+## 5. Kiểm tra lại khi phát triển tiếp
 
-## 5. Chưa làm và các bước tiếp theo
+Bản HTML dùng `main.js` trực tiếp ở chế độ dựng `offline`. Cách này tránh lỗi đọc mô-đun quá sớm khi Vite gộp mã vào một tệp trong lúc WebGL đang khởi tạo. Bản VM vẫn nạp riêng mô-đun khởi động và game.
 
-1. Chờ người dùng yêu cầu tiếp tục. Thử đường đi từ Khám phá đến Casino và chơi hết ván ngoại tuyến. Thử iPhone thật nếu có. Nếu dựng lại, dùng `npm run offline`, lưu riêng `dist/BumpBay.html` rồi `npm run build:vm`. Thử máy chủ cục bộ bằng `node docs/v10/casino-ea53aff/Kiem-thu/verify-vm.mjs`.
-2. Kiểm tra lại VM, tên miền, phiên bản hiện tại và số kết nối. Với đúng bản ea53aff, kiểm tra SHA-256 gói chờ rồi giải nén vào thư mục tạm mới. Chép nguyên thư mục `/opt/bump-bay/current/client/radio` vào `client/radio` trong bản dựng. Đối chiếu từng tệp bằng `sha256sum -c` với bảng [build-vm.sha256](docs/v10/casino-ea53aff/Kiem-thu/build-vm.sha256) từ gốc bản dựng. Nếu thay đổi mã, tạo lại gói và bảng kiểm tra.
-3. Đóng gói đầy đủ ở `/home/ubuntu/bay-ea53aff.tar.gz`, tính lại SHA-256. Dùng [deploy/install.sh](deploy/install.sh) với tên miền, tên phát hành và SHA-256 của gói đầy đủ. Giữ nguyên dữ liệu và nhạc riêng, không đưa lên GitHub.
-4. Kiểm tra dịch vụ, `/healthz`, bản JS `/assets/main-Zl7S10WP.js`, hình bài, nhạc, cả hai tầng. Giữ bản cũ để quay lại nếu cần. Báo kết quả cho người dùng.
+Chạy từ gốc repo với Python Playwright và Chromium cho bước thử giao diện. Lưu riêng `dist/BumpBay.html` trước khi chạy các lệnh dựng khác.
+
+```sh
+npm run offline
+python3 docs/v10/casino-ea53aff/Kiem-thu/verify-offline.py
+npm run build:vm
+node docs/v10/casino-ea53aff/Kiem-thu/verify-vm.mjs
+```
+
+Bài thử trình duyệt nạp nội dung HTML vào Chromium khi ngắt mạng, không can thiệp vào bài hay đồng hồ. Kịch bản tự động đi hết một ván Mèo nổ. Ván VIP được kiểm tra riêng.
+
+Còn cần xác nhận trên iPhone thật. Ở màn hình ngang cao 390 px, mép dưới nút **Mở bàn** của Ăn gian nói dối nằm sát đáy vùng cuộn. Đã mở được bàn sau khi cuộn nút vào trọn khung.
+
+Khi thay đổi bản VM, tạo gói và danh sách SHA-256 mới rồi kiểm tra lại tên miền, phiên bản, số kết nối, bản sao dữ liệu và nhạc riêng trước khi chuyển bản phát hành.

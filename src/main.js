@@ -1619,12 +1619,10 @@ initControls(
 )
 window.addEventListener('blur', () => {
   motor(null)
-  clearInput()
   if (playing && !panel) pause()
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    clearInput()
     danceAudio(null)
     motor(null)
     if (playing && !panel) pause()

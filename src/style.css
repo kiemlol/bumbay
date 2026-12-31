@@ -12,12 +12,20 @@
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
 }
+html,
+body {
+  overscroll-behavior: none;
+  touch-action: none;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
 body {
   margin: 0;
   background: #2ad6eb;
   overflow: hidden;
   user-select: none;
-  touch-action: none;
+  -webkit-user-select: none;
 }
 #world,
 #hud {
@@ -543,6 +551,16 @@ kbd {
 .playing .pin b {
   font-size: 0.86rem;
   padding: 0.19rem 0.55rem;
+}
+#hud,
+#world,
+#mobile {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+#stick > *,
+#mobile [data-act] > * {
+  pointer-events: none;
 }
 #stick,
 .touch {

@@ -4,10 +4,10 @@
 
 ## Cập nhật đồng bộ bàn chơi
 
-- **Chưa triển khai `e5149d7` trên Freestyle.** Bản gần nhất đã xác minh trên [Bump Bay Online](https://bump-bay-vn.style.dev/) là `bay-7a1109c`. Cần xác nhận đăng nhập Freestyle để chuyển bản. Mục thông tin VM bên dưới mô tả lần triển khai trước.
+- **Đã triển khai `bay-e5149d7` lên [Bump Bay Online](https://bump-bay-vn.style.dev/).** Đã kết nối qua `wss://bump-bay-vn.style.dev/api/live` và xác nhận mỗi tầng trả đúng 8 bàn. Phiên kiểm tra đã rời cả hai tầng.
 - `server/table-stream.js` gửi phần thay đổi qua kết nối `/api/live`, kiểm soát quyền xem bài từng người và đặt hẹn giờ cho bạn máy. `src/cafe/connection.js` tự đồng bộ lại khi thiếu bản cập nhật, thử lại bằng HTTP sau 650 ms và giữ thời điểm ném khi xác nhận đến muộn. `src/cafe/room.js` lưu mã thao tác trong lần ghi bài để tránh xử lý hai lần. `src/cafe/deal.js` giữ nguyên đường bay của lá bài khi máy chủ xác nhận.
 - Đã đạt 280/280 kiểm thử, dựng thành công HTML ngoại tuyến và VM. Trên Chromium thử ngắt WebSocket ngay khi úp bài, máy tự nối lại, tay từ 5 lá còn 4. Thử bốn phiên với phản hồi chậm 1,8 giây và cố tình bỏ qua một lần cập nhật, tất cả nhận đúng một quả bom, hai lượt úp và cùng phiên bản bàn. Bảy phiên khác đã kiểm tra bài riêng, cắt dây, ném đồ và quyết toán ván Mèo nổ sáu người ở hai tầng.
-- Chạy `node tools/bench-casino.mjs` sau khi dựng VM. Ba lượt thử cục bộ, mỗi lượt 40 phiên trên 8 bàn UNO, xử lý đủ 120 lệnh và 4.680 cập nhật tới các máy khác, không ngắt kết nối. Thời gian xác nhận trung vị 40–55 ms trong môi trường thử. Cần đo thêm trên iPhone dùng mạng di động sau khi triển khai.
+- Chạy `node tools/bench-casino.mjs` sau khi dựng VM. Ba lượt thử cục bộ, mỗi lượt 40 phiên trên 8 bàn UNO, xử lý đủ 120 lệnh và 4.680 cập nhật tới các máy khác, không ngắt kết nối. Thời gian xác nhận trung vị 40–55 ms trong môi trường thử. Chạy lại trên VM 2 vCPU với SQLite riêng trong bộ nhớ, cả 120 lượt được xác nhận. Trung vị 23 ms, phân vị 95 là 52 ms, chậm nhất 55 ms. Kết quả đo qua mạng nội bộ của VM, chưa bao gồm đường truyền di động. Cần đo thêm trên iPhone thật.
 - Để cập nhật máy chủ, đối chiếu bản đang chạy, sao lưu SQLite, giữ nguyên cấu hình và 5 tệp riêng trong `client/radio`, kiểm tra gói và dùng `deploy/install.sh`. Bản dựng `e5149d7` dùng `/assets/main-CyhWcEly.js`. Không đưa tệp nhạc, cấu hình hoặc dữ liệu người chơi lên GitHub.
 
 ## Cập nhật góc nhìn và tương tác trong Casino
@@ -53,9 +53,9 @@ Bản `7a1109c` đạt 273/273 kiểm thử tự động, gồm 43 kiểm thử 
 ## 4. Bản đang chạy trên máy chủ
 
 - Tên miền `bump-bay-vn.style.dev`, cổng 3210, dịch vụ `bump-bay`. Máy chủ trống khi triển khai. Đã sao lưu SQLite và kiểm tra bản sao bằng `PRAGMA quick_check` trước khi chạy [deploy/install.sh](deploy/install.sh).
-- Bản đang chạy là `/opt/bump-bay/releases/bay-7a1109c`. Bản liền trước là `bay-ea53aff`. Kiểm tra lại liên kết `/opt/bump-bay/current` trước lần cập nhật tiếp theo.
-- Gói mã ban đầu có SHA-256 `65dfe92c00e73908a617565688a2492549ec794620e0e540b24054843d13a61d`. Thư mục `client/radio` được sao chép nguyên vẹn tại VM. Giữ nhạc, cấu hình, cơ sở dữ liệu và các bản sao lưu ngoài GitHub.
-- SHA-256 của gói đầy đủ đã cài là `be852bf1ebd1ea300d9935b44d0920e54908af67a4182905bcab81544196f8a6`. [Danh sách 98 tệp](docs/v10/casino-7a1109c/build-vm.sha256) có SHA-256 `841f12955963eff32f8b9db34973643b49842f4b2a88c04faa124add6e2649dd`. Đã kiểm tra `/healthz` qua tên miền thật, đối chiếu toàn bộ tệp trên VM và xác nhận tệp `/assets/main-BhzFN7xN.js` do dịch vụ trả về khớp bản dựng.
+- Bản đang chạy là `/opt/bump-bay/releases/bay-e5149d7`. Bản liền trước là `bay-7a1109c`. Kiểm tra lại liên kết `/opt/bump-bay/current` trước lần cập nhật tiếp theo.
+- Gói mã ban đầu có SHA-256 `ca5a2ae0f22fd86bfedd8d176ed922de8d32ab755a66e6648a3c4b3210d10bc0`. Thư mục `client/radio` được sao chép nguyên vẹn tại VM. Giữ nhạc, cấu hình, cơ sở dữ liệu và các bản sao lưu ngoài GitHub.
+- SHA-256 của gói đầy đủ đã cài là `fed2b91f3121e75080df5fd935b8e47caaa12fa1ee6d7bb6adce4ca5ad49f2af`. [Danh sách 99 tệp](docs/v10/casino-e5149d7/build-vm.sha256) có SHA-256 `0c5d5223b3f04338541d3b6f9975302686b5d8270a3a7866049bfa7503da51c9`. Đã kiểm tra `/healthz` qua tên miền thật, đối chiếu toàn bộ tệp trên VM và xác nhận tệp `/assets/main-CyhWcEly.js` do dịch vụ trả về khớp bản dựng.
 
 ## 5. Kiểm tra lại khi phát triển tiếp
 

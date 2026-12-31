@@ -20,6 +20,8 @@ import { createBag } from './camp/bag.js'
 import { journal } from './camp/lake.js'
 import { openCafe } from './cafe/lounge.js'
 import { attachMovement } from './movement.js'
+import { onlineWardrobe } from './online-wardrobe.js'
+import { openGuardLab } from './guard-lab.js'
 import { stage, cafePad, cafePlace, district, garagePad, garagePlace, garageStop } from './town.js'
 import { Plaza, pads, places } from './plaza.js'
 import {
@@ -286,6 +288,48 @@ try {
     players = touch ? 1 : st.players
   }
 } catch {}
+const vmBuild = import.meta.env?.MODE === 'vm'
+const accountWardrobe =
+  vmBuild &&
+  onlineWardrobe(phone.state, (pet, outfits) => {
+    outfits.forEach((outfit, id) => applySet(id, outfit))
+    if (order[0] !== pet) {
+      const other = order.indexOf(pet)
+      if (other > 0) order[other] = order[0]
+      order[0] = pet
+    }
+    portraits = null
+    area?.setPet?.(pet, outfits[pet])
+    plazaDirty = true
+  })
+async function commitLook(button, team, outfits, revision) {
+  if (button.disabled) return
+  const next = [...team]
+  if (accountWardrobe) {
+    button.disabled = true
+    try {
+      await accountWardrobe.save(next[0], outfits, revision)
+    } catch (e) {
+      if (button.isConnected) {
+        button.disabled = false
+        title(
+          $('panelTitle'),
+          e.name === 'Error' && !(e instanceof TypeError) ? e.message : 'Chưa lưu được. Hãy thử lại.'
+        )
+      }
+      return
+    }
+    if (phone.state.wardrobeRevision > revision + 1 || order[0] !== next[0]) return
+  } else {
+    outfits.forEach((outfit, id) => applySet(id, outfit))
+    area?.setPet?.(next[0], clothes[next[0]])
+  }
+  order = next
+  portraits = null
+  plazaDirty = true
+  save()
+  if (button.isConnected) close()
+}
 function save() {
   try {
     localStorage.setItem(
@@ -767,6 +811,7 @@ function wardrobe() {
     plazaDirty = true
   }
   const id = selection?.id ?? order[0]
+  const revision = phone.state.wardrobeRevision
   const base = selection?.outfits[id] ?? clothes[id]
   let category = 1,
     angle = 0.158,
@@ -860,10 +905,9 @@ function wardrobe() {
         selection.photos[id] = view.preview(id, draft, 0.16, false)
         return roster()
       }
-      applySet(id, draft)
-      if (portraits) portraits[id] = null
-      plazaDirty = true
-      close()
+      const outfits = []
+      outfits[id] = draft
+      commitLook($('saveOutfit'), order, outfits, revision)
     }
     paint()
   }
@@ -884,6 +928,7 @@ function wardrobe() {
 
 function roster() {
   selection ??= new PetSelection(order)
+  selection.revision ??= phone.state.wardrobeRevision
   portraits = view.portraits(portraits ?? [])
   const strip = nick
     .map(
@@ -916,14 +961,7 @@ function roster() {
   $('petDress').onclick = wardrobe
   $('ok').onclick = () => {
     selection.assign()
-    order = selection.team
-    area?.setPet?.(order[0], selection.outfits[order[0]])
-    selection.outfits.forEach((outfit, i) => {
-      applySet(i, outfit)
-      portraits[i] = selection.photos[i]
-    })
-    save()
-    close()
+    commitLook($('ok'), selection.team, selection.outfits, selection.revision)
   }
 }
 function options(id, list, n) {
@@ -953,7 +991,10 @@ function settings() {
   modal(
     'settings',
     'Cài đặt',
-    '<h3>Người chơi trên máy</h3>' +
+    (vmBuild && document.querySelector('meta[name="bay-lab"]')
+      ? '<button class="sub small" id="guardLab">' + icon('shield') + 'Mod thử nghiệm</button>'
+      : '') +
+      '<h3>Người chơi trên máy</h3>' +
       options('people', ['1 người', '2 người'], players - 1) +
       '<p>' +
       (players === 2 ? 'Hai người dùng chung bàn phím.' : 'Chơi cùng 3 nhân vật máy.') +
@@ -974,6 +1015,7 @@ function settings() {
           '</button>'
         : '')
   )
+  if ($('guardLab')) $('guardLab').onclick = () => openGuardLab(modal, icon, phone.state.tab, settings)
   bindOptions('sun', (n) => {
     plaza.dayMode = n
     save()
@@ -1879,7 +1921,6 @@ function frame(time) {
 try {
   startup.update('client')
   volume()
-  const vmBuild = import.meta.env?.MODE === 'vm'
   if (vmBuild && location.hash.startsWith('#invite='))
     history.replaceState(null, '', location.pathname + location.search)
   const arriving = vmBuild
@@ -1897,6 +1938,8 @@ try {
   const [scene] = await Promise.all([
     createView($('world'), startup.update),
     initPhysics().then(() => startup.update('physics')),
+    accountWardrobe &&
+      accountWardrobe.start(document.querySelector('meta[name="bay-wardrobe"]')?.content, storage, order[0]),
   ])
   view = scene
   game = new Match(index, players, level)

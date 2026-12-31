@@ -6,7 +6,12 @@ export function peerFrames() {
     if (data.wire !== 2) return data.peers
     if (data.reset) roster.clear()
     for (const slot of data.gone) roster.delete(slot)
-    for (const p of data.peers) roster.set(p.slot, p)
+    for (const p of data.peers) {
+      const prior = roster.get(p.slot)
+      if (prior && p.wear === undefined && prior.id === p.id)
+        roster.set(p.slot, { pet: prior.pet, wear: prior.wear, colors: prior.colors, ...p })
+      else roster.set(p.slot, p)
+    }
     for (const [slot, x, y, z, a, tilt, action, hand, on, sprinting, vy, dance = null] of data.moves) {
       const old = roster.get(slot)
       if (!old) continue

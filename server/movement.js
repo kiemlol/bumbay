@@ -357,8 +357,10 @@ function step(s, p, intent, now, check, owns, single) {
       return reject('teleport', 'portal', { from: s.p.zone, to: p.zone })
     if (check('collision') && !sweep(p, p)) return reject('collision', 'entry')
     if (check('fly') && Math.abs(p.y - ground(p)) > 0.08) return reject('fly', 'entry-height')
+    if (intent.kind != null || s.vehicle) return reject('speed', 'vehicle-state')
     return { ...initial(p, now), parked: s.parked }
   }
+  if ((s.cross || intent.aim) && (s.vehicle || intent.kind != null)) return reject('speed', 'vehicle-state')
   if (s.cross || intent.aim) {
     const problem = vault(s, n, intent.aim, n.frame, dt, check)
     return problem || n
@@ -522,6 +524,20 @@ export function movementGuard({
       r.seq = input.seq
     }
     const s = r.s
+    // Delta clients request a transition only. Omission retains the last
+    // approved vehicle, never a raw speed/driver flag from a motion packet.
+    const transition = Object.hasOwn(input, 'drive')
+    const delta = transition || r.delta
+    const drive = transition ? input.drive : s.vehicle
+    const mixed = delta && (raw.intent?.kind !== undefined || raw.intent?.tandem !== undefined)
+    const malformed =
+      transition &&
+      drive !== null &&
+      (!Number.isInteger(drive?.kind) ||
+        typeof drive.tandem !== 'boolean' ||
+        Object.keys(drive).some((k) => k !== 'kind' && k !== 'tandem'))
+    const intent = delta ? { ...raw.intent, kind: drive?.kind, tandem: drive?.tandem } : raw.intent || {}
+    const driving = !!s.vehicle || intent.kind != null || mixed || malformed
     let result
     const p =
       point(raw) &&
@@ -531,6 +547,8 @@ export function movementGuard({
         ? place(raw)
         : null
     if (input.map !== collisionVersion) result = reject('collision', 'map-version', {}, false)
+    else if (mixed || malformed || (transition && drive && (input.sleeping || raw.zone === 'away')))
+      result = reject('speed', 'vehicle-state')
     else if (arriving && p?.zone === 'port' && p.x === 0 && p.z === 5 && distance(p, s.p) > 1) {
       // The browser may have missed /api/arrival during a long GPU start.
       // Re-send the assigned tile; never accept a replacement from the client.
@@ -588,22 +606,23 @@ export function movementGuard({
         r.recovered = now
         return enforce ? { correction: correction(r, 'respawn') } : {}
       }
-      result = step(s, p, raw.intent || {}, now, check, (k) => owns(c.user, k), single)
+      result = step(s, p, intent, now, check, (k) => owns(c.user, k), single)
     }
     if (result.layer) {
       r.invalid = true
       const warn = record(r, result, now, p)
-      return enforce ? { correction: correction(r, result.reason, warn) } : {}
+      return enforce || driving ? { correction: correction(r, result.reason, warn) } : {}
     }
     r.invalid = r.inactive = false
     r.count = 0
     r.s = result
-    return enforce
+    if (transition) r.delta = true
+    return enforce || driving
       ? { ...result, hidden: !!raw.private || !!result.vehicle || !!result.cross || !!result.water }
       : {}
   }
   function authorize(c, kind, value, zone) {
-    if (!check('interaction')) return true
+    if (kind !== 'sale' && !check('interaction')) return true
     const r = c?.guard,
       s = r?.s,
       p = s?.p,
@@ -641,13 +660,15 @@ export function movementGuard({
         return true
       if (
         kind === 'sale' &&
+        !s.air &&
+        Math.abs(p.y) < 0.08 &&
         p.zone === 'garage' &&
         stands.some((a) => a.kinds.includes(value) && distance(a, p) <= a.r + 3.32)
       )
         return true
     }
     if (r) record(r, reject('interaction', kind, { zone }, false), now)
-    return !enforce
+    return kind !== 'sale' && !enforce
   }
   function expire(c) {
     const r = c.guard,
@@ -680,5 +701,34 @@ export function movementGuard({
     for (const [k, r] of history)
       if (!active.has(k) && (now - r.touched > 180000 || history.size >= 256)) history.delete(k)
   }
-  return { validate, authorize, expire, prune, enforce }
+  // Read-only, named diagnostics for the test VM. Run the same narrow phase
+  // on the player's last validated frame. Do not grant movement credit or
+  // discard a frame from the real input stream during a diagnostic.
+  function probe(c, action, kind) {
+    const s = c?.guard?.s
+    if (!s || s.p.zone !== 'port' || s.vehicle || s.air || s.water || s.cross || s.stage) return
+    const p = { ...s.p }
+    const intent = {}
+    if (action === 'warp') p.x += 32
+    else if (action === 'speed') p.z += 8
+    else if (action === 'fly') p.y += 9
+    else if (action === 'ride') intent.kind = kind
+    else if (action === 'wall') {
+      // A known wall crossing on this release's collision map.
+      const start = foot('port', 6, 4.2)
+      const result = step(
+        initial(start, s.at),
+        foot('port', 6, 0.8),
+        {},
+        s.at + 540,
+        check,
+        () => false,
+        false
+      )
+      return { blocked: enforce && !!result.layer, reason: result.reason }
+    } else return
+    const result = step(structuredClone(s), p, intent, s.at + 100, check, (k) => owns(c.user, k), false)
+    return { blocked: (enforce || action === 'ride') && !!result.layer, reason: result.reason }
+  }
+  return { validate, authorize, expire, prune, enforce, probe }
 }

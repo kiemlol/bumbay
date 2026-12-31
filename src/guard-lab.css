@@ -1,0 +1,149 @@
+.panel.guardLab {
+  width: min(33rem, 100%);
+  padding: 1.5rem 1.28rem;
+}
+.guardLab h1 {
+  font-size: clamp(1.33rem, 5vw, 1.94rem);
+  padding: 0 3.1rem;
+  min-height: 2.5rem;
+}
+#labBack,
+.guardLab #close {
+  width: 2.78rem;
+  height: 2.78rem;
+}
+#labBack {
+  position: absolute;
+  left: 1.18rem;
+  top: 1.16rem;
+}
+.labOutput {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  gap: 0.22rem;
+  background: #143b58;
+  color: white;
+  border-radius: 1.1rem;
+  min-height: 5rem;
+  padding: 0.6rem 0.9rem;
+  box-shadow: 0 0.18rem 0 #082239;
+}
+.labOutput strong {
+  font: 800 1.38rem/1.1 'Baloo 2';
+  color: #ffe774;
+}
+.labOutput span {
+  font-size: 0.96rem;
+}
+.guardLab h3 {
+  margin: 0.8rem 0 0.4rem;
+  font: 800 1.27rem/1.1 'Baloo 2';
+  text-align: left;
+}
+.labGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.56rem;
+}
+.labGrid button {
+  min-height: 3rem;
+  gap: 0.43rem;
+  border: 2px solid #163651;
+  border-radius: 1rem;
+  background: #e8f7ff;
+  box-shadow: 0 0.13rem #153450;
+  font-size: 1.02rem;
+  justify-content: start;
+  padding: 0.38rem 0.55rem;
+}
+.labGrid svg {
+  color: #24597e;
+  width: 1.27rem;
+  height: 1.27rem;
+  flex-shrink: 0;
+}
+.labGrid button:hover {
+  scale: 1.02;
+}
+.labGrid button[data-tone]::after {
+  content: '•';
+  margin-left: auto;
+}
+.labGrid button[data-tone='pass'] {
+  background: #b6f6d8;
+}
+.labGrid button[data-tone='pass']::after {
+  content: '✓';
+}
+.labGrid button[data-tone='skip'] {
+  background: #ffeab0;
+}
+.labGrid button[data-tone='skip']::after {
+  content: '–';
+}
+.labGrid button[data-tone='fail'] {
+  background: #ffb7af;
+}
+.labGrid button[data-tone='fail']::after {
+  content: '!';
+}
+.labOutput[data-tone='fail'] {
+  background: #872b46;
+}
+.labOutput[data-tone='pass'] {
+  background: #076653;
+}
+@media (max-width: 360px) {
+  .labGrid button {
+    font-size: 0.93rem;
+    gap: 0.22rem;
+    padding: 0.33rem;
+  }
+  .labGrid svg {
+    width: 1.04rem;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 510px) {
+  .panel.guardLab {
+    width: min(66rem, 100%);
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 0.25rem 0.91rem;
+    padding: 0.73rem 1.15rem 1rem;
+  }
+  .guardLab h1 {
+    grid-column: 1/-1;
+    margin-bottom: 0.28rem;
+    font-size: 1.67rem;
+  }
+  #labBack,
+  .guardLab #close {
+    top: 0.49rem;
+  }
+  .labOutput {
+    grid-column: 1/3;
+    min-height: 4rem;
+    padding: 0.35rem;
+  }
+  #labAll {
+    grid-column: 3;
+    grid-row: 2;
+    margin: auto 0;
+    min-width: 0;
+  }
+  .guardLab h3 {
+    margin: 0.28rem 0;
+  }
+  .labGrid {
+    grid-template-columns: 1fr;
+    gap: 0.37rem;
+  }
+  .labGrid button {
+    min-height: 2.41rem;
+    padding: 0.18rem 0.6rem;
+  }
+}

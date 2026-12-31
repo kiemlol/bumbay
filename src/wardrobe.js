@@ -4,34 +4,14 @@ import { bindGarment } from './binding.js'
 import * as T from 'three'
 import { box, oval, ring, batch, cyl, tube, group, white, blue, navy, sun, red } from './art.js'
 import { bar, bead, disc, brass, crest, ink } from './craft.js'
-export const catalog = [
-  {
-    name: 'Mũ',
-    icon: 'crown',
-    items: ['Để trống', 'Lưỡi trai', 'Mũ rơm', 'Vương miện', 'Mũ len', 'Jet Jet'],
-  },
-  {
-    name: 'Áo',
-    icon: 'shirt',
-    items: ['Để trống', 'Đồng phục', 'Áo lễ hội', 'Thủy thủ', 'Áo len', 'Jet Jet'],
-  },
-  { name: 'Khăn', icon: 'ribbon', items: ['Để trống', 'Hoa anh đào', 'Khăn sọc', 'Nơ bướm', 'Khăn chuông'] },
-  { name: 'Kính', icon: 'glasses', items: ['Để trống', 'Gọng tròn', 'Kính mát', 'Mắt mèo', 'Phi công'] },
-]
-export const swatches = [
-  '#ed3847',
-  '#166ddd',
-  '#049b83',
-  '#ff75a2',
-  '#7950cc',
-  '#fbaf13',
-  '#223147',
-  '#ffedcf',
-]
-export const emptySet = () => ({ wear: [0, 0, 0, 0], colors: [1, 0, 2, 6] })
+import { catalog, swatches, emptySet } from './apparel.js'
+export { catalog, swatches, emptySet }
+const vm = import.meta.env?.MODE === 'vm'
+const storageKey = import.meta.env?.MODE === 'offline' ? 'BumpBay.Costumes.offline' : 'BumpBay.Costumes'
 export const clothes = pets.map(emptySet)
 try {
-  const saved = JSON.parse(localStorage.getItem('BumpBay.Costumes'))
+  const saved =
+    !vm && JSON.parse(localStorage.getItem(storageKey) ?? localStorage.getItem('BumpBay.Costumes'))
   for (let i = 0; i < clothes.length; i++) {
     const item = saved?.[i]
     if (catalog.every((g, j) => g.items[item?.wear?.[j]] && swatches[item?.colors?.[j]])) clothes[i] = item
@@ -39,8 +19,9 @@ try {
 } catch {}
 export function applySet(id, set) {
   clothes[id] = set
+  if (vm) return
   try {
-    localStorage.setItem('BumpBay.Costumes', JSON.stringify(clothes))
+    localStorage.setItem(storageKey, JSON.stringify(clothes))
   } catch {}
 }
 // Dress in the local axes of the head, not in camera space. Shapes follow

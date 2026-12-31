@@ -1,3 +1,4 @@
+import { peerFrames } from '../remote.js'
 import { realtime } from './live.js'
 import { feedCache } from './feed-cache.js'
 import { fleetState, purchase } from '../fleet.js'
@@ -25,7 +26,7 @@ export function connection(state, pet, save, notify) {
   const tab = random(12),
     session = key()
   state.tab = tab
-  const offline = !/^https?:$/.test(location.protocol)
+  const offline = import.meta.env?.MODE === 'offline' || !/^https?:$/.test(location.protocol)
   let data,
     view,
     busy = false,
@@ -35,6 +36,11 @@ export function connection(state, pet, save, notify) {
     last = '',
     failures = 0
   let running, area, inventory, garageRead
+  state.receiveFleet = (row) => {
+    if (row && row.me === data?.me) inventory = row
+  }
+  const fallback = peerFrames()
+  let frame = 0
   const disk = feedCache()
   const live = import.meta.env?.MODE === 'vm' && !offline ? realtime(state, tab, request) : null
   let published = new Set(),
@@ -134,7 +140,8 @@ export function connection(state, pet, save, notify) {
     const control = cancel ?? new AbortController(),
       timer = setTimeout(() => control.abort(), file || (b.binary && !b.preview) ? 90000 : 11000)
     try {
-      const payload = { key: session, pet: pet(), ...b }
+      const payload =
+        live && ['pulse', 'buyCar', 'fleet'].includes(b.type) ? b : { key: session, pet: pet(), ...b }
       const options = { method: 'POST', signal: control.signal }
       if (b.type === 'pulse' && (b.sleeping || b.leave)) options.keepalive = true
       if (file) {
@@ -156,6 +163,7 @@ export function connection(state, pet, save, notify) {
       const d = await r.json().catch(() => null)
       if (!r.ok || !d) {
         const error = Error(d?.error || 'Không kết nối được với Vịnh Bông.')
+        if (b.type === 'buyCar' && d?.owned) state.receiveFleet(d)
         error.status = r.status
         throw error
       }
@@ -360,9 +368,7 @@ export function connection(state, pet, save, notify) {
               z: p.z,
               a: state.mode ? state.heading : p.a,
               zone: room,
-              pet: pet(),
-              wear: style.wear,
-              colors: style.colors,
+              ...(!live && { pet: pet(), wear: style.wear, colors: style.colors }),
               tilt: state.mode ? state.tilt : p.tilt,
               look: p.look,
               swing: p.swing ?? p.punch * (p.hand || 1),
@@ -391,9 +397,7 @@ export function connection(state, pet, save, notify) {
               z: p.z,
               a: state.mode ? state.heading : p.a,
               zone: room,
-              pet: pet(),
-              wear: style.wear,
-              colors: style.colors,
+              ...(!live && { pet: pet(), wear: style.wear, colors: style.colors }),
               mode: state.mode,
               finish: state.finish,
               tilt: state.tilt,
@@ -415,12 +419,15 @@ export function connection(state, pet, save, notify) {
       last = zone + state.mode
       const revision = live?.revision
       const pulse = { type: 'pulse', tab, revision, pose: casino && !live ? { zone: 'away' } : makePose() }
+      if (live) pulse.frame = frame
       request(live ? live.stamp(pulse) : pulse)
         .then((r) => {
           if (live?.connected || revision !== live?.revision || document.hidden) return
           if (zone !== area) return
+          if (r.personal) live?.accept(r.personal)
           if (r.correction) state.correct?.(r.correction)
-          state.peers = r.peers
+          state.peers = fallback(r)
+          frame = r.frame ?? 0
           if (r.radio) state.radio = r.radio
           state.population = r.count ?? r.online.length + 1
           state.online = r.online

@@ -10,7 +10,7 @@ export function connect(pose, receive, status, floor = 1, tab) {
   const poses = motionBuffer(265)
   let sequence = 0
   const endpoint = '/api/cafe'
-  let offline = ['file:', 'about:'].includes(location.protocol),
+  let offline = import.meta.env?.MODE === 'offline' || ['file:', 'about:'].includes(location.protocol),
     closed = false,
     pending = false,
     timer,
@@ -29,10 +29,16 @@ export function connect(pose, receive, status, floor = 1, tab) {
     return structuredClone(snapshot(local, [me], me.id, now, error))
   }
   function packet(cmd) {
+    const publicPose = { ...pose }
+    if (import.meta.env?.MODE === 'vm') {
+      delete publicPose.wear
+      delete publicPose.colors
+      delete publicPose.pet
+    }
     return {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...cmd, token, pose, floor, tab }),
+      body: JSON.stringify({ ...cmd, token, pose: publicPose, floor, tab }),
     }
   }
   let lastMove = 0

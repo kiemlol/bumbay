@@ -17,6 +17,9 @@ await mkdir(dest + '/server', { recursive: true })
 for (const path of [
   'server/vm.js',
   'server/database.js',
+  'server/ownership.js',
+  'server/guard-lab.js',
+  'src/apparel.js',
   'server/phone.js',
   'server/cafe.js',
   'server/playback.js',
@@ -35,9 +38,11 @@ for (const path of [
   'src/cafe/survival.js',
   'drizzle/0000_cafe.sql',
   'drizzle/0001_phone.sql',
+  'drizzle/0002_ownership.sql',
   'node_modules/ws',
   'deploy/bump-bay.service',
   'tools/check-vm.mjs',
+  'tools/backup-bumpanti.py',
 ]) {
   await cp(path, join(dest, path), { recursive: true })
 }

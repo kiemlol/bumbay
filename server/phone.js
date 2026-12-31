@@ -290,7 +290,8 @@ export async function phoneEndpoint(
   dev = false,
   account = req.headers.get('oai-authenticated-user-id'),
   presence,
-  canBuy
+  canBuy,
+  garage
 ) {
   const origin = req.headers.get('origin')
   const url = new URL(req.url)
@@ -328,6 +329,7 @@ export async function phoneEndpoint(
   if (!identity) return json({ error: 'Bạn cần đăng nhập để dùng mạng xã hội.' }, 401)
   const me = await phoneUser(identity)
   try {
+    if (garage && (b.type === 'buyCar' || b.type === 'fleet')) return garage(me, b, canBuy)
     if (b.type === 'buyCar' && canBuy && !canBuy(me, b))
       return json({ error: 'Hãy đến gần xe trong gara.' }, 403)
     if (presence && b.type === 'pulse') return presence(me, b)

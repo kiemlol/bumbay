@@ -8,7 +8,8 @@ import { pipeline } from 'node:stream/promises'
 import { openBayDatabase } from './database.js'
 import { createRadio, audioRange } from './radio.js'
 import { tracks } from '../src/station.js'
-import { fleetState } from '../src/fleet.js'
+import { createOwnership } from './ownership.js'
+import { runProbe } from './guard-lab.js'
 import { createLobby } from './live.js'
 import { phoneEndpoint, phoneUser } from './phone.js'
 import { endpoint as cafe, cafeUser } from './cafe.js'
@@ -58,7 +59,17 @@ async function read(req, max) {
   return Buffer.concat(chunks)
 }
 const secureEqual = (a, b) => a.length === b.length && timingSafeEqual(a, b)
-export function bayServer({ origin, invite, secret, database, root, capacity = 40, movement }) {
+export function bayServer({
+  origin,
+  invite,
+  secret,
+  database,
+  root,
+  capacity = 40,
+  movement,
+  lab = false,
+  stats,
+}) {
   const url = new URL(origin)
   const secure = url.protocol === 'https:'
   if (
@@ -73,15 +84,12 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
   const game = readFileSync(files.get('/').path, 'utf8')
   const meters = Object.keys(tracks).filter((track) => files.has('/radio/' + track + '.levels.bin'))
   const welcome = readFileSync(new URL('./join.html', import.meta.url))
-  const db = openBayDatabase(database)
+  const db = openBayDatabase(database, stats)
   const radio = createRadio(db)
-  const sales = db.prepare('SELECT doc FROM phone_data WHERE id=?')
-  function owns(user, kind) {
-    if (kind <= 4) return true
-    const [row] = sales.bind('garage:' + user).all().results
-    return fleetState(row ? JSON.parse(row.doc) : []).owned.includes(kind)
-  }
-  const lobby = createLobby({ capacity, radio, movement: { ...movement, owns } })
+  const ownership = createOwnership(db, { log: movement?.log })
+  const lobby = createLobby({ capacity, radio, ownership, movement: { ...movement, owns: ownership.owns } })
+  // The lab cannot be enabled by a URL, a client flag or a production host.
+  const testing = lab && (url.hostname === 'bumpanti.style.dev' || url.hostname === '127.0.0.1')
   const name = secure ? '__Host-bay' : 'bay'
   const sign = (value) => createHmac('sha256', secret).update(value).digest('base64url')
   const code = Buffer.from(invite.toUpperCase())
@@ -96,7 +104,10 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
     if (parts.length !== 3) return
     const [id, until, mac] = parts
     if (!/^[0-9a-f]{48}$/.test(id) || !/^\d{10}$/.test(until) || Number(until) * 1000 <= Date.now()) return
-    if (secureEqual(Buffer.from(mac), Buffer.from(sign(id + '.' + until)))) return id
+    if (secureEqual(Buffer.from(mac), Buffer.from(sign(id + '.' + until)))) {
+      req.bayExpires = Number(until) * 1000
+      return id
+    }
   }
   const quotas = new Map()
   function allowed(id, limit) {
@@ -154,10 +165,38 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
     // Include an authenticated snapshot so play() can run in that gesture.
     if (get && (key === '/' || key === '/index.html')) {
       const station = encodeURIComponent(JSON.stringify({ ...radio.current, meters, now: Date.now() }))
-      const page = game.replace('<head>', '<head><meta name="bay-station" content="' + station + '">')
+      const wardrobe = encodeURIComponent(JSON.stringify(ownership.snapshot(await phoneUser(account))))
+      const page = game.replace(
+        '<head>',
+        '<head><meta name="bay-station" content="' +
+          station +
+          '"><meta name="bay-wardrobe" content="' +
+          wardrobe +
+          '">' +
+          (testing ? '<meta name="bay-lab" content="1">' : '')
+      )
+
       return res
         .writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' })
         .end(req.method === 'HEAD' ? undefined : page)
+    }
+    if (key === '/api/wardrobe' || (testing && key === '/api/guard-lab')) {
+      const probe = key === '/api/guard-lab'
+      if (get || req.headers['content-type']?.split(';')[0] !== 'application/json')
+        return res.writeHead(400).end()
+      if (!allowed(key + account, probe ? 60 : 120)) return res.writeHead(429).end()
+      const bytes = await read(req, probe ? 256 : 8192)
+      let input
+      try {
+        input = JSON.parse(bytes)
+      } catch {
+        return res.writeHead(400).end()
+      }
+      const me = await phoneUser(account)
+      const result = probe
+        ? await runProbe(me, input, ownership, lobby)
+        : ownership.wardrobe(me, input, lobby.dressed)
+      return res.writeHead(result.status, Object.fromEntries(result.headers)).end(await result.text())
     }
     if (key === '/api/arrival' && !get) {
       if (!allowed(account, 60)) return res.writeHead(429).end()
@@ -227,7 +266,8 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
                     ? await cafeUser(account)
                     : undefined
                 ),
-              lobby.canBuy
+              lobby.canBuy,
+              ownership.garage
             )
           : await cafe(request, db, table?.near)
         res.writeHead(result.status, Object.fromEntries(result.headers))
@@ -309,6 +349,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   } = process.env
   if (!database) throw Error('Missing BAY_DATABASE')
   const app = bayServer({
+    lab: process.env.BAY_GUARD_LAB === '1',
     origin,
     invite,
     secret,

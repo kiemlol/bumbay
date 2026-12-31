@@ -76,6 +76,7 @@ export function townRadio(session = {}) {
     status()
   }
   async function request(track) {
+    if (import.meta.env?.MODE === 'offline') return
     const start = performance.now()
     nextSync = start + (import.meta.env?.MODE === 'vm' ? 30000 : 3000)
     if (track) {
@@ -194,7 +195,7 @@ export function townRadio(session = {}) {
     },
     wake,
     prime(soundEnabled) {
-      if (!location.protocol.startsWith('http')) return
+      if (import.meta.env?.MODE === 'offline' || !location.protocol.startsWith('http')) return
       enabled = soundEnabled
       audible = true
       route()
@@ -288,7 +289,13 @@ export function townRadio(session = {}) {
         applied = session.radio
         apply(applied)
       }
-      if ((inTown || enabled) && !background && location.protocol.startsWith('http') && ms >= nextSync)
+      if (
+        import.meta.env?.MODE !== 'offline' &&
+        (inTown || enabled) &&
+        !background &&
+        location.protocol.startsWith('http') &&
+        ms >= nextSync
+      )
         request()
       route()
       if (!background) player.tick(enabled || (ms < muteUntil && !audio.paused), ms)

@@ -75,8 +75,16 @@ test('VM protects the game, handles logins, ignores injected identity and restor
   const me = (await sync(a)).me
   assert.notEqual(me, (await sync(b)).me)
   const car = async (who) => (await post('/api/phone', { type: 'fleet' }, who)).json()
-  await post('/api/phone', { type: 'buyCar', kind: 5 }, a)
-  assert.ok((await car(a)).owned.includes(5))
+  assert.equal((await post('/api/phone', { type: 'buyCar', kind: 5 }, a)).status, 403)
+  assert.ok(!(await car(a)).owned.includes(5))
+  const gear = {
+    type: 'init',
+    owner: me,
+    revision: 0,
+    pet: 1,
+    changes: [{ pet: 1, slot: 'hat', item: 'hat:4', color: 1 }],
+  }
+  assert.equal((await post('/api/wardrobe', gear, a)).status, 200)
   assert.ok(!(await car(b)).owned.includes(5))
   const chat = await post('/api/phone', { type: 'send', body: 'Chào Bơ', to: (await sync(b)).me }, a)
   assert.equal(chat.status, 200)
@@ -85,8 +93,11 @@ test('VM protects the game, handles logins, ignores injected identity and restor
   assert.equal((await (await post('/api/cafe', visit, b)).json()).visitors.length, 2)
   await start()
   assert.equal((await sync(a)).me, me)
+  const restored = await (await post('/api/wardrobe', { type: 'wardrobe' }, a)).json()
+  assert.equal(restored.pet, 1)
+  assert.equal(restored.outfits[1].wear[0], 4)
   assert.ok((await sync(b)).mail.some((m) => m.body === 'Chào Bơ'))
-  assert.ok((await car(a)).owned.includes(5))
+  assert.ok(!(await car(a)).owned.includes(5))
 })
 test(
   'Same-zone WebSockets and fallback see the same bounded visitor, never credentials',

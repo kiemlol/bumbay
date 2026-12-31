@@ -195,3 +195,31 @@ test('Suspension notifies peers without a render frame. A restored page resumes 
   assert.ok(notifications.at(-1).leave)
   assert.equal(sessions[2].readyState, 3)
 })
+test('a vehicle request is transmitted at mount and dismount, not on every motion sample', (t) => {
+  const { sessions } = fakeBrowser(t)
+  const state = { wardrobeRevision: 7 }
+  const live = realtime(state, tab, async () => ({}))
+  t.after(() => live.stop())
+  const sample = (x, intent = {}) => live.send(Date.now(), 'port', () => ({ ...pose, x, intent }))
+  sample(0)
+  const [s] = sessions
+  s.readyState = 1
+  s.onopen()
+  assert.equal(s.sent[0].wardrobeRevision, 7)
+  const bike = { kind: 1, tandem: true }
+  t.mock.timers.tick(70)
+  sample(1, bike)
+  assert.deepEqual(s.sent.at(-1).drive, bike)
+  s.onmessage({ data: JSON.stringify({ personal: { drive: bike } }) })
+  assert.deepEqual(state.confirmedRide, bike)
+  for (let i = 2; i < 42; i++) {
+    t.mock.timers.tick(70)
+    sample(i, bike)
+    assert.equal(s.sent.at(-1).drive, undefined)
+    assert.equal(s.sent.at(-1).pose.intent.kind, undefined)
+    assert.equal(s.sent.at(-1).wardrobeRevision, undefined)
+  }
+  t.mock.timers.tick(70)
+  sample(42)
+  assert.equal(s.sent.at(-1).drive, null)
+})

@@ -9,11 +9,19 @@ import { visitor } from '../src/cafe/room.js'
 // One shared directory for WebSockets and HTTP fallback. No frame is written
 // to the phone database. These are visual poses, never authoritative game results.
 export const sleepLease = 180_000
-export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.now, movement } = {}) {
+export function createLobby({
+  capacity = 40,
+  tickRate = 15,
+  radio,
+  clock = Date.now,
+  movement,
+  ownership,
+} = {}) {
   const guard = movementGuard(movement)
   const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false, maxPayload: 2048 })
   const clients = new Map()
-  let serial = 0
+  let serial = 0,
+    frameId = 0
   const keyOf = (me, tab) => me + ':' + tab
   // Reserve a free patch of the square while the browser prepares its first
   // frame. Avoid stacking all of the players on the same patch of pavement.
@@ -39,6 +47,27 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
     if (spot) arrivals.set(me, { spot, until: now + 180000 })
     return spot ?? spots[0]
   }
+  function style(p) {
+    return JSON.stringify([p.zone, p.pet, p.wear, p.colors, p.mode, p.finish, p.tap, p.record, p.sleeping])
+  }
+  function dressed(me, delta) {
+    const appearance = ownership.appearance(me)
+    for (const c of clients.values()) {
+      if (c.user !== me) continue
+      if (c.pose.zone !== 'away') {
+        Object.assign(c.pose, appearance)
+        if (c.pose.zone.startsWith('casino')) c.pose.name = visitor(c.pose.id, appearance).name
+        c.style = style(c.pose)
+      }
+      if (c.socket?.readyState === WebSocket.OPEN && c.socket.bufferedAmount < 65536)
+        c.socket.send(JSON.stringify({ personal: { wardrobe: delta } }))
+    }
+  }
+  function mismatch(data, approved) {
+    return ['wear', 'colors'].some(
+      (key) => data?.[key] !== undefined && JSON.stringify(data[key]) !== JSON.stringify(approved[key])
+    )
+  }
   function update(me, input, socket, cafeId = socket?.cafeId) {
     const data = input?.pose
     const casino = cafeId && (data?.zone === 'casino1' || data?.zone === 'casino2')
@@ -59,6 +88,7 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
     const sleeping = input.sleeping === true
     // The keepalive request may arrive after the tab has resumed over WS.
     // It must neither put the player back to sleep nor extend a stale lease.
+    if (c) c.personal = c.correction = undefined
     if (c && revision < c.revision) return c
     if (!c) {
       if (sleeping) return
@@ -71,6 +101,7 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
       socket.key = key
       c.socket = socket
       c.compact = input.wire === 2
+      c.delta = input.wardrobeRevision !== undefined
       c.previous = c.users = ''
       c.ack = c.ping = 0
       c.sent = 0
@@ -79,10 +110,49 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
     const claim = arrivals.get(me)
     const spawn = claim && claim.until >= clock() ? claim.spot : spots[0]
     arrivals.delete(me)
-    c.correction = undefined
+    const before = c.guard?.s.vehicle
+    let forged = false
+    if (ownership) {
+      const approved = ownership.appearance(me)
+      if (p.zone !== 'away') {
+        if (casino && p.pet !== approved.pet) p.name = visitor(p.id, approved).name
+        Object.assign(p, approved)
+      }
+      const invalid = mismatch(data, approved) || input.wear !== undefined || input.colors !== undefined
+      if (invalid) ownership.report(me, 'pose-outfit')
+      if (
+        invalid ||
+        (input.wardrobeRevision !== undefined && input.wardrobeRevision !== ownership.revision(me))
+      )
+        c.personal = { wardrobe: ownership.snapshot(me) }
+      forged = [input, data, data.intent].some(
+        (o) =>
+          o &&
+          ['owned', 'coins', 'price', 'vehicle', 'driving', 'vehicleId', 'sales', 'fleet', 'isDriving'].some(
+            (k) => Object.hasOwn(o, k)
+          )
+      )
+      if (forged || (!guard && (input.drive != null || data.intent?.kind != null))) {
+        ownership.report(me, 'pose-vehicle')
+        c.personal = { ...c.personal, drive: before ?? null, fleet: ownership.fleet(me) }
+        forged = true
+      }
+    }
     // HTTP fallback is single-flight. A WebSocket may release many samples
     // together. Determine the transport here, never from a packet field.
-    const verdict = guard?.validate(c, input, spawn, !socket)
+    const verdict = guard?.validate(c, forged ? { ...input, drive: {} } : input, spawn, !socket)
+    const vehicle = c.guard?.s.vehicle
+    if (
+      ownership &&
+      !verdict?.stale &&
+      (input.drive !== undefined ||
+        vehicle !== before ||
+        (verdict?.correction && (vehicle || data.intent?.kind != null)))
+    ) {
+      c.personal = { ...c.personal, drive: vehicle ?? null }
+      if (verdict?.correction) c.personal.fleet = ownership.fleet(me)
+    }
+    if (forged && !guard) p = { zone: 'away' }
     if (verdict?.correction || verdict?.stale) {
       c.correction = verdict.correction
       if (c.pose) return c
@@ -141,7 +211,7 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
     c.pose = p
     c.updated = clock()
     // Appearance is sent only once per recipient, then again on edits.
-    c.style = JSON.stringify([p.zone, p.pet, p.wear, p.colors, p.mode, p.finish, p.tap, p.record, p.sleeping])
+    c.style = style(p)
     c.move = casino
       ? [c.slot, p.x, p.y, p.z, p.a, p.tilt, p.look, [p.swing, p.dance]]
       : [
@@ -177,6 +247,36 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
   function users(c) {
     return [...new Set(Array.from(clients.values(), (p) => p.user).filter((id) => id !== c.user))]
   }
+  function changes(others, prior, delta) {
+    const peers = [],
+      moves = [],
+      gone = [],
+      next = new Map()
+    for (const peer of others) {
+      const old = prior?.get(peer.slot)
+      if (!old || old.style !== peer.style) {
+        const update = { ...peer.pose, slot: peer.slot }
+        // A camera or sleep change doesn't require another outfit payload.
+        if (
+          delta &&
+          old &&
+          old.id === peer.pose.id &&
+          old.wear === peer.pose.wear &&
+          old.colors === peer.pose.colors &&
+          old.pet === peer.pose.pet
+        ) {
+          delete update.wear
+          delete update.colors
+          delete update.pet
+        }
+        peers.push(update)
+      } else if (old.change !== peer.change) moves.push(peer.move)
+      const { wear, colors, pet } = peer.pose
+      next.set(peer.slot, { id: peer.pose.id, style: peer.style, change: peer.change, wear, colors, pet })
+    }
+    if (prior) for (const id of prior.keys()) if (!next.has(id)) gone.push(id)
+    return { peers, moves, gone, next }
+  }
   function pulse(me, input, cafeId) {
     if (!/^[a-f0-9]{24}$/.test(input.tab)) return new Response(null, { status: 400 })
     if (input.sleeping === true && !clients.has(keyOf(me, input.tab))) return Response.json({ expired: true })
@@ -192,10 +292,21 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
     if (!c) return new Response(null, { status: c === null ? 503 : 400 })
     if (input.sleeping === true) return Response.json({})
     const online = users(c)
+    const others = neighbours(c)
+    let payload
+    if (Number.isSafeInteger(input.frame)) {
+      // HTTP can lose a whole response. Only delta against an acknowledged frame.
+      const reset = !c.http || input.frame !== c.frame
+      const { peers, moves, gone, next } = changes(others, reset ? null : c.http, true)
+      c.frame = ++frameId
+      c.http = next
+      payload = { wire: 2, frame: c.frame, reset, peers, moves, gone }
+    } else payload = { peers: others.map((v) => v.pose) }
     return Response.json(
       {
         correction: c.correction,
-        peers: neighbours(c).map((v) => v.pose),
+        personal: c.personal,
+        ...payload,
         online,
         count: online.length + 1,
         radio: radio && { ...radio.current, now: clock() },
@@ -255,18 +366,7 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
       const message = { now, zone, count: online.length + 1, online: roster ? online : undefined }
       if (tune && radio) message.radio = radio.current
       if (c.compact) {
-        const peers = [],
-          moves = [],
-          gone = []
-        const prior = reset ? new Map() : c.known
-        const next = new Map()
-        for (const peer of others) {
-          const old = prior.get(peer.slot)
-          if (!old || old.style !== peer.style) peers.push({ ...peer.pose, slot: peer.slot })
-          else if (old.change !== peer.change) moves.push(peer.move)
-          next.set(peer.slot, { style: peer.style, change: peer.change })
-        }
-        for (const slot of prior.keys()) if (!next.has(slot)) gone.push(slot)
+        const { peers, moves, gone, next } = changes(others, reset ? null : c.known, c.delta)
         if (!tune && !roster && !peers.length && !moves.length && !gone.length && now - c.sent < 2500)
           continue
         Object.assign(message, { wire: 2, reset, peers, moves, gone })
@@ -301,6 +401,7 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
         if (c?.socket === s) c.ack = clock()
       })
       s.on('message', (bytes, binary) => {
+        if (req.bayExpires <= Date.now()) return s.close(1008)
         if (clock() - since >= 1000) {
           since = clock()
           count = 0
@@ -314,6 +415,7 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
         }
         const c = update(user, message, s)
         if (!c) return s.close(c === null ? 1013 : 1008)
+        if (c.personal && s.bufferedAmount < 65536) s.send(JSON.stringify({ personal: c.personal }))
         if (
           c.correction &&
           (c.correction.warn || !c.replied || clock() - c.replied >= 100) &&
@@ -335,6 +437,10 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
   }
   return {
     arrival,
+    dressed,
+    probe(user, tab, action, kind) {
+      return guard?.probe(clients.get(keyOf(user, tab)), action, kind)
+    },
     canSelect(user, tab) {
       if (typeof tab !== 'string') return false
       const c = clients.get(keyOf(user, tab))
@@ -343,7 +449,7 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
     },
     canBuy(user, input) {
       return (
-        !guard ||
+        !!guard &&
         guard.authorize(
           typeof input.tab === 'string' ? clients.get(keyOf(user, input.tab)) : null,
           'sale',
@@ -352,6 +458,11 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
       )
     },
     table(user, cmd) {
+      if (ownership && cmd.type !== 'quit') {
+        const appearance = ownership.appearance(user)
+        if (mismatch(cmd.pose, appearance)) ownership.report(user, 'table-outfit')
+        cmd.pose = { ...cmd.pose, ...appearance }
+      }
       if (!guard || cmd.type === 'quit') return {}
       const c = typeof cmd.tab === 'string' ? clients.get(keyOf(user, cmd.tab)) : null
       const zone = cmd.floor === 2 ? 'casino2' : 'casino1'

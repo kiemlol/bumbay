@@ -7,8 +7,39 @@ export function realtime(state, tab, pulse) {
   const map = typeof __BAY_COLLISION__ === 'string' ? __BAY_COLLISION__ : undefined
   let seq = 0
   let correctedThrough = 0
+  let lastDrive,
+    confirmBy = 0,
+    sync = true
+  function accept(personal) {
+    if (personal.wardrobe) state.receiveWardrobe?.(personal.wardrobe)
+    if (personal.fleet) state.receiveFleet?.(personal.fleet)
+    if (Object.hasOwn(personal, 'drive')) {
+      state.confirmedRide = personal.drive
+      if (JSON.stringify(personal.drive) === lastDrive) confirmBy = 0
+    }
+  }
   function stamp(message) {
-    return { ...message, seq: ++seq, map }
+    const out = { ...message, seq: ++seq, map }
+    if (!message.sleeping && (sync || message.type === 'pulse')) {
+      out.wardrobeRevision = state.wardrobeRevision
+      sync = false
+    }
+    const pose = message.pose
+    if (pose?.intent) {
+      const { kind, tandem, ...intent } = pose.intent
+      out.pose = { ...pose, intent }
+      if (!message.sleeping) {
+        const drive = kind == null ? null : { kind, tandem: !!tandem }
+        const key = JSON.stringify(drive)
+        // Reliable WS only needs transitions. Retry a lost fallback response.
+        if (key !== lastDrive || (confirmBy && Date.now() >= confirmBy)) {
+          out.drive = drive
+          lastDrive = key
+          confirmBy = Date.now() + 1800
+        }
+      }
+    }
+    return out
   }
   let socket,
     keepAlive,
@@ -59,6 +90,8 @@ export function realtime(state, tab, pulse) {
     s.onopen = () => {
       if (socket !== s) return
       lastReceived = Date.now()
+      sync = true
+      lastDrive = undefined
       transmit(lastReceived, true)
       keepAlive = setInterval(() => {
         if (socket !== s || sleeping) return
@@ -80,6 +113,10 @@ export function realtime(state, tab, pulse) {
       const data = JSON.parse(event.data)
       failures = 0
       lastReceived = Date.now()
+      if (data.personal) {
+        accept(data.personal)
+        return
+      }
       if (data.correction) {
         // A second reply to a pose sent before reconciliation would drag
         // the player back to the same anchor again. Expiry and scene
@@ -135,6 +172,8 @@ export function realtime(state, tab, pulse) {
   function wake() {
     if (!sleeping || document.hidden) return
     sleeping = false
+    lastDrive = undefined
+    sync = true
     resting = undefined
     clearInterval(nap)
     revision++
@@ -167,6 +206,7 @@ export function realtime(state, tab, pulse) {
   return {
     stop,
     stamp,
+    accept,
     get revision() {
       return revision
     },

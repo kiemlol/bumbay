@@ -1,3 +1,7 @@
+# BumpAnti · Bàn giao nhánh thử nghiệm
+
+Tiếp tục trên `experiment/v10-movement-guard`. Đọc [quyền sở hữu, menu thử và khôi phục](docs/v10/OWNERSHIP.md) cùng [kiểm tra di chuyển](docs/v10/MOVEMENT.md). Chỉ dùng VM BumpAnti và dịch vụ `bumpanti.service`. Phần bên dưới là lịch sử Casino của bản gốc, không dùng các lệnh triển khai bản chính cho nhánh thử nghiệm này.
+
 # Bump Bay · Bàn giao Casino
 
 **Đã triển khai Casino lên [Bump Bay Online](https://bump-bay-vn.style.dev/).** Bản máy chủ `bay-ea53aff` dùng mã game tại `ea53affe1bf6d7394e352e2b87de0b4d332ddbd7`. Tiếp tục trên `feature/v10-freestyle-server`. Giữ nguyên `main` và mẫu bài người dùng đã duyệt.

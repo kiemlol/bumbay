@@ -2,6 +2,8 @@
 
 Nhánh thử nghiệm `experiment/v10-movement-guard` được tách từ `feature/v10-freestyle-server` tại `ffadd38261975c108e5bf6fd504d5f3efefc5c25`. Bản thử [BumpAnti](https://bumpanti.style.dev/) dùng dịch vụ `bumpanti.service` trên VM thử nghiệm riêng, cổng 3211. Dữ liệu và khóa được giữ riêng trong `/var/lib/bumpanti/` và `/etc/bumpanti/`. Bản chính dùng dịch vụ `bump-bay` trên VM khác. Không dùng trình cài đặt của bản chính cho BumpAnti.
 
+Đọc thêm [Tủ đồ, kho xe và menu Mod thử nghiệm](OWNERSHIP.md) để kiểm tra quyền sở hữu và sao lưu trước khi chuyển bản.
+
 ## Chạy thử trên máy cá nhân
 
 Dùng Node.js 24, chạy từ thư mục gốc của repo. Lệnh bên dưới chỉ nghe trên loopback và dùng SQLite trong bộ nhớ. Mỗi lần chạy tạo khóa phiên mới. Mã vào cửa bên dưới chỉ dành cho máy thử.
@@ -16,6 +18,7 @@ export BAY_INVITE=LOCALTEST1234
 export BAY_SECRET="$(node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))")"
 export BAY_DATABASE=:memory:
 export BAY_MOVEMENT=enforce
+export BAY_GUARD_LAB=1
 node dist/vm/server/vm.js
 ```
 
@@ -23,9 +26,9 @@ Truy cập `http://127.0.0.1:3210`. Khi mở nhiều cửa sổ để thử tư�
 
 | Cấu hình | Tác dụng sau khi khởi động lại tiến trình |
 | --- | --- |
-| `BAY_MOVEMENT=monitor` | Mặc định của lệnh chạy VM. Chạy kiểm tra song song, ghi log, giữ cách phát trạng thái và xử lý tương tác cũ. |
+| `BAY_MOVEMENT=monitor` | Mặc định của lệnh chạy VM. Ghi log di chuyển thông thường. Mua xe và lái xe vẫn cần xác nhận vị trí và quyền. |
 | `BAY_MOVEMENT=enforce` | Kiểm tra trước khi ghi trạng thái, chặn bước sai, trả hiệu chỉnh riêng và kiểm tra tương tác. |
-| `BAY_MOVEMENT=off` | Tắt bộ kiểm tra mới. Các giới hạn sẵn có của WebSocket, phiên và luật bài vẫn hoạt động. |
+| `BAY_MOVEMENT=off` | Tắt xác thực di chuyển. Máy chủ sẽ từ chối mua và lái xe vì không có vị trí đã duyệt. |
 | `BAY_MOVEMENT_DISABLED=speed,fly` | Ví dụ tắt hai lớp trong khi thử. Các tên hợp lệ là `teleport`, `speed`, `fly`, `collision`, `interaction`. Xóa biến để bật lại toàn bộ. |
 
 Khi dùng trực tiếp hàm `bayServer` trong kiểm thử, truyền `movement: { mode: 'enforce' }`. Hàm thư viện giữ mặc định `off` để tương thích với các bộ thử cũ. Sai tên lớp hoặc chế độ sẽ báo lỗi khi khởi động. Các lớp có thể cùng chặn một bước. Tắt kiểm tra vận tốc vẫn giữ điều kiện sở hữu xe, phiên bản giao thức, vùng hợp lệ và khoảng cách tối đa của lớp dịch chuyển.

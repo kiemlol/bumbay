@@ -11,7 +11,8 @@ export async function loadScene(area, report = () => {}, reef) {
     await report(55)
     return { library, kit: reef && bakeTrail(reef) }
   }
-  if (location.protocol === 'file:' || typeof Worker === 'undefined') return local()
+  if (import.meta.env?.MODE === 'offline' || location.protocol === 'file:' || typeof Worker === 'undefined')
+    return local()
   let worker
   try {
     worker = new Worker(new URL('./scene-worker.js', import.meta.url), { type: 'module' })

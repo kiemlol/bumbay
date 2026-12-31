@@ -801,9 +801,11 @@ export function openCafe(view, pet, outfit, exit, presence) {
       ? 'Đã hết bài · Chờ lật bài'
       : forced && mine
         ? 'Chỉ còn bạn có bài · Hãy lật bài'
-        : t.lead
-          ? 'Vừa úp ' + t.pile.length + ' lá ' + theme
-          : 'Úp 1–3 lá, có thể nói dối'
+        : selected.length
+          ? selected.map((c) => face(c, 'bluff').value).join(' · ')
+          : t.lead
+            ? 'Vừa úp ' + t.pile.length + ' lá ' + theme
+            : 'Úp 1–3 lá, có thể nói dối'
     return [
       message,
       btn('challenge', icon(Eye) + 'Nghi ngờ', 'bluff', disabled || !t.lead) +
@@ -1192,7 +1194,11 @@ export function openCafe(view, pet, outfit, exit, presence) {
       t?.event && now() - t.event.at < (['boom', 'safe', 'reveal'].includes(t.event.kind) ? 2050 : 1050)
     const myEvent = recent && t.event.id === state.id
     const actor = recent && t.seats.find((p) => p.id === t.event.id)
-    const reaction = actor && !myEvent ? actor.name.split(' ')[0] + ' · ' + t.event.message : ''
+    const target = recent && t.event.target && t.seats.find((p) => p.id === t.event.target)
+    const actionLabel =
+      recent &&
+      t.event.message + (target ? ' → ' + (target.id === state.id ? 'bạn' : target.name.split(' ')[0]) : '')
+    const reaction = actor && !myEvent ? actor.name.split(' ')[0] + ' · ' + actionLabel : ''
     const hint = pending.some(isTurn)
       ? 'Đang gửi lượt…'
       : now() < expires
@@ -1207,7 +1213,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
               ' s'
             : recent
               ? myEvent
-                ? t.event.message
+                ? actionLabel
                 : reaction
               : t?.phase === 'play'
                 ? (t.turn === state.id

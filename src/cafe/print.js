@@ -552,13 +552,19 @@ function arrows(g) {
 export function printShop() {
   const materials = new Map(),
     geometry = new T.PlaneGeometry(1, 1)
-  function stock(key) {
+  function stock(request) {
+    if (materials.has(request)) return materials.get(request)
+    let key = request
     const [game, id] = key.split('/')
     if (games[game]?.survival && id != null) {
       if (+id === -1) key = 'back/-1'
       else key = game + '/' + face(+id, game).key
+      if (materials.has(key)) {
+        const shared = materials.get(key)
+        materials.set(request, shared)
+        return shared
+      }
     }
-    if (materials.has(key)) return materials.get(key)
     const page = document.createElement('canvas')
     const isTile = Object.hasOwn(games, key)
     page.width = isTile ? 512 : ['seal', 'arrows'].includes(key) ? 400 : 128
@@ -628,6 +634,7 @@ export function printShop() {
       mat.alphaTest = 0
     }
     materials.set(key, mat)
+    if (request !== key) materials.set(request, mat)
     return mat
   }
   function paper(parent, key, w, h) {

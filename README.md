@@ -7,7 +7,7 @@ Bản thử nghiệm Giáng sinh bên Sông Ngân nằm trên nhánh `feature/v1
 ![Sảnh VIP tầng 2 của Casino Vịnh Bông](docs/v10/vip.jpg)
 
 - **[Điện thoại](docs/v10/PHONE.md)** · Mở bằng nút cạnh Túi đồ hoặc nhấn **P** trong thị trấn và Trại Hồ Thông. Chụp selfie, quay video, đăng lên Bumbook và nhắn tin qua BumChat. Trong **Cài đặt**, vuốt mẫu iPhone 17 Pro Max để xoay máy và đổi màu.
-- **[Casino Vịnh Bông](docs/v10/CAFE.md)** · Chọn **Khám phá → Casino Vịnh Bông**. Chơi UNO, Tiến lên hoặc Xì dách ở sảnh thường hoặc chọn **Lên VIP**. Mỗi tầng có tám bàn độc lập. Chỉ dùng xu ảo trong bàn.
+- **[Casino Vịnh Bông](docs/v10/CAFE.md)** · Chọn **Khám phá → Casino Vịnh Bông**. Chơi UNO, Tiến lên, Xì dách, Ăn gian nói dối hoặc Mèo nổ ở sảnh thường hoặc chọn **Lên VIP**. Mỗi tầng có tám bàn độc lập. Chỉ dùng xu ảo trong bàn.
 - **[Trại Hồ Thông](docs/v10/CAMP.md)** · Chọn **Bản đồ → Câu cá**. Mở **Túi đồ → Cần câu**, chọn cần rồi bấm **Cầm cần**. Bạn có thể mang cần dọc bờ hồ và tìm 11 loài cá ở bốn vùng nước.
 - **[Đấm liên hoàn và nhảy múa](docs/v10/README.md#đấm-liên-hoàn-và-nhảy-múa)** · Chạm **Đấm** bốn lần liền hoặc giữ nút để bật lên đá rồi lộn ngược. Chọn **Nhảy múa** ở sảnh hoặc nhấn **N**. Có thể biểu diễn trên Sân khấu Vỏ Sò.
 - **[Phố Hội](docs/v10/README.md#chín-nhà-trò-chơi)** · Chín nhà có biển chữ nổi, đèn LED, tượng thú và phù hiệu riêng. Đứng yên hai giây trên thảm để vào chơi. [Đài Cá Voi](docs/v10/whale-square.jpg) nằm trước lối giữa Đu quay hoa và nhà Sinh tồn.

@@ -132,6 +132,7 @@ function landing(mesh, i, n) {
 // network round trip must not eat the pickup or first half of the arc.
 export function choreography(group, shop) {
   const flights = [],
+    packets = [],
     pile = [],
     glints = []
   const origin = new T.Vector3(),
@@ -146,7 +147,8 @@ export function choreography(group, shop) {
     burst = false,
     oldPile = [],
     fromPile = [],
-    moves = []
+    moves = [],
+    transfers = []
   const previousHands = new Map()
   function sync(t, now, clock, guests) {
     const roundId = t?.started ?? (t?.phase === 'play' ? t.round : undefined)
@@ -157,6 +159,7 @@ export function choreography(group, shop) {
       previousHands.clear()
       oldPile = []
       moves = []
+      transfers = []
     }
     if (!t || !round || t.stamp === stamp) return
     stamp = t.stamp
@@ -170,6 +173,7 @@ export function choreography(group, shop) {
     sounded = false
     latest = event?.at
     moves = []
+    transfers = []
     began = clock
     if (opening) {
       const players = t.seats.filter((p) => !p.wait && !p.out)
@@ -208,6 +212,21 @@ export function choreography(group, shop) {
         }
       }
     }
+    if (fresh && event.target && (event.kind === 'steal' || event.kind === 'swap')) {
+      // Both directions stay face down. Only the receiving client knows
+      // which slot in its sorted fan changed after a steal.
+      const pass = (from, to) => {
+        const dest = t.seats.find((p) => p.id === to)
+        if (!dest?.count || !guests.has(from) || !guests.has(to)) return
+        const swap = event.kind === 'swap'
+        const before = previousHands.get(to)
+        const index =
+          !swap && before && dest.hand ? dest.hand.findIndex((c) => !before.includes(c)) : dest.count - 1
+        transfers.push({ from, to, index, swap, amount: swap ? Math.min(3, dest.count) : 1 })
+      }
+      pass(event.target, event.id)
+      if (event.kind === 'swap') pass(event.id, event.target)
+    }
     for (const p of t.seats) if (p.hand) previousHands.set(p.id, p.hand)
   }
   function gesture(p, clock) {
@@ -217,6 +236,7 @@ export function choreography(group, shop) {
     const toss = throwing ? ease(age, 0.13, 0.33) * (1 - ease(age, 0.42, 0.79)) : 0
     const lift = throwing ? sin(PI * unit(age / 0.305)) : 0
     const receiving = moves.filter((m) => m.to === p.id)
+    const transfer = transfers.find((m) => m.to === p.id)
     const catchCard = receiving.length
       ? ease(seconds, 0.145, 0.35) *
         (1 - ease(seconds, receiving.at(-1).at + 0.38, receiving.at(-1).at + 0.67))
@@ -224,10 +244,11 @@ export function choreography(group, shop) {
     return {
       toss,
       lift,
-      catchCard,
+      catchCard: transfer ? ease(seconds, 0.55, 0.81) * (1 - ease(seconds, 0.9, 1.17)) : catchCard,
       age,
       kind: event?.kind,
       receive(i) {
+        if (transfer && (transfer.swap || i === transfer.index)) return ease(seconds, 0.84, 0.96)
         const m = receiving.find((m) => m.index === i)
         return m ? ease(seconds - m.at, catchTime - 0.055, catchTime + 0.08) : 1
       },
@@ -259,10 +280,45 @@ export function choreography(group, shop) {
     }
   }
   let sounded = false
+  function passCards(seconds, guests, audible) {
+    for (const m of packets) m.visible = false
+    if (seconds < 0.32 || !transfers.length) return
+    if (seconds >= 1.17) {
+      transfers = []
+      return
+    }
+    let count = 0
+    for (const move of transfers) {
+      const src = guests.get(move.from),
+        dest = guests.get(move.to)
+      if (!src || !dest) continue
+      if (!move.start) {
+        move.start = src.right.clone().sub(group.position)
+        if (audible) paperSound('draw', audible)
+      }
+      end.copy(dest.right).sub(group.position)
+      const dx = end.x - move.start.x,
+        dz = end.z - move.start.z
+      const side = 0.27 / Math.max(0.1, Math.hypot(dx, dz))
+      for (let j = 0; j < move.amount; j++) {
+        const u = ease(seconds - 0.028 * j, 0.32, 0.88)
+        if (u <= 0 || u >= 1) continue
+        const m = (packets[count++] ??= shop.paper(group, back, 0.36, 0.506))
+        m.visible = true
+        const arc = sin(u * PI)
+        m.position.lerpVectors(move.start, end, u)
+        m.position.x -= dz * side * arc
+        m.position.z += dx * side * arc
+        m.position.y += arc * 0.27 + j * 0.012
+        m.rotation.set(-PI / 2 + 0.21 * arc, 0.15 * arc, Math.atan2(dx, dz) + 0.32 * arc + j * 0.09)
+      }
+    }
+  }
   function render(t, clock, guests, audible) {
     for (const m of flights) m.visible = m.shadow.visible = false
     for (const m of pile) m.visible = false
     for (const m of glints) m.visible = false
+    passCards(clock - began, guests, audible)
     if (!t || !round) return
     const seconds = clock - began
     if ((flip || burst) && !sounded) {

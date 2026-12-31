@@ -217,3 +217,69 @@ test('Queued seating controls preview instantly, with no local deal or chip sett
   assert.throws(() => preview(rejected, me, [cmds[0]], 250))
   assert.equal(rejected.tables[6].seats.length, 1)
 })
+
+test('Bluff plays travel and settle face down, then turn over only on a challenge', () => {
+  const group = new T.Group()
+  const stage = choreography(group, shop)
+  const guests = new Map([['a', { right: new T.Vector3(0, 1, 2), fan: { held() {} } }]])
+  const table = {
+    game: 'bluff',
+    phase: 'play',
+    started: 100,
+    stamp: 1,
+    pile: [-1, -1],
+    seats: [{ id: 'a', chair: 0, count: 3 }],
+    event: { id: 'a', at: 1200, kind: 'claim', cards: [-1, -1] },
+  }
+  function faces(clock) {
+    stage.render(table, clock, guests, false)
+    return group.children.filter((m) => m.visible && typeof m.material === 'string').map((m) => m.material)
+  }
+  stage.sync(table, 1350, 1, guests)
+  assert.deepEqual(faces(1.31), ['back/-1', 'back/-1'])
+  assert.deepEqual(faces(2.5), ['back/-1', 'back/-1'])
+  table.event = { id: 'b', at: 2800, kind: 'reveal' }
+  table.stamp++
+  table.pile = [6, 18]
+  stage.sync(table, 2900, 3, guests)
+  assert.deepEqual(faces(3), ['back/-1', 'back/-1'])
+  assert.deepEqual(faces(3.32), ['bluff/6', 'back/-1'])
+  assert.deepEqual(faces(3.9), ['bluff/6', 'bluff/18'])
+})
+
+test('Swaps cross the table in opposite face-down packets and both hands wait for delivery', () => {
+  const group = new T.Group()
+  const stage = choreography(group, {
+    ...shop,
+    paper(...args) {
+      const m = shop.paper(...args)
+      m.material = args[1]
+      return m
+    },
+  })
+  const a = { id: 'a', chair: 0, count: 4 },
+    b = { id: 'b', chair: 3, count: 2 }
+  const guests = new Map(
+    [a, b].map((p, i) => [p.id, { right: new T.Vector3(0, 1, 2 - i * 4), fan: { held() {} } }])
+  )
+  const t = {
+    game: 'cats',
+    phase: 'play',
+    stamp: 2,
+    started: 50,
+    seats: [a, b],
+    pile: [73],
+    event: { id: a.id, target: b.id, at: 2000, kind: 'swap', cards: [73] },
+  }
+  stage.sync(t, 2200, 1, guests)
+  const backs = () => group.children.filter((m) => m.visible && m.material === 'back/-1')
+  stage.render(t, 1.6, guests, false)
+  assert.equal(backs().length, 5)
+  assert.equal(backs().filter((m) => m.position.x > 0).length, 2)
+  for (const p of [a, b]) {
+    assert.equal(stage.gesture(p, 1.6).receive(1), 0)
+    assert.equal(stage.gesture(p, 2.1).receive(1), 1)
+  }
+  stage.render(t, 2.3, guests, false)
+  assert.equal(backs().length, 0)
+})

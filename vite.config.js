@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url'
 import { installCafe } from './server/local.js'
+import { collisionVersion } from './server/collision-version.js'
 export default ({ mode }) => ({
+  define: { __BAY_COLLISION__: JSON.stringify(collisionVersion) },
   plugins: [{ name: 'bump-bay-cafe', configureServer: installCafe, configurePreviewServer: installCafe }],
   // In a single file, Rollup inlines entry.js's dynamic import and tries to
   // read main's namespace while its top-level WebGL initialization is pending.

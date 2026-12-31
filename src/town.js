@@ -358,6 +358,9 @@ for (const o of obstacles) {
       buckets.get(key).push(o)
     }
 }
+export function nearbyObstacles(x, z) {
+  return buckets.get(cell(x, z))
+}
 export function onLand(x, z) {
   if (Math.abs(x) > bounds.x || z < bounds.minZ || z > bounds.maxZ) return false
   for (const d of decks)

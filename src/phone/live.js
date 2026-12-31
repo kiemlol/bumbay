@@ -4,6 +4,11 @@ import { motionBuffer, peerFrames } from '../remote.js'
 // immediately on a tab switch, so presence changes never wait for a game frame.
 export function realtime(state, tab, pulse) {
   const buffer = motionBuffer()
+  const map = typeof __BAY_COLLISION__ === 'string' ? __BAY_COLLISION__ : undefined
+  let seq = 0
+  function stamp(message) {
+    return { ...message, seq: ++seq, map }
+  }
   let socket,
     keepAlive,
     nap,
@@ -33,10 +38,11 @@ export function realtime(state, tab, pulse) {
   }
   function transmit(now, force) {
     if (socket?.readyState !== 1 || socket.bufferedAmount > 16384) return false
-    const data = JSON.stringify(packet())
+    const frame = packet()
+    const data = JSON.stringify(frame)
     next = now + 65
     if (force || last !== data) {
-      socket.send(data)
+      socket.send(JSON.stringify(stamp(frame)))
       last = data
     }
     return true
@@ -73,6 +79,11 @@ export function realtime(state, tab, pulse) {
       const data = JSON.parse(event.data)
       failures = 0
       lastReceived = Date.now()
+      if (data.correction) {
+        state.correct?.(data.correction)
+        last = ''
+        return
+      }
       if (data.radio) state.radio = { ...data.radio, now: data.now, received: performance.now() }
       const players = unpack(data)
       if (!data.zone || data.zone === zone)
@@ -95,7 +106,7 @@ export function realtime(state, tab, pulse) {
   function renew() {
     if (!sleeping || !resting) return
     const version = revision
-    pulse({ type: 'pulse', ...packet() })
+    pulse(stamp({ type: 'pulse', ...packet() }))
       .then((result) => {
         if (version === revision && result?.expired) clearInterval(nap)
       })
@@ -147,6 +158,7 @@ export function realtime(state, tab, pulse) {
   })
   return {
     stop,
+    stamp,
     get revision() {
       return revision
     },

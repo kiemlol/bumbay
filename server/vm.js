@@ -8,6 +8,7 @@ import { pipeline } from 'node:stream/promises'
 import { openBayDatabase } from './database.js'
 import { createRadio, audioRange } from './radio.js'
 import { tracks } from '../src/station.js'
+import { fleetState } from '../src/fleet.js'
 import { createLobby } from './live.js'
 import { phoneEndpoint, phoneUser } from './phone.js'
 import { endpoint as cafe, cafeUser } from './cafe.js'
@@ -57,7 +58,7 @@ async function read(req, max) {
   return Buffer.concat(chunks)
 }
 const secureEqual = (a, b) => a.length === b.length && timingSafeEqual(a, b)
-export function bayServer({ origin, invite, secret, database, root, capacity = 40 }) {
+export function bayServer({ origin, invite, secret, database, root, capacity = 40, movement }) {
   const url = new URL(origin)
   const secure = url.protocol === 'https:'
   if (
@@ -74,7 +75,13 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
   const welcome = readFileSync(new URL('./join.html', import.meta.url))
   const db = openBayDatabase(database)
   const radio = createRadio(db)
-  const lobby = createLobby({ capacity, radio })
+  const sales = db.prepare('SELECT doc FROM phone_data WHERE id=?')
+  function owns(user, kind) {
+    if (kind <= 4) return true
+    const [row] = sales.bind('garage:' + user).all().results
+    return fleetState(row ? JSON.parse(row.doc) : []).owned.includes(kind)
+  }
+  const lobby = createLobby({ capacity, radio, movement: { ...movement, owns } })
   const name = secure ? '__Host-bay' : 'bay'
   const sign = (value) => createHmac('sha256', secret).update(value).digest('base64url')
   const code = Buffer.from(invite.toUpperCase())
@@ -187,6 +194,7 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
       if (isUpload) uploads++
       try {
         let body = get ? undefined : await read(req, social ? 24008000 : 4096)
+        let table
         if (!social && body) {
           let command
           try {
@@ -196,21 +204,32 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
           }
           if (!command || typeof command !== 'object' || Array.isArray(command))
             return res.writeHead(400).end()
+          table = lobby.table(await phoneUser(account), command)
+          if (!table)
+            return res
+              .writeHead(409, { 'Content-Type': 'application/json' })
+              .end(JSON.stringify({ error: 'Hãy đến gần bàn trong Casino.' }))
           command.token = account
           body = JSON.stringify(command)
         }
         const request = new Request(path, { body, method: req.method, headers })
         const result = social
-          ? await phoneEndpoint(request, db, false, account, async (me, input) =>
-              lobby.pulse(
-                me,
-                input,
-                input.pose?.zone === 'casino1' || input.pose?.zone === 'casino2'
-                  ? await cafeUser(account)
-                  : undefined
-              )
+          ? await phoneEndpoint(
+              request,
+              db,
+              false,
+              account,
+              async (me, input) =>
+                lobby.pulse(
+                  me,
+                  input,
+                  input.pose?.zone === 'casino1' || input.pose?.zone === 'casino2'
+                    ? await cafeUser(account)
+                    : undefined
+                ),
+              lobby.canBuy
             )
-          : await cafe(request, db)
+          : await cafe(request, db, table?.near)
         res.writeHead(result.status, Object.fromEntries(result.headers))
         if (!result.body) return res.end()
         return await pipeline(Readable.fromWeb(result.body), res)
@@ -294,6 +313,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     invite,
     secret,
     database,
+    movement: {
+      mode: process.env.BAY_MOVEMENT ?? 'monitor',
+      disabled: (process.env.BAY_MOVEMENT_DISABLED || '')
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean),
+    },
     root: fileURLToPath(new URL('../client/', import.meta.url)),
   })
   app.server.listen(Number(port), origin.startsWith('https://') ? '0.0.0.0' : '127.0.0.1', () =>

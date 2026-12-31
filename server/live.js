@@ -2,12 +2,15 @@ import { randomBytes } from 'node:crypto'
 import { WebSocketServer, WebSocket } from 'ws'
 import { nearSpeaker } from '../src/station.js'
 import { pose } from './phone.js'
+import { movementGuard } from './movement.js'
+import { stage } from '../src/town.js'
 import { visitor } from '../src/cafe/room.js'
 
 // One shared directory for WebSockets and HTTP fallback. No frame is written
 // to the phone database. These are visual poses, never authoritative game results.
 export const sleepLease = 180_000
-export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.now } = {}) {
+export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.now, movement } = {}) {
+  const guard = movementGuard(movement)
   const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false, maxPayload: 2048 })
   const clients = new Map()
   let serial = 0
@@ -33,7 +36,7 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
     const spot = spots.find(
       (s) => !used.includes(s) && !busy.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < 1.95)
     )
-    if (spot) arrivals.set(me, { spot, until: now + 30000 })
+    if (spot) arrivals.set(me, { spot, until: now + 180000 })
     return spot ?? spots[0]
   }
   function update(me, input, socket, cafeId = socket?.cafeId) {
@@ -41,11 +44,14 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
     const casino = cafeId && (data?.zone === 'casino1' || data?.zone === 'casino2')
     // Never copy a hand, a table command, an account ID or a chosen floor ID
     // from a player packet. The HTTP game owns seating and card state.
-    const p = casino
+    let p = casino
       ? { ...visitor((data.zone === 'casino2' ? 'v-' : '') + cafeId, data), zone: data.zone }
       : pose(data)
-    if (!p || !/^[a-f0-9]{24}$/.test(input?.tab)) return
-    arrivals.delete(me)
+    if (typeof input?.tab !== 'string' || !/^[a-f0-9]{24}$/.test(input.tab)) return
+    if (!p) {
+      if (!guard?.enforce || !data || typeof data !== 'object') return
+      p = { zone: 'away' }
+    }
     const key = keyOf(me, input.tab)
     if (socket?.key && socket.key !== key) return
     let c = clients.get(key)
@@ -70,6 +76,16 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
       c.sent = 0
       c.known = null
     }
+    const claim = arrivals.get(me)
+    const spawn = claim && claim.until >= clock() ? claim.spot : spots[0]
+    arrivals.delete(me)
+    c.correction = undefined
+    const verdict = guard?.validate(c, input, spawn)
+    if (verdict?.correction || verdict?.stale) {
+      c.correction = verdict.correction
+      if (c.pose) return c
+      p = { zone: 'away' }
+    } else if (verdict?.hidden || (!sleeping && data.private === true)) p = { zone: 'away' }
     c.revision = revision
     if (c.pose?.sleeping && !sleeping) {
       c.sent = 0
@@ -93,13 +109,27 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
       p.id = c.id
       p.user = me
     }
+    if (verdict?.p && p.zone !== 'away') {
+      Object.assign(p, verdict.p)
+      if (!casino)
+        Object.assign(p, {
+          on: !verdict.air && !verdict.water && !verdict.cross,
+          vy: verdict.vy,
+          sprinting: !!verdict.sprinting,
+        })
+    }
+    if ((verdict?.stage || (!guard?.enforce && data.intent?.stage)) && p.zone === 'port' && !sleeping) {
+      Object.assign(p, { x: stage.x, y: 1.21, z: stage.z + 1.98, a: 0 })
+    }
     if (sleeping) {
       p.sleeping = true
       if (p.zone !== 'away') {
         Object.assign(p, { mode: '', record: false, dance: null, tilt: 0 })
         if (casino) Object.assign(p, { y: 0, swing: 0, look: 0 })
         else {
-          if (!p.on) p.y = Number.isFinite(data.ground) && Math.abs(data.ground - p.y) < 8 ? data.ground : 0
+          if (verdict?.rest != null) p.y = verdict.rest
+          else if (!p.on)
+            p.y = Number.isFinite(data.ground) && Math.abs(data.ground - p.y) < 8 ? data.ground : 0
           Object.assign(p, { on: true, sprinting: false, vy: 0, punch: 0 })
         }
       }
@@ -162,6 +192,7 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
     const online = users(c)
     return Response.json(
       {
+        correction: c.correction,
         peers: neighbours(c).map((v) => v.pose),
         online,
         count: online.length + 1,
@@ -171,11 +202,25 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
     )
   }
   function publish() {
+    guard?.prune(clients)
     if (!clients.size) return
     const now = clock()
     for (const [k, c] of clients) {
       // A slow render can delay JS heartbeats even when the network is
       // healthy. Native WebSocket pongs get a bounded grace period.
+      const settled = guard?.expire(c)
+      if (settled?.reason === 'shore-timeout' && c.socket?.readyState === WebSocket.OPEN) {
+        c.socket.send(JSON.stringify({ correction: settled }))
+      } else if (settled && c.pose.zone === settled.zone) {
+        c.pose.y = c.move[2] = settled.y
+        if (!c.pose.zone.startsWith('casino')) {
+          c.pose.on = true
+          c.move[8] = 1
+          c.pose.vy = c.move[10] = 0
+        }
+        c.change = c.move.join(',')
+        if (c.socket?.readyState === WebSocket.OPEN) c.socket.send(JSON.stringify({ correction: settled }))
+      }
       const idle = now - c.updated
       // Hidden tabs may get just one JS timer per minute. A frozen or
       // discarded page must expire even when native pongs still arrive.
@@ -267,6 +312,14 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
         }
         const c = update(user, message, s)
         if (!c) return s.close(c === null ? 1013 : 1008)
+        if (
+          c.correction &&
+          (c.correction.warn || !c.replied || clock() - c.replied >= 100) &&
+          s.bufferedAmount < 65536
+        ) {
+          c.replied = clock()
+          s.send(JSON.stringify({ correction: c.correction }))
+        }
         clearTimeout(hello)
       })
       s.on('close', () => {
@@ -283,7 +336,29 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
     canSelect(user, tab) {
       if (typeof tab !== 'string') return false
       const c = clients.get(keyOf(user, tab))
+      if (guard && !guard.authorize(c, 'speaker')) return false
       return !!c && !c.pose.sleeping && clock() - c.updated < 10000 && nearSpeaker(c.pose)
+    },
+    canBuy(user, input) {
+      return (
+        !guard ||
+        guard.authorize(
+          typeof input.tab === 'string' ? clients.get(keyOf(user, input.tab)) : null,
+          'sale',
+          input.kind
+        )
+      )
+    },
+    table(user, cmd) {
+      if (!guard || cmd.type === 'quit') return {}
+      const c = typeof cmd.tab === 'string' ? clients.get(keyOf(user, cmd.tab)) : null
+      const zone = cmd.floor === 2 ? 'casino2' : 'casino1'
+      const near = (table) => guard.authorize(c, cmd.type === 'sync' ? 'lease' : 'table', table, zone)
+      if (!near(cmd.type === 'sit' || cmd.type === 'join' ? cmd.table : null)) return null
+      // Ignore HTTP coordinates, including on sync. Only approved poses can
+      // enter the second (table/spectator) directory.
+      if (guard.enforce && c) cmd.pose = c.pose
+      return { near }
     },
     upgrade,
     pulse,

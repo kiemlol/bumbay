@@ -482,6 +482,7 @@ export function openGallery(scene, pet, phone, exit, prefer) {
     key,
     arrive: sync,
     stop: finish,
+    departing: () => leaving,
     depart: () => leave(),
     setPet(id) {
       pet = id

@@ -1,3 +1,4 @@
+import { worldFiles } from '../server/collision-version.js'
 import { build } from 'vite'
 import { cp, readFile, writeFile, mkdir, readdir } from 'node:fs/promises'
 import { brotliCompressSync, constants } from 'node:zlib'
@@ -21,7 +22,10 @@ for (const path of [
   'server/playback.js',
   'server/live.js',
   'server/radio.js',
-  'src/station.js',
+  'server/collision-version.js',
+  'server/movement.js',
+  'server/sweep.js',
+  ...worldFiles,
   'src/pets.js',
   'src/remote.js',
   'src/phone/network.js',

@@ -34,7 +34,7 @@ for (const p of sites) {
       reefs.get(i).push({ ...p, r2: r * r })
     }
 }
-function obstacle(x, z) {
+export function obstacle(x, z) {
   if (z < -60 && z > -101)
     for (const h of hulls) {
       const dx = x - h.x,

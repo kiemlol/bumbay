@@ -10,7 +10,7 @@ export function chair(i, j, r = chairRadius) {
 }
 // The aisles pass between two banks of upholstered chairs. Use
 // individual seat discs instead of inflating the entire tabletop footprint.
-const obstacles = layout.flatMap((p, i) => [
+export const obstacles = layout.flatMap((p, i) => [
   { ...p, r: 2.93 },
   ...Array.from({ length: 6 }, (_, j) => ({ ...chair(i, j), r: 1.52 })),
 ])

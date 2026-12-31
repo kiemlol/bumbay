@@ -1,4 +1,4 @@
-import { act, snapshot, tables, tick, visitor } from '../src/cafe/room.js'
+import { act, atTable, snapshot, tables, tick, visitor } from '../src/cafe/room.js'
 
 const lease = 45000
 const list = 'SELECT * FROM cafe WHERE id = ? OR (touched >= ? AND id GLOB ?)'
@@ -17,7 +17,7 @@ export async function cafeUser(token, vip = false) {
 
 // Sessions supply only their own pose and an intent. Updating a single versioned
 // seating plan keeps simultaneous joins, moves and timed turns atomic across workers.
-export async function handle(db, body, now = Date.now()) {
+export async function handle(db, body, now = Date.now(), near) {
   if (!/^[a-f0-9]{48}$/.test(body?.token) || !body?.pose || typeof body?.type !== 'string') return null
   const vip = body.floor === 2
   const roomId = vip ? 'vip' : 'room'
@@ -45,6 +45,9 @@ export async function handle(db, body, now = Date.now()) {
     } else if (requested) changes.push(stmt('DELETE FROM cafe WHERE id = ?', id))
     const room = saved ? JSON.parse(saved.data) : tables()
     tick(room, live, now)
+    const seated = atTable(room, id)
+    if (near && seated >= 0 && !['sync', 'quit', 'leave'].includes(body.type) && !near(seated))
+      return { error: 'Hãy đến gần bàn.' }
     let error
     try {
       act(room, me, body, now)
@@ -64,7 +67,7 @@ export async function handle(db, body, now = Date.now()) {
   }
   return { error: 'Bàn đang thay đổi, thử lại nhé' }
 }
-export async function endpoint(request, db) {
+export async function endpoint(request, db, near) {
   const origin = request.headers.get('origin')
   if (
     request.method !== 'POST' ||
@@ -82,7 +85,7 @@ export async function endpoint(request, db) {
     } catch {
       return new Response(null, { status: 400 })
     }
-    out = await handle(db, body)
+    out = await handle(db, body, Date.now(), near)
   }
   return Response.json(out, { status: out ? 200 : 400, headers: { 'Cache-Control': 'private, no-store' } })
 }

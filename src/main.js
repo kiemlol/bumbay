@@ -19,6 +19,7 @@ import { openCamp } from './camp/camp.js'
 import { createBag } from './camp/bag.js'
 import { journal } from './camp/lake.js'
 import { openCafe } from './cafe/lounge.js'
+import { attachMovement } from './movement.js'
 import { stage, cafePad, cafePlace, district, garagePad, garagePlace, garageStop } from './town.js'
 import { Plaza, pads, places } from './plaza.js'
 import {
@@ -250,6 +251,24 @@ const phone = createPhone({
   },
 })
 plaza.phone = phone.state
+phone.state.menu = () => (!inPlaza ? (enteringRoom ? 7 : index) : undefined)
+const reconcileMotion = attachMovement(
+  phone.state,
+  plaza,
+  () => {
+    if (enteringRoom || !inPlaza) return
+    if (area?.indoor) return area.presence()
+    if (area?.lake) return { zone: 'lake', hero: area.hero }
+    return { zone: 'port', hero: plaza.hero }
+  },
+  () => area,
+  drivingUI,
+  () => {
+    afterDoor = undefined
+    area?.stop()
+    enterPlaza(-1)
+  }
+)
 try {
   const st = savedSettings
   if (st) {
@@ -1660,6 +1679,7 @@ function frame(time) {
   const wallDelta = Math.max(0, (time - prev) * 0.001)
   const delta = Math.min(0.166, wallDelta)
   prev = time
+  reconcileMotion(delta)
   const inTown = inPlaza && (!area || !!plaza.fishing)
   stageDance.age = plaza.elapsed
   const dancing =
@@ -1887,7 +1907,13 @@ try {
   prepareChart(view.plan, await coastline)
   startup.update('chart')
   await ready
-  const spot = await arriving
+  let spot = await arriving
+  // If a long first WebGL upload starved the timer, retry the same
+  // reservation after loading. The server keeps this claim idempotent.
+  if (vmBuild && !spot)
+    spot = await fetch('/api/arrival', { method: 'POST', signal: AbortSignal.timeout(3000) })
+      .then((r) => (r.status === 503 ? 'full' : r.ok ? r.json() : null))
+      .catch(() => null)
   if (spot === 'full') {
     radio.stop()
     startup.fail('Thị trấn đã đủ 40 người chơi. Vui lòng thử lại sau ít phút.')

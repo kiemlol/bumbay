@@ -1,5 +1,6 @@
 // Run on the VM with its own settings. All traffic stays on loopback.
 // Exercise presence only. Do not create demo profiles, posts, or transactions.
+import { collisionVersion } from '../server/collision-version.js'
 import { WebSocket } from 'ws'
 import { peerFrames } from '../src/remote.js'
 import { randomBytes } from 'node:crypto'
@@ -25,15 +26,23 @@ async function connect(i) {
     body: process.env.BAY_INVITE,
   })
   assert.equal(r.status, 204)
+  const cookie = r.headers.get('set-cookie').split(';')[0]
+  const spot = await (
+    await fetch('http://' + base + '/api/arrival', { method: 'POST', headers: { origin, cookie } })
+  ).json()
   const ws = new WebSocket('ws://' + base + '/api/live', {
     origin,
-    headers: { Cookie: r.headers.get('set-cookie').split(';')[0] },
+    headers: { Cookie: cookie },
   })
   const unpack = peerFrames()
-  const c = { i, tab: randomBytes(12).toString('hex'), ws, peak: 0, frames: 0 }
+  const c = { i, spot, tab: randomBytes(12).toString('hex'), ws, peak: 0, frames: 0 }
   clients.push(c)
   ws.on('message', (data) => {
     const msg = JSON.parse(data)
+    if (msg.correction) {
+      errors.push(msg.correction.reason)
+      return
+    }
     const { online } = msg
     const peers = unpack(msg)
     if (online) c.peak = Math.max(c.peak, online.length)
@@ -51,18 +60,19 @@ async function connect(i) {
   await once(ws, 'open', { signal: AbortSignal.timeout(5000) })
 }
 function send(t) {
-  for (const { i, ws, tab } of clients) {
+  for (const { i, ws, tab, spot } of clients) {
     const a = (i / count) * 2 * Math.PI + t * 0.0016
-    const r = 6 + (i % 3)
+    const r = 0.35
     ws.send(
       JSON.stringify({
         wire: 2,
+        map: collisionVersion,
         tab,
         pose: {
           zone: 'port',
-          x: r * Math.cos(a),
+          x: spot.x + r * Math.cos(a),
           y: 0,
-          z: r * Math.sin(a) + 5,
+          z: spot.z + r * Math.sin(a),
           a,
           pet: i % 11,
           wear: [0, 1, 0, 0],

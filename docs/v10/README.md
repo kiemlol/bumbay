@@ -1,5 +1,7 @@
 # Thị trấn Vịnh Bông · Giáng sinh bên Sông Ngân
 
+[Máy chủ thử nghiệm · Kiểm tra di chuyển, chạy test và quay lui](MOVEMENT.md)
+
 [Chơi thử riêng tư](https://bump-bay-winter.j2mc-3675.chatgpt.site) · [Bản đồ](map-tall.jpg) · [Dọc](square-tall.jpg) · [Ngang](wide.jpg) · [Ban đêm](night.jpg)
 
 ![Toàn cảnh thị trấn trong game](overview.jpg)

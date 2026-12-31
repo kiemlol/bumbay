@@ -102,7 +102,7 @@ export function bikeFits(x, z, a, tandem, kind = 0) {
 
 // Stay on the same side of fences and shorelines when making space.
 // Search headings before moving the origin, then try a short clear path.
-function parkingSpace(h, heading, tandem, kind) {
+export function parkingSpace(h, heading, tandem, kind) {
   function tryAt(x, z) {
     let fallback
     for (const offset of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6]) {

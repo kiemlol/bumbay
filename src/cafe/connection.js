@@ -1,7 +1,7 @@
 import { motionBuffer } from '../remote.js'
 import { act, atTable, snapshot, tables, tick, visitor } from './room.js'
 
-export function connect(pose, receive, status, floor = 1) {
+export function connect(pose, receive, status, floor = 1, tab) {
   const token = Array.from(crypto.getRandomValues(new Uint8Array(24)), (n) =>
     n.toString(16).padStart(2, '0')
   ).join('')
@@ -32,7 +32,7 @@ export function connect(pose, receive, status, floor = 1) {
     return {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...cmd, token, pose, floor }),
+      body: JSON.stringify({ ...cmd, token, pose, floor, tab }),
     }
   }
   let lastMove = 0

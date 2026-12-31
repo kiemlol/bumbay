@@ -350,7 +350,7 @@ export function connection(state, pet, save, notify) {
     }
     const now = Date.now()
     const casino = zone === 'casino1' || zone === 'casino2'
-    const makePose = (asleep = false) =>
+    const visualPose = (asleep = false) =>
       zone === 'away' && !(sleepOnly && asleep)
         ? { zone }
         : casino
@@ -400,6 +400,11 @@ export function connection(state, pet, save, notify) {
               tap: state.tap,
               record: state.record,
             }
+    const makePose = (asleep = false) => {
+      const raw = visualPose(asleep || !!(sleepOnly && live))
+      if (live && raw.zone === 'away') raw.menu = state.menu?.()
+      return live && state.motion && raw.zone !== 'away' ? state.motion(raw, sleepOnly && !asleep) : raw
+    }
     if (
       !live?.send(now, zone, makePose) &&
       !pulsing &&
@@ -409,10 +414,12 @@ export function connection(state, pet, save, notify) {
       pulsing = true
       last = zone + state.mode
       const revision = live?.revision
-      request({ type: 'pulse', tab, revision, pose: casino && !live ? { zone: 'away' } : makePose() })
+      const pulse = { type: 'pulse', tab, revision, pose: casino && !live ? { zone: 'away' } : makePose() }
+      request(live ? live.stamp(pulse) : pulse)
         .then((r) => {
           if (live?.connected || revision !== live?.revision || document.hidden) return
           if (zone !== area) return
+          if (r.correction) state.correct?.(r.correction)
           state.peers = r.peers
           if (r.radio) state.radio = r.radio
           state.population = r.count ?? r.online.length + 1
@@ -428,7 +435,9 @@ export function connection(state, pet, save, notify) {
         })
         .finally(() => {
           pulsing = false
-          nextPulse = Date.now() + (failures ? 14000 : state.peers.length ? (state.mode ? 320 : 540) : 2600)
+          nextPulse =
+            Date.now() +
+            (failures ? 14000 : live ? 125 : state.peers.length ? (state.mode ? 320 : 540) : 2600)
         })
     }
     if (data && !busy && now > nextSocial) {
@@ -453,7 +462,7 @@ export function connection(state, pet, save, notify) {
     return (inventory = await account(kind, owner))
   }
   async function account(kind, owner) {
-    if (!offline) return request({ type: kind === undefined ? 'fleet' : 'buyCar', kind, owner })
+    if (!offline) return request({ type: kind === undefined ? 'fleet' : 'buyCar', kind, owner, tab })
     const key = 'bumpbay.garage.v1'
     const sales = JSON.parse(localStorage.getItem(key) || '[]')
     const next = kind === undefined ? sales : purchase(sales, kind)

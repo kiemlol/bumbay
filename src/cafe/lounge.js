@@ -242,7 +242,8 @@ export function openCafe(view, pet, outfit, exit, presence) {
         }
         status.textContent = msg
       },
-      floor
+      floor,
+      presence?.tab
     )
   }
   // Keep the first table sync out of the GPU upload. The first frame can
@@ -1264,6 +1265,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
     },
     redraw: (t) => step({ x: 0, z: 0 }, t, 0.00001),
     help: () => show('help'),
+    departing: () => leaving,
     presence: () => ({ zone: 'casino' + floor, hero: me }),
   })
 }

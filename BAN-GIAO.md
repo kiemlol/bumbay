@@ -1,6 +1,14 @@
 # Bump Bay · Bàn giao Casino
 
-**Đã triển khai Casino lên [Bump Bay Online](https://bump-bay-vn.style.dev/).** Bản máy chủ `bay-7a1109c` dùng mã game tại `7a1109c3bc4fafda6c73c6dda7ec017419e0977a`. Tiếp tục trên `feature/v10-freestyle-server`. Giữ nguyên `main` và mẫu bài người dùng đã duyệt.
+**Bản sửa đồng bộ Casino nằm ở `e5149d7`, nhánh `feature/v10-freestyle-server`.** Giữ nguyên `main` và mẫu bài đã duyệt.
+
+## Cập nhật đồng bộ bàn chơi
+
+- **Chưa triển khai `e5149d7` trên Freestyle.** Bản gần nhất đã xác minh trên [Bump Bay Online](https://bump-bay-vn.style.dev/) là `bay-7a1109c`. Cần xác nhận đăng nhập Freestyle để chuyển bản. Mục thông tin VM bên dưới mô tả lần triển khai trước.
+- `server/table-stream.js` gửi phần thay đổi qua kết nối `/api/live`, kiểm soát quyền xem bài từng người và đặt hẹn giờ cho bạn máy. `src/cafe/connection.js` tự đồng bộ lại khi thiếu bản cập nhật, thử lại bằng HTTP sau 650 ms và giữ thời điểm ném khi xác nhận đến muộn. `src/cafe/room.js` lưu mã thao tác trong lần ghi bài để tránh xử lý hai lần. `src/cafe/deal.js` giữ nguyên đường bay của lá bài khi máy chủ xác nhận.
+- Đã đạt 280/280 kiểm thử, dựng thành công HTML ngoại tuyến và VM. Trên Chromium thử ngắt WebSocket ngay khi úp bài, máy tự nối lại, tay từ 5 lá còn 4. Thử bốn phiên với phản hồi chậm 1,8 giây và cố tình bỏ qua một lần cập nhật, tất cả nhận đúng một quả bom, hai lượt úp và cùng phiên bản bàn. Bảy phiên khác đã kiểm tra bài riêng, cắt dây, ném đồ và quyết toán ván Mèo nổ sáu người ở hai tầng.
+- Chạy `node tools/bench-casino.mjs` sau khi dựng VM. Ba lượt thử cục bộ, mỗi lượt 40 phiên trên 8 bàn UNO, xử lý đủ 120 lệnh và 4.680 cập nhật tới các máy khác, không ngắt kết nối. Thời gian xác nhận trung vị 40–55 ms trong môi trường thử. Cần đo thêm trên iPhone dùng mạng di động sau khi triển khai.
+- Để cập nhật máy chủ, đối chiếu bản đang chạy, sao lưu SQLite, giữ nguyên cấu hình và 5 tệp riêng trong `client/radio`, kiểm tra gói và dùng `deploy/install.sh`. Bản dựng `e5149d7` dùng `/assets/main-CyhWcEly.js`. Không đưa tệp nhạc, cấu hình hoặc dữ liệu người chơi lên GitHub.
 
 ## Cập nhật góc nhìn và tương tác trong Casino
 

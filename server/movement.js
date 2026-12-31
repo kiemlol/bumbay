@@ -615,6 +615,8 @@ export function movementGuard({
     }
     r.invalid = r.inactive = false
     r.count = 0
+    r.worldAt ??= now
+    if (result.p.zone === 'lake' && s.p.zone !== 'lake') r.lakeAt = now
     r.s = result
     if (transition) r.delta = true
     return enforce || driving

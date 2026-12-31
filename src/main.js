@@ -17,6 +17,7 @@ import { drawChart, prepareChart, directory, chartPoint } from './chart.js'
 import { destinations, drawLake } from './camp/map.js'
 import { openCamp } from './camp/camp.js'
 import { createBag } from './camp/bag.js'
+import { onlineJournal } from './camp/online.js'
 import { journal } from './camp/lake.js'
 import { openCafe } from './cafe/lounge.js'
 import { attachMovement } from './movement.js'
@@ -164,7 +165,11 @@ let storage
 try {
   storage = window.localStorage
 } catch {}
-const bag = journal(storage)
+const vmBuild = import.meta.env?.MODE === 'vm'
+const wardrobeMeta = document.querySelector('meta[name="bay-wardrobe"]')?.content
+const bag = vmBuild
+  ? onlineJournal(JSON.parse(decodeURIComponent(wardrobeMeta ?? '{}')).me)
+  : journal(storage)
 const openFleet = garageUI({
   view: () => view,
   account: (...args) => phone.fleet(...args),
@@ -253,6 +258,7 @@ const phone = createPhone({
   },
 })
 plaza.phone = phone.state
+bag.connect?.(phone.state)
 phone.state.menu = () => (!inPlaza ? (enteringRoom ? 7 : index) : undefined)
 const reconcileMotion = attachMovement(
   phone.state,
@@ -288,7 +294,6 @@ try {
     players = touch ? 1 : st.players
   }
 } catch {}
-const vmBuild = import.meta.env?.MODE === 'vm'
 const accountWardrobe =
   vmBuild &&
   onlineWardrobe(phone.state, (pet, outfits) => {
@@ -1938,8 +1943,7 @@ try {
   const [scene] = await Promise.all([
     createView($('world'), startup.update),
     initPhysics().then(() => startup.update('physics')),
-    accountWardrobe &&
-      accountWardrobe.start(document.querySelector('meta[name="bay-wardrobe"]')?.content, storage, order[0]),
+    accountWardrobe && accountWardrobe.start(wardrobeMeta, storage, order[0]),
   ])
   view = scene
   game = new Match(index, players, level)

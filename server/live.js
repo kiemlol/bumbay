@@ -16,6 +16,7 @@ export function createLobby({
   clock = Date.now,
   movement,
   ownership,
+  fishing,
 } = {}) {
   const guard = movementGuard(movement)
   const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false, maxPayload: 2048 })
@@ -97,6 +98,7 @@ export function createLobby({
       clients.set(key, c)
     }
     if (socket && c.socket !== socket) {
+      if (c.socket) fishing?.disconnect(c)
       c.socket?.close(1000)
       socket.key = key
       c.socket = socket
@@ -141,6 +143,7 @@ export function createLobby({
     // HTTP fallback is single-flight. A WebSocket may release many samples
     // together. Determine the transport here, never from a packet field.
     const verdict = guard?.validate(c, forged ? { ...input, drive: {} } : input, spawn, !socket)
+    fishing?.moved(c)
     const vehicle = c.guard?.s.vehicle
     if (
       ownership &&
@@ -283,6 +286,7 @@ export function createLobby({
     if (input.leave === true) {
       const c = clients.get(keyOf(me, input.tab))
       if (c && Number.isSafeInteger(input.revision) && input.revision >= c.revision) {
+        fishing?.disconnect(c)
         clients.delete(c.key)
         c.socket?.close(1000)
       }
@@ -316,6 +320,7 @@ export function createLobby({
   }
   function publish() {
     guard?.prune(clients)
+    fishing?.tick()
     if (!clients.size) return
     const now = clock()
     for (const [k, c] of clients) {
@@ -341,6 +346,7 @@ export function createLobby({
         ? idle >= sleepLease
         : idle > 60000 || (idle > 16000 && (!c.socket || now - c.ack > 16000))
       if (expired) {
+        fishing?.disconnect(c)
         clients.delete(k)
         c.socket?.terminate()
       } else if (
@@ -391,6 +397,7 @@ export function createLobby({
     if (wss.clients.size >= capacity)
       return socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n')
     wss.handleUpgrade(req, socket, head, (s) => {
+      s.expires = req.bayExpires
       s.cafeId = cafeId
       const hello = setTimeout(() => s.terminate(), 30000)
       let since = clock(),
@@ -413,6 +420,15 @@ export function createLobby({
         } catch {
           return s.close(1007)
         }
+        if (message && Object.hasOwn(message, 'fishing')) {
+          const client = clients.get(s.key)
+          if (!fishing || client?.socket !== s || client.user !== user) {
+            fishing?.report(user, 'fish-session')
+            return
+          }
+          fishing.command(client, Object.keys(message).length === 1 ? message.fishing : null)
+          return
+        }
         const c = update(user, message, s)
         if (!c) return s.close(c === null ? 1013 : 1008)
         if (c.personal && s.bufferedAmount < 65536) s.send(JSON.stringify({ personal: c.personal }))
@@ -430,6 +446,7 @@ export function createLobby({
         clearTimeout(hello)
         const c = clients.get(s.key)
         if (c?.socket !== s) return
+        fishing?.disconnect(c)
         if (c.pose.sleeping) c.socket = null
         else clients.delete(s.key)
       })
@@ -438,6 +455,7 @@ export function createLobby({
   return {
     arrival,
     dressed,
+    fishProbe: fishing?.probe,
     probe(user, tab, action, kind) {
       return guard?.probe(clients.get(keyOf(user, tab)), action, kind)
     },

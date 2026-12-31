@@ -1,13 +1,14 @@
 import * as T from 'three'
+import { dayHour } from './daylight.js'
 import { entrances, lamps, pads, firs, decks, wharf, spruces } from './town.js'
 import { group, box, oval, batch } from './art.js'
 
 const { sin, cos, PI } = Math
 const mix = T.MathUtils.lerp,
   smooth = T.MathUtils.smoothstep
-export const dayLength = 480
+export { dayLength } from './daylight.js'
 export function skyTime(seconds, mode = 0) {
-  const hour = [(15 + (seconds * 24) / dayLength) % 24, 12, 17.9, 22][mode]
+  const hour = dayHour(seconds, mode)
   const elevation = cos(((hour - 12) * PI) / 12)
   return {
     hour,

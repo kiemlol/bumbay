@@ -28,7 +28,7 @@ import {
   weather,
   bank,
 } from './lake.js'
-import { skyTime } from '../season.js'
+import { townClimate } from '../daylight.js'
 import { lakeRoute } from './map.js'
 import { interrupt } from '../combo.js'
 import { Plaza } from '../plaza.js'
@@ -58,6 +58,7 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
   const p = (plaza ?? field).hero
   if (!town) Object.assign(p, { x: 0, z: 8.22, a: PI, swim: 0, phase: 0, pace: 0 })
   const l = plaza?.fishing ?? new Angler()
+  diary.attach?.(l, p)
   if (diary.held?.rod) l.rod = diary.held.rod
   const state = {
     phone,
@@ -111,7 +112,9 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
     if (e.textContent !== v) e.textContent = v
   }
   const conditions = () => {
-    const { period, sky } = state.climate
+    const { period, sky } =
+      (l.remote && ['wait', 'bite', 'fight', 'caught', 'show'].includes(l.state) && l.climate) ||
+      state.climate
     const key = period + ':' + sky
     if (key === clockKey) return
     clockKey = key
@@ -119,13 +122,15 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
       icon([Sunrise, Sun, Sunset, Moon][period]) +
       periods[period] +
       ' · ' +
-      (town && plaza.winter ? 'Tuyết nhẹ' : skies[sky])
+      (town && sky === 2 ? 'Tuyết nhẹ' : skies[sky])
   }
   function stop(keepWalking = false) {
     if (closed) return
     closed = true
+    l.remote?.dispose()
     document.body.classList.remove('camping', 'campLock', 'campPanel', 'campRoam')
     window.removeEventListener('blur', release)
+    window.removeEventListener('keyup', keyboardRelease)
     if (!keepWalking) clearInput()
     bagUI.sync(false)
     root.remove()
@@ -155,7 +160,7 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
       <p><b>1. Chọn chỗ.</b> ${town ? 'Di chuyển để thu dây và đổi chỗ, cần vẫn nằm trên tay. Chọn Câu cá ở vị trí mới. Vuốt để xoay góc nhìn.' : 'Vào Túi đồ (I), chọn Cầm cần. Đi bằng cần ảo hoặc WASD. Vuốt để xoay góc nhìn. Đi xuống nước để bơi ra đảo, giữ nút bơi hoặc phím cách để tăng tốc. Lên bờ hoặc đứng trên bến gỗ rồi quay mặt về chỗ muốn thả mồi.'}</p>
       <p><b>2. Ném mồi.</b> Giữ nút câu hoặc J để lấy đà, rê ngang hoặc dùng A và D để ngắm. Nhả khi vòng vàng tới chỗ muốn câu. Vòng đỏ báo vướng bờ hoặc đá. Vuốt ngoài nút câu để xem xung quanh.</p>
       <p><b>3. Giật và thu dây.</b> Khi phao chìm và hiện dấu !, giữ nút câu. Cá có thể kéo phao ra xa và giật ngang. Nhả khi kim vào vùng vàng, rồi giữ lại khi cá dịu xuống. Dây đứt nếu quá căng, cá tuột nếu chùng quá lâu.</p>
-      <p><b>4. Tìm cá quý.</b> Thả phao ở nhiều vùng nước khác nhau. Mỗi con câu được sẽ vào Túi đồ. Chọn một con rồi bấm Khoe để mang đi. ${town ? 'Túi đồ dùng chung với Trại Hồ Thông.' : 'Mỗi ngày ở hồ dài 3 phút.'} Kỷ lục được lưu trên trình duyệt này.</p>
+      <p><b>4. Tìm cá quý.</b> Thả phao ở nhiều vùng nước khác nhau. Mỗi con câu được sẽ vào Túi đồ. Chọn một con rồi bấm Khoe để mang đi. ${town ? 'Túi đồ dùng chung với Trại Hồ Thông.' : 'Mỗi ngày ở hồ dài 3 phút.'} ${l.remote ? 'Sổ cá online lưu theo tài khoản. Sổ cũ vẫn được giữ trên thiết bị.' : 'Kỷ lục được lưu trên trình duyệt này.'}</p>
       <button data-act="close" class="sunny">Đã hiểu</button></section>`
       return
     }
@@ -164,6 +169,7 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
     if (state.modal) return menu()
     if (store) diary.putAway()
     if (town) return stop()
+    l.remote?.cancel()
     if (l.state !== 'roam') l.cancel()
     auto = false
   }
@@ -173,7 +179,7 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
     sound('click')
     if (act === 'back') stop()
     else if (act === 'showFish' && l.state === 'show') {
-      diary.show(diary.catches.at(-1))
+      diary.show(l.remote ? l.prize : diary.catches.at(-1))
       if (town) return stop()
       l.again()
       l.set('roam')
@@ -194,11 +200,13 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
     }
     if (!p.on || !diary.held?.rod || p.dance || p.flip) return
     l.rod = diary.held.rod
-    l.down(p)
+    if (l.remote) l.remote.press()
+    else l.down(p)
   }
   function release() {
     if (l.state === 'aim') p.a = l.angle
-    l.up(p, state.climate)
+    if (l.remote) l.remote.release()
+    else l.up(p, state.climate)
     finger = undefined
   }
   go.onpointerdown = (e) => {
@@ -220,6 +228,16 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
     if (e.pointerId !== finger) return
     if (l.state === 'aim') cancel()
     release()
+  }
+  function keyboardRelease(event) {
+    if (event.code === finger) release()
+  }
+  if (l.remote) {
+    window.addEventListener('keyup', keyboardRelease)
+    l.remote.signal = (stage) => {
+      if (stage === 'bite') sound('bite')
+      if (!closed && !state.modal) paint()
+    }
   }
   window.addEventListener('blur', release)
   root.onpointerdown = (e) => {
@@ -259,6 +277,13 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
       return true
     }
     if (state.modal) return true
+    if (l.remote && (code === 'KeyJ' || code === 'KeyF')) {
+      if (finger == null && !go.hidden && !go.disabled) {
+        finger = code
+        press()
+      }
+      return true
+    }
     if (code === 'KeyH') menu('help')
     else if (code === 'KeyX') cancel(true)
     else return false
@@ -376,7 +401,7 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
     }
     if (aim || fight) {
       const mark = aim ? l.waters.target(p, l.angle, l.power, l.rod) : l.mark
-      const k = fight ? l.strain : l.power
+      const k = fight ? (l.remote?.tension ?? l.strain) : l.power
       const warn = k > 0.72
       update(
         find('#gaugeText'),
@@ -494,6 +519,7 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
         !['roam', 'aim', 'show', 'caught', 'stow'].includes(l.state)
       ) {
         if (town) return stop(true)
+        l.remote?.cancel()
         l.cancel()
       }
       if (input.hit && !previous && !go.hidden && (l.state !== 'roam' || diary.held?.rod)) press()
@@ -504,13 +530,7 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
       const dt = 1 / 90
       while (carry >= dt) {
         state.clock += dt
-        if (town) {
-          const { hour } = skyTime(t, plaza.dayMode)
-          state.climate = {
-            period: hour < 5 || hour >= 19 ? 3 : hour < 8 ? 0 : hour >= 16.5 ? 2 : 1,
-            sky: plaza.winter ? 2 : 0,
-          }
-        } else state.climate = weather(state.clock)
+        state.climate = town ? townClimate(t, plaza.dayMode, plaza.winter) : weather(state.clock)
         const h = l.state
         move(command, dt)
         command.tap = false
@@ -524,7 +544,7 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
           if (l.state === 'bite') sound('bite')
           if (l.state === 'miss') sound('miss')
           if (l.state === 'caught') {
-            record = diary.land(l.prize)
+            record = l.remote ? l.record : diary.land(l.prize)
             sound('goal')
           }
         }

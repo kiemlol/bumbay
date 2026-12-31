@@ -10,6 +10,8 @@ import { createRadio, audioRange } from './radio.js'
 import { tracks } from '../src/station.js'
 import { createOwnership } from './ownership.js'
 import { runProbe } from './guard-lab.js'
+import { fishBook } from './fish-book.js'
+import { createFishing } from './fishing.js'
 import { createLobby } from './live.js'
 import { phoneEndpoint, phoneUser } from './phone.js'
 import { endpoint as cafe, cafeUser } from './cafe.js'
@@ -87,7 +89,15 @@ export function bayServer({
   const db = openBayDatabase(database, stats)
   const radio = createRadio(db)
   const ownership = createOwnership(db, { log: movement?.log })
-  const lobby = createLobby({ capacity, radio, ownership, movement: { ...movement, owns: ownership.owns } })
+  const book = fishBook(db)
+  const fishing = createFishing(book, { clock: movement?.clock, log: movement?.log })
+  const lobby = createLobby({
+    capacity,
+    radio,
+    ownership,
+    fishing,
+    movement: { ...movement, owns: ownership.owns },
+  })
   // The lab cannot be enabled by a URL, a client flag or a production host.
   const testing = lab && (url.hostname === 'bumpanti.style.dev' || url.hostname === '127.0.0.1')
   const name = secure ? '__Host-bay' : 'bay'
@@ -197,6 +207,23 @@ export function bayServer({
         ? await runProbe(me, input, ownership, lobby)
         : ownership.wardrobe(me, input, lobby.dressed)
       return res.writeHead(result.status, Object.fromEntries(result.headers)).end(await result.text())
+    }
+    if (key === '/api/fishing') {
+      if (!allowed('book:' + account, 120)) return res.writeHead(429).end()
+      const me = await phoneUser(account)
+      const after = Number(path.searchParams.get('after') ?? 0)
+      if (
+        !get ||
+        !Number.isSafeInteger(after) ||
+        after < 0 ||
+        [...path.searchParams.keys()].some((k) => k !== 'after')
+      ) {
+        fishing.report(me, 'fish-book')
+        return res.writeHead(400).end()
+      }
+      return res
+        .writeHead(200, { 'Content-Type': 'application/json' })
+        .end(JSON.stringify(book.read(me, after)))
     }
     if (key === '/api/arrival' && !get) {
       if (!allowed(account, 60)) return res.writeHead(429).end()

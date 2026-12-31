@@ -27,8 +27,19 @@ const groups = [
       ['duplicate', 'Mua trùng', 'rotate-ccw'],
     ],
   ],
+  [
+    'Câu cá',
+    [
+      ['giant', 'Cá khổng lồ', 'fish'],
+      ['legend', 'Ép cá hiếm', 'sparkles'],
+      ['instant', 'Thu tức thì', 'zap'],
+      ['journal', 'Sửa Sổ cá', 'trophy'],
+    ],
+  ],
 ]
 const reasons = {
+  'fish-fields': 'Máy chủ tự tính lực kéo, loài và kích thước cá.',
+  'fish-command': 'Sổ cá chỉ nhận kết quả từ máy chủ.',
   ground: 'Hãy xuống xe và đứng trên đất ở thị trấn.',
   'all-owned': 'Bạn đã sở hữu tất cả xe đang bán.',
   'no-sale': 'Chưa có giao dịch mua xe để thử lại.',

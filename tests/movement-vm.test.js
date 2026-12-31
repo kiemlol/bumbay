@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { once } from 'node:events'
+import { once, on } from 'node:events'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -84,11 +84,11 @@ async function session(t, lab = false) {
     }
     return { live, packet, pulse, post, pos, tab, enter, move, walk, headers }
   }
-  return { user, logs }
+  return { user, logs, url }
 }
 async function read(ws, check) {
-  for (;;) {
-    const [bytes] = await once(ws, 'message', { signal: AbortSignal.timeout(3000) })
+  // Corrections and private acknowledgements can arrive in the same TCP chunk.
+  for await (const [bytes] of on(ws, 'message', { signal: AbortSignal.timeout(3000) })) {
     const data = JSON.parse(bytes)
     if (check(data)) return data
   }
@@ -370,4 +370,58 @@ test('HTTP fallback deltas retain validated clothing and recover after a missed 
   const retry = await see(second.frame)
   assert.equal(retry.reset, true)
   assert.deepEqual(decode(retry)[0].wear, [0, 0, 0, 0])
+})
+
+test('the fishing socket takes its position from movement history, never the book or another account', async (t) => {
+  const { user, url, logs } = await session(t, true)
+  const a = await user()
+  const getBook = () => fetch(url + '/api/fishing', { headers: a.headers })
+  assert.equal((await fetch(url + '/api/fishing')).status, 401)
+  assert.equal((await a.post('fishing', { species: 10, cm: 199, kg: 900 })).status, 400)
+  assert.equal((await fetch(url + '/api/fishing?owner=someone', { headers: a.headers })).status, 400)
+  assert.deepEqual((await (await getBook()).json()).rows, [])
+  const start = { op: 'aim', turn: 1, rod: 1 }
+  const ws = await a.live()
+  async function fish(socket, body) {
+    socket.send(JSON.stringify({ fishing: body }))
+    return (await read(socket, (d) => d.fishing)).fishing
+  }
+  ws.send(JSON.stringify(a.packet(a.pos)))
+  assert.equal((await fish(ws, start)).error, 'fish-bank')
+  const forged = { ...a.pos, zone: 'lake', z: -6, x: 0, a: Math.PI, private: true }
+  ws.send(JSON.stringify(a.packet(forged)))
+  assert.equal((await fish(ws, start)).error, 'fish-bank')
+  await a.enter(7, 'lake', 8.22)
+  await a.walk([{ x: 0, z: -6 }])
+  ws.send(JSON.stringify(a.packet(forged)))
+  const first = await fish(ws, start)
+  assert.equal(first.state, 'aim')
+  assert.equal((await fish(ws, { ...start, turn: 2 })).error, 'fish-busy')
+  assert.equal((await fish(ws, { op: 'cast', turn: 1, offset: 0, power: 1 })).error, 'fish-fields')
+  assert.equal((await fish(ws, { op: 'land', turn: 1, id: first.id })).error, 'fish-command')
+  assert.equal((await fish(ws, { op: 'cast', turn: 1, offset: 0 })).state, 'wait')
+  const peer = await user()
+  const peerWs = await peer.live()
+  peerWs.send(JSON.stringify(peer.packet(peer.pos)))
+  const pull = { op: 'pull', turn: 1, seq: 1, id: first.id }
+  assert.equal((await fish(peerWs, pull)).error, 'fish-session')
+  const result = await peer.pulse(peer.pos)
+  assert(!JSON.stringify(result).includes(first.id))
+  ws.close()
+  await once(ws, 'close')
+  const again = await a.live()
+  again.send(JSON.stringify(a.packet(forged)))
+  assert.equal((await fish(again, pull)).error, 'fish-session')
+  const next = await fish(again, { ...start, turn: 2 })
+  assert.equal(next.state, 'aim')
+  assert.notEqual(next.id, first.id)
+  again.send(JSON.stringify({ ...a.packet(forged), sleeping: true }))
+  assert.equal((await read(again, (d) => d.fishing)).fishing.state, 'miss')
+  assert.deepEqual((await (await getBook()).json()).rows, [])
+  for (const action of ['giant', 'legend', 'instant', 'journal']) {
+    const result = await a.post('guard-lab', { tab: a.tab, action })
+    assert.equal((await result.json()).blocked, true)
+  }
+  assert(logs.some((l) => l.event === 'fishing' && l.reason === 'fish-book'))
+  assert.deepEqual((await (await getBook()).json()).rows, [])
 })

@@ -57,6 +57,7 @@ export function realtime(state, tab, pulse) {
     sample
   function stop() {
     clearInterval(keepAlive)
+    state.line?.interrupted()
     const old = socket
     socket = null
     old?.close()
@@ -79,6 +80,13 @@ export function realtime(state, tab, pulse) {
     }
     return true
   }
+  state.sendFish = (fishing) => {
+    if (sleeping || socket?.readyState !== 1 || socket.bufferedAmount > 16384) return false
+    // Publish the final walking step before the cast on this same socket.
+    if (fishing.op === 'aim' && !transmit(Date.now(), true)) return false
+    socket.send(JSON.stringify({ fishing }))
+    return true
+  }
   function connect(now) {
     connecting = now
     const url = new URL('/api/live', location.href)
@@ -93,6 +101,7 @@ export function realtime(state, tab, pulse) {
       sync = true
       lastDrive = undefined
       transmit(lastReceived, true)
+      state.syncFish?.()
       keepAlive = setInterval(() => {
         if (socket !== s || sleeping) return
         const now = Date.now()
@@ -113,6 +122,10 @@ export function realtime(state, tab, pulse) {
       const data = JSON.parse(event.data)
       failures = 0
       lastReceived = Date.now()
+      if (data.fishing) {
+        state.receiveFish?.(data.fishing)
+        return
+      }
       if (data.personal) {
         accept(data.personal)
         return
@@ -159,6 +172,7 @@ export function realtime(state, tab, pulse) {
   }
   function hide() {
     if (sleeping) return
+    state.line?.interrupted()
     sleeping = true
     revision++
     if (!sample) return
@@ -172,6 +186,7 @@ export function realtime(state, tab, pulse) {
   function wake() {
     if (!sleeping || document.hidden) return
     sleeping = false
+    state.syncFish?.()
     lastDrive = undefined
     sync = true
     resting = undefined

@@ -46,6 +46,7 @@ export function zone(x, z) {
   if (x > 7.4) return 2
   return 0
 }
+export const fishWeight = (fish, cm) => +((fish.fat * cm ** 3) / 100000).toFixed(2)
 // No hard clock lockouts. Accurate casts, weather and time improve the odds.
 export function shoal(x, z, conditions, rod, random, area = zone(x, z)) {
   const options = species.filter((s) => s.areas.includes(area))
@@ -60,7 +61,7 @@ export function shoal(x, z, conditions, rod, random, area = zone(x, z)) {
   const fish = options.find((_, i) => (roll -= weights[i]) <= 0) || options.at(-1)
   const size = random()
   const cm = Math.round(fish.min + size * (fish.max - fish.min))
-  return { fish, cm, kg: +((fish.fat * cm ** 3) / 100000).toFixed(2), area, size }
+  return { fish, cm, kg: fishWeight(fish, cm), area, size }
 }
 // A short cast must clear the end of the pier *in the chosen direction*.
 export function toss(p, angle, power, rod) {
@@ -235,14 +236,16 @@ export class Angler {
     this.progress =
       this.distance <= mark.span - length + 0.00001 ? 1 : cap((mark.span - this.distance) / length)
   }
-  tick(dt) {
+  tick(dt, biteGrace = 0) {
+    if (this.remote?.tick(dt)) return
     this.age += dt
     this.time += dt
     const t = this.time
     if (this.state === 'aim') this.power = 0.5 - 0.5 * Math.cos(2.25 * t)
     if (this.state === 'ground' && t > 0.82) this.lose('Mồi vướng bờ hoặc đá · Đang thu dây')
     if (this.state === 'wait' && t > this.wait) this.set('bite')
-    else if (this.state === 'bite' && t > 1.68 - 0.092 * this.prize.fish.grade) this.lose('Cá đã nhả mồi')
+    else if (this.state === 'bite' && t > 1.68 - 0.092 * this.prize.fish.grade + biteGrace)
+      this.lose('Cá đã nhả mồi')
     else if (this.state === 'fight') {
       const { fish, size } = this.prize
       const force = fish.grade * 0.145 + size * 0.19
@@ -265,7 +268,7 @@ const slot = 'bump-bay/lake/1'
 export function journal(storage) {
   let data
   try {
-    data = JSON.parse(storage.getItem(slot))
+    if (storage) data = JSON.parse(storage.getItem(slot))
   } catch {}
   const book = { rod: rods[data?.rod]?.id ?? 0, fish: {} }
   for (const { id } of species) {
@@ -297,6 +300,7 @@ export function journal(storage) {
     if (best && !measured.has(fish.id)) catches.push({ fish, cm: best.cm, kg: best.kg })
   }
   const save = () => {
+    if (!storage) return
     try {
       storage.setItem(
         slot,
@@ -307,6 +311,24 @@ export function journal(storage) {
       )
     } catch {}
   }
+  return {
+    ...tackleBag(book, catches, save),
+    land({ fish, cm, kg }) {
+      catches.push({ fish, cm, kg })
+      const prev = book.fish[fish.id]
+      const record = !prev || cm > prev.cm
+      book.fish[fish.id] = {
+        count: (prev?.count || 0) + 1,
+        cm: record ? cm : prev.cm,
+        kg: record ? kg : prev.kg,
+      }
+      save()
+      return record
+    },
+  }
+}
+
+export function tackleBag(book = { rod: 0, fish: {} }, catches = [], save = () => {}) {
   return {
     book,
     catches,
@@ -322,18 +344,6 @@ export function journal(storage) {
     },
     putAway() {
       this.held = null
-    },
-    land({ fish, cm, kg }) {
-      catches.push({ fish, cm, kg })
-      const prev = book.fish[fish.id]
-      const record = !prev || cm > prev.cm
-      book.fish[fish.id] = {
-        count: (prev?.count || 0) + 1,
-        cm: record ? cm : prev.cm,
-        kg: record ? kg : prev.kg,
-      }
-      save()
-      return record
     },
   }
 }

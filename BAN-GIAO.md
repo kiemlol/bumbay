@@ -1,6 +1,6 @@
 # BumpAnti · Bàn giao nhánh thử nghiệm
 
-Tiếp tục trên `experiment/v10-movement-guard`. Đọc [quyền sở hữu, menu thử và khôi phục](docs/v10/OWNERSHIP.md) cùng [kiểm tra di chuyển](docs/v10/MOVEMENT.md). Chỉ dùng VM BumpAnti và dịch vụ `bumpanti.service`. Phần bên dưới là lịch sử Casino của bản gốc, không dùng các lệnh triển khai bản chính cho nhánh thử nghiệm này.
+Tiếp tục trên `experiment/v10-movement-guard`. Đọc [câu cá online và phương án giữ Sổ cá cũ](docs/v10/FISHING.md), [quyền sở hữu, menu thử và khôi phục](docs/v10/OWNERSHIP.md) cùng [kiểm tra di chuyển](docs/v10/MOVEMENT.md). Chỉ dùng VM BumpAnti và dịch vụ `bumpanti.service`. Phần bên dưới là lịch sử Casino của bản gốc, không dùng các lệnh triển khai bản chính cho nhánh thử nghiệm này.
 
 # Bump Bay · Bàn giao Casino
 

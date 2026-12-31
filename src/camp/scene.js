@@ -355,7 +355,9 @@ export function campScene(renderer, crew, resize, library, port, kit) {
         : h === 'bite'
           ? 1
           : h === 'wait'
-            ? ramp(l.time, l.wait - 1.3, l.wait) * 0.51
+            ? l.remote
+              ? l.ripple
+              : ramp(l.time, l.wait - 1.3, l.wait) * 0.51
             : 0,
       p,
       camera,

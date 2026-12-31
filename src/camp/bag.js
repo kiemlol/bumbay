@@ -116,7 +116,15 @@ export function createBag(bag, studio, openFleet) {
     const n = count()
     empty.hidden = n > 0
     el('.bagContents').hidden = el('.bagInspect').hidden = !n
-    if (!n) return
+    if (!n) {
+      if (bag.refresh) {
+        empty.querySelector('h2').textContent = bag.failed ? 'Chưa đồng bộ được Sổ cá' : 'Chưa có cá online'
+        empty.querySelector('p').textContent = bag.failed
+          ? 'Hãy kiểm tra mạng rồi mở lại túi.'
+          : 'Cá mới sẽ lưu theo tài khoản. Sổ cũ vẫn được giữ trên thiết bị.'
+      }
+      return
+    }
     const item = get(selected)
     const page = Math.floor(selected / pageSize)
     pages.hidden = n <= pageSize
@@ -169,6 +177,12 @@ export function createBag(bag, studio, openFleet) {
         : 0
     paint()
   }
+  if (bag.refresh)
+    bag.changed = () => {
+      if (panel.hidden || closeFleet) return
+      el('#bagCount').textContent = bag.catches.length
+      if (!rod) paint()
+    }
   function open() {
     if (dock.hidden || !panel.hidden) return
     clearInput()
@@ -176,6 +190,7 @@ export function createBag(bag, studio, openFleet) {
     panel.hidden = false
     document.body.classList.add('inBag')
     pocket(!bag.held?.prize)
+    bag.refresh?.()
   }
   function close() {
     leaveVehicles()

@@ -23,6 +23,14 @@ export async function runProbe(me, input, ownership, lobby) {
     result = lobby.probe(me, tab, action, missing)
     if (!result) return skip('ground')
     ownership.report(me, 'probe-' + action)
+  } else if (['giant', 'legend', 'instant', 'journal'].includes(action)) {
+    const tests = {
+      giant: { op: 'cast', turn: 1, offset: 0, cm: 999, kg: 999 },
+      legend: { op: 'aim', turn: 1, rod: 0, species: 10 },
+      instant: { op: 'pull', turn: 1, id: 'invalid', seq: 1, progress: 1, strain: 0 },
+      journal: { op: 'land', turn: 1, count: 999 },
+    }
+    result = lobby.fishProbe(me, tests[action])
   } else {
     let reply
     if (['slot', 'item', 'dye'].includes(action)) {

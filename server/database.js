@@ -8,6 +8,7 @@ export function openBayDatabase(filename = ':memory:', stats) {
   db.exec(readFileSync(new URL('../drizzle/0000_cafe.sql', import.meta.url), 'utf8'))
   db.exec(readFileSync(new URL('../drizzle/0001_phone.sql', import.meta.url), 'utf8'))
   db.exec(readFileSync(new URL('../drizzle/0002_ownership.sql', import.meta.url), 'utf8'))
+  db.exec(readFileSync(new URL('../drizzle/0003_fishing.sql', import.meta.url), 'utf8'))
   return {
     close: () => db.close(),
     prepare(sql) {

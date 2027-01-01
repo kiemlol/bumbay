@@ -7,7 +7,13 @@ import { visitor } from '../src/cafe/room.js'
 // One shared directory for WebSockets and HTTP fallback. No frame is written
 // to the phone database. These are visual poses, never authoritative game results.
 export const sleepLease = 180_000
-export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.now } = {}) {
+export function createLobby({
+  capacity = 40,
+  tickRate = 15,
+  radio,
+  plates = new Map(),
+  clock = Date.now,
+} = {}) {
   const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false, maxPayload: 2048 })
   const clients = new Map()
   let serial = 0
@@ -145,6 +151,7 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
   function users(c) {
     return [...new Set(Array.from(clients.values(), (p) => p.user).filter((id) => id !== c.user))]
   }
+  const publicPose = (c) => ({ ...c.pose, plate: plates.get(c.user) })
   function pulse(me, input, cafeId) {
     if (!/^[a-f0-9]{24}$/.test(input.tab)) return new Response(null, { status: 400 })
     if (input.sleeping === true && !clients.has(keyOf(me, input.tab))) return Response.json({ expired: true })
@@ -162,7 +169,7 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
     const online = users(c)
     return Response.json(
       {
-        peers: neighbours(c).map((v) => v.pose),
+        peers: neighbours(c).map(publicPose),
         online,
         count: online.length + 1,
         radio: radio && { ...radio.current, now: clock() },
@@ -215,9 +222,12 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
         const next = new Map()
         for (const peer of others) {
           const old = prior.get(peer.slot)
-          if (!old || old.style !== peer.style) peers.push({ ...peer.pose, slot: peer.slot })
+          // A player can edit a plate while standing perfectly still.
+          const plate = plates.get(peer.user)
+          if (!old || old.style !== peer.style || old.plate !== plate)
+            peers.push({ ...peer.pose, plate, slot: peer.slot })
           else if (old.change !== peer.change) moves.push(peer.move)
-          next.set(peer.slot, { style: peer.style, change: peer.change })
+          next.set(peer.slot, { style: peer.style, change: peer.change, plate })
         }
         for (const slot of prior.keys()) if (!next.has(slot)) gone.push(slot)
         if (!tune && !roster && !peers.length && !moves.length && !gone.length && now - c.sent < 2500)
@@ -226,7 +236,7 @@ export function createLobby({ capacity = 40, tickRate = 15, radio, clock = Date.
         c.known = next
       } else {
         // An open tab from the previous release still understands full frames.
-        message.peers = others.map((p) => p.pose)
+        message.peers = others.map(publicPose)
         const changes = JSON.stringify(message.peers)
         if (!tune && !roster && c.previous === changes && now - c.sent < 2500) continue
         c.previous = changes

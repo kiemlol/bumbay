@@ -76,6 +76,9 @@ export function pose(data) {
 }
 async function run(db, me, b, now, streaming) {
   const { type } = b
+  const canWearAdmin = db.canWearAdmin?.(me) === true
+  if (type === 'nameplate' && b.title === 'admin' && !canWearAdmin)
+    return json({ error: 'Cần mã mời Admin để gắn danh hiệu này.' }, 403)
   // A queued upload belongs to the player who tapped Send, even if the
   // browser has since signed in to a different account.
   if (b.owner !== undefined && b.owner !== me) return json({ error: 'Tài khoản đã thay đổi.' }, 403)
@@ -109,6 +112,7 @@ async function run(db, me, b, now, streaming) {
   if (type === 'pulse') {
     const p = pose(b.pose)
     if (!p || !/^([0-9a-f]{24})$/.test(b.tab)) return json(null, 400)
+    if (db.plates?.has(me)) p.plate = db.plates.get(me)
     const uid = 'here:' + me + ':' + b.tab
     await q(
       'INSERT INTO phone_data VALUES(?,1,?,?) ON CONFLICT(id) DO UPDATE SET changed=excluded.changed,doc=excluded.doc',
@@ -204,6 +208,7 @@ async function run(db, me, b, now, streaming) {
     )
     return json({
       me,
+      canWearAdmin,
       streaming,
       version,
       hub: version === b.version ? undefined : hub,
@@ -249,7 +254,7 @@ async function run(db, me, b, now, streaming) {
       ])
       return result(hub, id)
     }
-    if (type !== 'sync') change(hub, me, b, now, id, media)
+    if (type !== 'sync') change(hub, me, b, now, id, media, canWearAdmin)
     const doc = JSON.stringify(hub)
     if (new TextEncoder().encode(doc).length > 1850000)
       return json({ error: 'Bảng tin đã đầy. Hãy xóa bớt bài cũ.' }, 409)
@@ -266,6 +271,7 @@ async function run(db, me, b, now, streaming) {
       : q('INSERT OR IGNORE INTO phone_data VALUES(?,1,?,?)', 'square', now, doc)
     const [saved] = await db.batch([save, ...pieces])
     if (saved.meta.changes) {
+      if (register || type === 'profile' || type === 'nameplate') db.updatePlate?.(me, hub.users[me])
       const current = !register && version === b.version
       version = me + ':' + ((row?.revision || 0) + 1) + ':' + now
       if (type === 'like' && current) {

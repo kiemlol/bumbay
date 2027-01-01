@@ -1,3 +1,4 @@
+import { plateArt } from '../plate-art.js'
 import {
   createElement,
   Crown,
@@ -305,7 +306,8 @@ export function openCafe(view, pet, outfit, exit, presence, floor = 1) {
         status.textContent = msg
       },
       floor,
-      presence?.tableLink
+      presence?.tableLink,
+      presence?.devToken
     )
   }
   // Keep the first table sync out of the GPU upload. The first frame can
@@ -402,7 +404,10 @@ export function openCafe(view, pet, outfit, exit, presence, floor = 1) {
       if (!walking.length) walking = [{ x: 0, z: 12.5 }]
     }
   }
-  function labelsFor(p, at, t, i, overview = false) {
+  function labelsFor(p, at, t, i, overview = false, plate) {
+    if (p && p.id === state?.id) return
+    const player = p && !p.bot
+    const watchingRoom = idx < 0 && watch < 0
     if (aiming && !canTargetCat(aiming, state.id, p)) return
     if (watch >= 0 && (i !== watch || !p)) return
     // Leave space for the turn clock as the far player's head bobs.
@@ -422,7 +427,7 @@ export function openCafe(view, pet, outfit, exit, presence, floor = 1) {
     const wave = t?.wave?.id === p?.id && t?.wave && now() - t.wave.at < 1450
     const event = p && t?.event?.id === p.id && now() - t.event.at < 1650
     const turn = p && p.id === t?.turn
-    if (!event && !wave) {
+    if (!player && !event && !wave) {
       if (p && i >= 0 && idx < 0 && watch < 0) return
     }
     if (t?.game === 'bluff' && t.stage === 'pause' && now() - t.event.at < blastDelay && p?.id === t.event.id)
@@ -430,40 +435,55 @@ export function openCafe(view, pet, outfit, exit, presence, floor = 1) {
     if (!overview && p && idx >= 0 && at.y < (innerHeight < 520 ? 68 : 141)) return
     visible.add(key)
     el.className = 'mayTag ' + (p ? 'guest' : 'desk ' + (t?.game || '')) + (turn ? ' current' : '')
+    if (player) {
+      el.classList.add('playerPlate')
+      if (i >= 0) el.classList.add('seatedPlate')
+    }
     if (overview) {
       el.classList.add('orbitTag')
       if (aiming) el.classList.add('aimTag')
       if (aiming) el.dataset.may = 'aim-' + p.chair
       else delete el.dataset.may
     } else delete el.dataset.may
-    const words = p
-      ? (wave ? (t.wave.icon === 'heart' ? '♥' : '🌸') + ' ' : '') +
-        p.name +
-        (p.away ? ' · Máy đánh thay' : '') +
-        (t?.dealer === p.id ? ' · Cái' : '') +
-        (t?.phase === 'play'
-          ? p.wait
-            ? ' · Chờ'
-            : p.out
-              ? ' · Đã loại'
-              : p.passed
-                ? ' · Bỏ lượt'
-                : p.done
-                  ? ' · Dằn'
-                  : ' · ' +
-                    p.count +
-                    ' lá' +
-                    (p.cut ? ' · ' + (wireColors.length - p.cut.length) + ' dây' : '')
-          : '')
-      : 'Bàn ' + (i + 1) + (t ? ' · ' + badge(t) : '')
-    setHTML(
-      el,
-      overview
-        ? (aiming ? icon(aiming === 'steal' ? Magnet : Crosshair) : '') +
-            (p.id === state.id ? 'Bạn' : p.name.split(' ')[0]) +
-            (aiming || t.phase !== 'play' ? '' : p.out ? ' · Loại' : p.wait ? ' · Chờ' : ' · ' + p.count)
-        : (event ? '<b class="mayBubble ' + t.event.kind + '">' + t.event.message + '</b>' : '') + words
-    )
+    const waveIcon = wave ? (t.wave.icon === 'heart' ? '♥ ' : '🌸 ') : ''
+    const info =
+      p && !overview
+        ? [
+            p.away && 'Máy đánh thay',
+            t?.dealer === p.id && 'Cái',
+            t?.phase === 'play' &&
+              (p.wait
+                ? 'Chờ'
+                : p.out
+                  ? 'Đã loại'
+                  : p.passed
+                    ? 'Bỏ lượt'
+                    : p.done
+                      ? 'Dằn'
+                      : p.count + ' lá' + (p.cut ? ' · ' + (wireColors.length - p.cut.length) + ' dây' : '')),
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : ''
+    const target = aiming && overview ? icon(aiming === 'steal' ? Magnet : Crosshair) : ''
+    const short = overview && !aiming && t.phase === 'play' ? (p.out ? 'Loại' : p.wait ? 'Chờ' : p.count) : ''
+    const bubble =
+      event && !overview ? '<b class="mayBubble ' + t.event.kind + '">' + t.event.message + '</b>' : ''
+    let words
+    if (player) {
+      const current = plate ?? { name: p.name }
+      if (el.plate !== current) {
+        el.art = plateArt(current)
+        el.plate = current
+      }
+      const detail = target || (overview ? short : waveIcon + (watchingRoom ? '' : info))
+      words = el.art + (detail !== '' ? '<span class="seatDetail">' + detail + '</span>' : '')
+    } else if (p) {
+      words = overview
+        ? target + p.name.split(' ')[0] + (short !== '' ? ' · ' + short : '')
+        : waveIcon + p.name + (info ? ' · ' + info : '')
+    } else words = 'Bàn ' + (i + 1) + (t ? ' · ' + badge(t) : '')
+    setHTML(el, bubble + words)
     el.style.transform = 'translate(-50%,-100%) translate(' + at.x + 'px,' + at.y + 'px)'
     el.hidden = false
   }

@@ -241,6 +241,9 @@ export function phoneRig(
         g.skinAge = Infinity
         roster.set(p.id, g)
       }
+      g.plate = p.plate
+      g.user = p.user
+      g.sleeping = p.sleeping
       const { h, model } = g
       const live = p.on !== undefined
       const k = 1 - exp(-dt * (live ? 22 : 8))
@@ -303,6 +306,7 @@ export function phoneRig(
     render(renderer, camera, s, t, dt) {
       // The camera, phone lens and this frame's fog have all been set.
       visitors(camera, s, t, dt)
+      s?.plates?.(roster, camera, scene.fog, s.user)
       if (phone && s?.mode === 'selfie' && !s.inspect) selfie(renderer, camera, localActor, s.zoom)
       else renderer.render(scene, camera)
     },

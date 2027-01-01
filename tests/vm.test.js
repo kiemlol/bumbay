@@ -8,16 +8,16 @@ import { WebSocket } from 'ws'
 import { bayServer } from '../server/vm.js'
 const origin = 'https://bay.test'
 const invite = 'BAYTESTA1234'
-async function fixture(t) {
+async function fixture(t, badgeInvite) {
   const dir = mkdtempSync(join(process.cwd(), 'vm-test-'))
   writeFileSync(join(dir, 'index.html'), '<head></head>ready for players')
   writeFileSync(join(dir, 'sample.m4a'), '0123456789')
   for (const name of ['crew.glb', 'cafe.bin', 'cats-first.webp']) writeFileSync(join(dir, name), 'fixture')
   const secret = randomBytes(32).toString('hex')
   let app, url
-  async function start() {
+  async function start(adminInvite = badgeInvite) {
     if (app) await app.close()
-    app = bayServer({ origin, invite, secret, root: dir, database: join(dir, 'state.db') })
+    app = bayServer({ origin, invite, adminInvite, secret, root: dir, database: join(dir, 'state.db') })
     app.server.listen(0, '127.0.0.1')
     await once(app.server, 'listening')
     url = 'http://127.0.0.1:' + app.server.address().port
@@ -605,3 +605,109 @@ test('Only authenticated and versioned game assets get long-lived private cachin
     assert.equal(asset.headers.get('cache-control'), 'private, max-age=31536000, immutable')
   }
 })
+
+test('Admin invite grants only its owner a wearable badge, with persistence and revocation', async (t) => {
+  const admin = randomBytes(12).toString('hex')
+  const { post, joinGame, start } = await fixture(t, admin)
+  const a = await joinGame(),
+    b = await joinGame()
+  const send = (who, body) => post('/api/phone', body, who)
+  const sync = async (who) => (await send(who, { type: 'sync' })).json()
+  const label = { type: 'nameplate', frame: 'royal', title: 'admin' }
+  const before = await sync(a)
+  assert.equal(before.canWearAdmin, false)
+  assert.equal((await send(a, { ...label, canWearAdmin: true })).status, 403)
+  assert.equal((await send(b, { ...label, title: 'vip', frame: 'fake' })).status, 400)
+  const header = { 'X-Bay-Badge': 'admin' }
+  assert.equal((await post('/api/join', invite, a, header)).status, 403)
+  assert.equal((await post('/api/join', admin, '', header)).status, 401)
+  const join = await post('/api/join', admin, a, header)
+  assert.equal(join.status, 204)
+  assert.equal((await sync(join.headers.get('set-cookie').split(';')[0])).me, before.me)
+  assert.equal((await sync(a)).canWearAdmin, true)
+  assert.equal((await sync(b)).canWearAdmin, false)
+  assert.equal((await send(a, label)).status, 200)
+  const fresh = await post('/api/join', admin)
+  assert.equal((await sync(fresh.headers.get('set-cookie').split(';')[0])).canWearAdmin, true)
+  const profile = { type: 'profile', name: 'Ngọc Biển', bio: '', color: 3, pet: 1 }
+  await send(a, profile)
+  await send(b, { ...profile, plate: label })
+  const visit = async (who, zone = 'port') =>
+    (
+      await send(who, {
+        type: 'pulse',
+        tab: 'a'.repeat(24),
+        pose: { zone, x: 1, z: 2, y: 0, a: 0, plate: label },
+      })
+    ).json()
+  await start()
+  for (const zone of ['port', 'lake', 'garage', 'casino1', 'casino2']) {
+    await visit(a, zone)
+    const { peers } = await visit(b, zone)
+    assert.equal(peers.length, 1)
+    assert.deepEqual(peers[0].plate, { name: 'Ngọc Biển', title: 'admin', frame: 'royal' })
+    assert.deepEqual((await visit(a, zone)).peers[0].plate, {
+      name: 'Ngọc Biển',
+      title: 'new',
+      frame: 'mint',
+    })
+  }
+  for (const floor of [1, 2]) {
+    const visit = { type: 'sync', pose: { plate: label }, floor }
+    const seat = await (await post('/api/cafe', { ...visit, type: 'sit', table: 0 }, a)).json()
+    const other = await (await post('/api/cafe', visit, b)).json()
+    assert.equal(other.visitors.find((p) => p.id === seat.id).plate.title, 'admin')
+    assert.equal(other.visitors.find((p) => p.id !== seat.id).plate.title, 'new')
+    assert.ok(!JSON.stringify(other).includes(admin))
+  }
+  await start(randomBytes(12).toString('hex'))
+  assert.equal((await sync(a)).canWearAdmin, false)
+  assert.equal((await send(a, label)).status, 403)
+  await visit(a)
+  assert.equal((await visit(b)).peers[0].plate.title, 'new')
+  for (const floor of [1, 2]) {
+    const room = await (await post('/api/cafe', { type: 'sync', pose: {}, floor }, b)).json()
+    assert.ok(!JSON.stringify(room).includes('"title":"admin"'))
+    assert.ok(!JSON.stringify(room).includes(before.me))
+  }
+})
+test(
+  'A stationary guest updates plates through compact WebSocket frames without moving',
+  { timeout: 5000 },
+  async (t) => {
+    const { post, joinGame, socket } = await fixture(t)
+    const a = await joinGame(),
+      b = await joinGame()
+    const send = (body) => post('/api/phone', body, a)
+    await send({ type: 'sync' })
+    const packet = {
+      type: 'pulse',
+      wire: 2,
+      tab: 'a'.repeat(24),
+      pose: { zone: 'port', x: 3, z: 1, y: 0, a: 0 },
+    }
+    await send(packet)
+    const s = socket(b)
+    await once(s, 'open')
+    const seen = (title) =>
+      new Promise((resolve) => {
+        function check(bytes) {
+          const p = JSON.parse(bytes).peers[0]
+          if (p?.plate.title === title) {
+            s.off('message', check)
+            resolve(p)
+          }
+        }
+        s.on('message', check)
+      })
+    const first = seen('new')
+    s.send(JSON.stringify(packet))
+    const initial = await first
+    const next = seen('veteran')
+    await send({ type: 'nameplate', frame: 'frost', title: 'veteran' })
+    const changed = await next
+    assert.equal(changed.slot, initial.slot)
+    assert.equal(changed.plate.frame, 'frost')
+    s.close()
+  }
+)

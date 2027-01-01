@@ -1056,3 +1056,44 @@
     padding-right: 1.1em;
   }
 }
+
+/* One badge per human, with table state kept separate from the name. */
+#may .mayTag.guest.playerPlate {
+  --name-limit: 9em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
+  max-width: none;
+  overflow: visible;
+  padding: 0;
+  color: #fff;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  font-size: clamp(12px, 2.65vmin, 16px);
+}
+#may .mayTag.guest.playerPlate:is(.orbitTag, .seatedPlate) {
+  --name-limit: 6.5em;
+  font-size: clamp(9px, 2.25vmin, 13px);
+}
+#may .mayTag.guest.playerPlate .seatDetail {
+  margin-top: -0.12em;
+  padding: 0.19em 0.63em;
+  border-radius: 2em;
+  background: #24142bea;
+  color: #fff;
+  font-size: 0.89em;
+  box-shadow: 0 0.15em 0.25em #33123e66;
+}
+#may .playerPlate:is(.current, .aimTag) .seatDetail {
+  background: #ffda5b;
+  color: #471933;
+}
+#may .playerPlate.aimTag .seatDetail svg {
+  margin: 0;
+  color: inherit;
+}
+#may .playerPlate.aimTag .bayPlate svg {
+  margin-right: 0;
+}

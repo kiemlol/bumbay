@@ -1,0 +1,302 @@
+.plateLink {
+  border: 0.16em solid #142e46;
+  color: #fffbe9;
+  background: linear-gradient(#356597, #183963);
+  box-shadow:
+    inset 0 2px #7298cc,
+    inset 0 -3px #122a55,
+    0 2px #183550;
+  border-radius: 1.1em;
+  padding: 0.59em 0.87em;
+  gap: 0.52em;
+}
+.plateLink svg {
+  width: 1.3em;
+  height: 1.3em;
+}
+.plateLink svg:first-child {
+  color: #ffe782;
+  fill: #e58d1d;
+  transform: rotate(-10deg);
+}
+.settings .plateLink {
+  width: 100%;
+  margin: 1em auto;
+  font-size: 1.1em;
+}
+.settings .plateLink svg:last-child {
+  margin-left: auto;
+}
+.roster .plateLink {
+  position: absolute;
+  z-index: 2;
+  top: 2.93cqw;
+  right: 16cqw;
+  font-size: clamp(12px, 3.66cqw, 19px);
+  padding: 0.38em 0.74em 0.48em;
+}
+.panel.plateRoom {
+  width: min(96vw, 30rem);
+  max-height: 95dvh;
+  padding: 0;
+  border-radius: 1.85rem;
+  background: #fffdf1;
+  overflow-x: hidden;
+  container-type: inline-size;
+}
+.plateRoom #panelTitle {
+  font-size: 1.76rem;
+  line-height: 1.3;
+  padding: 0.72rem 0;
+  margin: 0;
+}
+.plateRoom #close {
+  top: 0.63rem;
+  right: 0.85rem;
+  z-index: 2;
+}
+.plateScenery {
+  background: #394780 url('./menu/plate-bay.svg?inline') center bottom/cover;
+  height: clamp(154px, 47cqw, 219px);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  border-block: 0.15rem solid #102940;
+}
+.plateScenery img {
+  pointer-events: none;
+  position: absolute;
+  height: 77%;
+  bottom: -8%;
+  filter: drop-shadow(0 0.3em 0.36em #08102e6e);
+}
+#plateSample {
+  position: absolute;
+  bottom: 54%;
+  font-size: clamp(15px, 4.66cqw, 22px);
+  z-index: 1;
+}
+#plateControls {
+  padding: 0.94rem 1.33rem 1.45rem;
+}
+.plateHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 0 0.61rem;
+}
+.plateHeading h3 {
+  font-size: 1.15em;
+  margin: 0;
+}
+#frameName {
+  font-size: 0.93em;
+  color: #197768;
+}
+.plateSwatches,
+.plateBadges {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.6rem;
+}
+.plateSwatches {
+  margin-bottom: 1.13rem;
+}
+.plateBadges {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.63rem;
+}
+.plateSwatches button,
+.plateBadges button {
+  border: 2px solid #cbdbdf;
+  background: #edf5f6;
+  padding: 0.35em;
+  border-radius: 1rem;
+  position: relative;
+  box-shadow: inset 0 -3px #10294012;
+  min-width: 0;
+}
+.plateSwatches button {
+  background: var(--enamel);
+  aspect-ratio: 1.12;
+  border: 2px solid #132d4c;
+  box-shadow:
+    inset 0 2px #ffffff40,
+    inset 0 -3px #0002;
+}
+.plateSwatches button::before {
+  content: '';
+  position: absolute;
+  inset: 0.23rem;
+  border: 0.09rem solid var(--glow);
+  border-radius: 0.65rem;
+}
+.plateSwatches button > svg {
+  width: 80%;
+  height: 80%;
+  filter: drop-shadow(0 2px 1px #101d4770);
+  stroke-width: 1;
+}
+.plateBadges button {
+  font-size: clamp(11px, 3.75cqw, 17px);
+  height: 3.83em;
+}
+.plateBadges button[data-title='admin'] .bbRank {
+  top: 0.35em;
+  font-size: 0.88em;
+}
+.plateCheck,
+#plateLock {
+  position: absolute;
+  right: -0.32rem;
+  top: -0.35rem;
+  border-radius: 50%;
+  background: #0d917d;
+  border: 1.8px solid #fff;
+  color: white;
+  width: 1.38rem;
+  height: 1.38rem;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+}
+.plateCheck svg,
+#plateLock svg {
+  width: 77%;
+  height: 77%;
+  stroke-width: 4;
+}
+#plateLock {
+  background: #344866;
+}
+#plateLock svg {
+  stroke-width: 2.6;
+}
+#plateControls button[aria-pressed='true'] {
+  outline: 0.2rem solid #0d917d;
+  outline-offset: 1px;
+}
+.plateBadges button[aria-pressed='true'] {
+  background: #cdf6e9;
+  border-color: white;
+}
+.plateSwatches button[aria-pressed='true'] {
+  border-color: white;
+}
+#plateControls button:not([aria-pressed='true']) .plateCheck {
+  display: none;
+}
+#plateControls button[data-title='admin']:has(#plateLock:not([hidden])) .plateCheck {
+  display: none;
+}
+#plateControls button:hover {
+  scale: 1.02;
+}
+#plateControls button:active {
+  scale: 0.96;
+}
+.plateNotice {
+  color: #ac243e;
+  font-size: 0.93em;
+  margin: 0.7rem 0;
+}
+.plateNotice:empty {
+  margin: 1.21rem 0;
+}
+#applyPlate {
+  width: 100%;
+  font-size: 1.24em;
+  letter-spacing: 0;
+  height: 3.28rem;
+  border-width: 0.2rem;
+  border-radius: 1.35rem;
+  padding-inline: 0.5rem;
+}
+#applyPlate:disabled {
+  background: #dbece9;
+  color: #49646a;
+  box-shadow:
+    inset 0 -4px #b4d4d1,
+    0 0.18em #102940;
+  cursor: default;
+}
+#inviteBadge {
+  margin-top: 0.96rem;
+}
+#inviteBadge input {
+  border: 2px solid #b2caca;
+  border-radius: 0.9rem;
+  background: #fff;
+  width: 100%;
+  font:
+    800 16px Nunito,
+    sans-serif;
+  padding: 0.62em 0.85em;
+  color: #102940;
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: manipulation;
+}
+#inviteBadge input:focus {
+  outline: 2px solid #13857a;
+}
+@media (max-height: 650px) and (min-aspect-ratio: 6/5) {
+  .panel.plateRoom {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 49%;
+    width: min(94vw, 880px);
+  }
+  .plateRoom #panelTitle {
+    position: absolute;
+    left: 1rem;
+    top: 0.25rem;
+    z-index: 2;
+    color: white;
+    text-shadow: 0 3px #173555;
+  }
+  .plateRoom #close {
+    left: calc(51% - 3.6rem);
+  }
+  .plateScenery {
+    height: 100%;
+    border-width: 0 0.15rem 0 0;
+    background-size: auto 100%;
+  }
+  .plateScenery img {
+    height: min(62%, 240px);
+    bottom: 0;
+  }
+  #plateSample {
+    font-size: clamp(13px, 2.25vw, 19px);
+    bottom: min(56%, 212px);
+  }
+  #plateControls {
+    padding: 0.95rem 1.2rem 1.15rem;
+  }
+  .plateSwatches button {
+    aspect-ratio: 1.26;
+  }
+  .plateBadges button {
+    font-size: clamp(11px, 1.75vw, 16px);
+    height: 3.5em;
+  }
+  .plateNotice:empty,
+  .plateSwatches {
+    margin-bottom: 0.91rem;
+  }
+  .plateNotice:empty {
+    margin-top: 0.91rem;
+  }
+}
+@media (max-width: 360px) {
+  #plateControls {
+    padding-inline: 0.96rem;
+  }
+  .plateSwatches,
+  .plateBadges {
+    gap: 0.55rem;
+  }
+}

@@ -1,3 +1,4 @@
+import { frames, titles } from '../nameplates.js'
 import { pets } from '../pets.js'
 
 // A post can be liked, opened or shared locally before its upload returns.
@@ -41,7 +42,7 @@ const check = (yes, message = 'Thao tác không hợp lệ') => {
 }
 // Both local play and the hosted worker apply the same authorisation and
 // relationship rules. No action accepts an author supplied by the client.
-export function change(hub, me, input, now, id, media) {
+export function change(hub, me, input, now, id, media, canWearAdmin = false) {
   const { users, posts, links } = hub
   const { type, to, target } = input
   const body = words(input.body, textLimit)
@@ -58,12 +59,20 @@ export function change(hub, me, input, now, id, media) {
   }
   check(author, 'Hãy mở lại điện thoại')
   switch (type) {
+    case 'nameplate':
+      check(frames.includes(input.frame) && titles.includes(input.title))
+      check(input.title !== 'admin' || canWearAdmin)
+      author.plate = { frame: input.frame, title: input.title }
+      break
     case 'profile':
       check(
         words(input.name, 32) && validPet(input.pet) && [0, 1, 2, 3].includes(input.color),
         'Hãy nhập tên hồ sơ'
       )
-      users[me] = person(words(input.name, 32), input.pet, words(input.bio, 135), input.color)
+      users[me] = {
+        ...author,
+        ...person(words(input.name, 32), input.pet, words(input.bio, 135), input.color),
+      }
       break
     case 'post':
     case 'share': {

@@ -272,6 +272,7 @@ export function guest(crew, scene, id, shop) {
     id,
     pose,
     eyes,
+    actor: a,
     head,
     right,
     left,

@@ -5,6 +5,7 @@ import * as T from 'three'
 const crown = [3.17, 3.68, 3.33, 3.36, 3.28, 3.26, 3.29, 3.28, 3.59, 3.35, 3.19]
 const brim = [0, 3.34, 3.42, 3.67, 3.68, 3.36]
 const fit = [0, 0.05, 0.04, -0.05, -0.05, 0, -0.02, 0.02, 0.01, 0.12, 0.02]
+export const crownHeight = (m) => Math.max(crown[m.id], (brim[m.hat] || 0) + fit[m.id])
 const { sin, cos, PI } = Math
 const { lerp, smoothstep } = T.MathUtils
 let lettering
@@ -131,7 +132,7 @@ export function sleepPose(m, asleep, dt, seated = false) {
       arm.rotation.x = lerp(arm.rotation.x, -0.09 + 0.035 * breath, k)
     }
   }
-  const top = Math.max(crown[m.id], (brim[m.hat] || 0) + fit[m.id]) + (seated ? -0.08 : 0.05)
+  const top = crownHeight(m) + (seated ? -0.08 : 0.05)
   for (const [index, sign] of nap.signs.entries()) {
     if (!asleep) {
       sign.visible = false

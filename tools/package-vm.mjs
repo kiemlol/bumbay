@@ -23,6 +23,7 @@ for (const path of [
   'server/radio.js',
   'src/station.js',
   'src/pets.js',
+  'src/nameplates.js',
   'src/remote.js',
   'src/phone/network.js',
   'src/fleet.js',

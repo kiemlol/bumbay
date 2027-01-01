@@ -1,3 +1,4 @@
+import { phoneUser } from './phone.js'
 import { applyOnce, snapshot, tables, tick, visitor } from '../src/cafe/room.js'
 
 const lease = 45000
@@ -34,8 +35,8 @@ export async function occupiedFloor(db, token) {
 export async function handle(db, body, now = Date.now(), publish) {
   if (!/^[a-f0-9]{48}$/.test(body?.token) || !body?.pose || typeof body?.type !== 'string') return null
   const vip = body.floor === 2
-  const id = await cafeUser(body.token, vip)
-  return processFloor(db, vip, visitor(id, body.pose), body, now, publish)
+  const [id, user] = await Promise.all([cafeUser(body.token, vip), phoneUser(body.token)])
+  return processFloor(db, vip, visitor(id, body.pose), body, now, publish, user)
 }
 
 // The VM can advance an expired turn without impersonating a player or
@@ -43,7 +44,13 @@ export async function handle(db, body, now = Date.now(), publish) {
 export function advanceFloor(db, floor, now, publish) {
   return processFloor(db, floor === 2, null, null, now, publish)
 }
-async function processFloor(db, vip, me, body, now, publish) {
+async function processFloor(db, vip, me, body, now, publish, user) {
+  // Keep the profile key in private presence metadata. Resolve the display
+  // name at read time so a saved seat never retains a revoked badge.
+  function guest(person, profile) {
+    const plate = db.plates?.get(profile)
+    return plate ? { ...person, plate } : person
+  }
   const roomId = vip ? 'vip' : 'room',
     id = me?.id
   const stmt = (sql, ...args) => db.prepare(sql).bind(...args)
@@ -61,7 +68,7 @@ async function processFloor(db, vip, me, body, now, publish) {
       // never in a public visitor, a hand, or a seat.
       const { presence, ...person } = JSON.parse(row.data)
       if (row.id === id) prior = presence
-      else if (!presence?.away) live.push(person)
+      else if (!presence?.away) live.push(guest(person, presence?.user))
     }
     const away = body?.type === 'away' || body?.type === 'quit'
     const session =
@@ -75,8 +82,8 @@ async function processFloor(db, vip, me, body, now, publish) {
       return { ignored: true }
     if (me && (!away || prev)) {
       if (!prev && live.length >= 64) return { error: 'Tầng này đã đủ khách' }
-      if (!away) live.push(me)
-      const data = JSON.stringify({ ...me, presence: { session, cycle, away } })
+      if (!away) live.push(guest(me, user))
+      const data = JSON.stringify({ ...me, presence: { session, cycle, away, user } })
       if (requested && (!prev || prev.data !== data || now - prev.touched >= 8000)) {
         changes.push(stmt(renew, id, now, data))
         if (!prev)

@@ -24,10 +24,11 @@ if ! test -f "$f"; then
 import { writeFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 const code = randomBytes(8).toString('hex').toUpperCase()
+const admin = randomBytes(12).toString('hex').toUpperCase()
 const secret = randomBytes(48).toString('hex')
 const origin = 'https://' + process.env.BAY_DOMAIN
 writeFileSync('/etc/bump-bay/server.env',
-  'BAY_ORIGIN=' + origin + '\nBAY_PORT=3210\nBAY_INVITE=' + code + '\nBAY_SECRET=' + secret + '\n',
+  'BAY_ORIGIN=' + origin + '\nBAY_PORT=3210\nBAY_INVITE=' + code + '\nBAY_ADMIN_INVITE=' + admin + '\nBAY_SECRET=' + secret + '\n',
   { mode: 0o600, flag: 'wx' })
 JS
 fi

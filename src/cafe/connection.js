@@ -53,9 +53,8 @@ export function tableClock(time = () => performance.now()) {
   }
 }
 
-export function connect(pose, receive, status, floor = 1, link) {
-  const token = randomId(24),
-    session = randomId()
+export function connect(pose, receive, status, floor = 1, link, token = randomId(24)) {
+  const session = randomId()
   const poses = motionBuffer(265)
   const endpoint = '/api/cafe'
   let offline = ['file:', 'about:'].includes(location.protocol),

@@ -8,6 +8,13 @@ Mở trang chủ rồi nhập mã mời do chủ máy cung cấp. Có thể gử
 
 Máy cấp một hồ sơ riêng qua cookie có chữ ký, thời hạn 90 ngày. Xóa cookie, đổi trình duyệt hoặc hết hạn phiên sẽ làm mất quyền truy cập vào hồ sơ cũ. Hệ thống này chưa hỗ trợ khôi phục tài khoản. Máy chủ mới dùng dữ liệu riêng, chưa nhập dữ liệu từ Site cũ. Tùy chọn và các mục game lưu trong trình duyệt vẫn phụ thuộc vào trình duyệt đó.
 
+## Bảng tên và mã mời Admin
+
+- **Chọn thú → Bảng tên** hoặc **Cài đặt → Khung tên và danh hiệu** cho phép xem trước và áp dụng. Tên lấy từ hồ sơ Bumbook. Mặc định là **Mới** và viền **Sóng ngọc**. VIP, Lão luyện và cả năm khung đều có thể thử tự do.
+- Mã riêng `BAY_ADMIN_INVITE` dùng ở màn nhập mã khi vào game. Với phiên hiện có, chọn **Admin**, nhập mã rồi bấm **Mở khóa và áp dụng** để giữ hồ sơ. Mã này dùng được nhiều lần. Ai giữ mã cũng có thể mở khóa danh hiệu cho hồ sơ của họ. Chỉ trao riêng cho người được chọn. Không đưa mã vào đường dẫn, ảnh hay Git.
+- Mã chỉ mở danh hiệu. Nó không cấp quyền điều hành máy chủ. Máy chủ kiểm tra hồ sơ khi lưu và khi phát khung tên. Người chơi khác không nhận mã.
+- Khi cài mới, `deploy/install.sh` tự tạo mã. Với máy đã có cấu hình, thêm biến `BAY_ADMIN_INVITE` trong `/etc/bump-bay/server.env` bằng `sudoedit` rồi chạy `sudo systemctl restart bump-bay`. Dùng 16–64 chữ cái Latin và chữ số ngẫu nhiên, khác mã mời thường, chẳng hạn kết quả của `openssl rand -hex 12`. Nếu không đặt biến này, không ai có thể đeo Admin. Đổi mã rồi khởi động lại để thu hồi **toàn bộ** lượt mở khóa Admin cũ. Người được phép cần nhập lại mã mới. Không đổi `BAY_SECRET` để làm việc này.
+
 ## Chức năng trực tuyến
 
 - Tối đa 40 kết nối cùng lúc. Biểu tượng cạnh loa hiển thị số hồ sơ trực tuyến trong toàn game, bao gồm người xem. Nhiều tab của cùng một hồ sơ chỉ tính một lần.

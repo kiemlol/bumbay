@@ -58,7 +58,7 @@ async function read(req, max) {
   return Buffer.concat(chunks)
 }
 const secureEqual = (a, b) => a.length === b.length && timingSafeEqual(a, b)
-export function bayServer({ origin, invite, secret, database, root, capacity = 40 }) {
+export function bayServer({ origin, invite, adminInvite, secret, database, root, capacity = 40 }) {
   const url = new URL(origin)
   const secure = url.protocol === 'https:'
   if (
@@ -73,13 +73,17 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
   const game = readFileSync(files.get('/').path, 'utf8')
   const meters = Object.keys(tracks).filter((track) => files.has('/radio/' + track + '.levels.bin'))
   const welcome = readFileSync(new URL('./join.html', import.meta.url))
-  const db = openBayDatabase(database)
-  const stream = tableStream(db)
-  const radio = createRadio(db)
-  const lobby = createLobby({ capacity, radio })
-  const name = secure ? '__Host-bay' : 'bay'
   const sign = (value) => createHmac('sha256', secret).update(value).digest('base64url')
   const code = Buffer.from(invite.toUpperCase())
+  const adminCode = adminInvite && Buffer.from(adminInvite.toUpperCase())
+  if (adminCode && (!/^[A-Z0-9]{16,64}$/.test(adminCode.toString()) || secureEqual(adminCode, code)))
+    throw Error('Check BAY_ADMIN_INVITE')
+  // Changing the private invite invalidates its earlier badge grants.
+  const db = openBayDatabase(database, adminCode && sign('badge:' + adminCode))
+  const stream = tableStream(db)
+  const radio = createRadio(db)
+  const lobby = createLobby({ capacity, radio, plates: db.plates })
+  const name = secure ? '__Host-bay' : 'bay'
   const lifetime = 90 * 86400
   function identify(req) {
     const raw = req.headers.cookie
@@ -125,9 +129,16 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
     if (key === '/api/join' && !get) {
       if (!allowed('join', 160)) return res.writeHead(429).end()
       const value = (await read(req, 256)).toString().replace(/[ -]/g, '').toUpperCase()
-      if (!secureEqual(Buffer.from(value), code)) return res.writeHead(403).end()
-      const data =
-        (account || randomBytes(24).toString('hex')) + '.' + (Math.floor(Date.now() / 1000) + lifetime)
+      const admin = adminCode && secureEqual(Buffer.from(value), adminCode)
+      // An in-game unlock must never silently create or switch accounts.
+      if (req.headers['x-bay-badge'] === 'admin') {
+        if (!account) return res.writeHead(401).end()
+        if (!admin) return res.writeHead(403).end()
+      }
+      if (!admin && !secureEqual(Buffer.from(value), code)) return res.writeHead(403).end()
+      const id = account || randomBytes(24).toString('hex')
+      if (admin) db.grantBadge(await phoneUser(id))
+      const data = id + '.' + (Math.floor(Date.now() / 1000) + lifetime)
       res.setHeader(
         'Set-Cookie',
         name +
@@ -290,6 +301,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const {
     BAY_ORIGIN: origin,
     BAY_INVITE: invite,
+    BAY_ADMIN_INVITE: adminInvite,
     BAY_SECRET: secret,
     BAY_DATABASE: database,
     BAY_PORT: port = '3210',
@@ -298,6 +310,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const app = bayServer({
     origin,
     invite,
+    adminInvite,
     secret,
     database,
     root: fileURLToPath(new URL('../client/', import.meta.url)),

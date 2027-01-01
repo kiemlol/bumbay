@@ -25,6 +25,9 @@ export function connection(state, pet, save, notify) {
   const tab = random(12),
     session = key()
   state.tab = tab
+  // The standalone VM identifies both rooms by cookie. Vite's local test
+  // server uses the same generated test identity for the phone and casino.
+  if (import.meta.env?.DEV) Object.defineProperty(state, 'devToken', { value: session })
   const offline = !/^https?:$/.test(location.protocol)
   let data,
     view,
@@ -187,6 +190,7 @@ export function connection(state, pet, save, notify) {
             const post = next.hub.posts.find((p) => p.id === b.target)
             if (post) post.likes = next.likes
             next.mail = data.mail
+            next.canWearAdmin = data.canWearAdmin
           }
         }
         if (data && data.me !== next.me) {

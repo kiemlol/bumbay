@@ -1,0 +1,305 @@
+/* All measures follow the name's font size. One design serves the preview,
+   walking rigs and smaller seats across a card table. */
+.bayPlate,
+.bbRank,
+.bbPlaque,
+.bbRibbon {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  font-family: Nunito, sans-serif;
+  font-weight: 1000;
+  line-height: 1;
+  vertical-align: middle;
+  pointer-events: none;
+}
+.bayPlate {
+  flex-direction: column;
+  filter: drop-shadow(0 0.13em 0.08em #04102885);
+}
+.bbPlaque {
+  isolation: isolate;
+  min-width: 6em;
+  padding: 0.42em 1.16em;
+  color: white;
+  border-radius: 2em;
+  background: var(--rim);
+  box-shadow:
+    0 0 0.33em var(--glow),
+    0 0 0.75em var(--glow),
+    inset 0 0.08em #fff9;
+}
+.bbPlaque::before {
+  content: '';
+  position: absolute;
+  inset: 0.138em;
+  z-index: -1;
+  background: var(--enamel);
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0.12em 0.22em #060c3952,
+    inset 0 -0.08em #fff4;
+}
+.bbPlaque b {
+  font: inherit;
+  text-shadow: 0 0.09em 0.06em #06132ebf;
+  overflow: hidden;
+  padding: 0.09em 0.12em;
+  line-height: 1.14;
+  text-overflow: ellipsis;
+  max-width: var(--name-limit, 11em);
+}
+.frame-mint {
+  --rim: linear-gradient(#ccfff8, #56ffd6 35%, #13e8bc 73%, #a0ffe6);
+  --enamel: linear-gradient(#185165, #0a2e44 80%);
+  --glow: #11ffd5af;
+}
+.frame-coral {
+  --rim: linear-gradient(135deg, #ff829d, #ffedd1 31%, #ff8b94 55%, #fff0c3 84%, #f475a0);
+  --enamel: linear-gradient(#a23968, #651f50);
+  --glow: #ff789bad;
+}
+.frame-frost {
+  --rim: linear-gradient(125deg, #2399ef, #c6fbff 22%, #fff 36%, #18daf5 55%, #bcf6ff 78%, #6bb4ff);
+  --enamel: linear-gradient(#23579f, #0b215a);
+  --glow: #32baffba;
+}
+.frame-royal {
+  --rim: linear-gradient(136deg, #ffb22c, #fff7ae 20%, #ff920e 40%, #fffba0 70%, #f4890e 93%);
+  --enamel: linear-gradient(#bb3541, #660d32 68%, #8e1723);
+  --glow: #ffb51cb5;
+}
+.frame-nova {
+  --rim: linear-gradient(105deg, #86ebff, #d9d6ff, #9445fc 29%, #ff9bf1 54%, #bca6ff 80%, #ffe688);
+  --enamel: radial-gradient(ellipse at 50% 135%, #a643ec, transparent 65%), linear-gradient(#3e2d7e, #261549);
+  --glow: #ca6fffbd;
+}
+:is(.frame-royal, .frame-frost) .bbPlaque {
+  border-radius: 0.7em 0.7em 1.2em 1.2em;
+  padding-inline: 1.25em;
+}
+.frame-royal .bbPlaque {
+  color: #fff4bd;
+}
+.frame-royal .bbPlaque::before,
+.frame-frost .bbPlaque::before {
+  outline: 0.05em solid #fffb;
+  outline-offset: -0.16em;
+}
+.bayPlate .bbFinial,
+#may .bayPlate .bbFinial {
+  position: absolute;
+  left: -0.69em;
+  width: 1.72em;
+  height: 1.72em;
+  stroke-width: 1;
+  filter: drop-shadow(0 0.08em 0.04em #0e184b77);
+}
+.bayPlate .bbFinial:last-child,
+#may .bayPlate .bbFinial:last-child {
+  left: auto;
+  right: -0.69em;
+  transform: scaleX(-1);
+}
+.frame-mint .bbFinial,
+#may .frame-mint .bbFinial {
+  left: 0.03em;
+  width: 1.35em;
+}
+.frame-mint .bbFinial:last-child,
+#may .frame-mint .bbFinial:last-child {
+  right: 0.03em;
+}
+.frame-royal .bbFinial:first-child {
+  rotate: -22deg;
+}
+.frame-royal .bbFinial:last-child {
+  rotate: 22deg;
+}
+.bayPlate .bbRank {
+  font-size: 0.83em;
+  margin-bottom: -0.17em;
+  z-index: 1;
+}
+.bbRibbon {
+  color: var(--metal, #fff);
+  padding: 0.27em 0.83em;
+  min-height: 1.78em;
+  border-radius: 2em;
+  gap: 0.26em;
+  box-shadow:
+    0 0.12em 0.08em #0a152461,
+    inset 0 0.09em #fff9;
+  border: 0.12em solid var(--edge, #fff);
+  background: var(--silk);
+}
+.bbRibbon svg,
+#may .bbRibbon svg {
+  width: 1.32em;
+  height: 1.32em;
+  stroke-width: 1;
+  margin: -0.15em 0 -0.15em -0.31em;
+}
+.rank-new {
+  --metal: #124837;
+  --edge: #d2fff4;
+  --silk: linear-gradient(#beffe4, #66e7b9);
+}
+.rank-vip {
+  --edge: #fff3a4;
+  --metal: #652502;
+  --silk: linear-gradient(110deg, #ff9f08 2%, #ffe987 29%, #fffcbc 45%, #ffc032 66%, #ff9b0a);
+}
+.rank-vip .bbRibbon {
+  letter-spacing: 0.06em;
+  padding-inline: 1.02em;
+  border-radius: 0.6em 1em;
+  text-shadow: 0 0.07em #fff4a8;
+}
+.rank-veteran {
+  --edge: #ffe9a0;
+  --silk: linear-gradient(#3371b1, #1e3568 68%, #345a94);
+  --metal: #fff6cf;
+}
+.rank-veteran .bbRibbon {
+  border-radius: 1em 0.56em;
+  text-shadow: 0 0.08em #101543;
+}
+.rank-veteran .bbRibbon svg,
+#may .rank-veteran .bbRibbon svg {
+  scale: 1.31;
+  margin-right: 0.06em;
+}
+.rank-admin {
+  --silk: linear-gradient(110deg, #701030, #dc2932 25%, #5b0e29 70%, #eb271c);
+  --edge: #ffcf58;
+  --metal: #fff4c0;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  text-shadow: 0 0.12em 0.08em #530020;
+  filter: drop-shadow(0 0 0.44em #ff4921db);
+}
+.rank-admin .bbRibbon {
+  overflow: hidden;
+  border-radius: 0.55em 0.55em 1em 1em;
+  padding: 0.33em 1.04em 0.28em;
+}
+.rank-admin .bbRibbon:after {
+  content: '';
+  position: absolute;
+  width: 28%;
+  height: 180%;
+  background: linear-gradient(90deg, transparent, #fffadecc, transparent);
+  transform: translateX(-320%) skew(-22deg);
+}
+.rank-admin .bbWing,
+#may .rank-admin .bbWing {
+  width: 2.35em;
+  height: 2.35em;
+  position: absolute;
+  bottom: -0.04em;
+  right: calc(100% - 0.54em);
+  z-index: -1;
+  stroke-width: 1;
+}
+.rank-admin .bbWing:nth-of-type(2),
+#may .rank-admin .bbWing:nth-of-type(2) {
+  right: auto;
+  left: calc(100% - 0.54em);
+  transform: scaleX(-1);
+}
+.rank-admin .bbCrest,
+#may .rank-admin .bbCrest {
+  position: absolute;
+  width: 1.83em;
+  height: 1.83em;
+  bottom: calc(100% - 0.54em);
+  stroke-width: 1;
+}
+.rank-admin i {
+  position: absolute;
+  bottom: 75%;
+  left: -8%;
+  width: 0.6em;
+  height: 0.8em;
+  background: #fff8bc;
+  clip-path: polygon(50% 0, 63% 36%, 100% 50%, 63% 64%, 50% 100%, 37% 64%, 0 50%, 37% 36%);
+}
+.rank-admin i:nth-of-type(2) {
+  left: 88%;
+  bottom: 97%;
+}
+.rank-admin i:nth-of-type(3) {
+  left: 21%;
+  width: 0.42em;
+  height: 0.62em;
+  bottom: 120%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rank-admin .bbRibbon::after {
+    animation: bayGilt 2.65s ease-in-out infinite;
+  }
+  .rank-admin i {
+    animation: baySpark 1.82s ease-out infinite;
+  }
+  .rank-admin i:nth-of-type(2) {
+    animation-delay: -0.85s;
+  }
+  .rank-admin i:nth-of-type(3) {
+    animation-delay: -1.37s;
+  }
+  .rank-admin .bbCrest {
+    animation: bayCrown 1.9s ease-in-out infinite alternate;
+  }
+}
+@keyframes bayGilt {
+  0%,
+  35% {
+    transform: translateX(-320%) skew(-22deg);
+  }
+  76%,
+  100% {
+    transform: translateX(320%) skew(-22deg);
+  }
+}
+@keyframes baySpark {
+  0% {
+    opacity: 0;
+    transform: translateY(0.5em) scale(0.36);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-1.2em) scale(0.65) rotate(65deg);
+  }
+}
+@keyframes bayCrown {
+  to {
+    transform: translateY(-0.16em);
+    filter: drop-shadow(0 0 0.21em #ffdb56);
+  }
+}
+#bayNames {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  font-size: clamp(13px, 3.3vmin, 18px);
+}
+#bayNames > div {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 50% 100%;
+  line-height: 0;
+  width: max-content;
+}
+body:not(.plaza) #bayNames,
+:is(.mayRoom, .inspectingMotor, .inBag) #bayNames,
+body:has(#screen:not([hidden])) #bayNames {
+  display: none;
+}

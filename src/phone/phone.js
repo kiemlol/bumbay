@@ -1,5 +1,6 @@
 import { icon, btn, time, date, duration } from './ui.js'
 import { library, download, shutter } from './media.js'
+import { createPlateLayer } from '../plate-layer.js'
 import { connection } from './client.js'
 import { mediaViewer } from './viewer.js'
 import { community } from './community.js'
@@ -38,6 +39,7 @@ export function createPhone({ world, pet, portrait, device, style, openFleet }) 
       return !this.inspect && (this.mode === 'home' || this.mode === 'social')
     },
     peers: [],
+    plates: createPlateLayer(document.getElementById('bayNames')),
     online: [],
     tap: 0,
     finish: readFinish(),
@@ -108,7 +110,7 @@ export function createPhone({ world, pet, portrait, device, style, openFleet }) 
       choose = null
       go('home')
     }
-    profile = data.me
+    profile = s.user = data.me
     unread = data.mail.filter((m) => m.to === data.me && m.by !== data.me && !m.read).length
     badge()
     social.changed()
@@ -617,6 +619,8 @@ export function createPhone({ world, pet, portrait, device, style, openFleet }) 
     presence(place, sleepOnly = false) {
       client.update(place?.zone || 'away', place?.hero, style(), sleepOnly)
     },
+    profile: () => client.data ?? client.sync(),
+    wearPlate: (owner, frame, title) => client.sync({ type: 'nameplate', owner, frame, title }),
     fleet: client.fleet,
     cachedFleet: client.cachedFleet,
     close,

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { projectedPlate } from '../plate-layer.js'
 import { phoneRig } from '../phone/rig.js'
 import { reaction, tableProps } from './props.js'
 import { tableView, pickPlayer } from './orbit.js'
@@ -354,7 +355,7 @@ export function cafeScene(renderer, crew, resize, library) {
       used.add(p.id)
       const gaze = self ? me : roster.get(p.id)
       const motion = t && surfaces[i].deal.gesture(p, clock)
-      const f = m.pose(
+      m.pose(
         p,
         i,
         t,
@@ -369,12 +370,15 @@ export function cafeScene(renderer, crew, resize, library) {
         self ? { device, phone, hero, overview: !!mode } : null
       )
       const decorated = t?.pranks?.some((e) => e.target === p.id && now - e.at > 960 && now - e.at < 4340)
-      if ((!self || aiming) && !(t?.stage === 'fuse' && t.turn === p.id) && (!decorated || aiming)) {
+      if (!self && !(t?.stage === 'fuse' && t.turn === p.id) && (!decorated || aiming)) {
         if (mode && i === (idx >= 0 ? idx : watch)) {
           const at = project(m.head.x, m.head.y, m.head.z)
           at.y -= Math.min(innerWidth, innerHeight) * 0.109
-          tag(p, at, t, i, true)
-        } else if (!mode) tag(p, project(f.x, f.y + 3.73, f.z), t, i)
+          tag(p, at, t, i, true, gaze?.plate ?? p.plate)
+        } else if (!mode) {
+          const at = projectedPlate(m.actor, camera, gaze?.sleeping)
+          tag(p, at, t, i, false, gaze?.plate ?? p.plate)
+        }
       }
       return m
     }
@@ -392,11 +396,18 @@ export function cafeScene(renderer, crew, resize, library) {
       // This optical tilt stays local and never steers another rig.
       const fuse = table.phase === 'play' && table.stage === 'fuse'
       const throwing = table.pranks?.some((e) => e.id === state.id && now - e.at > 220 && now - e.at < 3690)
-      const raise = selfFuse ? 0 : fuse ? 0.42 : throwing ? 0.235 : 0
+      // Leave the opposite player's crest below the turn clock. Open the
+      // vertical field a little on short screens so cards stay within reach.
+      const badges = !selfFuse && table.seats.some((p) => !p.bot && p.id !== state.id)
+      const gauge = table.game === 'cats' || table.game === 'bluff'
+      const small = clamp((810 - innerHeight) / 390, 0, 1)
+      const lift = badges ? 0.16 + 0.12 * small + (gauge && innerHeight >= 520 ? 0.085 : 0) : 0
+      const raise = selfFuse ? 0 : fuse ? 0.42 : Math.max(lift, throwing ? 0.235 : 0)
       frameLift += (raise - frameLift) * (1 - exp(-dt * 10))
       camera.rotateX(frameLift * clamp(1 + tilt * 1.5, 0, 1))
       localHand = self.fan
       camera.fov = clamp((2 * Math.atan(0.665 / aspect) * 180) / PI, 91, 119)
+      if (badges) camera.fov += (3 + 9 * small) * Math.min(1, frameLift / lift)
     } else if (mode) {
       const zoom = 1 - 0.23 * clamp(1 - (clock - switched) / 0.32, 0, 1) ** 3
       orbitCamera(camera, center, seat, orbit, mode, dt, !ready, zoom)

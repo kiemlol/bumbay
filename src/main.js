@@ -1,4 +1,5 @@
 import { startup, takeTownJob, audioReady, radio, settings as savedSettings } from './startup.js'
+import { platePicker } from './plate-picker.js'
 import { roomScreen } from './room-screen.js'
 import { beachWalk } from './coast.js'
 import { createPhone } from './phone/phone.js'
@@ -341,6 +342,7 @@ function modal(key, name, content, dismiss = true) {
 }
 function leave() {
   if (panel === 'result') enterPlaza()
+  else if (panel === 'plateRoom') selection ? roster() : settings()
   else if (panel === 'wardrobe' && selection) roster()
   else if (playing && panel === 'help') pause()
   else close()
@@ -863,6 +865,15 @@ function wardrobe() {
   show()
 }
 
+function openPlatePicker() {
+  if (selection) {
+    view.endLineup()
+    plazaDirty = true
+  }
+  const id = selection?.id ?? order[0]
+  const portrait = selection?.photos[id] ?? view.portraits(portraits ?? [], [id])[id]
+  platePicker(modal, phone, portrait, icon)
+}
 function roster() {
   selection ??= new PetSelection(order)
   portraits = view.portraits(portraits ?? [])
@@ -875,7 +886,8 @@ function roster() {
   modal(
     'roster',
     'Chọn thú',
-    `<div id="petStage">
+    `<button class="plateLink" type="button">${icon('crown')}Bảng tên</button>
+    <div id="petStage">
       <div class="petInfo">
         <span id="petCount"></span>
         <button class="circle" id="petTurn" aria-label="Xoay một vòng">${icon('rotate-ccw')}</button>
@@ -894,6 +906,7 @@ function roster() {
     </div>`
   )
   lineup = bindLineup($('dialog'), selection)
+  $('dialog').querySelector('.plateLink').onclick = openPlatePicker
   $('petDress').onclick = wardrobe
   $('ok').onclick = () => {
     selection.assign()
@@ -934,7 +947,8 @@ function settings() {
   modal(
     'settings',
     'Cài đặt',
-    '<h3>Người chơi trên máy</h3>' +
+    `<button class="plateLink" type="button">${icon('crown')}Khung tên và danh hiệu${icon('chevron-right')}</button>` +
+      '<h3>Người chơi trên máy</h3>' +
       options('people', ['1 người', '2 người'], players - 1) +
       '<p>' +
       (players === 2 ? 'Hai người dùng chung bàn phím.' : 'Chơi cùng 3 nhân vật máy.') +
@@ -955,6 +969,7 @@ function settings() {
           '</button>'
         : '')
   )
+  $('dialog').querySelector('.plateLink').onclick = openPlatePicker
   bindOptions('sun', (n) => {
     plaza.dayMode = n
     save()

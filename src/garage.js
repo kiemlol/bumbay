@@ -95,6 +95,7 @@ export function garageUI({
       ready = false
       turntable?.dispose()
       turntable = null
+      surface.replaceChildren()
       surface.setAttribute(
         'aria-label',
         garageModels[id].name + ' · Kéo ngang hoặc dùng phím mũi tên để xoay'
@@ -104,18 +105,27 @@ export function garageUI({
       try {
         let studio = view().vehicle(id)
         if (studio.then) {
-          // Only needed for a retry after a failed startup download.
+          // Reuse the exact first frame while a background transfer finishes.
           controls()
-          loading.textContent = 'Đang đưa xe ra…'
-          delay = setTimeout(() => {
-            if (live() && serial === request) loading.hidden = false
-          }, 300)
+          const src = view().vehicleCover(id)
+          if (src) {
+            const cover = new Image()
+            cover.src = src
+            cover.alt = ''
+            surface.append(cover)
+          } else {
+            loading.textContent = 'Đang đưa xe ra…'
+            delay = setTimeout(() => {
+              if (live() && serial === request) loading.hidden = false
+            }, 300)
+          }
           studio = await studio
         }
         if (!live() || request !== serial) return
         ready = true
         loading.hidden = true
         controls()
+        surface.replaceChildren()
         turntable = studio.attach(surface, view().displayModel(id), id)
       } catch (error) {
         if (!live() || request !== serial) return

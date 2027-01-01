@@ -243,7 +243,31 @@ function phase(kind, n) {
 }
 const paint = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 
-export function roomScreen(kind) {
+// A retained room only needs one live frame. Avoid rebuilding the full
+// dialog or flashing it on screen, but still cover a slow GPU and errors.
+export function roomScreen(kind, ready = false) {
+  if (!ready) return loadingDialog(kind)
+  let dialog,
+    progress = 86
+  const show = () => (dialog ??= loadingDialog(kind))
+  const timer = setTimeout(() => show().report(progress), 180)
+  return {
+    report(n) {
+      if (n === 100) clearTimeout(timer)
+      progress = Math.max(n, progress)
+      dialog?.report(progress)
+    },
+    retry() {
+      clearTimeout(timer)
+      return show().retry()
+    },
+    remove() {
+      clearTimeout(timer)
+      dialog?.remove()
+    },
+  }
+}
+function loadingDialog(kind) {
   const camp = kind === 'camp'
   const node = document.createElement('dialog')
   node.id = 'roomLoading'
@@ -278,16 +302,19 @@ export function roomScreen(kind) {
   document.body.append(node)
   node.oncancel = (e) => e.preventDefault()
   node.showModal()
+  let shown = 0
   return {
     report(n) {
+      if (n < shown) return
+      shown = n
       const label = phase(kind, n)
       if (label !== status.textContent) status.textContent = label
       percent.textContent = n + '%'
       bar.setAttribute('aria-valuenow', n)
       bar.firstElementChild.style.transform = 'scaleX(' + n / 100 + ')'
       // Let byte events coalesce. Yield before CPU work and the first draw.
-      if (n === 100) return new Promise((resolve) => setTimeout(resolve, 190))
-      if (n === 8 || n >= 73) return paint()
+      if (n === 8 || n === 73 || n === 81 || n === 94) return paint()
+      if (n === 100) return new Promise(requestAnimationFrame)
     },
     async retry() {
       find('.roomMeter').hidden = true
@@ -299,6 +326,7 @@ export function roomScreen(kind) {
         retry.focus()
       })
       error.hidden = true
+      shown = 0
       find('.roomMeter').hidden = false
       return again
     },

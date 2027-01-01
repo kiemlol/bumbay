@@ -76,6 +76,7 @@ export function showroom(still) {
   const shades = [shadow(stand, 1.19, 2.29, 0.39), shadow(stand, 2.12, 3.8, 0.55)]
   const contacts = [0, 1, 2, 3].map(() => shadow(stand, 0.35, 0.55, 0.6))
   const camera = new T.PerspectiveCamera(29, 1, 0.018, 48)
+  let opened = false
   return {
     async prepareModels(displays) {
       // Upload shared geometry, environment maps and shader variants once.
@@ -84,14 +85,20 @@ export function showroom(still) {
       renderer.setSize(8, 8, false)
       camera.position.set(0, 1, 6)
       for (const model of models) stand.add(model)
+      const compile = renderer.compileAsync(studio, camera)
+      // The player can start turning a car while the GPU compiles.
+      for (const model of models) stand.remove(model)
+      await compile
+      if (opened) return
       try {
-        await renderer.compileAsync(studio, camera)
+        for (const model of models) stand.add(model)
         renderer.render(studio, camera)
       } finally {
         for (const model of models) stand.remove(model)
       }
     },
     attach(surface, model, kind) {
+      opened = true
       // An exact first frame from this same camera is already decoded.
       // Keep it on screen until the first real turn, so browsing the list
       // does not insert, resize and composite a WebGL surface on every tap.

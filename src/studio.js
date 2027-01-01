@@ -157,11 +157,13 @@ export function dressingRoom(renderer, art, getActor, library) {
     }
     renderer.render(art, camera)
   }
-  async function prepare(id) {
+  function prepare(id) {
     const a = getActor(id)
     room.visible = a.root.visible = true
     try {
-      await renderer.compileAsync(art, camera)
+      // compileAsync visits the scene synchronously, then polls the GPU.
+      // Restore visibility before a live fitting can start during that poll.
+      return renderer.compileAsync(art, camera)
     } finally {
       room.visible = false
       a.hide()

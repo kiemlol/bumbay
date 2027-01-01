@@ -1,8 +1,7 @@
 import { vehicleLights } from './lamps.js'
 import { finishPaint } from './showroom.js'
 import * as T from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { gunzipSync } from 'three/addons/libs/fflate.module.js'
+import { parseModel as parseBike } from './model-loader.js'
 import {
   carSeat,
   isCar,
@@ -29,7 +28,7 @@ const backSeat = new V().copy(pillionSeat)
 const steeringAxis = new V(0, 1, -0.344).normalize()
 
 export async function loadBike(kind = 0, signal) {
-  const response = await fetch(garageModels[kind].file, { signal, cache: 'force-cache' })
+  const response = await fetch(garageModels[kind].file, { signal, cache: 'force-cache', priority: 'low' })
   if (!response.ok) throw Error('Tải xe ' + response.status)
   const bytes = new Uint8Array(await response.arrayBuffer())
   const model = await parseBike(bytes)
@@ -55,23 +54,7 @@ export function editionModel(base, kind) {
   return model
 }
 
-export async function parseBike(bytes) {
-  // Decode the seven archives off the JS thread where supported. Skip a
-  // second multi-megabyte copy when the GLB already spans its own buffer.
-  let buffer = bytes
-  if (bytes[0] === 31) {
-    if (typeof DecompressionStream === 'function') {
-      const decoded = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-      buffer = new Uint8Array(await new Response(decoded).arrayBuffer())
-    } else buffer = gunzipSync(bytes)
-  }
-  const whole = buffer.byteOffset === 0 && buffer.buffer.byteLength === buffer.byteLength
-  const { scene } = await new GLTFLoader().parseAsync(
-    whole ? buffer.buffer : buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength),
-    ''
-  )
-  return scene
-}
+export { parseBike }
 
 // Heel of the palm, in the chassis frame. The hands follow the fork
 // inclination, not just the yaw of the scooter.

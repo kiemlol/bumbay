@@ -1,4 +1,4 @@
-import { startup, radio, settings as savedSettings } from './startup.js'
+import { startup, takeTownJob, audioReady, radio, settings as savedSettings } from './startup.js'
 import { roomScreen } from './room-screen.js'
 import { beachWalk } from './coast.js'
 import { createPhone } from './phone/phone.js'
@@ -1201,14 +1201,19 @@ function enterPlaza(at = returnPad) {
   $('strike').innerHTML = icon('zap') + '<span>Đấm</span>'
   $('strike').title = 'Đấm · F hoặc J · Đấm 4 lần liền để tự đá lộn vòng'
 }
+function destination(i) {
+  if (i === cafePad) return 'casino'
+  if (i === garagePad) return 'garage'
+  if (modes[i]?.id === 'fish') return 'camp'
+}
 // Called at the far end of the door passage. Leave the town frozen under
 // the transition and let the browser paint before doing any room work.
 async function enterRoom(i, floor = 1) {
   if (enteringRoom) return
   enteringRoom = true
   const casino = i === cafePad
-  const kind = casino ? 'casino' : i === garagePad ? 'garage' : 'camp'
-  const screen = roomScreen(kind)
+  const kind = destination(i)
+  const screen = roomScreen(kind, view.roomReady(kind))
   clearInput()
   danceAudio(null)
   plaza.radio = radio.tick(false, audio, 0)
@@ -1776,7 +1781,12 @@ function frame(time) {
         if (bag.held && !plaza.bike) keys.hit = keys.tap = false
         if (!plaza.bike && !plaza.hero.flip && keys.jump && plaza.hero.on && !plaza.hero.preload)
           sound('jump')
+        const door = plaza.door
         const next = plaza.step(keys, dt)
+        if (!door && plaza.door && !plaza.door.exit) {
+          const kind = destination(plaza.door.i)
+          if (kind) view.beginRoom(kind)
+        }
         // Give the door its full exit animation before delivering the car.
         if (afterDoor && !plaza.door) {
           const action = afterDoor
@@ -1791,7 +1801,7 @@ function frame(time) {
         acc -= dt
         if (next >= 0) {
           sound('go')
-          if (next === cafePad || next === garagePad || modes[next]?.id === 'fish') {
+          if (destination(next)) {
             enterRoom(next)
             requestAnimationFrame(frame)
             return
@@ -1876,19 +1886,21 @@ try {
     () => undefined
   )
   const [scene] = await Promise.all([
-    createView($('world'), startup.update),
+    createView($('world'), startup.update, takeTownJob(), audioReady),
     initPhysics().then(() => startup.update('physics')),
   ])
   view = scene
   game = new Match(index, players, level)
   enterPlaza()
-  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-  const ready = view.prepare(order[0], phone.state.finish, bag.book.rod).then(() => startup.update('models'))
-  await document.fonts.ready
-  prepareChart(view.plan, await coastline)
-  startup.update('chart')
-  await ready
+  await new Promise(requestAnimationFrame)
+  // Do not gate play on fonts for a map that is still closed. drawChart
+  // can also build it on demand if the player opens it immediately.
+  Promise.all([document.fonts.ready, coastline])
+    .then(([, mask]) => prepareChart(view.plan, mask))
+    .catch((error) => console.warn('Không tải trước được bản đồ', error))
+  startup.update('plaza')
   const spot = await arriving
+  startup.update('arrival')
   if (spot === 'full') {
     radio.stop()
     startup.fail('Thị trấn đã đủ 40 người chơi. Vui lòng thử lại sau ít phút.')
@@ -1897,12 +1909,12 @@ try {
       plaza.prevCamX = plaza.camX = plaza.hero.x = spot.x
       plaza.prevCamZ = plaza.camZ = plaza.hero.z = spot.z
     }
-    portraits = view.portraits()
     plaza.radio = radio.tick(true, audio, 0)
     view.drawPlaza(plaza, t, 0, order, players)
     startup.update('draw')
     await view.firstFrame()
     await startup.finish()
+    view.warm(order[0], phone.state.finish, bag.book.rod)
     if (spot?.casino === 1 || spot?.casino === 2) await enterRoom(cafePad, spot.casino)
     prev = performance.now()
     requestAnimationFrame(frame)

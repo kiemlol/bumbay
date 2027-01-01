@@ -39,7 +39,34 @@ function prepareIcons() {
     image.decode().catch(() => {})
   }
 }
-export async function createView(canvas, progress = () => {}) {
+// Give user input and live frames priority over optional previews.
+const previews = []
+function whenIdle(task) {
+  previews.push(task)
+  if (previews.length > 1) return
+  function run() {
+    const next = previews.shift()
+    Promise.resolve()
+      .then(next)
+      .catch((error) => console.warn('Không tải trước được', error))
+    if (previews.length) schedule()
+  }
+  function schedule() {
+    requestAnimationFrame(() => {
+      if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 1500 })
+      else setTimeout(run, 0)
+    })
+  }
+  schedule()
+}
+export async function createView(canvas, progress = () => {}, townJob, audioReady) {
+  const world = Promise.all([
+    loadCrew((part) => progress('crew', part)),
+    loadScene('town', (part) => progress('town', part), null, townJob),
+  ])
+  // Overlap audio start with real work. A slow or blocked player must
+  // never hold an otherwise ready town at the welcome screen.
+  await Promise.race([world, audioReady, new Promise((resolve) => setTimeout(resolve, 200))])
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -70,42 +97,23 @@ export async function createView(canvas, progress = () => {}) {
   let stage, stageId
   const effects = fx(scene)
   const footprints = footfalls(scene)
-  // Start all catalogues alongside the town. A missing optional archive must
-  // not prevent entering town. Failed entries remain retryable in the picker.
-  const world = Promise.all([
-    loadCrew((part) => progress('crew', part)),
-    loadScene('town', (part) => progress('town', part)),
-  ])
   prepareIcons()
   const bikes = [],
     displays = [],
     loads = []
   let port
-  const turntable = showroom(still)
-  const deadline = new AbortController()
-  let prepared = 0
+  let turntable
+  const showroomView = () => (turntable ??= showroom(still))
   const originals = [...garageModels.keys()].filter((i) => garageModels[i].base == null)
-  const fleet = Promise.allSettled(
-    originals.map((kind) =>
-      Promise.resolve(ensureVehicle(kind, deadline.signal)).finally(() =>
-        progress('fleet', ++prepared / originals.length)
-      )
-    )
-  )
+  // Share each in-flight model with the phone and garage, without waiting
+  // for the slowest car to unlock the town.
+  const fleet = Promise.allSettled(originals.map((kind) => ensureVehicle(kind, AbortSignal.timeout(30000))))
   const [crew, library] = await world
-  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  await new Promise(requestAnimationFrame)
   const pick = party(crew, scene)
   port = createPort(renderer, crew, library, bikes)
-  progress('scene')
-  // Cloning before registering the road model preserves the showroom scale.
   for (const [i, model] of bikes.entries()) if (model) finishDisplay(i)
-  // Slow map downloads and decoding time are not failed vehicle loads.
-  // Start the stall guard only when the world itself is ready.
-  const timeout = setTimeout(() => deadline.abort(), 15000)
-  const results = await fleet
-  clearTimeout(timeout)
-  for (const result of results)
-    if (result.status === 'rejected') console.warn('Không tải trước được xe', result.reason)
+  progress('scene')
   const p = new T.Vector3()
   function pin(el, x, y, z) {
     p.set(x, y, z).project(camera)
@@ -237,6 +245,27 @@ export async function createView(canvas, progress = () => {}) {
     }
     return saved
   }
+  // A passage lasts about 1.6 seconds. Only load the chosen room, and
+  // hand the same worker and its latest progress to the transition.
+  const roomReady = (kind) => Boolean(kind === 'camp' ? camp : kind === 'garage' ? gallery : cafe)
+  let passage
+  function beginRoom(kind) {
+    if (roomReady(kind) || passage?.kind === kind) return
+    const job = { kind, percent: 8 }
+    const advance = (n) => {
+      job.percent = n
+      job.report?.(n)
+    }
+    job.result = Promise.all([
+      loadScene(kind, advance, kind === 'camp' ? library.Reef : null),
+      kind === 'casino' && prepareCatArt(),
+    ])
+    // A failed prefetch can be retried when the player reaches the door.
+    job.result.catch(() => {
+      if (passage === job) passage = null
+    })
+    passage = job
+  }
   // Use a sustained sample to avoid reallocating the drawing buffer
   // while compiling a shader, switching scenes or rotating the phone.
   return {
@@ -257,30 +286,50 @@ export async function createView(canvas, progress = () => {}) {
         gl.deleteSync(sync)
       }
     },
-    async prepare(id, finish, rod) {
-      const vehicles = turntable.prepareModels(displays)
-      devices = phoneStudio()
-      devices(finish, 0, 0)
-      preview(id, clothes[id], 0.158)
-      studio = dressingRoom(renderer, art, modelFor, library)
-      for (const neighbour of [(id + 1) % nick.length, (id + nick.length - 1) % nick.length])
-        modelFor(neighbour).hide()
-      await Promise.all([vehicles, studio.prepare(id), this.bag().prepare(rod)])
+    warm(id, finish, rod) {
+      fleet.then(() =>
+        whenIdle(() => {
+          if (!turntable) return showroomView().prepareModels(displays)
+        })
+      )
+      whenIdle(() => {
+        if (studio) return
+        studio = dressingRoom(renderer, art, modelFor, library)
+        return studio.prepare(id)
+      })
+      whenIdle(() => {
+        if (!devices) {
+          devices = phoneStudio()
+          devices(finish, 0, 0)
+        }
+      })
+      whenIdle(() => {
+        if (!bag) return this.bag().prepare(rod)
+      })
     },
+    roomReady,
+    beginRoom,
     async loadRoom(kind, pet, report) {
+      if (roomReady(kind)) return
+      beginRoom(kind)
+      const job = passage
+      passage = null
+      job.report = report
+      if (job.percent > 8) report(job.percent)
+      const [data] = await job.result
+      job.report = null
       const lake = kind === 'camp'
-      if (lake ? camp : kind === 'garage' ? gallery : cafe) {
-        await report(86)
-        return
-      }
-      const [data] = await Promise.all([
-        loadScene(kind, report, lake ? library.Reef : null),
-        kind === 'casino' && prepareCatArt(),
-      ])
       await report(73)
       const fit = () => resize(budgets[tier])
       if (kind === 'garage') {
-        await Promise.all(garageModels.map((_, i) => ensureVehicle(i, AbortSignal.timeout(30000))))
+        const pending = [...garageModels.keys()].filter((i) => !displays[i])
+        let ready = 0
+        await Promise.all(
+          pending.map(async (i) => {
+            await ensureVehicle(i, AbortSignal.timeout(30000))
+            report(73 + Math.floor((7 * ++ready) / pending.length))
+          })
+        )
         const room = galleryScene(renderer, crew, fit, data.library, displays, still)
         await report(81)
         await room.prepare(pet)
@@ -336,8 +385,11 @@ export async function createView(canvas, progress = () => {}) {
     portraits,
     preview,
     vehicle(kind) {
-      if (displays[kind]) return turntable
-      return ensureVehicle(kind).then(() => turntable)
+      if (displays[kind]) return showroomView()
+      return ensureVehicle(kind, AbortSignal.timeout(30000)).then(showroomView)
+    },
+    vehicleCover(kind) {
+      return still('vehicle' + kind)
     },
     displayModel(kind) {
       return displays[kind]

@@ -101,6 +101,7 @@
 }
 .arrivalDock [role='progressbar'] {
   --loaded: 1%;
+  --fraction: 0.01;
   position: relative;
 }
 .arrivalRail {
@@ -117,14 +118,15 @@
 }
 .arrivalRail div {
   position: relative;
-  width: var(--loaded);
+  transform-origin: left;
+  transform: scaleX(var(--fraction));
   height: 100%;
   overflow: hidden;
   background:
     repeating-linear-gradient(-62deg, transparent 0 10px, #fff5 11px 17px),
     linear-gradient(#ffec76, #ffd029 53%, #ff9b19 96%);
   border-radius: 5em;
-  transition: width 0.15s ease-out;
+  transition: transform 0.15s ease-out;
 }
 .arrivalRail div::after {
   content: '';
@@ -132,14 +134,19 @@
   inset: 0;
   background: linear-gradient(107deg, transparent 32%, #fff9, transparent 68%);
 }
+.arrivalMarker {
+  position: absolute;
+  inset: 0;
+  transform: translateX(clamp(0.7em, var(--loaded), 100% - 0.7em));
+  transition: transform 0.15s ease-out;
+}
 .arrivalDock [role='progressbar'] svg {
   position: absolute;
   width: clamp(34px, 2.3em, 55px);
-  left: clamp(0.7em, var(--loaded), 100% - 0.7em);
+  left: 0;
   top: 50%;
   translate: -50% -50%;
   filter: drop-shadow(0 4px 4px #00324e42);
-  transition: left 0.15s ease-out;
 }
 #loading .retryBay:not([hidden]) {
   display: block;

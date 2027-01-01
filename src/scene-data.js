@@ -2,6 +2,39 @@ import { readBytes } from './load-bytes.js'
 import * as T from 'three'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
 
+// The town archive is larger than some browsers' HTTP cache entry limit.
+// Keep just this versioned, static asset. Never store login or game state.
+async function townPart(url, progress, large) {
+  let cache
+  if (large && url.protocol.startsWith('http') && url.searchParams.get('v')) {
+    try {
+      if (globalThis.caches) cache = await caches.open('bump-bay-town')
+      const hit = cache && (await cache.match(url))
+      if (hit) {
+        const bytes = await readBytes(hit, progress)
+        return decodeTown(bytes)
+      }
+    } catch {
+      // Private browsing, storage eviction or a damaged cached archive.
+      await cache?.delete(url).catch(() => {})
+    }
+  }
+  const response = await fetch(url, { cache: 'force-cache' })
+  if (!response.ok) throw new Error('Vịnh Bông ' + response.status)
+  const bytes = await readBytes(response, progress)
+  const models = decodeTown(bytes)
+  if (cache) {
+    try {
+      // Complete the write before the short-lived worker terminates.
+      await cache.put(url, new Response(bytes, { headers: { 'Content-Length': String(bytes.byteLength) } }))
+      for (const old of await cache.keys()) if (old.url !== url.href) await cache.delete(old)
+    } catch {
+      // Quota limits must not block entering town.
+    }
+  }
+  return models
+}
+
 // Corner splits preserve hard edges, texture seams and baked Blender AO.
 // Decode once, then share these buffers across all copies in town.
 export async function loadTown(base = location.href, progress = () => {}) {
@@ -12,10 +45,7 @@ export async function loadTown(base = location.href, progress = () => {}) {
   }
   const [town, casino] = await Promise.all(
     ['./bay.bin?v=motors2', './palace.bin?v=royal1'].map(async (url, i) => {
-      const response = await fetch(new URL(url, base))
-      if (!response.ok) throw new Error('Vịnh Bông ' + response.status)
-      const bytes = await readBytes(response, (fraction) => update(i, fraction * 0.9))
-      const models = decodeTown(bytes)
+      const models = await townPart(new URL(url, base), (fraction) => update(i, fraction * 0.9), i === 0)
       update(i, 1)
       return models
     })
@@ -32,7 +62,10 @@ export async function roomMeshes(area, base, progress) {
       : area === 'garage'
         ? './salon.bin?v=motors2'
         : './cafe.bin?v=royal2'
-  const response = await fetch(new URL(path, base), { signal: AbortSignal.timeout(30000) })
+  const response = await fetch(new URL(path, base), {
+    signal: AbortSignal.timeout(30000),
+    cache: 'force-cache',
+  })
   if (!response.ok) throw Error('Không tải được cảnh ' + response.status)
   const bytes = await readBytes(response, (fraction) => progress(8 + Math.floor(40 * fraction)))
   progress(50)

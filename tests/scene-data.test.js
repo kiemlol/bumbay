@@ -62,3 +62,56 @@ test('Incomplete room responses reject before a scene can be cached', async (t) 
     /chưa đầy đủ/
   )
 })
+
+test('Town reuses only valid versioned map bytes and survives cache eviction or quota failure', async (t) => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'caches')
+  t.after(() => {
+    if (descriptor) Object.defineProperty(globalThis, 'caches', descriptor)
+    else delete globalThis.caches
+  })
+  const stored = new Map()
+  const cache = {
+    async match(key) {
+      return stored.get(key.href)?.clone()
+    },
+    async put(key, value) {
+      stored.set(key.href, value)
+    },
+    async keys() {
+      return Array.from(stored.keys(), (url) => new Request(url))
+    },
+    async delete(key) {
+      return stored.delete(key.href ?? key.url)
+    },
+  }
+  Object.defineProperty(globalThis, 'caches', {
+    configurable: true,
+    value: {
+      async open() {
+        return cache
+      },
+    },
+  })
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    requests.push(url.pathname)
+    return new Response(new Uint8Array([2, 0, 0, 0, 123, 125]))
+  })
+  stored.set(base + 'bay.bin?v=old', new Response('stale'))
+  await loadTown(base)
+  const [key] = stored.keys()
+  assert.equal(stored.size, 1)
+  assert.match(key, /bay\.bin\?v=/)
+  await loadTown(base)
+  assert.equal(requests.filter((p) => p === '/bay.bin').length, 1)
+  stored.set(key, new Response('bad'))
+  await loadTown(base)
+  assert.equal(requests.filter((p) => p === '/bay.bin').length, 2)
+  stored.clear()
+  cache.put = async () => {
+    throw Error('quota')
+  }
+  await loadTown(base)
+  assert.equal(requests.filter((p) => p === '/bay.bin').length, 3)
+  assert.equal(stored.size, 0)
+})

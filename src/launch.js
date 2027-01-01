@@ -3,12 +3,11 @@
 const weights = {
   client: 6,
   physics: 5,
-  town: 34,
-  crew: 17,
-  fleet: 12,
-  scene: 7,
-  models: 8,
-  chart: 4,
+  town: 42,
+  crew: 20,
+  scene: 11,
+  arrival: 5,
+  plaza: 4,
   draw: 4,
   frame: 3,
 }
@@ -31,10 +30,12 @@ export function startupProgress(report) {
         ? 'Sẵn sàng!'
         : completed.draw
           ? 'Đang mở cổng thị trấn'
-          : completed.models && completed.chart
+          : completed.arrival && completed.plaza
             ? 'Đang chuẩn bị khung hình'
-            : completed.scene && completed.fleet === 1
-              ? 'Đang chuẩn bị hành trang'
+            : completed.scene
+              ? completed.plaza
+                ? 'Đang kết nối thị trấn'
+                : 'Đang vào quảng trường'
               : completed.town === 1 && completed.crew === 1
                 ? 'Đang dựng quảng trường'
                 : completed.town === 1
@@ -55,6 +56,7 @@ export function launchScreen(root) {
     number.textContent = n + '%'
     bar.setAttribute('aria-valuenow', n)
     bar.style.setProperty('--loaded', n + '%')
+    bar.style.setProperty('--fraction', n / 100)
   })
   update('client', 1 / 6)
   return {
@@ -70,7 +72,7 @@ export function launchScreen(root) {
     async finish() {
       update('frame')
       settled = true
-      await new Promise((resolve) => setTimeout(resolve, 160))
+      await new Promise(requestAnimationFrame)
       root.hidden = true
       root.replaceChildren()
     },

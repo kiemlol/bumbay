@@ -6,8 +6,7 @@ import { contactSkin } from './support.js'
 import { bindRig, flexSurface } from './binding.js'
 import { fitCoat } from './coat.js'
 import * as T from 'three'
-import { gunzipSync } from 'three/addons/libs/fflate.module.js'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { parseModel as friends } from './model-loader.js'
 import { animate, lift } from './motion.js'
 import { plush, bindFibres } from './plush.js'
 import { outfitter, clothes } from './wardrobe.js'
@@ -26,40 +25,26 @@ export const style = { legs: 0 }
 export const plazaSize = (companion) => (companion ? 0.94 : 1.118)
 const bill = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.59 })
 const eyes = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.31 })
-export async function friends(bytes) {
-  const raw = bytes[0] === 31 ? gunzipSync(bytes) : bytes
-  return (
-    await new GLTFLoader().parseAsync(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), '')
-  ).scene
-}
+export { friends }
 export async function loadCrew(progress = () => {}) {
   const portions = [0, 0]
   const loaded = (i, value) => {
     portions[i] = value
     progress((portions[0] + portions[1]) / 2)
   }
-  const [crew, added] = await Promise.all([
-    new GLTFLoader()
-      .loadAsync('./crew.glb?v=lagoon3', (e) => {
-        if (e.total) loaded(0, 0.85 * Math.min(1, e.loaded / e.total))
-      })
-      .then((model) => {
-        loaded(0, 1)
-        return model
-      }),
-    fetch('./friends.bin?v=lagoon3')
-      .then((r) => {
-        if (!r.ok) throw Error('Không tải được nhân vật')
-        return readBytes(r, (part) => loaded(1, 0.85 * part))
-      })
-      .then(friends)
-      .then((model) => {
-        loaded(1, 1)
-        return model
-      }),
-  ])
-  crew.scene.add(added)
-  return crew.scene
+  const [crew, added] = await Promise.all(
+    ['./crew.glb?v=lagoon3', './friends.bin?v=lagoon3'].map(async (url, i) => {
+      const response = await fetch(url, { cache: 'force-cache' })
+      if (!response.ok) throw Error('Không tải được nhân vật')
+      const bytes = await readBytes(response, (part) => loaded(i, 0.85 * part))
+      loaded(i, 0.85)
+      const model = await friends(bytes)
+      loaded(i, 1)
+      return model
+    })
+  )
+  crew.add(added)
+  return crew
 }
 // Keep a four-slot party. Only allocate the skinned meshes for animals
 // actually selected in this scene. Never leave a former player on screen.

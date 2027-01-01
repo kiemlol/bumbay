@@ -229,11 +229,9 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
     const tag = f.etag.replace('"', br ? '"br-' : '"')
     res.setHeader(
       'Cache-Control',
-      key.startsWith('/assets/')
+      key.startsWith('/assets/') || (/^\/[\w-]+\.(bin|glb|webp)$/.test(key) && path.searchParams.get('v'))
         ? 'private, max-age=31536000, immutable'
-        : key.endsWith('.bin') && path.searchParams.has('v')
-          ? 'private, max-age=86400'
-          : 'private, no-cache'
+        : 'private, no-cache'
     )
     res.setHeader('Vary', 'Accept-Encoding')
     res.setHeader('ETag', tag)

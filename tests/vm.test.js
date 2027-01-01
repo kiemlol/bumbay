@@ -12,6 +12,7 @@ async function fixture(t) {
   const dir = mkdtempSync(join(process.cwd(), 'vm-test-'))
   writeFileSync(join(dir, 'index.html'), '<head></head>ready for players')
   writeFileSync(join(dir, 'sample.m4a'), '0123456789')
+  for (const name of ['crew.glb', 'cafe.bin', 'cats-first.webp']) writeFileSync(join(dir, name), 'fixture')
   const secret = randomBytes(32).toString('hex')
   let app, url
   async function start() {
@@ -589,4 +590,18 @@ test('A page closed during HTTP fallback hands off its seat even without a final
   assert(seen.seats.find((p) => p.id === deal.id).away)
   assert(seen.until < first.until)
   assert(!(await send('sync')).tables[3].seats.find((p) => p.id === deal.id).away)
+})
+
+test('Only authenticated and versioned game assets get long-lived private caching', async (t) => {
+  const { get, joinGame } = await fixture(t)
+  const cookie = await joinGame()
+  for (const name of ['crew.glb', 'cafe.bin', 'cats-first.webp']) {
+    const path = '/' + name
+    const versioned = path + '?v=2026'
+    assert.equal((await get(versioned)).status, 401)
+    assert.equal((await get(path, cookie)).headers.get('cache-control'), 'private, no-cache')
+    const asset = await get(versioned, cookie)
+    assert.equal(asset.status, 200)
+    assert.equal(asset.headers.get('cache-control'), 'private, max-age=31536000, immutable')
+  }
 })

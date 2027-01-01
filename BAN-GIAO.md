@@ -1,6 +1,13 @@
 # Bump Bay · Bàn giao Casino
 
-**Bản `c475c25` nằm trên nhánh `feature/v10-freestyle-server`.** Giữ nguyên `main` và mẫu bài đã duyệt.
+**Bản `1297fe9` nằm trên nhánh `feature/v10-freestyle-server`.** Giữ nguyên `main` và mẫu bài đã duyệt.
+
+## Va chạm, đấm và Hút hơi
+
+- Khi đi bộ trong thị trấn, camping, gara và hai tầng casino, hai người chơi chặn bước của nhau và có thể lách ngang. Khi bấm **Đấm**, nhân vật ưu tiên người chơi ở gần trên cùng bản đồ, sau đó mới chọn thú máy. Trong **2,2 m**, nhân vật quay về mục tiêu và ra đòn. Đến **4,3 m**, nhân vật có thể bước tới trong tối đa 0,59 giây nếu đường đi thông. Kéo cần di chuyển hoặc nhảy để hủy bước. Bốn lần bấm nhanh kể cả trong lúc áp sát vẫn nối thành chuỗi đấm và đá.
+- `src/playmates.js` dùng tọa độ mới nhất cho va chạm và tọa độ nội suy cho hình ảnh. `server/spar.js` kiểm tra người chơi, khu vực, hướng, khoảng cách, độ cao, nhịp đánh và lần chạm. Máy chủ quyết định lực, gửi phản ứng qua `server/live.js` và loại tín hiệu lặp. Đòn đánh chỉ có tác dụng vui, không ảnh hưởng bài hay xu. Tọa độ đi bộ vẫn do máy khách báo lên.
+- Chọn **Nhảy múa → Hút hơi** và bấm **Dừng** để xì hơi. `src/balloon.js` giữ điểm xuất phát và tính đường bay cao khoảng ba ô gạch. `src/air-art.js` tạo miệng, gió, chuyển động và góc nhìn. Chỉ biến dạng phần thân và áo theo thân. Các phiên nhận hai mốc thời gian để vẽ chuyển động. Camera chỉ theo nhân vật của chính mình. Động tác xì hơi kết thúc trong 2 giây.
+- Đạt 312/312 kiểm thử, dựng được HTML ngoại tuyến và gói VM. Đo khớp và tỉ lệ cả 11 thú mặc áo. Thử hai phiên Chromium ở thị trấn, camping, gara và hai tầng casino, có bỏ qua lệnh vẽ khi đo mạng. Kiểm tra lại bản dựng VM tại máy thử với hai người chơi cách nhau 3,8 m, thấy đúng một lần trúng, di chuyển bị chặn ở 1,84 m và bay xong trở lại vị trí cũ. Kiểm tra riêng hình WebGL dọc, ngang, ban ngày, hoàng hôn và ban đêm, cả từ phía người đứng xem. Chưa thử trên iPhone thật.
 
 ## Trạng thái ngủ, tầm hiện tên và nhạc khi trở lại
 
@@ -84,9 +91,9 @@ Bản `7a1109c` đạt 273/273 kiểm thử tự động, gồm 43 kiểm thử 
 ## 4. Bản đang chạy trên máy chủ
 
 - Tên miền `bump-bay-vn.style.dev`, cổng 3210, dịch vụ `bump-bay`. Máy chủ trống khi triển khai. Đã sao lưu SQLite và kiểm tra bản sao bằng `PRAGMA quick_check` trước khi chạy [deploy/install.sh](deploy/install.sh).
-- Bản đang chạy là `/opt/bump-bay/releases/bay-c475c25`. Bản liền trước là `bay-520e323`. Kiểm tra lại liên kết `/opt/bump-bay/current` trước lần cập nhật tiếp theo.
-- Gói mã ban đầu có SHA-256 `f31a00f9c78bb4b2d46a89576c7f12f17e274a181e7d4e065c3e57aee2ac4640`. Thư mục `client/radio` được sao chép nguyên vẹn tại VM. Giữ nhạc, cấu hình, cơ sở dữ liệu và các bản sao lưu ngoài GitHub.
-- SHA-256 của gói đầy đủ đã cài là `d56dbf142c26b7b6e442628545be0412bafb6f346e0919ad9a338fb1d49f2bfd`. [Danh sách 100 tệp](docs/v10/nap-c475c25/build-vm.sha256) có SHA-256 `f06443d670515b7f34cccc9fd466b3f9f4c53f5808939981317dca6d2655b86b`. Đã đối chiếu đủ 100 tệp tại VM. Qua HTTPS, đã kiểm tra `/healthz`, thông tin phiên bản hai bài trong trang sau đăng nhập và mã kiểm tra của `/assets/index-D_I-oyLf.js`, `/assets/main-Cfww9spB.js`, `/assets/scene-worker-WCkAbbWg.js`.
+- Bản đang chạy là `/opt/bump-bay/releases/bay-1297fe9`. Bản liền trước là `bay-c475c25`. Kiểm tra lại liên kết `/opt/bump-bay/current` trước lần cập nhật tiếp theo.
+- Gói mã ban đầu có SHA-256 `c2e0bc0c0b2e942013b586f9cd202f699708f2f8f73ea41cb02bc5dd159a6cc2`. Thư mục `client/radio` được sao chép nguyên vẹn tại VM. Giữ nhạc, cấu hình, cơ sở dữ liệu và các bản sao lưu ngoài GitHub.
+- SHA-256 của gói đầy đủ đã cài là `6352384f39f5ed6251a9a838a73ce0f0c0f00ca7ae448b40ff988fa91bab8844`. [Danh sách 101 tệp](docs/v10/balloon-1297fe9/build-vm.sha256) có SHA-256 `a563e7f0bfa73a43f88ec6ebb3918d4ee53adee6be8d1bb02998a4b2a6f854cb`. Đã đối chiếu đủ 101 tệp tại VM. Qua HTTPS, đã kiểm tra `/healthz`, trang sau đăng nhập và mã kiểm tra của `/assets/index-BoVN-wCW.js`, `/assets/main-BxQ_i4Dg.js`, `/assets/scene-worker-WCkAbbWg.js`.
 
 ## 5. Kiểm tra lại khi phát triển tiếp
 

@@ -93,7 +93,7 @@ test('The town actually draws the sixth player and co-located visitors, then reu
   }
 })
 
-test('Zzz starts above each crown, rises once a second, and never sticks to the next visitor', async (t) => {
+test('Sleep letters float up the right side of every head in camera space and reset on reuse', async (t) => {
   const { scene, Plaza, physics } = await harness()
   t.after(() => physics.clear())
   const { friends, names } = await import('../src/actors.js')
@@ -113,26 +113,34 @@ test('Zzz starts above each crown, rises once a second, and never sticks to the 
     assert.equal(pet.parts.Lids.visible, true, name)
     assert.equal(pet.parts.Eyes.visible, false, name)
     assert.ok(pet.parts.Face.rotation.x > 0, name)
-    const [first, next] = pet.nap.signs
-    texture ??= first.material.map
-    assert.equal(next.material.map, texture)
-    assert.equal(first.material.map, texture)
-    assert.equal(first.visible, true)
-    assert.equal(next.visible, false)
-    assert.ok(first.position.y > 3.35)
-    const initial = first.position.y
-    for (let i = 9; i < 24; i++) pose(i, true)
-    assert.ok(first.position.y > initial + 0.4)
-    assert.ok(first.material.opacity < 0.25)
-    assert.ok(next.visible && next.material.opacity > 0.9)
-    assert.ok(next.position.y < initial)
+    const marks = pet.nap.signs
+    texture ??= marks[0].material.map
+    assert.ok(marks.every((s) => s.visible && s.material.map === texture))
+    const offsets = () =>
+      marks
+        .map(({ position, center, scale }) => ({
+          x: (0.5 - center.x) * scale.x,
+          y: position.y + (0.5 - center.y) * scale.y,
+        }))
+        .sort((a, b) => a.x - b.x)
+    const row = offsets()
+    assert.ok(row[0].x > 1 && row[0].y < 2.6, name)
+    assert.ok(row.at(-1).x > 2.3 && row.at(-1).y > 3.5, name)
+    for (let i = 1; i < row.length; i++) assert.ok(row[i].y > row[i - 1].y, name)
+    // The curve starts nearly horizontal and finishes nearly vertical.
+    assert.ok(row[1].x - row[0].x > row[1].y - row[0].y)
+    assert.ok(row[4].x - row[3].x < row[4].y - row[3].y)
+    pet.root.rotation.y = Math.PI
+    assert.deepEqual(offsets(), row)
+    pose(10, true)
+    assert.notDeepEqual(offsets(), row)
     pose(24, false)
-    assert.equal(next.visible, false)
+    assert.ok(marks.every((s) => !s.visible))
     for (let i = 25; i < 31; i++) pose(i, false)
     assert.equal(pet.nap.blend, 0)
     pose(31, true)
     clearSleep(pet)
-    assert.equal(first.visible || next.visible, false)
+    assert.ok(marks.every((s) => !s.visible))
     assert.equal(pet.nap.age, 0)
   }
 })

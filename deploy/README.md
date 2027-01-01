@@ -32,6 +32,8 @@ Loa đứng đặt cạnh Đài Cá Voi, quay mặt về phía sông. Chạm loa
 
 Trang game sau đăng nhập nhận sẵn tên bài và mốc giờ máy chủ. Nhạc nền chạy trực tiếp qua trình phát của trình duyệt ở tốc độ 1×. Game tự thử phát ngay khi mở trang. Nếu trình duyệt chặn tự phát có tiếng, thao tác chơi đầu tiên kích hoạt âm thanh. Màn hình chờ không yêu cầu bấm nút riêng. Lựa chọn tắt âm thanh đã lưu vẫn được giữ khi tải lại. Khi tắt tiếng hoặc ẩn tab, game ngắt tiếng ngay và giữ luồng phát tối đa 8 giây để có thể tiếp tục nhanh nếu trình duyệt cho phép. Lúc trở lại, game tính vị trí dựa trên thời gian đã trôi qua rồi đối chiếu lại với máy chủ. Chỉ tua khi vào nghe, đổi bài, trở lại hoặc có sai lệch kéo dài.
 
+Để trở lại nhanh sau khi điện thoại ngủ lâu, game chuẩn bị một bản nén của bài đang phát sau khi nhạc đã chạy ổn định. Trình duyệt có thể tải thêm khoảng 30–41 MiB ở lần đầu nếu chưa có bản trong bộ nhớ đệm. Tệp được lưu đệm riêng theo kích thước và thời điểm cập nhật trên máy chủ. Đổi bài sẽ hủy lượt tải trước và giải phóng bản trong bộ nhớ của trang. Game bỏ qua bước này khi trình duyệt báo tiết kiệm dữ liệu hoặc mạng 2G. Khi chưa có đủ tệp hoặc trình duyệt chặn phát từ bộ nhớ, game tiếp tục dùng luồng trực tuyến.
+
 Game chuẩn bị sẵn đoạn nhạc nhảy ngắn khi bật âm thanh. Âm thanh bắt đầu cùng động tác, kể cả khi trạm nhạc bị gián đoạn. Nếu trình duyệt không chạy được Web Audio, nhân vật trên máy có trình phát dự phòng riêng.
 
 Nhạc nhảy xuất phát từ nhân vật trong cùng khu vực. Âm lượng giữ nguyên trong 2,5 m đầu, giảm dần và tắt ở 21 m. Mỗi máy trộn tối đa ba nguồn, ưu tiên người chơi trên máy và các nguồn nghe rõ nhất. Nhạc nền vẫn chạy theo đồng hồ chung và giảm âm lượng khi có nhạc nhảy trên các trình duyệt cho phép điều chỉnh âm lượng riêng.

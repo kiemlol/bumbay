@@ -3,11 +3,19 @@ import { crownHeight } from './sleep.js'
 import { plateArt } from './plate-art.js'
 import { pets } from './pets.js'
 
+// Eight 2 m plaza tiles, measured between characters on the ground.
+// Looking around, jumping or zooming must not change who is nearby.
+export function inNameRange(viewer, position) {
+  const x = viewer.x - position.x
+  const z = viewer.z - position.z
+  return x * x + z * z <= 16 * 16
+}
+
 // Use the posed rig rather than the latest network coordinates. This keeps
 // the label with the animal during interpolation, jumps and camera turns.
 const top = new Vector3()
-export function projectedPlate(model, camera, asleep = false) {
-  top.set(0, crownHeight(model) + (asleep ? 1.35 : 0.12), 0)
+export function projectedPlate(model, camera) {
+  top.set(0, crownHeight(model) + 0.12, 0)
   model.root.localToWorld(top)
   top.applyMatrix4(camera.matrixWorldInverse)
   const depth = -top.z
@@ -22,13 +30,14 @@ export function projectedPlate(model, camera, asleep = false) {
 
 export function createPlateLayer(root) {
   const nodes = new Map()
-  return (roster, camera, fog, self) => {
+  return (roster, camera, fog, self, viewer) => {
     const seen = new Set()
     const far = Math.min(camera.far, fog?.far ?? Infinity)
     const stack = []
     for (const [id, peer] of roster) {
       if (self && self === peer.user) continue
-      const point = projectedPlate(peer.model, camera, peer.sleeping)
+      if (!inNameRange(viewer, peer.model.root.position)) continue
+      const point = projectedPlate(peer.model, camera)
       if (!point.visible || point.depth >= far || point.y < 26) continue
       stack.push({ id, peer, ...point })
     }

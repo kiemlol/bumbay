@@ -11,6 +11,7 @@ export function townRadio(session = {}) {
     resumed = 0,
     applied,
     meters = [],
+    recordings = {},
     levels,
     blocked = false,
     onPermission,
@@ -61,7 +62,7 @@ export function townRadio(session = {}) {
     }
     station = row
     if (background) pauseHidden()
-    player.tune(row)
+    player.tune(row, recordings[row.track])
     levels = null
     // The animated cabinet reads a tiny bass envelope. No live analyser or
     // MediaElementSource can interrupt playback when the game loads.
@@ -183,7 +184,18 @@ export function townRadio(session = {}) {
   }
   document.addEventListener('visibilitychange', () => visibility(document.hidden))
   window.addEventListener('pagehide', () => visibility(true))
-  window.addEventListener('pageshow', () => visibility(document.hidden))
+  const foreground = () => {
+    if (!document.hidden) visibility(false)
+  }
+  window.addEventListener('pageshow', foreground)
+  window.addEventListener('focus', foreground)
+  window.addEventListener('online', () => {
+    if (!enabled || background || !location.protocol.startsWith('http')) return
+    player.tick(true, performance.now())
+    request()
+  })
+  document.addEventListener('freeze', () => visibility(true))
+  document.addEventListener('resume', foreground)
   return {
     attach(liveSession, changed) {
       session = liveSession
@@ -205,6 +217,7 @@ export function townRadio(session = {}) {
         try {
           const row = JSON.parse(decodeURIComponent(snapshot))
           if (Array.isArray(row.meters)) meters = row.meters
+          recordings = row.recordings ?? {}
           const received = performance.getEntriesByType('navigation')[0]?.responseStart || performance.now()
           apply({ ...row, received })
         } catch {

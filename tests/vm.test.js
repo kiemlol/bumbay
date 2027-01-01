@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import { once } from 'node:events'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { WebSocket } from 'ws'
@@ -12,6 +12,8 @@ async function fixture(t, badgeInvite) {
   const dir = mkdtempSync(join(process.cwd(), 'vm-test-'))
   writeFileSync(join(dir, 'index.html'), '<head></head>ready for players')
   writeFileSync(join(dir, 'sample.m4a'), '0123456789')
+  mkdirSync(join(dir, 'radio'))
+  writeFileSync(join(dir, 'radio', 'christmas.m4a'), '0123456789')
   for (const name of ['crew.glb', 'cafe.bin', 'cats-first.webp']) writeFileSync(join(dir, name), 'fixture')
   const secret = randomBytes(32).toString('hex')
   let app, url
@@ -67,6 +69,15 @@ test('VM protects the game, handles logins, ignores injected identity and restor
   const initial = JSON.parse(decodeURIComponent(html.match(/name="bay-station" content="([^"]+)"/)[1]))
   const station = await (await get('/api/radio', a)).json()
   assert.equal(initial.track, station.track)
+  const version = initial.recordings.christmas
+  assert.match(version, /^10-\d+$/)
+  const song = '/radio/christmas.m4a?v=' + version
+  assert.equal((await get(song)).status, 401)
+  assert.match((await get(song + 'x', a)).headers.get('cache-control'), /private, no-cache/)
+  const piece = await get(song, a, { Range: 'bytes=3-6' })
+  assert.equal(piece.status, 206)
+  assert.match(piece.headers.get('cache-control'), /private, max-age=31536000, immutable/)
+  assert.equal(await piece.text(), '3456')
   assert.equal(initial.started, station.started)
   assert.ok(initial.now >= initial.started && initial.now <= station.now)
   assert.equal((await get('/index.html', a + 'X')).status, 200)

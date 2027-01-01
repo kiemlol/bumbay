@@ -207,7 +207,10 @@ test('A frozen or long-hidden phone waits for the new range before resuming exac
   assert.ok(audio.seeking)
   assert.equal(audio.calls, 2)
   // A browser that never dispatches seeked must not strand the listener.
-  advance(2000)
+  advance(300)
+  t.mock.timers.tick(300)
+  assert.equal(audio.calls, 3)
+  advance(1700)
   radio.tick(true, true, 0)
   assert.equal(audio.calls, 3)
   assert.deepEqual(audio.jumps, [11, 14, 27.5])
@@ -232,6 +235,99 @@ test('A stored mute survives loading and phone sleep until the player explicitly
   assert.equal(audio.calls, 1)
   assert.equal(audio.muted, false)
   assert.deepEqual(audio.jumps, [29])
+})
+
+test('A long sleep can seek the current recording locally, without interrupting live playback', async (t) => {
+  const audio = new Player()
+  const { advance, request } = page(t, audio)
+  const clock = stationClock()
+  clock.sample(11000, null, performance.now())
+  const player = broadcast(audio, clock)
+  const tick = (enabled) => player.tick(enabled, performance.now())
+  const created = t.mock.method(URL, 'createObjectURL', () => 'blob:christmas')
+  const revoked = t.mock.method(URL, 'revokeObjectURL', () => {})
+  request.mock.mockImplementation(
+    async () => new Response('abc', { headers: { 'content-type': 'audio/mp4' } })
+  )
+  tick(true)
+  player.wake()
+  player.tune({ started: 0, track: 'christmas' }, '3-1')
+  audio.dispatchEvent(new Event('loadedmetadata'))
+  await turn()
+  assert.equal(request.mock.callCount(), 0)
+  advance(5000)
+  tick(true)
+  await turn()
+  assert.equal(created.mock.callCount(), 1)
+  assert.equal(audio.src, './radio/christmas.m4a?v=3-1')
+  const [url, options] = request.mock.calls[0].arguments
+  assert.equal(url, audio.src)
+  assert.equal(options.priority, 'low')
+  assert.equal(audio.calls, 1)
+  tick(false)
+  assert.equal(audio.src, 'blob:christmas')
+  audio.dispatchEvent(new Event('loadedmetadata'))
+  advance(633000)
+  tick(true)
+  await turn()
+  assert.deepEqual(audio.jumps, [11, 19])
+  assert.equal(audio.calls, 2)
+  assert.equal(request.mock.callCount(), 1)
+  // An offline browser may reject even local URLs. Don't lose the copy
+  // or keep restarting the decoder while it is offline.
+  Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+  t.after(() => delete navigator.onLine)
+  audio.load = () => {
+    audio.error = null
+  }
+  audio.error = { code: 4 }
+  audio.dispatchEvent(new Event('error'))
+  advance(3000)
+  tick(true)
+  assert.equal(audio.calls, 2)
+  delete navigator.onLine
+  tick(true)
+  await turn()
+  assert.equal(audio.src, 'blob:christmas')
+  assert.equal(audio.calls, 3)
+  audio.error = { code: 4 }
+  audio.dispatchEvent(new Event('error'))
+  assert.equal(audio.src, './radio/christmas.m4a?v=3-1')
+  assert.equal(audio.calls, 4)
+  assert.equal(revoked.mock.callCount(), 1)
+  audio.error = null
+  player.tune({ started: 649000, track: 'chill' }, '3-2')
+  assert.equal(audio.src, './radio/chill.m4a?v=3-2')
+  assert.deepEqual(revoked.mock.calls[0].arguments, ['blob:christmas'])
+})
+
+test('Late or incomplete recording downloads never replace another song or the live source', async (t) => {
+  const audio = new Player()
+  const { advance, request } = page(t, audio)
+  const clock = stationClock()
+  clock.sample(11000, null, performance.now())
+  const player = broadcast(audio, clock)
+  const created = t.mock.method(URL, 'createObjectURL', () => 'blob:invalid')
+  const pending = Promise.withResolvers()
+  request.mock.mockImplementationOnce(() => pending.promise)
+  const start = (track) => {
+    player.tune({ started: 0, track }, '3-1')
+    audio.dispatchEvent(new Event('loadedmetadata'))
+    advance(5000)
+    player.tick(true, performance.now())
+  }
+  player.tick(true, performance.now())
+  player.wake()
+  start('christmas')
+  const recording = (str) => new Response(str, { headers: { 'content-type': 'audio/mp4' } })
+  request.mock.mockImplementation(async () => recording('ab'))
+  start('chill')
+  assert.ok(request.mock.calls[0].arguments[1].signal.aborted)
+  pending.resolve(recording('abc'))
+  await turn()
+  player.tick(false, performance.now())
+  assert.equal(created.mock.callCount(), 0)
+  assert.equal(audio.src, './radio/chill.m4a?v=3-1')
 })
 
 test('A cancelled play promise cannot block the next track or a later resume', async (t) => {

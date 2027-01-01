@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Group, PerspectiveCamera } from 'three'
 import { frames, titles, publicPlate } from '../src/nameplates.js'
 import { plateArt } from '../src/plate-art.js'
-import { createPlateLayer } from '../src/plate-layer.js'
+import { createPlateLayer, inNameRange } from '../src/plate-layer.js'
 
 test('Plates default to mint, accept only known styles and render profile names as text', () => {
   const name = 'Tí <img src=x> & Tèo'
@@ -47,12 +47,16 @@ test('Only other visible players have a plate, which follows their rig and disap
   const friend = peer('Smile', -10)
   peer('behind', 5)
   peer('mist', -80)
-  const render = () => layer(roster, camera, { far: 60 }, 'self')
+  const viewer = { x: 0, z: 0 }
+  const render = () => layer(roster, camera, { far: 60 }, 'self', viewer)
   render()
   assert.equal(children.size, 1)
   const [node] = children
   assert.match(node.innerHTML, /Smile/)
   const before = node.style.transform
+  roster.get('Smile').sleeping = true
+  render()
+  assert.equal(node.style.transform, before)
   friend.position.y += 0.5
   render()
   assert.notEqual(node.style.transform, before)
@@ -60,7 +64,28 @@ test('Only other visible players have a plate, which follows their rig and disap
   render()
   assert.match(node.innerHTML, /rank-vip/)
   assert.match(node.innerHTML, /frame-coral/)
+  // Moving the camera away from the character does not move the cutoff.
+  roster.delete('behind')
+  camera.position.z = 30
+  camera.updateMatrixWorld()
+  viewer.z = 6
+  render()
+  assert.equal(children.size, 1)
+  viewer.z += 0.1
+  render()
+  assert.equal(children.size, 0)
+  assert.equal(roster.get('Smile').model.root, friend)
+  viewer.z = 5.9
+  render()
+  assert.equal(children.size, 1)
   roster.clear()
   render()
   assert.equal(children.size, 0)
+})
+
+test('Name range uses ground distance, even on a raised deck or on a diagonal', () => {
+  const viewer = { x: -10, z: 3, y: 4 }
+  assert.ok(inNameRange(viewer, { x: 6, z: 3, y: 9 }))
+  assert.ok(inNameRange(viewer, { x: -22, z: 13 }))
+  assert.ok(!inNameRange(viewer, { x: -22, z: 14 }))
 })

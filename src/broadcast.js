@@ -45,13 +45,69 @@ export function broadcast(audio, clock, onBlocked = () => {}) {
     unlocked = false,
     metadata = false,
     join = true,
-    resuming = false,
+    resumeTimer,
     pending
+  let offlineError = false,
+    stream,
+    version,
+    local,
+    loading,
+    warmAt = Infinity
   let nextCheck = 0,
     retry = 0,
     stalled,
     drifting,
     recoverAfter = 0
+
+  // Mobile media engines can report a buffered song yet request a fresh
+  // byte range on every seek after suspension. Keep one compressed Blob
+  // for that seek. Never swap a healthy, playing decoder mid-song.
+  function stageLocal() {
+    if (!local || audio.src === local) return
+    metadata = false
+    audio.preload = 'metadata'
+    audio.src = local
+  }
+  function releaseLocal() {
+    loading?.abort()
+    loading = undefined
+    if (local) URL.revokeObjectURL(local)
+    local = undefined
+    warmAt = Infinity
+  }
+  async function prepareLocal() {
+    warmAt = Infinity
+    const network = globalThis.navigator?.connection
+    if (network?.saveData || network?.effectiveType?.endsWith('2g')) return
+    const request = new AbortController()
+    loading = request
+    try {
+      const result = await fetch(stream, {
+        cache: 'force-cache',
+        priority: 'low',
+        signal: request.signal,
+      })
+      if (result.status !== 200 || !result.headers.get('content-type')?.startsWith('audio/')) return
+      const file = await result.blob()
+      if (request.signal.aborted || !file.size || file.size !== Number(version.split('-')[0])) return
+      local = URL.createObjectURL(file)
+      if (!active) stageLocal()
+    } catch {
+      // Missing space, blocked fetches or cancellation leave native streaming intact.
+    } finally {
+      if (request === loading) loading = undefined
+    }
+  }
+
+  function cancelResume() {
+    clearTimeout(resumeTimer)
+    resumeTimer = undefined
+  }
+  function resume() {
+    if (resumeTimer == null) return
+    retry = 0
+    play(performance.now())
+  }
 
   function position(ms) {
     if (!active || !station || !metadata || !Number.isFinite(audio.duration) || audio.duration <= 0) return
@@ -93,8 +149,13 @@ export function broadcast(audio, clock, onBlocked = () => {}) {
     )
       return
     if (audio.error) {
+      if (globalThis.navigator?.onLine === false) return
       metadata = false
-      audio.load()
+      if (!offlineError && local && audio.src === local) {
+        releaseLocal()
+        audio.src = stream
+      } else audio.load()
+      offlineError = false
       join = true
     }
     if (join) {
@@ -102,13 +163,15 @@ export function broadcast(audio, clock, onBlocked = () => {}) {
       // WebKit can emit playing for the old buffer before the seek has
       // landed. On automatic resume, let the fresh range arrive first.
       // Never postpone a first gesture which grants playback permission.
-      if (!gesture && audio.seeking && !resuming) {
-        resuming = true
-        retry = ms + 1800
+      if (!gesture && audio.seeking && resumeTimer == null) {
+        // A foregrounded page may not have a game frame scheduled yet.
+        // Bound the wait even if the browser drops the seeked event.
+        resumeTimer = setTimeout(resume, 300)
+        retry = ms + 300
         return
       }
     }
-    resuming = false
+    cancelResume()
     retry = ms + 2500
     // A paused/replaced play may reject after its replacement is already
     // audible. Only the current request can ask for another user gesture.
@@ -131,7 +194,16 @@ export function broadcast(audio, clock, onBlocked = () => {}) {
     )
   }
   audio.addEventListener('seeked', () => {
-    if (!resuming || audio.seeking) return
+    if (!audio.seeking) resume()
+  })
+  audio.addEventListener('error', () => {
+    if (!audio.error) return
+    // Some WebKit versions block even blob URLs while going offline.
+    // Keep the file, retry once connected and only fall back to the
+    // network if the decoder rejects it while online.
+    offlineError = globalThis.navigator?.onLine === false
+    if (!offlineError && (!local || audio.src !== local)) return
+    pending = undefined
     retry = 0
     play(performance.now())
   })
@@ -150,19 +222,24 @@ export function broadcast(audio, clock, onBlocked = () => {}) {
     if (stalled != null && performance.now() - stalled < 1600) stalled = undefined
   })
   return {
-    tune(row) {
+    tune(row, recordingVersion) {
+      releaseLocal()
       station = row
+      offlineError = false
+      version = recordingVersion
       metadata = false
-      resuming = false
+      cancelResume()
       join = true
       pending = stalled = drifting = undefined
       retry = recoverAfter = 0
-      audio.src = './radio/' + row.track + '.m4a'
+      stream = './radio/' + row.track + '.m4a' + (version ? '?v=' + encodeURIComponent(version) : '')
+      audio.src = stream
+      if (version) warmAt = performance.now() + 4500
       play(performance.now())
     },
     // Try once on arrival, then only in a real gesture if playback was denied.
     wake() {
-      if (resuming && unlocked) return
+      if (resumeTimer != null && unlocked) return
       if (audio.paused && !audio.error) {
         retry = 0
         pending = null
@@ -176,14 +253,20 @@ export function broadcast(audio, clock, onBlocked = () => {}) {
         active = live
         audio.preload = live ? 'auto' : 'none'
         join = true
-        resuming = false
+        cancelResume()
         retry = 0
         pending = stalled = drifting = undefined
-        if (!live) audio.pause()
+        if (!live) {
+          audio.pause()
+          stageLocal()
+        }
       }
       if (!active || !station) return
       if (audio.paused || audio.error) play(ms)
-      else position(ms)
+      else {
+        position(ms)
+        if (ms >= warmAt && !join && !audio.muted && !audio.seeking && audio.readyState >= 3) prepareLocal()
+      }
     },
   }
 }

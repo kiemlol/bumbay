@@ -72,6 +72,11 @@ export function bayServer({ origin, invite, adminInvite, secret, database, root,
   const files = inventory(root)
   const game = readFileSync(files.get('/').path, 'utf8')
   const meters = Object.keys(tracks).filter((track) => files.has('/radio/' + track + '.levels.bin'))
+  // The client may prepare the current recording for an offline seek on
+  // return from sleep. Key that private copy by the deployed audio file.
+  const recordings = Object.fromEntries(
+    Object.keys(tracks).map((id) => [id, files.get('/radio/' + id + '.m4a')?.etag.slice(1, -1)])
+  )
   const welcome = readFileSync(new URL('./join.html', import.meta.url))
   const sign = (value) => createHmac('sha256', secret).update(value).digest('base64url')
   const code = Buffer.from(invite.toUpperCase())
@@ -159,7 +164,9 @@ export function bayServer({ origin, invite, adminInvite, secret, database, root,
     // The first touch on the welcome screen can precede any API response.
     // Include an authenticated snapshot so play() can run in that gesture.
     if (get && (key === '/' || key === '/index.html')) {
-      const station = encodeURIComponent(JSON.stringify({ ...radio.current, meters, now: Date.now() }))
+      const station = encodeURIComponent(
+        JSON.stringify({ ...radio.current, meters, recordings, now: Date.now() })
+      )
       const page = game.replace('<head>', '<head><meta name="bay-station" content="' + station + '">')
       return res
         .writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' })
@@ -238,9 +245,11 @@ export function bayServer({ origin, invite, adminInvite, secret, database, root,
     if (!get || !f) return res.writeHead(404).end()
     const br = f.compressed && /\bbr\b/.test(req.headers['accept-encoding'] || '')
     const tag = f.etag.replace('"', br ? '"br-' : '"')
+    const version = path.searchParams.get('v')
+    const recording = key.startsWith('/radio/') && f.type === 'audio/mp4' && version === f.etag.slice(1, -1)
     res.setHeader(
       'Cache-Control',
-      key.startsWith('/assets/') || (/^\/[\w-]+\.(bin|glb|webp)$/.test(key) && path.searchParams.get('v'))
+      key.startsWith('/assets/') || recording || (/^\/[\w-]+\.(bin|glb|webp)$/.test(key) && version)
         ? 'private, max-age=31536000, immutable'
         : 'private, no-cache'
     )

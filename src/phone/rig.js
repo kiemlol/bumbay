@@ -243,7 +243,6 @@ export function phoneRig(
       }
       g.plate = p.plate
       g.user = p.user
-      g.sleeping = p.sleeping
       const { h, model } = g
       const live = p.on !== undefined
       const k = 1 - exp(-dt * (live ? 22 : 8))
@@ -303,10 +302,10 @@ export function phoneRig(
     draw(camera, s) {
       if (phone && s?.mode) frame(camera, localActor, phone, s)
     },
-    render(renderer, camera, s, t, dt) {
+    render(renderer, camera, s, t, dt, viewer) {
       // The camera, phone lens and this frame's fog have all been set.
       visitors(camera, s, t, dt)
-      s?.plates?.(roster, camera, scene.fog, s.user)
+      s?.plates?.(roster, camera, scene.fog, s.user, viewer)
       if (phone && s?.mode === 'selfie' && !s.inspect) selfie(renderer, camera, localActor, s.zoom)
       else renderer.render(scene, camera)
     },

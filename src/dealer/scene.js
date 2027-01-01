@@ -351,7 +351,7 @@ export function galleryScene(renderer, crew, resize, lib, displays, still = () =
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     walls(camera.position, door)
-    visitors.render(renderer, camera, phone, t, dt)
+    visitors.render(renderer, camera, phone, t, dt, hero)
   }
   return {
     async prepare(id) {

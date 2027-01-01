@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { projectedPlate } from '../plate-layer.js'
+import { inNameRange, projectedPlate } from '../plate-layer.js'
 import { phoneRig } from '../phone/rig.js'
 import { reaction, tableProps } from './props.js'
 import { tableView, pickPlayer } from './orbit.js'
@@ -306,6 +306,7 @@ export function cafeScene(renderer, crew, resize, library) {
       place = layout[idx]
     const chooser = table?.phase === 'choose'
     const seat = table?.seats.find((p) => p.id === state.id)
+    const viewer = seat ? chair(idx, seat.chair) : me
     const out = seat?.out && reaction(table, seat, now).watch
     const selfFuse = table?.phase === 'play' && table.stage === 'fuse' && table.turn === state.id
     const striking =
@@ -370,13 +371,18 @@ export function cafeScene(renderer, crew, resize, library) {
         self ? { device, phone, hero, overview: !!mode } : null
       )
       const decorated = t?.pranks?.some((e) => e.target === p.id && now - e.at > 960 && now - e.at < 4340)
-      if (!self && !(t?.stage === 'fuse' && t.turn === p.id) && (!decorated || aiming)) {
+      if (
+        !self &&
+        (p.bot || inNameRange(viewer, m.actor.root.position)) &&
+        !(t?.stage === 'fuse' && t.turn === p.id) &&
+        (!decorated || aiming)
+      ) {
         if (mode && i === (idx >= 0 ? idx : watch)) {
           const at = project(m.head.x, m.head.y, m.head.z)
           at.y -= Math.min(innerWidth, innerHeight) * 0.109
           tag(p, at, t, i, true, gaze?.plate ?? p.plate)
         } else if (!mode) {
-          const at = projectedPlate(m.actor, camera, gaze?.sleeping)
+          const at = projectedPlate(m.actor, camera)
           tag(p, at, t, i, false, gaze?.plate ?? p.plate)
         }
       }
@@ -456,7 +462,7 @@ export function cafeScene(renderer, crew, resize, library) {
         pool.push(m)
         guests.delete(id)
       }
-    if (phone?.mode && idx < 0) device.render(renderer, camera, { ...phone, peers: [] }, time, dt)
+    if (phone?.mode && idx < 0) device.render(renderer, camera, { ...phone, peers: [] }, time, dt, me)
     else renderer.render(scene, camera)
     warmup.visible = false
   }

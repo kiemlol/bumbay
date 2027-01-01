@@ -12,60 +12,28 @@ let lettering
 function letters() {
   if (lettering) return lettering
   const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 224
+  canvas.width = canvas.height = 128
   const c = canvas.getContext('2d')
   c.lineJoin = c.lineCap = 'round'
-  // Hand-drawn rounded letters stay legible against both the snow and sky.
-  for (const [x, y, h, tilt] of [
-    [78, 136, 116, -0.13],
-    [190, 125, 82, -0.06],
-    [284, 109, 69, 0.06],
-    [361, 86, 53, 0.13],
-    [423, 62, 42, 0.2],
+  c.translate(64, 64)
+  c.rotate(-0.09)
+  c.beginPath()
+  c.moveTo(-32, -37)
+  c.lineTo(32, -37)
+  c.lineTo(-32, 37)
+  c.lineTo(32, 37)
+  const glaze = c.createLinearGradient(0, -38, 0, 38)
+  glaze.addColorStop(0, '#ffffff')
+  glaze.addColorStop(0.6, '#baf5ff')
+  glaze.addColorStop(1, '#6fceff')
+  for (const [color, width] of [
+    ['#253967', 42],
+    ['#fffefa', 31],
+    [glaze, 24],
   ]) {
-    c.save()
-    c.translate(x, y)
-    c.rotate(tilt)
-    const w = h * 0.35
-    const v = h * 0.4
-    c.beginPath()
-    c.moveTo(-w, -v)
-    c.lineTo(w, -v)
-    c.lineTo(-w, v)
-    c.lineTo(w, v)
-    const glaze = c.createLinearGradient(0, -v, 0, v)
-    glaze.addColorStop(0, '#ffffff')
-    glaze.addColorStop(0.56, '#c9f9ff')
-    glaze.addColorStop(1, '#90caff')
-    for (const [color, width] of [
-      ['#fffce9', 0.54],
-      ['#20254a', 0.43],
-      [glaze, 0.23],
-    ]) {
-      c.strokeStyle = color
-      c.lineWidth = h * width
-      c.stroke()
-    }
-    c.restore()
-  }
-  for (const [x, y, r] of [
-    [161, 42, 19],
-    [454, 138, 14],
-    [395, 177, 8],
-  ]) {
-    c.beginPath()
-    for (let i = 0; i < 8; i++) {
-      const a = (i * PI) / 4,
-        d = i % 2 ? r * 0.36 : r
-      c.lineTo(x + cos(a) * d, y + sin(a) * d * 1.22)
-    }
-    c.closePath()
-    c.fillStyle = '#ffe582'
-    c.strokeStyle = '#393265'
-    c.lineWidth = 4
+    c.strokeStyle = color
+    c.lineWidth = width
     c.stroke()
-    c.fill()
   }
   lettering = new T.CanvasTexture(canvas)
   lettering.colorSpace = T.SRGBColorSpace
@@ -73,7 +41,7 @@ function letters() {
 }
 
 function makeNap(m) {
-  const signs = [0, 1].map(() => {
+  const signs = Array.from({ length: 5 }, () => {
     const sign = new T.Sprite(
       new T.SpriteMaterial({
         map: letters(),
@@ -82,9 +50,8 @@ function makeNap(m) {
         toneMapped: false,
       })
     )
-    sign.name = 'Zzzzz'
+    sign.name = 'Sleep Z'
     sign.visible = false
-    sign.center.set(0.5, 0.12)
     sign.raycast = () => {}
     m.root.add(sign)
     return sign
@@ -132,22 +99,20 @@ export function sleepPose(m, asleep, dt, seated = false) {
       arm.rotation.x = lerp(arm.rotation.x, -0.09 + 0.035 * breath, k)
     }
   }
-  const top = crownHeight(m) + (seated ? -0.08 : 0.05)
-  for (const [index, sign] of nap.signs.entries()) {
-    if (!asleep) {
-      sign.visible = false
-      continue
-    }
-    // Two alternating sprites let a new word bloom once a second while
-    // the previous one is still dissolving, without allocating per cycle.
-    const t = (nap.age - index) % 2
-    sign.visible = t >= 0 && t < 1.32
-    if (!sign.visible) continue
-    const lift = t / 1.32
-    const width = 0.83 + 0.45 * smoothstep(t, 0, 0.36) + 0.21 * lift
-    sign.scale.set(width, (width * 224) / 512, 1)
-    sign.position.set(0.08 + 0.22 * sin(4.35 * t) + 0.15 * lift, top + lift * (0.91 + 0.21 * lift), 0.04)
-    sign.material.rotation = 0.075 * sin(phase + t * 1.36)
-    sign.material.opacity = smoothstep(t, 0, 0.16) * (1 - smoothstep(t, 0.77, 1.32))
+  // Sprite centres are in the camera plane. Offset the glyphs there so
+  // the arc always rises on screen-right, even when the animal turns.
+  for (let i = 0; i < nap.signs.length; i++) {
+    const sign = nap.signs[i]
+    sign.visible = !!asleep
+    if (!asleep) continue
+    const u = ((nap.age * 2.25 + i) % nap.signs.length) / nap.signs.length
+    const arc = (u * PI) / 2
+    const x = 1.14 + 1.29 * sin(arc)
+    const y = 1.62 * (1 - cos(arc))
+    const size = 0.37 + 0.21 * u
+    sign.position.set(0, seated ? 2.35 : 2.48, 0)
+    sign.scale.set(size, size, 1)
+    sign.center.set(0.5 - x / size, 0.5 - y / size)
+    sign.material.opacity = k * smoothstep(u, 0, 0.12) * (1 - smoothstep(u, 0.8, 1))
   }
 }

@@ -361,7 +361,7 @@ export function campScene(renderer, crew, resize, library, port, kit) {
       camera,
       l.bearing
     )
-    phones.render(renderer, camera, state.phone, t, dt)
+    phones.render(renderer, camera, state.phone, t, dt, p)
   }
   return {
     prepare(pet) {

@@ -1,6 +1,13 @@
 # Bump Bay · Bàn giao Casino
 
-**Bản `48dfbee` nằm trên nhánh `feature/v10-freestyle-server`.** Giữ nguyên `main` và mẫu bài đã duyệt.
+**Bản `520e323` nằm trên nhánh `feature/v10-freestyle-server`.** Giữ nguyên `main` và mẫu bài đã duyệt.
+
+## Khung tên người chơi và danh hiệu
+
+- Mở **Chọn thú → Bảng tên** hoặc **Cài đặt → Khung tên và danh hiệu**. Xem thử 20 tổ hợp với chân dung thú và tên Bumbook. Khung mặc định là Sóng ngọc, danh hiệu là Mới. Bốn khung còn lại, VIP và Lão luyện cho phép đổi tự do. Chỉ hiện bảng tên trên đầu người chơi khác. Trong casino, trạng thái lượt và số lá nằm dưới khung. Camera tại bàn có người chơi khác chừa chỗ cho khung và đồng hồ.
+- Mở khóa Admin bằng mã mời riêng khi vào game hoặc ngay trong bảng chọn. Mã dùng được nhiều lần và chỉ cấp danh hiệu. Quyền gắn với hồ sơ đăng nhập theo cookie. Xem [hướng dẫn vận hành](deploy/README.md#bảng-tên-và-mã-mời-admin) trước khi đổi mã. Mã chỉ đặt trong cấu hình riêng, không đưa vào GitHub.
+- `src/nameplates.js` quy định các giá trị hợp lệ. `src/plate-art.js` và CSS dùng chung cho bản xem trước và các map. `server/phone.js` kiểm tra quyền ghi, `server/database.js` giữ danh sách hiển thị trong bộ nhớ. Dữ liệu phát trực tuyến và dữ liệu bàn bài lấy cùng hồ sơ. Không dùng nội dung danh hiệu do máy khách tự gửi trong gói di chuyển.
+- Đã đạt 297 kiểm thử và cả hai bản dựng ngoại tuyến, VM. Đã thử hai phiên Chromium ở thị trấn, gara, camping, hai tầng casino và khi ngồi bàn. Kiểm tra giao diện dọc, ngang, đổi ngay lúc đứng yên, từ chối mã thường, lưu và tải lại. Một số lượt thử bỏ qua lệnh vẽ 3D để kiểm tra đồng bộ. Đã kiểm tra khung hình WebGL trong thị trấn, UNO và Mèo nổ. Chưa thử trên iPhone thật.
 
 ## Tốc độ vào game và chuyển khu
 
@@ -69,9 +76,9 @@ Bản `7a1109c` đạt 273/273 kiểm thử tự động, gồm 43 kiểm thử 
 ## 4. Bản đang chạy trên máy chủ
 
 - Tên miền `bump-bay-vn.style.dev`, cổng 3210, dịch vụ `bump-bay`. Máy chủ trống khi triển khai. Đã sao lưu SQLite và kiểm tra bản sao bằng `PRAGMA quick_check` trước khi chạy [deploy/install.sh](deploy/install.sh).
-- Bản đang chạy là `/opt/bump-bay/releases/bay-48dfbee`. Bản liền trước là `bay-099c3ef`. Kiểm tra lại liên kết `/opt/bump-bay/current` trước lần cập nhật tiếp theo.
-- Gói mã ban đầu có SHA-256 `103f0eed4aed370bd68433f666dc123257215d53cb67ce7f3dc0a20a7071967c`. Thư mục `client/radio` được sao chép nguyên vẹn tại VM. Giữ nhạc, cấu hình, cơ sở dữ liệu và các bản sao lưu ngoài GitHub.
-- SHA-256 của gói đầy đủ đã cài là `aff76acc98731788717e70c4f8cad65b7b0b65ddc751d42edda3cb561629e4e8`. [Danh sách 99 tệp](docs/v10/loading-48dfbee/build-vm.sha256) có SHA-256 `dbf3898ddc027873ac32d2d08aa4e857bd61c6a1ab88a728126a892ea9ae9df1`. Đã kiểm tra `/healthz` qua tên miền thật, đối chiếu toàn bộ tệp trên VM và xác nhận hai tệp `/assets/main-CEfR4sgn.js` và `/assets/scene-worker-WCkAbbWg.js` do dịch vụ trả về khớp bản dựng. Đã kiểm tra chính sách lưu đệm qua tên miền cho cả bốn khu.
+- Bản đang chạy là `/opt/bump-bay/releases/bay-520e323`. Bản liền trước là `bay-48dfbee`. Kiểm tra lại liên kết `/opt/bump-bay/current` trước lần cập nhật tiếp theo.
+- Gói mã ban đầu có SHA-256 `fd8335b132918713097c4905bb1070641ed6541ee4ec309034df57ef451b0032`. Thư mục `client/radio` được sao chép nguyên vẹn tại VM. Giữ nhạc, cấu hình, cơ sở dữ liệu và các bản sao lưu ngoài GitHub.
+- SHA-256 của gói đầy đủ đã cài là `9cf3d2b11ae06f29ce4dc4e16a053148108210e1c9ee0a7a17c7883bd7bbaad8`. [Danh sách 100 tệp](docs/v10/plates-520e323/build-vm.sha256) có SHA-256 `45568e3829ca11a4054afe15e7172f52ca59361d36bee61b08feec692fc56f54`. Đã đối chiếu toàn bộ tệp trên VM và xác nhận `/assets/main-BPvbPs5J.js` và `/assets/scene-worker-WCkAbbWg.js` qua HTTPS. Đã kiểm tra `/healthz`, mở game bằng mã thường và xác nhận máy chủ từ chối gắn Admin trái phép. Đã xác nhận mã riêng bằng bản cài đặt trên VM với cơ sở dữ liệu tạm trong bộ nhớ.
 
 ## 5. Kiểm tra lại khi phát triển tiếp
 

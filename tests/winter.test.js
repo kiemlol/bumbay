@@ -20,6 +20,7 @@ import {
 import { fishingSpot, townWaters } from '../src/waterfront.js'
 import { skyTime, dayLength } from '../src/season.js'
 import { decodeTown, instances } from '../src/scenery.js'
+import { groveSizes, landmarks } from '../src/camp/islets.js'
 
 const tick = (g, n, input = {}) => {
   for (let i = 0; i < n; i++) assert.equal(g.step(input, dt), -1)
@@ -277,6 +278,52 @@ test('Scene keeps full geometry between camera and hero, and only drops a distan
     camera.updateMatrixWorld()
     return draw(camera, focus, false, true, focus)
   }
+  // Inspect the exact instance. A nearer tree of the same species can otherwise
+  // mask switching the tree under test to a cheaper mesh.
+  function renderedAt(key, x, z) {
+    const matrix = new T.Matrix4()
+    return scene.children.some((m) => {
+      if (!m.visible || !m.isInstancedMesh || m.geometry !== lib[key]) return false
+      for (let i = 0; i < m.count; i++) {
+        m.getMatrixAt(i, matrix)
+        if (Math.hypot(matrix.elements[12] - x, matrix.elements[14] - z) < 0.01) return true
+      }
+      return false
+    })
+  }
+  for (const key of [
+    'BakeryHall',
+    'Hotel',
+    'Bistro',
+    'Rotunda',
+    'Palm',
+    'Blossom',
+    'Solstice',
+    'Noel',
+    'Cypress',
+    'Garland',
+    'Hedge',
+    'Fountain',
+    'Reef',
+    'Outcrop',
+    'Pebbles',
+  ]) {
+    const { x, z } = sites.find((p) => p.model === (key === 'Cypress' ? 'Noel' : key))
+    const winter = key !== 'Cypress'
+    for (const d of [12, 31, 36, 48, 54, 32, 12]) {
+      camera.position.set(x, 5, z + d)
+      camera.lookAt(x, 1.5, z)
+      camera.updateMatrixWorld()
+      const hero = { x, z: z + d - 14 }
+      if (d === 48 && key === 'Palm') {
+        draw(camera, hero, true, winter)
+        assert(renderedAt('Palm_LOD', x, z))
+      }
+      draw(camera, hero, false, winter)
+      assert(renderedAt(key, x, z), key + ' at ' + d)
+      assert(!renderedAt(key + '_LOD', x, z), key + ' at ' + d)
+    }
+  }
   const tinted = (k) =>
     scene.children.some(
       (o) =>
@@ -309,17 +356,33 @@ test('Scene keeps full geometry between camera and hero, and only drops a distan
   ]) {
     const { x, z } = sites.find((p) => p.model === key)
     behind(x, z + 6, z - 3)
-    const rendered = scene.children.filter((m) => m.visible && m.geometry === lib[key] && m.isInstancedMesh)
-    const matrix = new T.Matrix4()
-    assert(
-      rendered.some((m) =>
-        Array.from({ length: m.count }, (_, i) => {
-          m.getMatrixAt(i, matrix)
-          return Math.hypot(matrix.elements[12] - x, matrix.elements[14] - z) < 0.01
-        }).some(Boolean)
-      ),
-      key
-    )
+    assert(renderedAt(key, x, z), key)
     assert(!tinted(key))
+  }
+})
+
+test('Camp keeps island detail as the camera moves and still cuts away intervening trees', () => {
+  const lib = decodeTown(readFileSync('public/lake.bin'))
+  const scene = new T.Scene(),
+    lights = []
+  const draw = landmarks(
+    scene,
+    lib,
+    lights,
+    groveSizes(() => 0.5)
+  )
+  const halo = new T.Float32BufferAttribute(lights, 3)
+  for (const key of ['Maple', 'Cherry', 'Beacon']) {
+    const tree = scene.children.find((m) => m.geometry === lib[key])
+    const { x, z } = tree.position
+    for (const d of [10, 23, 38, 17]) {
+      draw({ x, z: z + 4 }, { x, y: 5, z: z + d }, 0, 0, halo)
+      assert(tree.visible)
+      assert(tree.geometry === lib[key], key + ' at ' + d)
+    }
+    draw({ x, z: z - 3 }, { x, y: 5, z: z + 8 }, 0, 0, halo)
+    assert(!tree.visible)
+    draw({ x, z: z - 3 }, { x, y: 5, z: z - 12 }, 0, 0, halo)
+    assert(tree.visible)
   }
 })

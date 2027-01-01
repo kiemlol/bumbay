@@ -6,6 +6,7 @@ import {
   river,
   onLand,
   seaLevel,
+  stationAt,
   obstacles,
   across,
   overDeck,
@@ -34,7 +35,15 @@ export function shoreline(x, z) {
       const angle = heading + off
       const tx = x + Math.sin(angle) * span,
         tz = z + Math.cos(angle) * span
-      if (coast(tx, tz) < 1.36 || onLand(tx, tz) || decks.some((d) => overDeck(d, tx, tz, 0.85))) continue
+      if (
+        coast(tx, tz) < 1.36 ||
+        onLand(tx, tz) ||
+        decks.some((d) => {
+          const t = stationAt(d, tx, tz)
+          return t <= d.start + 0.33 && t >= d.end - 0.33 && Math.abs(across(d, tx, tz)) < d.half + 0.85
+        })
+      )
+        continue
       return {
         bridge: !!above && above !== wharf,
         angle,
@@ -42,7 +51,7 @@ export function shoreline(x, z) {
         raised: !!above,
         depth: seaLevel + 0.045,
         side: 0,
-        water: riverDistance(tx, tz) > -4 ? 'Sông Ngân' : 'Vịnh Bông',
+        water: riverDistance(tx, tz) > 0 ? 'Sông Ngân' : 'Vịnh Bông',
       }
     }
 }
@@ -86,7 +95,12 @@ function castView(f, spot) {
 // Find the first unobstructed stretch of water along the chosen bearing.
 // Leave clearance to reel back to the shoreline or the edge of the wharf.
 export function townWaters(spot) {
-  const openWater = (x, z) => coast(x, z) > 0.18 && !decks.some((d) => overDeck(d, x, z, 0.34))
+  const openWater = (x, z) =>
+    coast(x, z) > 0.18 &&
+    !decks.some((d) => {
+      const t = stationAt(d, x, z)
+      return t < d.start + 0.25 && t > d.end - 0.25 && Math.abs(across(d, x, z)) < d.half + 0.34
+    })
   let last
   function lane(p, angle, rod) {
     if (last && last.angle === angle && last.rod === rod && last.x === p.x && last.z === p.z) return last
@@ -126,7 +140,7 @@ export function townWaters(spot) {
     const path = lane(p, angle, rod)
     if (!path.usable) return null
     const m = toss(p, angle, power, rod)
-    const stream = riverDistance(m.x, m.z) > -4
+    const stream = riverDistance(m.x, m.z) > 0
     const area = m.span > 9 ? 3 : !stream ? 1 : m.z < river.z ? 2 : 0
     return { ...m, landing: path.landing, area, water: stream ? 'Sông Ngân' : 'Vịnh Bông' }
   }

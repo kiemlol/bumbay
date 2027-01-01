@@ -105,19 +105,17 @@ function lighting(scene, u) {
       depthWrite: false,
       blending: T.AdditiveBlending,
       uniforms: u,
-      vertexShader: `uniform float pixelHeight,night,midwinter,panorama;
+      vertexShader: `uniform float pixelHeight,night,midwinter;
     attribute float width; varying float energy;
     void main(){
      vec4 p=viewMatrix*vec4(position,1.);
      float d=-p.z;
      energy=night*(1.-smoothstep(31.,53.,d))*smoothstep(1.,4.,d);
-     energy=mix(energy,night*2.08,panorama);
      if(width>3. && width<3.5)energy*=midwinter;
      if(width<0.)energy=midwinter*(.63+night*.61)*(1.-smoothstep(24.,46.,d))*smoothstep(1.,3.,d);
-     energy*=step(0.,d);
-     p.z+=abs(width)*(.24+.24*panorama);
+     p.z+=abs(width)*.24;
      gl_Position=projectionMatrix*p;
-     gl_PointSize=min(230.,abs(width)*(1.+.67*panorama)*pixelHeight*projectionMatrix[1][1]*.5/max(1.,d));
+     gl_PointSize=min(230.,abs(width)*pixelHeight*projectionMatrix[1][1]*.5/max(1.,d));
     }`,
       fragmentShader: `varying float energy;void main(){
     float k=max(0.,1.-2.*length(gl_PointCoord-.5));
@@ -154,7 +152,6 @@ function lighting(scene, u) {
 
 export function weather(scene, renderer, light, sky, fill) {
   const u = {
-    panorama: { value: 0 },
     night: { value: 0 },
     dusk: { value: 0 },
     daylight: { value: 1 },
@@ -178,7 +175,6 @@ export function weather(scene, renderer, light, sky, fill) {
     u,
     update(t, g, overview) {
       const { hour, day, sunset, glow } = skyTime(t, g.dayMode)
-      u.panorama.value = Number(!!overview)
       u.seconds.value = t
       u.pixelHeight.value = renderer.domElement.height
       u.midwinter.value = Number(g.winter)
@@ -186,7 +182,7 @@ export function weather(scene, renderer, light, sky, fill) {
       u.night.value = glow
       u.dusk.value = sunset
       snow.visible = g.winter && !overview
-      sparkle.visible = glow > 0.01 || (g.winter && !overview)
+      sparkle.visible = (glow > 0.01 || g.winter) && !overview
       const az = ((hour - 12) * PI) / 12
       u.sunVector.value.set(-Math.sin(az), Math.max(0.14, cos(az) * 0.87), -0.56).normalize()
       scene.fog.color
@@ -243,7 +239,7 @@ export function hallDoors(scene) {
   })
   return (g, seen) => {
     for (const { panels, root, i } of doors) {
-      root.visible = seen.has(i) && (!g.overview || i < pads.length)
+      root.visible = i >= pads.length ? !g.overview : seen.has(i)
       if (!root.visible) continue
       const open = g.door?.i === i ? g.door.open : 0
       // Both leaves pivot inward around the jamb, clear of the exhibits.

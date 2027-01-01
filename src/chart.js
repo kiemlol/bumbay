@@ -177,6 +177,7 @@ export function prepareChart(plan, mask) {
   place('Casino', 73, cafeEntrance.z - 3)
   place('Gara ô tô', 73, garageStop.z)
   place('La Bàn', 0, -21)
+  place('Sông Ngân', -31, 4)
   c.font = '1000 26px Nunito'
   pads.forEach((p, i) => {
     const x = (96 + p.x) * 4,

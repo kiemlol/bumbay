@@ -8,6 +8,7 @@ import {
   seaLevel,
   coast,
   hub,
+  boulevard,
   hotel,
   headland,
   basin,
@@ -61,7 +62,7 @@ export const across = (d, x, z) => (d.east ? d.z - z : x - d.x)
 export const deckPoint = (d, station, side = 0) => (d.east ? [station, d.z - side] : [d.x + side, station])
 export function overDeck(d, x, z, gap = 0) {
   const s = stationAt(d, x, z)
-  return s <= d.start + gap && s >= d.end - gap && Math.abs(across(d, x, z)) <= d.half + gap
+  return s <= d.start && s >= d.end && Math.abs(across(d, x, z)) <= d.half + gap
 }
 export function crown(d, station) {
   if (!d.crown) return 0
@@ -77,7 +78,7 @@ export const banks = [-1, 1].map((side) => ({
   side,
   left: -32,
   right: 32,
-  seats: side === 1 ? [-30, -21, 21, 30] : [-30, -17, 17, 30],
+  seats: [-30, -21, 21, 30],
 }))
 export const sites = [],
   obstacles = [],
@@ -107,8 +108,9 @@ for (const [i, p] of pads.entries()) {
   site.hall = i
   const canopy = add(['RoseRoof', 'LagoonRoof', 'IndigoRoof'][i % 3], p.x, p.doorZ)
   // Include the lit plinths, recessed doors and projecting brass handles.
-  wall(p.x, p.doorZ - 3.77 * p.front, 5.62, 4.23, 8.4)
-  site.facade = canopy.facade = obstacles.at(-1)
+  wall(p.x, p.doorZ - 3.77 * p.front, 5.62, 4.23, 6.5)
+  // The fascia extends above the gameplay collider. Only the camera needs its height.
+  site.facade = canopy.facade = { ...obstacles.at(-1), height: 8.4 }
 }
 
 export const stage = { x: -31, z: -56.7 }
@@ -116,7 +118,7 @@ export const fountain = { x: hub.x, z: hub.z }
 export const wheel = { x: -68, z: -10, r: 10, hub: 13.5, drop: 1.71, yaw: Math.PI / 2 }
 export const clock = { x: 11.8, z: -56.35 }
 export const ride = { x: 64, z: 42 }
-export const pavilion = { x: 60, z: -49 }
+export const pavilion = { x: 60, z: -52.8 }
 export const gate = { x: 0, z: 41 }
 stop('ride', 'Đu quay hoa', 'Lên đu quay', 'ferris-wheel', ride.x, ride.z, -6.75, 8)
 stop('bell', 'Tháp đồng hồ', 'Rung chuông', 'bell', clock.x, clock.z, 4.95, 5)
@@ -136,51 +138,35 @@ waterfrontRails(bridges, wharf, (x1, z1, x2, z2) => {
     add('Quay', x1 + t * dx, z1 + t * dz, yaw).width = length / (4 * n)
   }
 })
-for (const b of banks)
-  for (const x of b.seats) {
-    const seat = stop(
-      'bench',
+// The pose, landing spot and footprint use the same forward direction.
+function bench(name, x, z, yaw, local = true, approach = 2.01) {
+  const s = Math.sin(yaw),
+    c = Math.cos(yaw)
+  const seat = stop('bench', name, 'Ngồi nghỉ', 'armchair', x, z, c * approach, 2.28, s * approach)
+  seat.yaw = yaw
+  seat.local = local
+  wall(x, z, 2.06, 0.73, 2.12)
+  if (yaw !== 0 && yaw !== Math.PI) Object.assign(obstacles.at(-1), { yaw, c, s })
+}
+solid('Clock', clock.x, clock.z, 2.75, 3.25, 5, false, 0, 0.785)
+wall(ride.x, ride.z, 5.45, 5.45, 6, true)
+// Explore offers one seat per bank, south first. All other seats remain
+// usable in person without duplicating destinations in the menu.
+for (const b of [...banks].reverse())
+  for (const x of b.seats)
+    bench(
       b.side === 1 ? 'Ghế ven sông' : 'Ghế ngắm cầu',
-      'Ngồi nghỉ',
-      'armchair',
       x,
       b.z + 3.44 * b.side,
-      -1.77 * b.side,
-      2.28
+      b.side === 1 ? Math.PI : 0,
+      x !== -21,
+      1.77
     )
-    seat.yaw = b.side === 1 ? Math.PI : 0
-    seat.local = Math.abs(x) === 30
-  }
-for (const [x, z, sign] of [
-  [-10, -109, 1],
-  [10, -109, 1],
-  [-69, 11, -1],
-  [-69, -34, -1],
-  [-52, -58, 1],
-  [33, -56, 1],
-]) {
-  const seat = stop(
-    'bench',
-    Math.abs(x) < 15 ? 'Ghế ngắm đảo' : 'Ghế dạo biển',
-    'Ngồi nghỉ',
-    'armchair',
-    x,
-    z,
-    sign * 2.01,
-    2.28
-  )
-  seat.yaw = sign === 1 ? 0 : Math.PI
-  seat.local = true
-}
-for (const p of places) {
-  const [w, d, h, round] = {
-    ride: [5.45, 5.45, 6, true],
-    bench: [2.06, 0.73, 2.12],
-    bell: [2.75, 3.25, 16],
-  }[p.id]
-  if (p.id === 'bell') solid('Clock', clock.x, clock.z, w, d, h, round, 0, 0.785)
-  else wall(p.x, p.z, w, d, h, round)
-}
+for (const side of [-1, 1]) bench('Ghế ngắm đảo', side * 10, -109, (-side * Math.PI) / 4)
+// Two quiet bays on the western promenade. Leave the Ferris wheel landing open.
+const seaWalk = -72.5
+const restAreas = [hub.z - 21, hub.z + 21]
+for (const z of restAreas) for (const dz of [-6, 6]) bench('Ghế dạo biển', seaWalk, z + dz, -Math.PI / 2)
 solid('Stage', stage.x, stage.z, 6.44, 3.47, 6)
 // Face the southern arrival path on the compass.
 solid('Fountain', fountain.x, fountain.z, 4, 4, 1.04, true)
@@ -238,24 +224,14 @@ for (let i = 0; i < 8; i++) {
   wall(pavilion.x + 4.44 * Math.sin(a), pavilion.z + 4.44 * Math.cos(a), 0.56, 0.56, 5, true)
 }
 // A sheltered reading spot under the dome, accessible through every arch.
-const gazebo = stop(
-  'bench',
-  'Lầu Ngọc Trai',
-  'Ngồi nghỉ',
-  'armchair',
-  pavilion.x,
-  pavilion.z - 1.5,
-  2.01,
-  2.28
-)
-gazebo.yaw = 0
-gazebo.local = true
-wall(gazebo.x, gazebo.z, 2.06, 0.73, 2.12)
+// The south-west arch lines up with the diamond at the turn.
+const diagonal = 1.5 * Math.SQRT1_2
+bench('Lầu Ngọc Trai', pavilion.x + diagonal, pavilion.z - diagonal, -Math.PI / 4)
 for (const [x, z, yaw] of [
   [-50.8, -62.22, 0.18],
   [-37.15, -62.18, -0.18],
-  [38, -56, 0.04],
-  [51, -53, -0.84],
+  [wharf.x - 7.5, -56.5, 0.24],
+  [wharf.x + 7.5, -56.5, -0.24],
 ]) {
   solid('Terrace', x, z, 2.12, 1.57, 3.6, true, yaw, 0.93)
 }
@@ -277,57 +253,50 @@ for (const s of [-1, 1])
     for (const da of [-0.155, 0, 0.155])
       wall(12.9 * Math.sin(a + da), hub.z + 12.9 * Math.cos(a + da), 1.24, 1.24, 1.38, true)
   }
-export const lamps = [
-  ...[-57.5, -44.5, -31.5, -18.5, 18.5, 31.5, 44.5, 57.5].map((x) => [x, 37.2]),
-  ...[-41.3, -31.36, 1.48, 10.73, 19.98, 29.55].map((z) => [64.46, z]),
-  [-62, 21],
-  [-71, 26],
-  [-63, -40],
-  [-71, -31],
-  [-38.55, -54.2],
-  [-23.4, -54.2],
-  [8, -54.2],
-  [15.7, -54.2],
-  [40, -58],
-  [48, -58],
-  [-50, -54],
-  [-47.8, -63],
-  [-40.2, -63],
-  [-54, -70],
-  [-34, -70],
-  [55.55, -44.35],
-  [65, -44],
-  ...beaches.flatMap((b) =>
-    b.gates.flatMap(([a, h]) => [
-      [a - 0.96, -59.13],
-      [h + 0.96, -59.13],
-    ])
-  ),
+// Light the pavement from its kerb. Follow the actual corner arcs so a
+// post never strays onto the bend or back into a shop's display window.
+const { side, north, south, width, r } = boulevard
+const setback = width / 2 + 1.08
+const outer = r + setback
+function bend(x, end) {
+  const k = end === north ? -1 : 1
+  const dx = Math.abs(x) - (side - r)
+  return [x, end + k * (Math.sqrt(outer ** 2 - dx ** 2) - r)]
+}
+function sideLight(s, z) {
+  const dz = Math.max(0, north + r - z, z - south + r)
+  return [s * (side - r + Math.sqrt(outer ** 2 - dz ** 2)), z]
+}
+export const streetLights = [
+  [-16, north - setback],
+  [17.25, north - setback],
+  bend(-38.95, north),
+  [33, north - setback],
 ]
 for (const s of [-1, 1]) {
-  lamps.push(
-    [s * 4.74, -57.7],
-    [s * 4.82, -88.94],
-    [s * 15.7, -104.6],
-    [s * 7.14, -118],
-    [s * 5.32, -31.54],
-    [s * 5.32, 11.54],
-    [s * 47.2, -16.58],
-    [s * 47.2, -3.42],
-    [s * 37, -39.45],
-    [s * 37, 19.45],
-    [s * 25.36, -40.55],
-    [s * 25.36, 20.55],
-    [s * 46, -30],
-    [s * 46, 10],
-    [s * 71, 36.18],
-    [s * 21, 49.6],
-    [s * 46, 49.6]
+  streetLights.push(
+    [s * 6.85, north - setback],
+    bend(s * 49.85, north),
+    bend(s * 43.8, south),
+    [s * 18.5, south + setback],
+    [s * 26.3, south - setback],
+    [s * 26.3, north + setback],
+    // Stagger the west light between the sea-facing seats and the cherry.
+    sideLight(s, s < 0 ? -28 : -31.38),
+    [s * (side - setback), hub.z - 7.55],
+    sideLight(s, 0.84),
+    sideLight(s, 20)
   )
+}
+// Lamps along the four radial walks and the lighthouse promenade are
+// separate from the boulevard. The pearl dome already has its own light.
+export const lamps = [...streetLights]
+for (const s of [-1, 1]) {
+  lamps.push([s * 5.05, -89.6], [s * 15.7, island.z], [s * 9, -118.5], [s * 5.32, -31.54], [s * 5.32, 11.54])
   for (const t of [-1, 1]) {
     lamps.push([s * 12.8, hub.z + 6.46 * t], [s * 6.75, hub.z + 12.47 * t])
     solid('Ensign', s * 47.2, hub.z + 10.27 * t, 0.29, 0.29, 6.53, true, (-s * Math.PI) / 2)
-    solid('Ensign', s * 10.95, hub.z + 29.85 * t, 0.29, 0.29, 6.53, true, t === 1 ? Math.PI : 0)
+    solid('Ensign', s * 9.5, hub.z + 29.85 * t, 0.29, 0.29, 6.53, true, t === 1 ? Math.PI : 0)
   }
   for (const z of [-82, -64]) add('Ensign', wharf.x + s * 2.87, z, 0, 0.68)
   solid('Ensign', s * 4.94, -91.5, 0.29, 0.29, 6.53, true)
@@ -340,91 +309,48 @@ function garden(model, x, z, k, a = 0) {
   add(model, x, z, a, k, 0.41)
   wall(x, z, 1.34, 1.34, 5, true)
 }
+// Palms follow the water, never the shopfronts. Put the tall canopies
+// behind the two terraces and keep the gate, pier and pavilion axes open.
 for (const s of [-1, 1]) {
-  for (const [x, z, k] of [
-    [39.5, -40.3, 0.89],
-    [48.05, -24, 0.93],
-    [48.05, 4, 0.87],
-    [39.5, 21.1, 0.81],
-    [8.55, 37, 0.91],
-    [58, 27.6, 0.87],
-    [11, -91.8, 0.77],
-    [5.4, -113, 0.97],
-  ]) {
-    garden('Palm', s * x, z, k, s * z * 0.21)
+  for (const t of [-1, 1]) {
+    garden('Palm', s * 35.2, hub.z + t * 31.78, 0.76, s * t)
+    // The western arcade is longer by one hall. Leave its diagonal view open.
+    const alongBank = s < 0 && t > 0 ? 17.5 : 21
+    garden('Palm', s * 47.3, hub.z + t * alongBank, 0.8, s * t * 2.3)
   }
+  garden('Palm', hotel.x + s * 10.8, -65.4, 0.88, s * 0.45)
+  garden('Blossom', s * 12.2, island.z + 10.6, 0.84, s * 0.85)
+  garden('Palm', s * 6.25, island.z - 8.5, 0.85, -s * 0.81)
 }
-for (const [x, z] of [
-  [-54, -64],
-  [-34, -65.5],
-  [-14, -55.7],
-  [27.3, -55.7],
-  [-63.5, 26],
-]) {
-  garden('Palm', x, z, 0.94, x * 1.71)
-}
-for (const [x, z, k] of [
-  [13, -110, 0.94],
-  [-14, -102, 0.86],
-  [52.2, -49.17, 0.94],
-  [66, -53, 1.1],
-  [-56, -53, 0.94],
-  [-67, -49, 0.93],
-  [60, 21, 0.82],
-  [-67, 31, 0.89],
-  [-63, -23, 0.95],
-  [-63, 5, 0.95],
-  [-35, -73, 0.83],
-  [19.75, -56, 0.85],
-]) {
-  garden('Blossom', x, z, k, z * 0.19)
-}
+for (const z of restAreas) garden('Blossom', seaWalk, z, 0.98, z * 0.27)
+garden('Blossom', -64, -49, 1.07)
+garden('Blossom', -73.7, 37.5, 0.92)
+garden('Blossom', 68.4, -53.8, 1.04, 1.3)
+garden('Blossom', 24.5, -56.15, 0.86, 2.2)
 export const firs = [
-  [-71, -40, 0.79],
-  [45, -54, 0.78],
-  [-63, 15, 0.86],
-  [61.7, -37.7, 0.78],
+  [-64, -41, 0.82],
+  [-65.6, 9.8, 0.82],
 ]
 export const spruces = [
   [-54, -73, 0.74, 0],
-  [31, -60, 0.78, 0.32],
-  [51, -58, 0.83, 0.44],
-  [-69, 17, 0.86, 0.34],
-  [-45, 35.16, 0.9, 0],
-  [45, 35.16, 0.9, 0.1],
-  [62, -1, 0.79, 0.1],
-  [-62, -2, 0.82, 0],
+  [-34, -73, 0.74, 0.3],
+  [-73, -48, 0.8, 0.2],
+  [72, 32.2, 0.8, 0.1],
+  [72, -45, 0.8, 0.1],
 ]
 for (const [x, z, k] of firs) solid('Solstice', x, z, 2.56 * k, 2.56 * k, 5, true, 0, k)
 for (const [x, z, k, yaw] of spruces) solid('Noel', x, z, 1.74 * k, 1.83 * k, 4, true, yaw, k)
-for (const [x, z] of [
-  [-4.4, -119],
-  [4.4, -119],
-  [-12, -112],
-  [12, -112],
-  [-15, -99],
-  [15, -99],
-  [-15, -108],
-  [15, -108],
-  [-62, -55],
-  [-65, -52],
-  [-54, -61.4],
-  [-54.9, -58.8],
-  [-49.2, -77.5],
-  [-37.8, -77],
-  [64, -56],
-  [56, -55],
-  [-69, 14],
-  [66, 34],
-  [-71, -21],
-  [23, -55],
-  [-17.5, -55.2],
-  ...[-1, 1].flatMap((s) => [
-    [s * 20, 36.6],
-    [s * 33.7, 36.6],
-  ]),
-]) {
-  solid('Hedge', x, z, 0.91, 0.91, 1.25, true, x * 0.12, 1.07)
+function flowers(x, z, k = 1) {
+  solid('Hedge', x, z, k, k, 1.25 * k, true, x * 0.12, k)
+}
+for (const s of [-1, 1]) {
+  // Low colour at the plinths leaves the neighbouring games visible.
+  flowers(s * 5.9, gate.z - 2.48, 0.89)
+  flowers(pavilion.x + 4.9 * s, pavilion.z + 4.9 * s)
+  flowers(hotel.x + 9.5 * s, -60.25, 0.91)
+  flowers(s * 4.55, -118.8)
+  flowers(s * 14.9, -99)
+  for (const z of restAreas) flowers(seaWalk, z + s * 9.6, 0.91)
 }
 export function riverDistance(x, z) {
   return Math.min(basin.width - Math.abs(x), basin.depth - Math.abs(z - hub.z))

@@ -1,8 +1,8 @@
 // Repeatable inputs including holding the stick after striking a solid.
 export const runs = {
-  // Approach the blossom planter at (-63, -23) straight on and at a glancing angle.
-  maple: [-56.83, -23, -1, 0],
-  diagonal: [-59.6, -30, -0.46, 1],
+  // Approach the blossom planter at (-72.5, -31) straight on and at a glancing angle.
+  maple: [-66.33, -31, -1, 0],
+  diagonal: [-69.1, -38, -0.46, 1],
   bark: [32, 25, 1, -0.35],
   house: [56, 6.1, 1, 0],
   corner: [55.6, 11.37, 0.89, -1],

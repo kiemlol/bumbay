@@ -184,13 +184,13 @@ export function buildBoardwalk(scene) {
         const u = limit(plaza.active >= 0 ? a / 0.46 : plaza.exitTime / 0.42, 0, 1)
         const k = u * u * (3 - 2 * u)
         const start = m.root.position
-        start.x += (p.x - start.x) * k
+        start.x += (p.x + sin(p.yaw) * 0.312 - start.x) * k
         start.y += (0.915 - start.y) * k + 0.335 * sin(PI * k)
         start.z += (p.z + cos(p.yaw) * 0.312 - start.z) * k
         m.root.rotation.y += Math.atan2(sin(p.yaw - m.root.rotation.y), cos(p.yaw - m.root.rotation.y)) * k
         sit(m, t, k)
         m.shade.visible = k > 0.64
-        m.shade.position.set(p.x, 1.268, p.z + cos(p.yaw) * 0.135)
+        m.shade.position.set(p.x + sin(p.yaw) * 0.135, 1.268, p.z + cos(p.yaw) * 0.135)
         m.shade.scale.set(0.85, 0.73, 1)
         m.shade.material.opacity = 0.54 * k
         return

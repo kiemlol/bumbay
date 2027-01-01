@@ -198,7 +198,6 @@ export function instances(scene, library, paint, leaves) {
       street: layer(name, false),
       map: layer(name + '_LOD', false),
       tiny,
-      landscape: bush || /^(Reef|Outcrop|Garland|Hedge|Fountain)$/.test(name),
     }
   })
   const frustum = new T.Frustum(),
@@ -262,13 +261,9 @@ export function instances(scene, library, paint, leaves) {
           continue
         }
         const shadow = !tiny && Math.abs(entry.x - hero.x) < 21 && Math.abs(entry.z - hero.z) < 21
-        // The same silhouettes serve the panorama and the far shore.
-        // Use the lens, not the avatar, so near-camera plants keep their detail.
-        if (set.landscape && !overview) {
-          const distance = entry.bounds.distanceToPoint(camera.position)
-          entry.far = distance > (entry.far ? 31 : 35)
-        }
-        const mesh = overview || entry.far ? map : shadow ? local : street
+        // Local and street share full geometry. Only the explicit overhead map
+        // may substitute a simplified mesh, never a change in camera distance.
+        const mesh = overview ? map : shadow ? local : street
         mesh.setMatrixAt(mesh.count++, entry.matrix)
       }
       for (const mesh of [local, street, map]) {

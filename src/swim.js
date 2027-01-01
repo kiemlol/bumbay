@@ -8,7 +8,7 @@ import {
   sites,
   seaLevel,
   wharf,
-  overDeck as covers,
+  across,
   stationAt,
   crown,
 } from './town.js'
@@ -30,7 +30,10 @@ export function swell(x, z, t) {
   )
 }
 function overDeck(x, z, gap = 0) {
-  return decks.find((d) => covers(d, x, z, gap))
+  return decks.find((d) => {
+    const t = stationAt(d, x, z)
+    return abs(across(d, x, z)) < d.half + gap && t < d.start + gap && t > d.end - gap
+  })
 }
 // The first boat is moored whenever the player is in the water.
 // Keep hulls and exposed rocks in the same survey as the renderer.

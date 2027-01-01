@@ -138,7 +138,7 @@ export function createPort(renderer, crew, library, bikes) {
       sit = seated
         ? T.MathUtils.smoothstep(plaza.active >= 0 ? plaza.elapsed / 0.46 : plaza.exitTime / 0.42, 0, 1)
         : 0,
-      cx = seated ? T.MathUtils.lerp(camX, activity.x, sit) : camX,
+      cx = seated ? T.MathUtils.lerp(camX, activity.x + sin(activity.yaw) * 0.312, sit) : camX,
       cz = seated ? T.MathUtils.lerp(camZ, activity.z + cos(activity.yaw) * 0.312, sit) : camZ,
       ride = activity?.id === 'ride',
       overview = plaza.overview || activity?.id === 'look'

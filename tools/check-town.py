@@ -88,7 +88,7 @@ locations = {
     "ride": (64, 35.25),
     "bench": (-21, 20.67),
     "bench-wide": (-21, 20.67),
-    "bench-north-tall": (-17, -40.67),
+    "bench-north-tall": (-21, -40.67),
     "east-square": (41, 22.98),
     "spray": (0, -4.62),
     "sail": (44, -72.78),

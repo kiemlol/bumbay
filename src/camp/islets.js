@@ -161,7 +161,6 @@ export function landmarks(scene, library, lights, sizes) {
         halo.needsUpdate = true
       }
       const dist = hypot(m.position.x - camera.x, m.position.z - camera.z)
-      m.geometry = library[name + (dist > 21 ? '_LOD' : '')]
       m.castShadow = dist < 31
     }
   }

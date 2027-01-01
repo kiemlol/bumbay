@@ -1,6 +1,13 @@
 # Bump Bay · Bàn giao Casino
 
-**Bản Casino `099c3ef` nằm trên nhánh `feature/v10-freestyle-server`.** Giữ nguyên `main` và mẫu bài đã duyệt.
+**Bản `48dfbee` nằm trên nhánh `feature/v10-freestyle-server`.** Giữ nguyên `main` và mẫu bài đã duyệt.
+
+## Tốc độ vào game và chuyển khu
+
+- Bản `48dfbee` mở luồng tải thị trấn ngay ở màn hình chờ. Âm thanh và trò chơi khởi động song song. Game vẫn đợi vị trí vào thị trấn và khung hình đầu tiên. Xe và các bản xem trước được chuẩn bị riêng. Nếu mở kho khi xe đang tải, game hiện ảnh xe và chỉ cho lái khi mô hình đã sẵn sàng.
+- `src/scene-data.js` dùng Cache Storage cho tệp bản đồ lớn. Trình duyệt vẫn có thể xóa bộ nhớ đệm. Tệp phiên bản của mô hình và ảnh trong thư mục gốc được lưu riêng trên máy một năm. **Khi thay nội dung, nhớ đổi tham số `?v=` của tệp ở mã tải và trong `portable.mjs`.** Trang đăng nhập và dữ liệu của người chơi không nằm trong bộ nhớ đệm này.
+- Nhân vật bước qua cửa thì game bắt đầu tải đúng khu đã chọn. Khi trở lại gara, camping hoặc casino trong cùng phiên, game dùng cảnh đã dựng. Nếu khung hình mất hơn 180 ms, màn chờ sẽ hiện lại. Khi tải lại cả trang, máy phải dựng lại cảnh 3D dù đã có tệp.
+- Cả 293 kiểm thử, bản đóng gói ngoại tuyến và bản VM đều đạt. Thử trên Chromium cục bộ với màn hình 390 × 844 và WebGL phần mềm. Trong một lượt so sánh, vào lần đầu từ 14,96 xuống 9,47 giây, tải lại từ 13,73 xuống 12,57 giây. Bản mới chỉ yêu cầu `bay.bin` một lần sau hai lần vào. Đã mở và mở lại cả ba khu trên bản đo có gắn công cụ kiểm tra. Thử riêng với tệp Manta bị trì hoãn 8,5 giây và tắt lệnh vẽ để tách thời gian tải, thị trấn mở trước khi xe tải xong. Chưa đo trên iPhone thật.
 
 ## Nam châm, đặt lại bom và giữ ghế
 
@@ -62,9 +69,9 @@ Bản `7a1109c` đạt 273/273 kiểm thử tự động, gồm 43 kiểm thử 
 ## 4. Bản đang chạy trên máy chủ
 
 - Tên miền `bump-bay-vn.style.dev`, cổng 3210, dịch vụ `bump-bay`. Máy chủ trống khi triển khai. Đã sao lưu SQLite và kiểm tra bản sao bằng `PRAGMA quick_check` trước khi chạy [deploy/install.sh](deploy/install.sh).
-- Bản đang chạy là `/opt/bump-bay/releases/bay-099c3ef`. Bản liền trước là `bay-e5149d7`. Kiểm tra lại liên kết `/opt/bump-bay/current` trước lần cập nhật tiếp theo.
-- Gói mã ban đầu có SHA-256 `29aed29f430f28e14fca9c66f65780734b2491c101ba36bf285b5422c4b7aba2`. Thư mục `client/radio` được sao chép nguyên vẹn tại VM. Giữ nhạc, cấu hình, cơ sở dữ liệu và các bản sao lưu ngoài GitHub.
-- SHA-256 của gói đầy đủ đã cài là `f3380a7946c93233e16b0a4e38081fe0ad5af2f39b51ec2c3deb7a45de1ab2a6`. [Danh sách 99 tệp](docs/v10/casino-099c3ef/build-vm.sha256) có SHA-256 `97b771fa7e6cd7ba2e83f960f6ce3ff5ca9bffb71c28a6115b31ec93a3e6b008`. Đã kiểm tra `/healthz` qua tên miền thật, đối chiếu toàn bộ tệp trên VM và xác nhận tệp `/assets/main-DghyUPDx.js` do dịch vụ trả về khớp bản dựng.
+- Bản đang chạy là `/opt/bump-bay/releases/bay-48dfbee`. Bản liền trước là `bay-099c3ef`. Kiểm tra lại liên kết `/opt/bump-bay/current` trước lần cập nhật tiếp theo.
+- Gói mã ban đầu có SHA-256 `103f0eed4aed370bd68433f666dc123257215d53cb67ce7f3dc0a20a7071967c`. Thư mục `client/radio` được sao chép nguyên vẹn tại VM. Giữ nhạc, cấu hình, cơ sở dữ liệu và các bản sao lưu ngoài GitHub.
+- SHA-256 của gói đầy đủ đã cài là `aff76acc98731788717e70c4f8cad65b7b0b65ddc751d42edda3cb561629e4e8`. [Danh sách 99 tệp](docs/v10/loading-48dfbee/build-vm.sha256) có SHA-256 `dbf3898ddc027873ac32d2d08aa4e857bd61c6a1ab88a728126a892ea9ae9df1`. Đã kiểm tra `/healthz` qua tên miền thật, đối chiếu toàn bộ tệp trên VM và xác nhận hai tệp `/assets/main-CEfR4sgn.js` và `/assets/scene-worker-WCkAbbWg.js` do dịch vụ trả về khớp bản dựng. Đã kiểm tra chính sách lưu đệm qua tên miền cho cả bốn khu.
 
 ## 5. Kiểm tra lại khi phát triển tiếp
 

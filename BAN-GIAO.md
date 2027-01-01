@@ -1,6 +1,14 @@
 # Bump Bay · Bàn giao Casino
 
-**Bản `520e323` nằm trên nhánh `feature/v10-freestyle-server`.** Giữ nguyên `main` và mẫu bài đã duyệt.
+**Bản `c475c25` nằm trên nhánh `feature/v10-freestyle-server`.** Giữ nguyên `main` và mẫu bài đã duyệt.
+
+## Trạng thái ngủ, tầm hiện tên và nhạc khi trở lại
+
+- Năm chữ Z bay theo đường cong từ bên phải đầu lên trên. Khi xoay máy, chữ vẫn ở bên phải màn hình so với đầu. Tên và danh hiệu giữ cùng độ cao như lúc thức. Vị trí và hoạt ảnh nằm trong `src/sleep.js`.
+- `inNameRange` trong `src/plate-layer.js` giới hạn bảng tên ở **16 m**, khoảng 8 ô gạch theo ảnh tham khảo. Đo trên mặt đất từ nhân vật hoặc ghế đang ngồi. Giới hạn này chỉ áp dụng cho tên và danh hiệu của người chơi khác. Tầm nhìn nhân vật, trạng thái ngủ và đồng bộ mạng giữ nguyên.
+- `src/broadcast.js` chuẩn bị tệp nén của bài đang nghe với ưu tiên thấp khi âm thanh đã phát. Khi trở lại sau thời gian dài, game dùng tệp này để tua tới đúng nhịp chung. `src/radio.js` đồng bộ lại với máy chủ. Tệp được lưu đệm riêng theo phiên bản do `server/vm.js` cung cấp. Trình duyệt có thể tải thêm khoảng 30–41 MiB cho mỗi bài chưa có trong bộ nhớ đệm. Game bỏ qua bước này nếu trình duyệt báo tiết kiệm dữ liệu hoặc mạng 2G.
+- Đạt **300/300 kiểm thử**, dựng thành công HTML ngoại tuyến và gói VM. Ảnh WebGL ở thị trấn cho thấy cả hai người chơi ở khoảng 15,8 m và 18,8 m, chỉ người gần có tên. Kiểm tra hai phiên Chromium trong gara, camping và hai tầng casino, có tắt lệnh vẽ 3D khi kiểm tra đồng bộ.
+- Đo đầu ra âm thanh ở bản VM chạy trên máy thử. Giả lập chuyển tab, cộng 625 giây vào thời gian ngủ và ngắt kết nối tới máy chủ thử nghiệm sau khi đã chuẩn bị tệp. Lần đo cuối có tiếng sau 0,16 giây trên Chromium và 1,09 giây trên WebKit. Khi ép toàn bộ trình duyệt ngoại tuyến, WebKit có thể chặn cả tệp cục bộ. Thử khôi phục cả kết nối mạng lẫn máy chủ có tiếng lại sau 1,29 giây. Trường hợp WebKit chặn tệp và máy chủ vẫn mất kết nối cần đợi luồng trực tuyến. Chưa đo trên iPhone thật.
 
 ## Khung tên người chơi và danh hiệu
 
@@ -76,9 +84,9 @@ Bản `7a1109c` đạt 273/273 kiểm thử tự động, gồm 43 kiểm thử 
 ## 4. Bản đang chạy trên máy chủ
 
 - Tên miền `bump-bay-vn.style.dev`, cổng 3210, dịch vụ `bump-bay`. Máy chủ trống khi triển khai. Đã sao lưu SQLite và kiểm tra bản sao bằng `PRAGMA quick_check` trước khi chạy [deploy/install.sh](deploy/install.sh).
-- Bản đang chạy là `/opt/bump-bay/releases/bay-520e323`. Bản liền trước là `bay-48dfbee`. Kiểm tra lại liên kết `/opt/bump-bay/current` trước lần cập nhật tiếp theo.
-- Gói mã ban đầu có SHA-256 `fd8335b132918713097c4905bb1070641ed6541ee4ec309034df57ef451b0032`. Thư mục `client/radio` được sao chép nguyên vẹn tại VM. Giữ nhạc, cấu hình, cơ sở dữ liệu và các bản sao lưu ngoài GitHub.
-- SHA-256 của gói đầy đủ đã cài là `9cf3d2b11ae06f29ce4dc4e16a053148108210e1c9ee0a7a17c7883bd7bbaad8`. [Danh sách 100 tệp](docs/v10/plates-520e323/build-vm.sha256) có SHA-256 `45568e3829ca11a4054afe15e7172f52ca59361d36bee61b08feec692fc56f54`. Đã đối chiếu toàn bộ tệp trên VM và xác nhận `/assets/main-BPvbPs5J.js` và `/assets/scene-worker-WCkAbbWg.js` qua HTTPS. Đã kiểm tra `/healthz`, mở game bằng mã thường và xác nhận máy chủ từ chối gắn Admin trái phép. Đã xác nhận mã riêng bằng bản cài đặt trên VM với cơ sở dữ liệu tạm trong bộ nhớ.
+- Bản đang chạy là `/opt/bump-bay/releases/bay-c475c25`. Bản liền trước là `bay-520e323`. Kiểm tra lại liên kết `/opt/bump-bay/current` trước lần cập nhật tiếp theo.
+- Gói mã ban đầu có SHA-256 `f31a00f9c78bb4b2d46a89576c7f12f17e274a181e7d4e065c3e57aee2ac4640`. Thư mục `client/radio` được sao chép nguyên vẹn tại VM. Giữ nhạc, cấu hình, cơ sở dữ liệu và các bản sao lưu ngoài GitHub.
+- SHA-256 của gói đầy đủ đã cài là `d56dbf142c26b7b6e442628545be0412bafb6f346e0919ad9a338fb1d49f2bfd`. [Danh sách 100 tệp](docs/v10/nap-c475c25/build-vm.sha256) có SHA-256 `f06443d670515b7f34cccc9fd466b3f9f4c53f5808939981317dca6d2655b86b`. Đã đối chiếu đủ 100 tệp tại VM. Qua HTTPS, đã kiểm tra `/healthz`, thông tin phiên bản hai bài trong trang sau đăng nhập và mã kiểm tra của `/assets/index-D_I-oyLf.js`, `/assets/main-Cfww9spB.js`, `/assets/scene-worker-WCkAbbWg.js`.
 
 ## 5. Kiểm tra lại khi phát triển tiếp
 

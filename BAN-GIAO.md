@@ -1,10 +1,19 @@
 # Bump Bay · Bàn giao Casino
 
-**Bản sửa đồng bộ Casino nằm ở `e5149d7`, nhánh `feature/v10-freestyle-server`.** Giữ nguyên `main` và mẫu bài đã duyệt.
+**Bản Casino `099c3ef` nằm trên nhánh `feature/v10-freestyle-server`.** Giữ nguyên `main` và mẫu bài đã duyệt.
+
+## Nam châm, đặt lại bom và giữ ghế
+
+- Lá [Yêu cầu](docs/v10/casino-099c3ef/nam-cham.jpg) có biểu tượng nam châm. Khi ra bài, camera lùi ra để người chơi chạm vào một đối thủ còn bài. Đối thủ chọn một lá để đưa như trước.
+- Sau khi dùng xẻng, người chơi có **5 giây** để [đặt lại bom](docs/v10/casino-099c3ef/dat-bom.jpg). Số 1 là trên cùng. Có nút đặt ở đáy, trên cùng và ngẫu nhiên. Hết giờ máy tự chọn ngẫu nhiên. [Màn hình ngang](docs/v10/casino-099c3ef/dat-bom-ngang.jpg) hiển thị tối đa 33 vị trí. Chỉ người dùng xẻng nhận bảng chọn.
+- Ở cả hai tầng, máy đánh thay khi người chơi chuyển tab hoặc đóng trình duyệt giữa ván. Vào lại bằng cùng phiên trình duyệt khi ván đang diễn ra để về đúng ghế. Người vắng khi tính xu sẽ tự rời bàn. Nút **Rời bàn** vẫn có hiệu lực ngay.
+- `src/cafe/room.js` giữ nguyên bài, ghế, mức cược và thời hạn. `server/table-stream.js` tiếp tục chạy đồng hồ kể cả khi toàn bộ trình duyệt đã đóng. `server/cafe.js` kiểm tra phiên, `/api/arrival` báo tầng của ván đang chơi và `src/main.js` mở lại đúng tầng.
+- Bản `099c3ef` đã triển khai lên [Bump Bay Online](https://bump-bay-vn.style.dev/). Cả 291 kiểm thử đều đạt. Kịch bản bảy phiên tại máy thử đã xác nhận một lượt dùng nam châm, bảy lần gỡ, quyền xem bài, thứ hạng và xu cuối ván. Qua tên miền thật, mỗi tầng trả đúng 8 bàn.
+- Đã thử trên Chromium với màn hình cảm ứng giả lập, kiểm tra chọn nhân vật, đổi hướng màn hình, đóng và mở lại tab ở VIP. Máy chủ thử nghiệm chạy với dữ liệu riêng. Chưa kiểm tra trực tiếp trên iPhone.
 
 ## Cập nhật đồng bộ bàn chơi
 
-- **Đã triển khai `bay-e5149d7` lên [Bump Bay Online](https://bump-bay-vn.style.dev/).** Đã kết nối qua `wss://bump-bay-vn.style.dev/api/live` và xác nhận mỗi tầng trả đúng 8 bàn. Phiên kiểm tra đã rời cả hai tầng.
+- **Bản trước đã triển khai `bay-e5149d7` lên [Bump Bay Online](https://bump-bay-vn.style.dev/).** Đã kết nối qua `wss://bump-bay-vn.style.dev/api/live` và xác nhận mỗi tầng trả đúng 8 bàn. Phiên kiểm tra đã rời cả hai tầng.
 - `server/table-stream.js` gửi phần thay đổi qua kết nối `/api/live`, kiểm soát quyền xem bài từng người và đặt hẹn giờ cho bạn máy. `src/cafe/connection.js` tự đồng bộ lại khi thiếu bản cập nhật, thử lại bằng HTTP sau 650 ms và giữ thời điểm ném khi xác nhận đến muộn. `src/cafe/room.js` lưu mã thao tác trong lần ghi bài để tránh xử lý hai lần. `src/cafe/deal.js` giữ nguyên đường bay của lá bài khi máy chủ xác nhận.
 - Đã đạt 280/280 kiểm thử, dựng thành công HTML ngoại tuyến và VM. Trên Chromium thử ngắt WebSocket ngay khi úp bài, máy tự nối lại, tay từ 5 lá còn 4. Thử bốn phiên với phản hồi chậm 1,8 giây và cố tình bỏ qua một lần cập nhật, tất cả nhận đúng một quả bom, hai lượt úp và cùng phiên bản bàn. Bảy phiên khác đã kiểm tra bài riêng, cắt dây, ném đồ và quyết toán ván Mèo nổ sáu người ở hai tầng.
 - Chạy `node tools/bench-casino.mjs` sau khi dựng VM. Ba lượt thử cục bộ, mỗi lượt 40 phiên trên 8 bàn UNO, xử lý đủ 120 lệnh và 4.680 cập nhật tới các máy khác, không ngắt kết nối. Thời gian xác nhận trung vị 40–55 ms trong môi trường thử. Chạy lại trên VM 2 vCPU với SQLite riêng trong bộ nhớ, cả 120 lượt được xác nhận. Trung vị 23 ms, phân vị 95 là 52 ms, chậm nhất 55 ms. Kết quả đo qua mạng nội bộ của VM, chưa bao gồm đường truyền di động. Cần đo thêm trên iPhone thật.
@@ -53,9 +62,9 @@ Bản `7a1109c` đạt 273/273 kiểm thử tự động, gồm 43 kiểm thử 
 ## 4. Bản đang chạy trên máy chủ
 
 - Tên miền `bump-bay-vn.style.dev`, cổng 3210, dịch vụ `bump-bay`. Máy chủ trống khi triển khai. Đã sao lưu SQLite và kiểm tra bản sao bằng `PRAGMA quick_check` trước khi chạy [deploy/install.sh](deploy/install.sh).
-- Bản đang chạy là `/opt/bump-bay/releases/bay-e5149d7`. Bản liền trước là `bay-7a1109c`. Kiểm tra lại liên kết `/opt/bump-bay/current` trước lần cập nhật tiếp theo.
-- Gói mã ban đầu có SHA-256 `ca5a2ae0f22fd86bfedd8d176ed922de8d32ab755a66e6648a3c4b3210d10bc0`. Thư mục `client/radio` được sao chép nguyên vẹn tại VM. Giữ nhạc, cấu hình, cơ sở dữ liệu và các bản sao lưu ngoài GitHub.
-- SHA-256 của gói đầy đủ đã cài là `fed2b91f3121e75080df5fd935b8e47caaa12fa1ee6d7bb6adce4ca5ad49f2af`. [Danh sách 99 tệp](docs/v10/casino-e5149d7/build-vm.sha256) có SHA-256 `0c5d5223b3f04338541d3b6f9975302686b5d8270a3a7866049bfa7503da51c9`. Đã kiểm tra `/healthz` qua tên miền thật, đối chiếu toàn bộ tệp trên VM và xác nhận tệp `/assets/main-CyhWcEly.js` do dịch vụ trả về khớp bản dựng.
+- Bản đang chạy là `/opt/bump-bay/releases/bay-099c3ef`. Bản liền trước là `bay-e5149d7`. Kiểm tra lại liên kết `/opt/bump-bay/current` trước lần cập nhật tiếp theo.
+- Gói mã ban đầu có SHA-256 `29aed29f430f28e14fca9c66f65780734b2491c101ba36bf285b5422c4b7aba2`. Thư mục `client/radio` được sao chép nguyên vẹn tại VM. Giữ nhạc, cấu hình, cơ sở dữ liệu và các bản sao lưu ngoài GitHub.
+- SHA-256 của gói đầy đủ đã cài là `f3380a7946c93233e16b0a4e38081fe0ad5af2f39b51ec2c3deb7a45de1ab2a6`. [Danh sách 99 tệp](docs/v10/casino-099c3ef/build-vm.sha256) có SHA-256 `97b771fa7e6cd7ba2e83f960f6ce3ff5ca9bffb71c28a6115b31ec93a3e6b008`. Đã kiểm tra `/healthz` qua tên miền thật, đối chiếu toàn bộ tệp trên VM và xác nhận tệp `/assets/main-DghyUPDx.js` do dịch vụ trả về khớp bản dựng.
 
 ## 5. Kiểm tra lại khi phát triển tiếp
 

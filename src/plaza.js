@@ -87,7 +87,7 @@ export class Plaza {
     this.clearLine = (a, b) => clearPath(a, b, (x, z) => !blocked(x, z))
     this.catchCount = 0
     this.dayMode = 0
-    this.winter = true
+    this.winter = false
     this.reset()
   }
   reset(pad = -1) {
@@ -115,8 +115,8 @@ export class Plaza {
     this.friends = [-1, 1, 1].map((side, i) => ({
       ...blank(),
       i: i + 1,
-      x: side * (i === 2 ? 15 : 3.35),
-      z: i === 0 ? 3.83 : i === 1 ? 4.34 : 2.34,
+      x: side * (i === 2 ? 10 : 3.35),
+      z: i === 0 ? 3.83 : i === 1 ? 4.34 : -5,
       a: -side * 1.14,
       offsetX: 0,
       offsetZ: 0,
@@ -397,8 +397,8 @@ export class Plaza {
       f.on = f.y === f.ground
       if (f.on && f.vy < -1.7) contact(f, 'floor', 0, -f.vy, 0.1, 0, 20)
       if (f.on) f.vy = 0
-      const x = (f.stroll?.x ?? side * (f.i === 3 ? 15 : 3.66)) + 0.65 * Math.sin(cycle)
-      const z = (f.stroll?.z ?? (f.i === 1 ? 3.79 : f.i === 2 ? 4.37 : 2.27)) + 0.5 * Math.cos(cycle)
+      const x = (f.stroll?.x ?? side * (f.i === 3 ? 10 : 3.66)) + 0.65 * Math.sin(cycle)
+      const z = (f.stroll?.z ?? (f.i === 1 ? 3.79 : f.i === 2 ? 4.37 : -5)) + 0.5 * Math.cos(cycle)
       const dx = x - h.x,
         dz = z - h.z,
         d = Math.hypot(dx, dz)

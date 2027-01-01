@@ -4,7 +4,7 @@ import R from '@dimforge/rapier3d-compat'
 import { Vector3, Quaternion } from 'three'
 import { Puppet } from './puppet.js'
 import { dt, piers, hurdles } from './rules.js'
-import { bounds, obstacles, bridges, deckHeight } from './town.js'
+import { bounds, obstacles, bridges, deckPoint, crown } from './town.js'
 
 let ready
 export function initPhysics() {
@@ -78,7 +78,10 @@ export class PhysicsWorld {
           triangles = []
         for (let i = 0; i <= d.length * 2; i++) {
           const z = d.end + i / 2
-          for (const side of [-1, 1]) points.push(d.x + d.half * side, deckHeight(d.x, z), z)
+          for (const side of [-1, 1]) {
+            const [px, pz] = deckPoint(d, z, d.half * side)
+            points.push(px, crown(d, z), pz)
+          }
           if (i) {
             const k = 2 * i
             triangles.push(k - 2, k, k - 1, k - 1, k, k + 1)
@@ -92,16 +95,21 @@ export class PhysicsWorld {
           const n = Math.ceil(d.length / 1.64)
           for (let i = 0; i < n; i++) {
             const z = d.end + ((i + 0.5) * d.length) / n
-            const half = (o.height + deckHeight(d.x, z)) / 2
-            slab(o.x, half, z, o.halfWidth, half, d.length / (2 * n)).setFriction(0.119)
+            const half = (o.height + crown(d, z)) / 2,
+              step = d.length / (2 * n)
+            if (d.east) slab(z, half, o.z, step, half, o.halfDepth).setFriction(0.119)
+            else slab(o.x, half, z, o.halfWidth, half, step).setFriction(0.119)
           }
           continue
         }
         // Plush slides against an upright wall. Preserve the traction on
         // the ground, particularly when both arms graze a narrow passage.
         const half = o.height / 2
-        if (!o.round) slab(o.x, half, o.z, o.halfWidth, half, o.halfDepth).setFriction(0.119)
-        else {
+        if (!o.round) {
+          const body = slab(o.x, half, o.z, o.halfWidth, half, o.halfDepth)
+          body.setFriction(0.119)
+          if (o.yaw) body.setRotation({ x: 0, y: Math.sin(o.yaw / 2), z: 0, w: Math.cos(o.yaw / 2) })
+        } else {
           // The fountain and planters have round rims.
           const points = []
           for (let i = 0; i < 24; i++) {

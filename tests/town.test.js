@@ -8,7 +8,10 @@ import { decodeTown, flight, gondola } from '../src/scenery.js'
 
 test('The production Blender library contains every prototype, with matching attributes and indexed LODs', () => {
   const data = readFileSync(new URL('../public/bay.bin', import.meta.url))
-  const models = decodeTown(new Uint8Array(data))
+  const models = Object.assign(
+    decodeTown(new Uint8Array(data)),
+    decodeTown(readFileSync('public/marina.bin'))
+  )
   for (const piece of ['Changing', 'HeavyBag', 'Safety']) {
     const mesh = models[piece]
     assert(mesh && mesh.attributes.position.count > 0)

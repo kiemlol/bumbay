@@ -1,6 +1,19 @@
 import { sandWeight, promenade } from './coast.js'
 import { swimArea } from './swim.js'
-import { rails, coast, sites, garageStop, decks, pads, ride, wheel, river } from './town.js'
+import {
+  rails,
+  coast,
+  sites,
+  garageStop,
+  decks,
+  pads,
+  ride,
+  wheel,
+  island,
+  pavilion,
+  wharf,
+  cafeEntrance,
+} from './town.js'
 import { modes } from './rules.js'
 // Render the same surveyed plan that is laid over the terrain.
 let chart
@@ -25,7 +38,7 @@ export function coastMask() {
       const px = x / 4 - 96,
         pz = y / 4 - 133
       const d = coast(px, pz)
-      if (d < 0 && !(pz < promenade && sandWeight(px, pz) > 0.1) && !(pz < -77 && d >= -6)) continue
+      if (d < 0 && !(pz < promenade && sandWeight(px, pz) > 0.1)) continue
       const color =
         d < -2
           ? [255, 229, 169]
@@ -65,14 +78,23 @@ export function prepareChart(plan, mask) {
   c.lineWidth = 0.62
   c.strokeStyle = '#53778b'
   c.stroke()
-  for (const { x, start, end, half } of decks) {
+  for (const { x, z, start, end, east, half } of decks) {
+    c.save()
+    c.translate(x, z)
+    if (east) c.rotate(Math.PI / 2)
+    const halfSpan = (start - end) / 2
     c.fillStyle = '#914934'
-    c.fillRect(x - half, end, 2 * half, start - end)
+    c.fillRect(-half, -halfSpan, 2 * half, start - end)
     c.fillStyle = '#ffca88'
-    c.fillRect(x - half + 0.65, end, 2 * half - 1.3, start - end)
+    c.fillRect(-half + 0.65, -halfSpan, 2 * half - 1.3, start - end)
+    c.restore()
   }
   for (const { model, x, z } of sites) {
-    if (['Solstice', 'Noel', 'Palm', 'Cypress', 'Shade', 'Fountain', 'Trestle', 'Stadium'].includes(model)) {
+    if (
+      ['Solstice', 'Noel', 'Palm', 'Cypress', 'Blossom', 'Shade', 'Fountain', 'Trestle', 'Stadium'].includes(
+        model
+      )
+    ) {
       c.fillStyle = ['Solstice', 'Noel'].includes(model)
         ? '#ff8883'
         : model === 'Fountain'
@@ -83,6 +105,8 @@ export function prepareChart(plan, mask) {
       c.fill()
     } else if (
       [
+        'Rotunda',
+        'Regatta',
         'Clock',
         'Stage',
         'Cafe',
@@ -130,28 +154,28 @@ export function prepareChart(plan, mask) {
   c.save()
   c.textAlign = 'center'
   c.fillStyle = 'white'
-  c.font = '1000 35px Nunito'
-  c.shadowColor = '#13536d'
-  c.shadowBlur = 4
-  c.shadowOffsetY = 3
-  c.font = '1000 29px Nunito'
-  c.fillText('Giới hạn vùng bơi', 373, -39)
-  c.font = '1000 35px Nunito'
-  c.fillText('Đảo Dã Ngoại', 529, 113)
-  c.fillText('Bến tàu', 571, 229)
-  c.font = '1000 24px Nunito'
-  c.fillText('Bãi cát Sao Mai', 346, 259)
-  c.font = '1000 35px Nunito'
-  c.fillText('Sông Ngân', 347, (133 + river.z) * 4 + 11)
-  c.fillText('San Hô', 520, 627)
-  c.font = '1000 25px Nunito'
-  c.fillStyle = '#123952'
-  c.beginPath()
-  c.roundRect(612, (133 + garageStop.z) * 4 - 18, 126, 36, 14)
-  c.fill()
-  c.fillStyle = '#fff1ac'
-  c.fillText('Gara ô tô', 675, (133 + garageStop.z) * 4 + 8)
-  c.shadowBlur = c.shadowOffsetY = 0
+  c.font = '1000 28px Nunito'
+  c.fillText('Giới hạn vùng bơi', 384, -42)
+  function place(text, x, z) {
+    c.font = '900 24px Nunito'
+    const w = c.measureText(text).width + 22,
+      px = (96 + x) * 4,
+      py = (133 + z) * 4
+    c.fillStyle = '#16354ee8'
+    c.beginPath()
+    c.roundRect(px - w / 2, py - 17, w, 35, 13)
+    c.fill()
+    c.fillStyle = '#fff3c5'
+    c.fillText(text, px, py + 8)
+  }
+  place('Đảo Dã Ngoại', island.x, island.z - 23)
+  place('Bến tàu', wharf.x, wharf.end - 3)
+  place('Bãi cát Sao Mai', -44, -76)
+  place('Lầu Ngọc Trai', pavilion.x, pavilion.z - 12)
+  place('San Hô', wheel.x, wheel.z - 12)
+  place('Casino', 73, cafeEntrance.z - 3)
+  place('Gara ô tô', 73, garageStop.z)
+  place('La Bàn', 0, -21)
   c.font = '1000 26px Nunito'
   pads.forEach((p, i) => {
     const x = (96 + p.x) * 4,

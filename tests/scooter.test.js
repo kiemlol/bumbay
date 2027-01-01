@@ -18,7 +18,17 @@ import {
   riderSeat,
   pillionSeat,
 } from '../src/scooter.js'
-import { blocked, bridges, deckHeight, pads, places, sites, fountain } from '../src/town.js'
+import {
+  blocked,
+  bridges,
+  deckPoint,
+  stationAt,
+  deckHeight,
+  pads,
+  places,
+  sites,
+  fountain,
+} from '../src/town.js'
 
 const { actors, physics, Plaza, dt, style } = await harness()
 const { parseBike, scooter, releaseRider, grip } = await import('../src/riders.js')
@@ -86,7 +96,7 @@ test('Three SH views share the walking lens outside and never change on throttle
   const g = new Plaza()
   for (const passenger of [0, 1]) {
     g.reset()
-    Object.assign(g.hero, { x: 9, z: 17 })
+    Object.assign(g.hero, { x: 0, z: -10 })
     g.viewAngle = g.orbit = -Math.PI / 2
     g.pitch = g.pitchGoal = 0.139
     assert(mount(g, passenger))
@@ -172,12 +182,12 @@ test('First person keeps the driver paws and restores both dressed riders on vie
 
 test('The cleared plots are walkable and rideable while the whale fountain stays solid', () => {
   for (const [x, z] of [
-    [-26.17, 11.28],
-    [-58, 18],
+    [-26.17, 31.28],
+    [-52, 18],
     [-54, 20],
     [55, 18],
     [50, 18],
-    [41, 17],
+    [41, 31],
   ]) {
     assert(!sites.some((p) => p.x === x && p.z === z))
     assert(!blocked(x, z))
@@ -186,25 +196,29 @@ test('The cleared plots are walkable and rideable while the whale fountain stays
   assert(!places.some((p) => p.id === 'pond'))
   assert(blocked(fountain.x, fountain.z))
   assert(places.some((p) => p.id === 'spray'))
-  for (let x = 34; x <= 57; x += 0.25) assert(bikeFits(x, 18, Math.PI / 2, true))
+  for (let x = 34; x <= 57; x += 0.25) assert(bikeFits(x, 31.5, Math.PI / 2, true))
 })
 
 test('Both wheels stay on all three raised spans. Rider and companion can alight at the crown', () => {
   for (const span of bridges) {
     const g = new Plaza()
     const h = g.hero
-    Object.assign(h, { x: span.x, z: span.start - 0.5 })
+    const [x, z] = deckPoint(span, span.start - 0.5)
+    Object.assign(h, { x, z })
+    g.viewAngle = g.orbit = span.east ? Math.PI / 2 : 0
+    const station = () => stationAt(span, h.x, h.z)
+    const mid = stationAt(span, span.x, span.z)
     assert(mount(g, 3))
-    close(h.a, Math.PI)
+    close(h.a, span.east ? 1.5 * Math.PI : Math.PI)
     let crest = 0
-    while (h.z > span.z) {
+    while (station() > mid) {
       assert(g.time < 4)
       advance(g, { z: -1 }, dt)
       const { height, tilt } = wheelPlane(h.x, h.z, h.a)
-      assert(tilt * (h.z - span.z) <= 0.0001)
+      assert(tilt * (station() - mid) <= 0.0001)
       for (const s of [-1, 1]) {
         const wheel = height - s * axle * Math.sin(tilt)
-        close(wheel, deckHeight(h.x, h.z - s * axle), 0.08)
+        close(wheel, deckHeight(...deckPoint(span, station() - s * axle)), 0.08)
       }
       crest = Math.max(h.y, crest)
     }
@@ -220,7 +234,7 @@ test('Both wheels stay on all three raised spans. Rider and companion can alight
     close(p.y, deckHeight(p.x, p.z))
     assert(mount(g, 1))
     advance(g, { z: -1 }, 1.93)
-    assert(h.z < span.end)
+    assert(station() < span.end)
   }
 })
 
@@ -228,8 +242,8 @@ test('Railing and venue walls stop a full-speed scooter. Backing out works witho
   const g = new Plaza()
   assert(mount(g))
   for (const [x, z, a] of [
-    [0, 16, Math.PI],
-    [pads[0].x, 14, 0],
+    [26, 32, Math.PI],
+    [pads[0].x, 31.5, 0],
   ]) {
     Object.assign(g.hero, { x, z, a })
     assert(bikeFits(x, z, a, false))
@@ -242,7 +256,7 @@ test('Railing and venue walls stop a full-speed scooter. Backing out works witho
     assert(Math.abs(g.hero.z - stop) > 1.5)
     advance(g, { hit: true }, 0.4)
   }
-  assert(roadPitch({ x: -35, z: -13 }, Math.PI / 2, 12, 4.2, 0.1) > 0.46)
+  assert(roadPitch({ x: 59, z: 6.1 }, Math.PI / 2, 12, 4.2, 0.1) > 0.46)
 })
 
 test('All 12 pairs keep their plaza size, arm span and short seated legs in both styles', async () => {

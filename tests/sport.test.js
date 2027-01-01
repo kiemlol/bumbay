@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { Vector3, Scene } from 'three'
 import { harness } from '../tools/headless.mjs'
 import { actor, nick, friends, plazaSize } from '../src/actors.js'
-import { bridges } from '../src/town.js'
+import { bridges, stationAt, deckPoint } from '../src/town.js'
 import { parseBike, scooter, releaseRider, grip } from '../src/riders.js'
 import {
   garageModels,
@@ -108,13 +108,15 @@ for (const kind of [2, 3, manta, 5, 6]) {
 test('Manta steering, both ends of its footprint and the three raised bridges', () => {
   for (const span of bridges) {
     const g = new Plaza()
-    Object.assign(g.hero, { x: span.x, z: span.start - 0.2 })
+    const [x, z] = deckPoint(span, span.start - 0.2)
+    Object.assign(g.hero, { x, z })
+    g.viewAngle = g.orbit = span.east ? Math.PI / 2 : 0
     assert(mount(g, 0, manta))
     const start = g.hero.a
     for (let i = 0; i < 50; i++) g.step({ x: 1 }, dt)
-    assert.equal(g.hero.a, start)
+    assert(Math.abs(Math.atan2(Math.sin(g.hero.a - start), Math.cos(g.hero.a - start))) < 1e-9)
     for (let i = 0; i < 110; i++) g.step({}, dt)
-    for (let i = 0; i < 5 / dt && g.hero.z > span.end; i++) {
+    for (let i = 0; i < 5 / dt && stationAt(span, g.hero.x, g.hero.z) > span.end; i++) {
       g.step({ z: -1 }, dt)
       const h = g.hero
       assert(bikeFits(h.x, h.z, h.a, false, manta))
@@ -122,19 +124,19 @@ test('Manta steering, both ends of its footprint and the three raised bridges', 
       assert(Math.abs(bank) < 0.0001)
       assert(Math.abs(h.y - height) < 0.32)
     }
-    assert(g.hero.z <= span.end)
+    assert(stationAt(span, g.hero.x, g.hero.z) <= span.end)
   }
   const g = new Plaza()
   assert(!mount(g, 0, garageModels.length))
   assert(!mount(g, 0, 2.5))
   assert(mount(g, 0, manta))
-  Object.assign(g.hero, { x: 0, z: 16, a: Math.PI })
+  Object.assign(g.hero, { x: 27, z: 32, a: Math.PI })
   for (let i = 0; i < 3 / dt; i++) g.step({ z: -1, dash: true }, dt)
   const stop = g.hero.z
   assert(g.bike.obstructed)
-  assert(bikeFits(0, stop, Math.PI, false, manta))
-  assert(!bikeFits(0, stop - 0.25, Math.PI, false, manta))
-  assert(bikeFits(0, stop - 0.25, Math.PI, false, 2))
+  assert(bikeFits(27, stop, Math.PI, false, manta))
+  assert(!bikeFits(27, stop - 0.25, Math.PI, false, manta))
+  assert(bikeFits(27, stop - 0.25, Math.PI, false, 2))
   for (let i = 0; i < 0.8 / dt; i++) g.step({ z: 1, x: 0.4 }, dt)
   assert(g.hero.z > stop + 1.5)
   assert(g.bike.lean === 0)

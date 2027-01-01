@@ -210,7 +210,7 @@ export function beacon(scene, u) {
     aim.subVectors(camera.position, root.position)
     const far = scene.fog?.far ?? 76
     const visibility = overview ? 1 : 1 - T.MathUtils.smoothstep(aim.length(), far - 27, far)
-    reach.value = visibility
+    reach.value = overview ? 1.82 : visibility
     root.visible = visibility > 0
     aim.normalize()
     const pass = Math.max(0, aim.x * axis.value.x + aim.z * axis.value.y)

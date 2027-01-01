@@ -24,7 +24,8 @@
     "worker": "npm run build && node tools/worker.mjs",
     "models:camp": "node models/camp.mjs",
     "models:cafe": "blender -b -t 3 --python-exit-code 1 -P models/town/cafe.py",
-    "models:lake": "blender -b -t 3 --python-exit-code 1 -P models/town/lakeside.py"
+    "models:lake": "blender -b -t 3 --python-exit-code 1 -P models/town/lakeside.py",
+    "models:marina": "blender -b -t 3 --python-exit-code 1 -P models/town/marina.py"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

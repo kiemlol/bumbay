@@ -55,7 +55,7 @@ const walk = (g, frames, input = {}) => {
 }
 test('The bank action needs an equipped rod. Walking away winds in the line and keeps that rod', () => {
   const g = new Plaza()
-  Object.assign(g.hero, { x: -18, z: -0.39, a: Math.PI })
+  Object.assign(g.hero, { x: -17.6, z: 20.65, a: Math.PI })
   walk(g, 3)
   assert.ok(g.bank)
   g.cast()
@@ -72,23 +72,23 @@ test('The bank action needs an equipped rod. Walking away winds in the line and 
   assert.equal(g.fishing, null)
   assert.equal(g.stowing, null)
   assert.equal(g.bag.held.rod, rods[1])
-  assert.ok(g.hero.z > 4)
+  assert.ok(g.hero.z > 25)
   assert.equal(g.canCast(), false)
   g.bag.land({ fish: species[0], cm: 23, kg: 0.19 })
   g.bag.show(g.bag.catches[0])
   g.reset()
-  Object.assign(g.hero, { x: -18, z: -0.39 })
+  Object.assign(g.hero, { x: -17.6, z: 20.65 })
   walk(g, 3)
   assert.ok(g.bank)
   assert.equal(g.canCast(), false)
   walk(g, 70, { z: 1, sprint: true })
-  assert.ok(g.hero.z > 3)
+  assert.ok(g.hero.z > 24)
   assert.equal(g.bag.held.prize, g.bag.catches[0])
 })
 
 test('Both banks seat the visitor with the eye behind them, preserving tilt and manual orbit', () => {
   const seats = places.filter((s) => s.id === 'bench')
-  assert.equal(seats.length, 14)
+  assert.equal(seats.length, 15)
   for (const seat of seats) {
     const g = new Plaza()
     Object.assign(g.hero, { x: seat.at.x + 0.5, z: seat.at.z })

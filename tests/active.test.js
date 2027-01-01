@@ -173,7 +173,7 @@ test('Both foot shapes remain planted through travel and release on takeoff. Tur
     const g = new Plaza(),
       p = g.hero
     style.legs = leg
-    Object.assign(p, { x: -10, z: 8 })
+    Object.assign(p, { x: -10, z: 31.5 })
     let was = false,
       contacts = 0,
       slip = 0,

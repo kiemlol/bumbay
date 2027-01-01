@@ -7,6 +7,8 @@ import {
   banks,
   bridges,
   crossings,
+  deckPoint,
+  stationAt,
   deckHeight,
   blocked,
   places,
@@ -23,12 +25,15 @@ import {
 const { actors, physics, Plaza, dt } = await harness()
 after(() => physics.clear())
 
-test('The lookout is unchanged and the new waterfront landmarks have usable foundations', () => {
+test('The central lighthouse and waterfront landmarks have usable foundations', () => {
   const lighthouse = sites.find((p) => p.model === 'Light')
-  assert.deepEqual([lighthouse.x, lighthouse.z], [-41, -111])
+  assert.deepEqual([lighthouse.x, lighthouse.z], [0, -115])
   assert.equal(crossings.length, 2)
-  assert.equal(river.half * 2, 28)
-  for (let x = 45; x <= 72; x++) for (let z = -57; z <= -22; z++) assert(coast(x, z) > 0)
+  assert.equal(river.half * 2, 58)
+  for (const side of [-1, 1])
+    for (const dir of [-1, 1])
+      for (let x = 18; x <= 38; x++)
+        for (let z = 7; z <= 22; z++) assert(coast(x * side, river.z + z * dir) > 0)
   for (const [p, w, h] of [
     [stage, 6.6, 3.5],
     [ride, 5.4, 5.4],
@@ -42,11 +47,9 @@ test('The lookout is unchanged and the new waterfront landmarks have usable foun
 })
 test('A continuous path between the parapet and each seat, facing the channel in both rows', () => {
   for (const b of banks) {
-    for (let x = b.left + 1; x <= b.right - 1; x += 0.1) {
-      const crossing = crossings.find((d) => Math.abs(x - d.x) < d.half - 0.98)
-      if (crossing) assert(!blocked(x, b.z + 0.24 * b.side), [x, b.z].join())
-      else if (crossings.every((d) => Math.abs(x - d.x) >= d.half - 0.9))
-        assert(blocked(x, b.z + 0.24 * b.side), [x, b.z].join())
+    for (let x = b.left; x <= b.right; x += 0.1) {
+      if (Math.abs(x) < 5.1) assert(!blocked(x, b.z + 0.24 * b.side))
+      if (Math.abs(x) >= 14.5) assert(blocked(x, b.z + 0.24 * b.side))
     }
     for (const x of b.seats) {
       const seat = places.find((q) => q.id === 'bench' && q.x === x && (q.z - river.z) * b.side > 0)
@@ -71,12 +74,13 @@ test('The physical torso climbs and descends the curved deck without reinitialis
   for (const b of bridges) {
     const g = new Plaza()
     const h = g.hero
-    Object.assign(h, { x: b.x, z: b.start + 1.2, a: Math.PI })
+    const [x, z] = deckPoint(b, b.start + 1.2)
+    Object.assign(h, { x, z, a: b.east ? -Math.PI / 2 : Math.PI })
     const ids = [3, 0, 1, 2]
     let high = 0,
       deviation = 0
     for (let j = 0; j < 650; j++) {
-      g.step(j < 28 ? {} : { z: -1, sprint: true }, dt)
+      g.step(j < 28 ? {} : b.east ? { x: -1, sprint: true } : { z: -1, sprint: true }, dt)
       physics.step(g, ids, dt)
       if (j === 1) h.physical.reset = () => assert.fail('rig reset on ' + b.model)
       const height = deckHeight(h.x, h.z)
@@ -85,10 +89,10 @@ test('The physical torso climbs and descends the curved deck without reinitialis
       const torso = h.physical.bodies.Tummy.p
       deviation = Math.max(deviation, Math.abs(torso.y - height - 1.38 * 1.118))
       high = Math.max(high, height)
-      if (h.z < b.end - 0.5) break
+      if (stationAt(b, h.x, h.z) < b.end - 0.5) break
     }
     t.diagnostic([b.model, high, deviation].join(' '))
-    assert(high === b.crown && h.z < b.end && deviation < 0.45)
+    assert(high === b.crown && stationAt(b, h.x, h.z) < b.end && deviation < 0.45)
   }
 })
 test('A live cast and stow keep the same rig, align the bent rod and bobber and blend both arms', (t) => {
@@ -99,10 +103,10 @@ test('A live cast and stow keep the same rig, align the bent rod and bobber and 
     float = root.getObjectByName('Fishing float')
   const wp = (n) => n.getWorldPosition(new Vector3())
   for (const [id, x, z] of [
-    [0, -18, -0.39],
-    [1, -18, -31.6],
-    [2, 16, -69],
-    [3, -70, 40],
+    [0, -17.6, 20.65],
+    [1, -19, -40.6],
+    [2, 22, -69],
+    [3, -76, 32],
   ]) {
     const g = new Plaza(),
       h = g.hero,
@@ -166,7 +170,7 @@ test('Cancelling during launch, while waiting or during a bite winds in while mo
   const g = new Plaza()
   for (const hold of [6, 43, 80, 164, 225]) {
     g.reset()
-    Object.assign(g.hero, { x: 0, z: -0.4, a: Math.PI })
+    Object.assign(g.hero, { x: 17, z: 20.6, a: Math.PI })
     g.step({}, dt)
     g.bag.equip(0)
     g.cast()
@@ -191,7 +195,7 @@ test('Cancelling during launch, while waiting or during a bite winds in while mo
       assert(next <= last && last - next < 0.04)
       last = next
     }
-    assert(!g.stowing && g.hero.x > 1.25)
+    assert(!g.stowing && g.hero.x > 18.25)
     assert.equal(g.orbit, 0.77)
     assert.equal(g.pitchGoal, 0.31)
   }

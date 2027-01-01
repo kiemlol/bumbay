@@ -29,10 +29,10 @@ test('Town requests only exteriors. Room progress measures streamed bytes and tr
     town,
     town.toSorted((a, b) => a - b)
   )
-  assert.deepEqual(names, ['/bay.bin', '/palace.bin'])
+  assert.deepEqual(names, ['/bay.bin', '/palace.bin', '/marina.bin'])
   const progress = []
   const library = await roomMeshes('camp', base, (n) => progress.push(n))
-  assert.deepEqual(names, ['/bay.bin', '/palace.bin', '/lake.bin'])
+  assert.deepEqual(names, ['/bay.bin', '/palace.bin', '/marina.bin', '/lake.bin'])
   assert.ok(progress[0] >= 27 && progress[0] <= 28)
   assert.deepEqual(progress.slice(1), [48, 50])
   const { shapes, buffers } = packGeometry(library)

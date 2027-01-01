@@ -1,3 +1,9 @@
+# Bản thử Quảng trường La Bàn
+
+Xem [hướng dẫn và ảnh trong game](docs/v10/LA-BAN.md). Nhánh `feature/v10-compass-bay` lấy nền online `50dc206`. Miền `bumpmap.style.dev` chạy riêng trên `vm-ca071fc3f1b7443b9a8023f4a6574916`. Chỉ cập nhật máy này cho vòng thử bản đồ. Giữ riêng mã mời, khóa phiên, nhạc và SQLite. Chờ chủ dự án duyệt trước khi hợp nhất.
+
+---
+
 # Bump Bay · Bàn giao Casino
 
 **Bản `e46b565` nằm trên nhánh `feature/v10-freestyle-server`.** Giữ nguyên `main` và mẫu bài đã duyệt.

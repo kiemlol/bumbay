@@ -131,6 +131,7 @@ def save(
     binary_path="public/bay.bin",
     blend_path="models/Vinh-Bong.blend",
     setup=None,
+    include=(),
 ):
     mat = bpy.data.materials.new("Vịnh Bông • Finish")
     mat.use_nodes = True
@@ -162,6 +163,7 @@ def save(
         "Parasol",
         "Terrace",
     }
+    archive.difference_update(include)
     for i, (name, parts) in enumerate(models.items()):
         for far in (False, True):
             if far and (name in archive or name in ("Changing", "HeavyBag", "Safety")):

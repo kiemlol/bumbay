@@ -19,7 +19,7 @@ const advance = (g, t, input = {}) => {
 }
 function quay() {
   const g = new Plaza()
-  Object.assign(g.hero, { x: -18.96, z: -0.34, a: Math.PI })
+  Object.assign(g.hero, { x: -23.35, z: 20.65, a: Math.PI })
   advance(g, 0.18)
   return g
 }
@@ -30,15 +30,19 @@ function swimmer() {
   return g
 }
 test('Town keeps both land depths and two crossings with the chart covering the entire play area', () => {
-  assert.equal(river.half * 2, 28)
-  assert.equal(50 - banks[0].z, 52)
-  assert(Math.abs(banks[1].z + 63.4 - 33.4) < 0.001)
+  assert.equal(river.half * 2, 58)
+  assert.deepEqual(
+    banks.map((b) => b.z),
+    [-39, 19]
+  )
+  assert.equal(53 - banks[1].z, 34)
+  assert.equal(banks[0].z + 64, 25)
   assert(pads.every((p) => p.doorZ + 8.75 > 49.4 && p.doorZ + 8.75 < 50))
   const [x0, z0] = chartPoint(0, 0),
     [x1, z1] = chartPoint(1, 1)
   assert(x0 < swimArea.west && x1 > swimArea.east && z0 < swimArea.north && z1 > swimArea.south)
   assert(!blocked(-44, -59))
-  assert(openWater(-35, river.z) && openWater(16, river.z))
+  assert(openWater(-31, river.z) && openWater(31, river.z))
   assert(!openWater(16, -70))
   assert(!openWater(16, -3.6))
   for (const [x, z] of moorings) assert(!openWater(x, z))
@@ -77,9 +81,9 @@ test('One kick with a centred joystick moves in the facing direction then settle
 test('Open ocean continues beyond four impassable swim edges. The player can turn back', () => {
   for (const [x, z, dx, dz] of [
     [-85.98, -114, -1, 0],
-    [78.98, -114, 1, 0],
+    [85.98, -114, 1, 0],
     [10, -153.98, 0, -1],
-    [12, 53.98, 0, 1],
+    [12, 59.98, 0, 1],
   ]) {
     const g = swimmer(),
       h = g.hero
@@ -94,13 +98,13 @@ test('Open ocean continues beyond four impassable swim edges. The player can tur
 test('A return navigates past the houses, moored hulls and rocky corners. Input cancels a queued walk', () => {
   const g = swimmer()
   for (const [x, z] of [
-    [76, 10],
-    [76, 22],
-    [79, 34],
-    [77, 42],
+    [83, 10],
+    [83, 22],
+    [83, 34],
+    [83, 42],
     [-8, -82],
     [34, -98],
-    [58, -30],
+    [58, -75],
     [64, -146],
     [-35, -16],
   ]) {
@@ -116,7 +120,7 @@ test('A return navigates past the houses, moored hulls and rocky corners. Input 
   assert(g.swim.home && g.swim.queued)
   g.step({ z: 0.2 }, dt)
   assert(!g.swim.home && !g.swim.queued)
-  Object.assign(g.hero, { x: -18, z: -5 })
+  Object.assign(g.hero, { x: -23, z: 16 })
   g.visit(3)
   advance(g, 1.18)
   assert(!g.swim && g.destination === 3)

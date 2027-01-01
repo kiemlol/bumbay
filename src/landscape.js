@@ -1,7 +1,8 @@
 import { wavePool } from './paddling.js'
 import * as T from 'three'
-import { coast, sites, seaLevel, banks, lighthouse } from './town.js'
+import { coast, sites, seaLevel, lighthouse } from './town.js'
 import { sandWeight, beachHeight, promenade, beachShelf } from './coast.js'
+import { promenadeArt } from './mosaic.js'
 import { strandDetails } from './strand.js'
 import { group, batch, oval } from './art.js'
 
@@ -91,34 +92,7 @@ export function streetPlan(n = 2048) {
   const c = canvas(n)
   c.scale(n / 192, n / 192)
   c.translate(96, 133)
-  const lawn = '#99d477'
-  function path(x, z, w, h, r, color) {
-    c.beginPath()
-    c.roundRect(x - w / 2, z - h / 2, w, h, r)
-    c.fillStyle = color
-    c.fill()
-  }
-  function circle(x, z, r, color) {
-    c.beginPath()
-    c.arc(x, z, r, 0, tau)
-    c.fillStyle = color
-    c.fill()
-  }
-  c.fillStyle = lawn
-  c.fillRect(-96, -133, 192, 192)
-  for (let j = 0; j < 3400; j++)
-    circle(
-      random() * 160 - 80,
-      random() * 186 - 130,
-      random() * 1.4,
-      random() > 0.5 ? '#528c4114' : '#ffffdd16'
-    )
-  // The town has continuous square pavers. The island keeps its garden paths.
-  path(0, -7, 189, 131, 0, '#c8cbd1')
-  path(-35, -96, 5.7, 21, 2.3, '#f7ddbb')
-  path(-34, -103, 25, 5, 2.1, '#f7ddbb')
-  for (const b of banks)
-    path((b.left + b.right) * 0.5, b.z + b.side * 0.24, b.right - b.left, 0.58, 0.12, '#f0e3ce')
+  promenadeArt(c)
   for (const p of sites) {
     if (
       ![
@@ -135,6 +109,11 @@ export function streetPlan(n = 2048) {
         'Palm',
         'Clock',
         'Lamp',
+        'Garland',
+        'Regatta',
+        'Rotunda',
+        'Ensign',
+        'Tub',
         'Blossom',
         'Terrace',
         'Stadium',
@@ -194,7 +173,7 @@ export function terrain(scene, atlas, u) {
   u.surfTime = { value: 0 }
   u.swell = { value: noiseMap() }
   strandDetails(scene, u)
-  const ground = new T.PlaneGeometry(174, 184, 174, 184).rotateX(-Math.PI / 2).translate(0, 0, -39)
+  const ground = new T.PlaneGeometry(176, 194, 176, 194).rotateX(-Math.PI / 2).translate(0, 0, -36)
   const pos = ground.attributes.position,
     depth = [],
     shoreMask = []
@@ -207,7 +186,7 @@ export function terrain(scene, atlas, u) {
     shoreMask.push(mask)
     // The masonry covers the vertical drop to the river. The two
     // unpaved coves descend all the way into the sea, even in winter.
-    let y = z < -77 ? -Math.max(0, d + 0.82) * 0.99 : -Math.max(0, d) * 2.5
+    let y = -Math.max(0, d - 0.16) * 3.5
     if (mask && z >= beachShelf && z <= promenade) y = Math.min(beachHeight(x, z), -Math.max(0, d) * 1.74)
     pos.setY(i, -0.008 + Math.max(-6, y))
   }
@@ -233,20 +212,10 @@ export function terrain(scene, atlas, u) {
         `
       vec2 p=survey.xy;
       vec3 dye=texture2D(plan,(p+vec2(96.,133.))/192.).rgb;
-      float grass=smoothstep(.04,.18,dye.g-dye.r);
-      vec3 cobble=mix(cloth(p/6.,vec2(0)),cloth(p/6.,vec2(1,0)),smoothstep(.18,.51,dye.r-dye.g));
       vec3 lawn=cloth(p/2.1,vec2(1))*(.91+.07*sin(p.x*2.6+cos(p.y*3.))+.07*cos(p.y*3.9+p.x));
-      vec3 base=dye*mix(cobble,lawn,grass);
       float d=survey.z;
-      float beach=smoothstep(-9.1,-5.2,d+sin(p.x*1.7)*.27+sin(p.y*.8)*.57);
-      float wet=smoothstep(-2.3,1.25,d+sin(p.x*2.5+p.y*.72)*.15);
-      vec3 sand=mix(vec3(1.,.784,.463),vec3(.69,.415,.235),wet)*cloth(p/5.5,vec2(0,1));
-
-      vec3 ground=mix(base,sand,beach);
       float drift=clamp(.91+.11*cos(p.x*.93+p.y)+.06*sin(p.y*2.34)+.08*(lawn.g-.4),.74,1.);
       vec3 snow=vec3(.83,.926,1.)*drift;
-      float cover=max(grass, smoothstep(-2.65,-1.,d)*.89);
-      vec3 garden=mix(ground,snow,midwinter*mix(.18,1.,cover));
       // World-space joints stay visible under fresh snow. Integrate the
       // thin groove across the pixel footprint to avoid shimmer at distance.
       vec2 cell=p/2.0;
@@ -260,12 +229,14 @@ export function terrain(scene, atlas, u) {
       vec3 grit=cloth(p*.43,vec2(1.));
       vec3 tile=dye*(.94+.065*tone)*(.88+grit*.12);
       vec3 powder=vec3(.68,.766,.89)*(.945+.03*tone+.039*grit.g+.016*sin(p.x*.92+p.y*.79));
-      vec3 paving=mix(tile,powder,midwinter);
+      // Exposed gilding stays visible through a light dusting of snow.
+      float enamel=smoothstep(.048,.32,max(dye.r,dye.b)-min(dye.b,dye.r));
+      vec3 paving=mix(tile,powder,midwinter*(.4-.35*enamel));
       paving*=1.+bevel*.047-joint*.39;
-      paving*=mix(1.,clamp(dye.g*1.62,.59,1.),midwinter);
+
       // Granular dunes at the foot of the promenade. Keep the tiled
       // joints until the last row, with little tongues of windblown sand.
-      diffuseColor.rgb=mix(garden,paving,smoothstep(-77.,-72.,p.y));
+      diffuseColor.rgb=paving;
       float gloss=0.;
       vec2 dx=dFdx(p), dy=dFdy(p);
       if(survey.w>.001) {
@@ -459,7 +430,12 @@ export function bay(scene, renderer, u) {
   const p = g.attributes.position
   const distance = [],
     shoreMask = []
-  const expand = (v) => v * 1.61 + Math.sign(v) * Math.max(0, Math.abs(v) - 58) ** 2 * 0.96
+  // Stretch only deep water. The upper corners of a wide landscape
+  // view and the north end of a tall phone both lie beyond 300 m.
+  const expand = (v) => {
+    const ring = Math.max(0, Math.abs(v) - 58)
+    return v * 1.61 + Math.sign(v) * ring * ring * (0.96 + ring * 0.18)
+  }
   for (let i = 0; i < p.count; i++) {
     const x = expand(p.getX(i)),
       z = expand(p.getZ(i)) - 36
@@ -512,8 +488,8 @@ export function bay(scene, renderer, u) {
         vec3 view=normalize(cameraPosition-sea.xyz);
         float fresnel=.105+.84*pow(1.-max(0.,dot(n,view)),3.);
         float d=sea.w-.41+.91*(a.r-.5);
-        float deep=smoothstep(0.,19.,d+.86*b.g);
-        vec3 base=mix(vec3(.064,.841,.705),vec3(.006,.267,.653),deep);
+        float deep=smoothstep(0.,13.,d+1.72*(b.g-.5));
+        vec3 base=mix(vec3(.054,.762,.704),vec3(.004,.139,.39),deep);
         float shafts=pow(1.-abs(b.r-a.g),14.);
         base+=vec3(.28,.22,.146)*shafts*(1.-deep)+.063*(a.r+b.g-1.);
         vec2 uv=projected.xy/max(.001,projected.w)*.5+.5+bump*.156;
@@ -522,7 +498,7 @@ export function bay(scene, renderer, u) {
         env=mix(env,texture2D(reflection,uv).rgb,.83*ok);
         vec3 color=mix(base,env,fresnel);
         float glitter=pow(max(0.,dot(normalize(view+sun),n)),185.);
-        color+=vec3(1.,.83,.56)*glitter*1.66;
+        color+=vec3(1.,.83,.56)*glitter*mix(1.66,.48,smoothstep(50.,115.,cameraPosition.y));
         float crest=sin(d*3.4+t*1.75+2.*a.b)*.5+.5;
         float foam=(1.-smoothstep(.04,.46,abs(d-.16-.38*sin(t*1.82+a.g*4.))))+
                     (1.-smoothstep(.48,3.8,d))*smoothstep(.68,.89,crest)*smoothstep(.32,.8,b.g+a.a*.45);
@@ -535,7 +511,7 @@ export function bay(scene, renderer, u) {
         float shoal=beach*(1.-smoothstep(1.,5.,front));
         foam=mix(foam,lace*.94+wash*.68+smoothstep(.83,.97,b.a)*.41,shoal);
         color=mix(color,vec3(.91,1.,.936),clamp(foam+.84*froth+smoothstep(1.62,1.83,b.b+a.b),0.,.93));
-        color*=mix(vec3(.16,.218,.409),vec3(1.),daylight);
+        color*=mix(vec3(.145,.345,.515),vec3(1.),daylight);
         vec2 offset=p-vec2(${lighthouse.x}.0,${lighthouse.z}.0);
         vec2 swath=vec2(dot(offset,beacon)-75.,dot(offset,vec2(-beacon.y,beacon.x)))+bump*10.;
         swath/=vec2(25.,5.8);

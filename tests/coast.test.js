@@ -3,7 +3,18 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { PerspectiveCamera, Scene, ShaderLib, Vector3 } from 'three'
 import { harness } from '../tools/headless.mjs'
-import { beaches, beachWalk, beachHeight, tideline, promenade, south, north, lookout } from '../src/coast.js'
+import {
+  beaches,
+  beachWalk,
+  beachHeight,
+  tideline,
+  promenade,
+  hub,
+  island,
+  basin,
+  rim,
+  rimX,
+} from '../src/coast.js'
 import {
   blocked,
   coast,
@@ -27,34 +38,48 @@ function advance(g, seconds, input = {}) {
   for (let n = 0; n < seconds / dt; ++n) g.step(input, dt)
 }
 
-test('Square seawalls wrap both towns and the Ferris wheel with continuous collision along every panel', () => {
-  for (const box of [north, south, lookout]) {
-    for (const x of [box.left, box.right])
-      for (const z of [box.top, box.bottom]) {
-        if (box === lookout && x === lookout.right) continue
-        assert.equal(Math.abs(coast(x, z)), 0)
-        const dx = x === box.right ? -1 : 1,
-          dz = z === box.bottom ? -1 : 1
-        assert(coast(x + dx * 1.45, z + dz * 1.45) < -1.4)
-        assert(coast(x - dx * 0.3, z - dz * 0.3) > 0.28)
-      }
+test('Rounded seawalls wrap the four lagoons, terraces and island with continuous collision on every panel', () => {
+  for (let i = 0; i < 180; i++) {
+    const a = (i * Math.PI) / 90
+    const distance = (r) => coast(island.x + r * Math.sin(a), island.z + r * Math.cos(a))
+    assert(Math.abs(distance(island.r)) < 1e-6)
+    assert(distance(island.r - 0.5) < 0 && distance(island.r + 0.5) > 0)
   }
-  assert(rails.length >= 16)
+  for (const s of [-1, 1]) {
+    for (let z = rim.top + rim.r; z < rim.bottom - rim.r; z += 0.25)
+      assert(Math.abs(coast(s * rimX(z), z)) < 1e-6)
+    for (const sign of [-1, 1]) {
+      const x = 24 * s,
+        z = hub.z + basin.depth * sign
+      assert.equal(Math.abs(coast(x, z)), 0)
+      assert(coast(x, z + sign * 0.5) < 0 && coast(x, z - sign * 0.5) > 0)
+      for (let i = 0; i <= 45; i++) {
+        const a = (i * Math.PI) / 90
+        const d = (r) =>
+          coast(
+            s * (basin.width - basin.outer + r * Math.sin(a)),
+            hub.z + sign * (basin.depth - basin.outer + r * Math.cos(a))
+          )
+        assert(Math.abs(d(basin.outer)) < 1e-6)
+        assert(d(basin.outer - 0.3) > 0 && d(basin.outer + 0.3) < 0)
+      }
+    }
+  }
+  assert(rails.length > 120)
+  assert(rails.filter((p) => p.x1 !== p.x2 && p.z1 !== p.z2).length > 80)
   for (const { x1, z1, x2, z2 } of rails) {
-    assert((x1 === x2) !== (z1 === z2))
+    assert(x1 !== x2 || z1 !== z2)
     const n = Math.hypot(x1 - x2, z1 - z2)
     for (let i = 0; i < n; i++) assert(obstruction(x1 + ((x2 - x1) * i) / n, z1 + ((z2 - z1) * i) / n))
   }
-  for (const x of [-35, 16]) for (const z of [-2, -30, -60]) assert(!blocked(x, z))
+  for (let z = -107; z <= 50; z += 0.25) assert(!blocked(0, z, 0.31), z)
   for (const [x, z] of [
-    [-65, -48],
-    [37, -57],
-    [-40, -52],
-    [-18, -53],
-    [8, -58],
-    [23, -44],
-    [-24, -51],
-    [5, -50],
+    [-52, 31.5],
+    [54, -10],
+    [-35, -45.5],
+    [32, -45.5],
+    [-5, 0],
+    [5, 0],
   ]) {
     assert(!blocked(x, z), x + ',' + z)
     assert(!sites.some((p) => p.x === x && p.z === z))

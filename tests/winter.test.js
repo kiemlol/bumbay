@@ -4,7 +4,19 @@ import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { dt } from '../src/rules.js'
 import { Plaza, pads } from '../src/plaza.js'
-import { bridges, wharf, decks, crossings, coast, blocked, fountain, sites, bounds } from '../src/town.js'
+import {
+  bridges,
+  wharf,
+  decks,
+  overDeck,
+  deckPoint,
+  crossings,
+  coast,
+  blocked,
+  fountain,
+  sites,
+  bounds,
+} from '../src/town.js'
 import { fishingSpot, townWaters } from '../src/waterfront.js'
 import { skyTime, dayLength } from '../src/season.js'
 import { decodeTown, instances } from '../src/scenery.js'
@@ -65,21 +77,19 @@ test('A quarter-turn rotates the movement axes. Orbit alone never moves the hero
 })
 test('Crossings and central walking lanes stay clear with side margins', () => {
   for (const b of crossings)
-    for (let z = b.start; z >= b.end; z -= 0.2) {
-      assert(coast(b.x, -13) > 1)
-      for (const offset of [-1.8, 0, 1.8]) assert(!blocked(b.x + offset, z, 0.21))
-      for (const s of [-1, 1]) assert(blocked(b.x + s * b.half, z))
+    for (let t = b.start; t >= b.end; t -= 0.2) {
+      assert(coast(b.x, b.z) > 1)
+      for (const offset of [-1.8, 0, 1.8]) assert(!blocked(...deckPoint(b, t, offset), 0.21))
+      for (const side of [-1, 1]) assert(blocked(...deckPoint(b, t, side * b.half)))
     }
   for (const [left, z, right] of [
-    [-64, 6, 60],
-    [-64, -38, 41],
-    // The through route bends south between the whale and the carousel.
-    [-64, 31, 0],
-    [0, 27, 60],
+    [-64, -10, 64],
+    [-36, -46, 36],
+    [-64, 31.5, 63],
   ])
     for (let x = left; x <= right; x += 0.25) assert(!blocked(x, z, 0.35), [x, z].join())
-  for (const x of [-36, -22, 0, 12, 58])
-    for (let z = 5; z <= (x === 0 ? 31 : 27); z += 0.25) assert(!blocked(x, z, 0.35), [x, z].join())
+  for (const x of [-2, -1, 0, 1, 2])
+    for (let z = -107; z <= 50; z += 0.25) assert(!blocked(x, z, 0.35), [x, z].join())
 })
 test('Banks, wharf and coast have wet targets, bridges and the fountain do not offer fishing', (t) => {
   let count = 0,
@@ -88,7 +98,7 @@ test('Banks, wharf and coast have wet targets, bridges and the fountain do not o
     for (let z = bounds.minZ; z <= bounds.maxZ; z += 0.5) {
       if (blocked(x, z) || coast(x, z) < -3.85) continue
       const spot = fishingSpot(x, z)
-      if (bridges.some((b) => Math.abs(b.x - x) <= b.half && z >= b.end && z <= b.start)) {
+      if (bridges.some((b) => overDeck(b, x, z)) || Math.hypot(x - fountain.x, z - fountain.z) < 5.69) {
         assert(!spot)
         excluded++
         continue
@@ -101,16 +111,16 @@ test('Banks, wharf and coast have wet targets, bridges and the fountain do not o
       const tx = x + Math.sin(spot.angle) * spot.span,
         tz = z + Math.cos(spot.angle) * spot.span
       assert(coast(tx, tz) > 1.35)
-      assert(!decks.some((d) => Math.abs(tx - d.x) <= d.half && tz >= d.end && tz <= d.start))
+      assert(!decks.some((d) => overDeck(d, tx, tz)))
     }
   t.diagnostic(count + ' shoreline and deck points at 0.5 m resolution')
-  // Two rows of buildings now occupy the old fishing strip behind them.
+  // Survey the four enclosed basins and the outer shore.
   assert(count + excluded >= 7892 && excluded > 0)
-  for (const x of [-70, -69.5]) assert(!blocked(x, 40) && fishingSpot(x, 40))
+  for (const x of [-76, -75.5]) assert(!blocked(x, 32) && fishingSpot(x, 32))
   assert.equal(fishingSpot(0, 5), undefined)
   assert.equal(fishingSpot(41, 23), undefined)
   assert(!fishingSpot(fountain.x + 5, fountain.z))
-  assert.equal(fishingSpot(-19, -0.32).water, 'Sông Ngân')
+  assert.equal(fishingSpot(-19, 20.65).water, 'Sông Ngân')
   for (const d of [...bridges, fountain]) {
     const g = new Plaza()
     g.bag.equip(1)
@@ -129,7 +139,7 @@ test('Town angling uses charge, strike, line tension, recast, timeout and stow a
   const g = new Plaza()
   g.cast()
   assert(!g.fishing)
-  Object.assign(g.hero, { x: -19, z: -0.32 })
+  Object.assign(g.hero, { x: -19, z: 20.65 })
   tick(g, 1)
   g.cast()
   assert(!g.fishing)
@@ -177,8 +187,8 @@ test('Town angling uses charge, strike, line tension, recast, timeout and stow a
 })
 test('Spans adapt to wharf and coastal water', () => {
   for (const p of [
-    { x: -19, z: -0.32 },
-    { x: -70, z: 40 },
+    { x: -19, z: 20.65 },
+    { x: -76, z: 32 },
     { x: wharf.x, z: -71 },
   ]) {
     const spot = fishingSpot(p.x, p.z)
@@ -204,6 +214,7 @@ test('Cycle repeats, lights crossfade at twilight, pinned day and night are stab
 })
 test('Scene keeps full geometry between camera and hero, and only drops a distant hall after complete fog', () => {
   const lib = decodeTown(new Uint8Array(readFileSync(new URL('../public/bay.bin', import.meta.url))))
+  Object.assign(lib, decodeTown(readFileSync('public/marina.bin')))
   for (const key of ['Solstice', 'Lamp', 'Aurora', ...pads.map((p) => p.model)]) {
     const g = lib[key]
     assert.equal(g.attributes.fixture.count, g.attributes.position.count)
@@ -252,4 +263,19 @@ test('Scene keeps full geometry between camera and hero, and only drops a distan
   assert(visible('Harbour') && !visible('Harbour_LOD'))
   assert(!see(pads[0].x, -39, -21).has(0))
   assert(!visible('Harbour') && !visible('Harbour_LOD'))
+  // Behind a solid, clear its entire facade together with its roof and
+  // entrance. Orbiting back out, restore it in the very next frame.
+  function behind(x, z, subjectZ) {
+    const focus = new T.Vector3(x, 1.5, subjectZ)
+    camera.position.set(x, 6, z)
+    camera.lookAt(focus)
+    camera.updateMatrixWorld()
+    return draw(camera, focus, false, true, focus)
+  }
+  behind(-36, -53, -62)
+  assert(!visible('Hotel'))
+  behind(-36, -70, -62)
+  assert(visible('Hotel'))
+  assert(!behind(pads[0].x, 46, 35).has(0))
+  assert(behind(pads[0].x, 22, 35).has(0))
 })

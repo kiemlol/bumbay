@@ -19,7 +19,7 @@ test('Walk, run and sprint cover longer arcs on alternating sides without increa
     const g = new Plaza(),
       f = g.hero
     style.legs = 0
-    Object.assign(f, { x: -17, z: 7, a: Math.PI / 2 })
+    Object.assign(f, { x: -17, z: 31.5, a: Math.PI / 2 })
     let initial,
       opposed = 0,
       loaded = 0
@@ -81,7 +81,7 @@ test('One normal impact while pushing and sliding along a shop, then another aft
   }
   assert.equal(hits, 2)
 })
-test('Slide along the maple, hit the bench and pass a visitor with both skins. Test actual surface overlap on both dolls', () => {
+test('Slide along the blossom tree, hit the bench and pass a visitor with both skins. Test actual surface overlap on both dolls', () => {
   for (const leg of [0, 1]) {
     style.legs = leg
     for (const key of ['diagonal', 'bench', 'pair', 'stage']) {
@@ -118,7 +118,7 @@ test('Camera and gait share the interpolated root at 60, 120 and irregular prese
   for (const samples of [[1 / 60], [1 / 120], [0.009, 0.017, 0.013, 0.025, 0.012, 0.016]]) {
     const g = new Plaza(),
       f = g.hero
-    Object.assign(f, { x: -21, z: 7, a: Math.PI / 2 })
+    Object.assign(f, { x: -21, z: 31.5, a: Math.PI / 2 })
     g.camX = f.x
     g.camZ = f.z
     let acc = 0,

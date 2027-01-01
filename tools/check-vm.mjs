@@ -62,7 +62,7 @@ function send(t) {
           zone: 'port',
           x: r * Math.cos(a),
           y: 0,
-          z: r * Math.sin(a) + 5,
+          z: r * Math.sin(a) - 10,
           a,
           pet: i % 11,
           wear: [0, 1, 0, 0],

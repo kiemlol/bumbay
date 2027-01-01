@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { fitCoat } from '../src/coat.js'
 import { animate, sit, lift } from '../src/motion.js'
 import { outfitter, emptySet } from '../src/wardrobe.js'
-import { Plaza } from '../src/plaza.js'
+import { Plaza, places } from '../src/plaza.js'
 import { dt, Match } from '../src/rules.js'
 
 await initPhysics()
@@ -141,9 +141,11 @@ test('Punching from afar misses, sitting cancels queued strikes and walking stan
   const p = new Plaza()
   p.step({ tap: true }, dt)
   assert.equal(p.sound, 'miss')
-  p.explore(6)
+  const bench = places.findIndex((q) => q.id === 'bench' && q.x === 21 && q.z > 0)
+  Object.assign(p.hero, { x: 21, z: 26.1 })
+  p.explore(bench)
   for (let n = 0; n < 360; n++) p.step({ hit: true, tap: true }, dt)
-  assert.equal(p.active, 6)
+  assert.equal(p.active, bench)
   assert(!p.hero.punch && !p.queued && !p.contact)
   assert(p.friends.every((f) => !f.hit))
   p.step({ x: 1 }, dt)

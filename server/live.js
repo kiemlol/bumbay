@@ -27,9 +27,13 @@ export function createLobby({
     { x: -1.52, z: 3.44 },
     { x: 1.52, z: 3.44 },
   ]
-  for (let row = 0; row < 6; row++) {
-    for (const side of [-1, 1, -3, 3, -5, 5, -7, 7]) spots.push({ x: side * 1.24, z: 6.96 + row * 2.5 })
-  }
+  // The axial walk is flanked by water. Queue the rest on the open
+  // compass mosaic, leaving the corner flower beds and arch rails clear.
+  for (let row = 0; row < 7; row++)
+    for (let col = -3; col <= 3; col++) {
+      if ((row === 0 || row === 6) && Math.abs(col) === 3) continue
+      spots.push({ x: col * 2.42, z: -2.75 - row * 2.42 })
+    }
   function arrival(me) {
     const now = clock()
     for (const [user, r] of arrivals) if (now >= r.until) arrivals.delete(user)

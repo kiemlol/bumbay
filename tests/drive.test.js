@@ -14,7 +14,7 @@ for (let i = 0; i < 262; i++) commands.push({ x: i < 70 ? 0.36 : i < 158 ? 1 : i
 test('A planted paw stays put, releases continuously into a reversal, then settles on both feet', () => {
   const g = new Plaza(),
     f = g.hero
-  Object.assign(f, { x: -8, z: 7.8, a: Math.PI / 2 })
+  Object.assign(f, { x: -8, z: 31.5, a: Math.PI / 2 })
   let speed = 0,
     contacts = 0,
     lag = 0,

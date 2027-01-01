@@ -2,7 +2,7 @@ import { beacon } from './lamps.js'
 import { waterworks } from './fountain.js'
 import * as T from 'three'
 export { decodeTown, loadTown } from './scene-data.js'
-import { moorings, rails, sites, wheel, places, stage, seaLevel } from './town.js'
+import { moorings, rails, sites, wheel, places, stage, seaLevel, wharf, cafePad, garagePad } from './town.js'
 import { surfaceAtlas, terrain, bay } from './landscape.js'
 import { group, box, batch, oval, ring, cyl, white } from './art.js'
 import { sit, perform } from './motion.js'
@@ -98,9 +98,10 @@ function finish(atlas, breeze, clock, u) {
   }
   return m
 }
-const foliage = /^(Shade|Cypress|Solstice)$/
+const foliage = /^(Palm|Blossom|Shade|Cypress|Solstice)$/
 const minor = /^(Pebbles|Shell)$/
-const reflective = /^(Quay|Noel|Aurora|Canal|Crossing|Wharf|Light|Clock|Hotel|Reef|Shade|Solstice|Lamp)$/
+const reflective =
+  /^(Regatta|Ensign|Rotunda|Palm|Blossom|Quay|Noel|Aurora|Canal|Crossing|Wharf|Light|Clock|Hotel|Reef|Shade|Solstice|Lamp)$/
 // Each Blender panel starts with a post and ends at the next one's post.
 // Reuse its centre post and baked shading at gates and bridge openings.
 function railEnds(scene, panel, paint) {
@@ -129,6 +130,21 @@ function railEnds(scene, panel, paint) {
 export function instances(scene, library, paint, leaves) {
   railEnds(scene, library.Quay, paint)
   const byName = {}
+  // Test a camera segment against a small set of opaque buildings. The roof
+  // and both door leaves share the wall's result, including behind the hotel.
+  const facades = new Map(),
+    ray = new T.Ray(),
+    hit = new T.Vector3()
+  function facadeFor(wall) {
+    if (!wall) return
+    if (!facades.has(wall)) {
+      const { x, z, halfWidth: w, halfDepth: d, height: h } = wall
+      facades.set(wall, {
+        box: new T.Box3(new T.Vector3(x - w, -1, z - d), new T.Vector3(x + w, h, z + d)).expandByScalar(0.42),
+      })
+    }
+    return facades.get(wall)
+  }
   const o = new T.Object3D()
   for (const site of [
     ...sites,
@@ -147,7 +163,30 @@ export function instances(scene, library, paint, leaves) {
     o.scale.set(scale * (site.width || 1), scale, scale)
     o.updateMatrix()
     const bounds = library[model].boundingBox.clone().applyMatrix4(o.matrix)
-    ;(byName[model] ??= []).push({ x, z, hall: site.hall, warm: site.warm, bounds, matrix: o.matrix.clone() })
+    const hall = model === 'Cafe' ? cafePad : model === 'Garage' ? garagePad : site.hall
+    // Latticework and open arches have no walls. Keep the passage visible
+    // when the lens is under a roof. Test the lintel separately from the floor.
+    let screen
+    if (model === 'Regatta' || model === 'Rotunda') {
+      screen = bounds.clone()
+      screen.min.y = model === 'Regatta' ? 4.64 : 4.88
+    } else if (/^(Lamp|Ensign|Noel|Solstice|Blossom|Palm|Cypress|Parasol)$/.test(model)) {
+      const width = model === 'Lamp' || model === 'Ensign' ? 0.64 : 1.28
+      screen = new T.Box3(
+        new T.Vector3(x - width, 0, z - width),
+        new T.Vector3(x + width, bounds.max.y, z + width)
+      )
+    }
+    ;(byName[model] ??= []).push({
+      x,
+      z,
+      hall,
+      screen,
+      facade: facadeFor(site.facade),
+      warm: site.warm,
+      bounds,
+      matrix: o.matrix.clone(),
+    })
   }
   const buckets = Object.entries(byName).map(([name, items]) => {
     const bush = foliage.test(name),
@@ -173,8 +212,18 @@ export function instances(scene, library, paint, leaves) {
   })
   const frustum = new T.Frustum(),
     vp = new T.Matrix4()
+  let end = 0
+  const intervenes = (box) =>
+    box.containsPoint(ray.origin) || !!(ray.intersectBox(box, hit) && hit.distanceTo(ray.origin) < end)
   const seen = new Set()
-  return (camera, hero, overview, winter) => {
+  return (camera, hero, overview, winter, focus) => {
+    if (focus) {
+      ray.origin.copy(camera.position)
+      ray.direction.subVectors(focus, camera.position)
+      end = ray.direction.length() - 0.45
+      ray.direction.normalize()
+      for (const facade of facades.values()) facade.hidden = intervenes(facade.box)
+    }
     seen.clear()
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     // Shift only the far clipping plane up to the opaque fog plane.
@@ -191,6 +240,7 @@ export function instances(scene, library, paint, leaves) {
         )
           continue
         if (!frustum.intersectsBox(entry.bounds)) continue
+        if (focus && (entry.facade?.hidden || (entry.screen && intervenes(entry.screen)))) continue
         if (entry.hall !== undefined) seen.add(entry.hall)
         const shadow = !tiny && Math.abs(entry.x - hero.x) < 21 && Math.abs(entry.z - hero.z) < 21
         const mesh = overview ? map : shadow ? local : street
@@ -207,7 +257,11 @@ export function instances(scene, library, paint, leaves) {
 export function flight(t) {
   // The boat starts alongside the pier, loops in open water and moors again.
   const a = (Math.PI * 2 * t) / 22
-  return [30 - 9 * Math.cos(a), -72 - 6.4 * Math.sin(a), Math.atan2(-9 * Math.sin(a), 6.4 * Math.cos(a))]
+  return [
+    wharf.x + 14 - 9 * Math.cos(a),
+    -76 - 6.4 * Math.sin(a),
+    Math.atan2(-9 * Math.sin(a), 6.4 * Math.cos(a)),
+  ]
 }
 export function gondola(t) {
   const a = 0.32 * t
@@ -385,8 +439,8 @@ export function buildTown(scene, renderer, library, u) {
       fountain(t, plaza, id, overview, camera)
       party(plaza.elapsed, id)
     },
-    update(t, camera, plaza, overview) {
-      const seen = display(camera, plaza.hero, overview, plaza.winter)
+    update(t, camera, plaza, overview, focus) {
+      const seen = display(camera, plaza.hero, overview, plaza.winter, focus)
       water(t, camera, plaza)
       return seen
     },

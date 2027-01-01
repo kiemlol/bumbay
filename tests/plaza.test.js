@@ -21,7 +21,7 @@ test('The first scene is clear of all nine entrances and stationary until input'
 })
 test('Walking south from the square enters survival, returning does not retrigger it', () => {
   const p = new Plaza()
-  p.hero.x = pads[0].x
+  Object.assign(p.hero, { x: pads[0].x, z: 31.5 })
   assert.equal(move(p, { z: 1 }, 880), 0)
   p.leaveHall(0)
   assert.equal(move(p, {}, 1000), -1)
@@ -40,9 +40,9 @@ test('Every map shortcut goes to its own physical pad from every spawn', () => {
 test('The player can walk to all modes without using shortcuts', () => {
   // Follow real streets with only stick input. Each turn is independent of
   // walk.js so this also exercises the passage widths around the new blocks.
-  // Cross behind the relocated basin on the west, before the spruce on the east.
+  // Cross south of the fountain and the flowering courtyards.
   const streets = pads.map((p) => {
-    const z = p.x < 0 ? 31 : 27.3
+    const z = 31.5
     return [
       [0, z],
       [p.x, z],
@@ -74,10 +74,10 @@ test('Manual input cancels auto-walk and cannot leave the waterfront', () => {
   move(p, { x: 1, z: 1 }, 20)
   assert.equal(p.destination, -1)
   for (const [x, z, dx, dz] of [
-    [31.5, 45, 0, 1],
-    [69, 10.73, 1, 0],
-    [-44, -57, 0, -1],
-    [-35, -120, 0, -1],
+    [17, 50.8, 0, 1],
+    [74, 10, 1, 0],
+    [-41, -62, 0, -1],
+    [0, -121, 0, -1],
   ]) {
     p.reset()
     Object.assign(p.hero, { x, z })
@@ -97,7 +97,7 @@ test('Bridge and fishing pier are continuous paths with side rails. The water be
       assert(Math.abs(p.hero.x - x) < 2.6)
     }
   }
-  assert(blocked(0, -72))
+  assert(blocked(-28, -80))
   assert(blocked(wharf.x, wharf.end))
 })
 test('Returning from the island does not activate a game en route', () => {

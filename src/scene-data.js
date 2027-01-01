@@ -38,20 +38,20 @@ async function townPart(url, progress, large) {
 // Corner splits preserve hard edges, texture seams and baked Blender AO.
 // Decode once, then share these buffers across all copies in town.
 export async function loadTown(base = location.href, progress = () => {}) {
-  const portions = [0, 0]
+  const portions = [0, 0, 0]
   const update = (i, fraction) => {
     portions[i] = fraction
-    progress(portions[0] * 0.96 + portions[1] * 0.04)
+    progress(portions[0] * 0.91 + portions[1] * 0.03 + portions[2] * 0.06)
   }
-  const [town, casino] = await Promise.all(
-    ['./bay.bin?v=motors2', './palace.bin?v=royal1'].map(async (url, i) => {
+  const [town, casino, marina] = await Promise.all(
+    ['./bay.bin?v=motors2', './palace.bin?v=royal1', './marina.bin?v=compass1'].map(async (url, i) => {
       const models = await townPart(new URL(url, base), (fraction) => update(i, fraction * 0.9), i === 0)
       update(i, 1)
       return models
     })
   )
   town.Cafe = town.Cafe_LOD = casino.Palace
-  return town
+  return Object.assign(town, marina)
 }
 // Count bytes when Content-Length is known. Proxies may stream without
 // it, in which case only report milestones actually reached.

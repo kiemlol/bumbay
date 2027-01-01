@@ -1,8 +1,21 @@
-import { obstruction, blocked, coast, deckHeight, decks, moorings, sites, seaLevel, wharf } from './town.js'
+import {
+  obstruction,
+  blocked,
+  coast,
+  deckHeight,
+  decks,
+  moorings,
+  sites,
+  seaLevel,
+  wharf,
+  overDeck as covers,
+  stationAt,
+  crown,
+} from './town.js'
 import { ramp } from './balance.js'
 
 // A play boundary, deliberately independent of the ocean drawn to the horizon.
-export const swimArea = { west: -86, east: 79, north: -154, south: 54 }
+export const swimArea = { west: -86, east: 86, north: -154, south: 60 }
 const { sin, cos, hypot, abs, atan2, PI } = Math
 const clamp = (v, a, b) => Math.max(a, Math.min(v, b))
 const angle = (v) => atan2(sin(v), cos(v))
@@ -17,7 +30,7 @@ export function swell(x, z, t) {
   )
 }
 function overDeck(x, z, gap = 0) {
-  return decks.find((d) => abs(x - d.x) < d.half + gap && z < d.start + gap && z > d.end - gap)
+  return decks.find((d) => covers(d, x, z, gap))
 }
 // The first boat is moored whenever the player is in the water.
 // Keep hulls and exposed rocks in the same survey as the renderer.
@@ -35,24 +48,23 @@ for (const p of sites) {
     }
 }
 function obstacle(x, z) {
-  if (z < -60 && z > -101)
-    for (const h of hulls) {
-      const dx = x - h.x,
-        dz = z - h.z
-      if (
-        abs(dx) < 4 &&
-        abs(dz) < 4 &&
-        ((dx * h.c - dz * h.s) / 2.07) ** 2 + ((dx * h.s + dz * h.c) / 3.43) ** 2 < 1
-      )
-        return true
-    }
+  for (const h of hulls) {
+    const dx = x - h.x,
+      dz = z - h.z
+    if (
+      abs(dx) < 4 &&
+      abs(dz) < 4 &&
+      ((dx * h.c - dz * h.s) / 2.07) ** 2 + ((dx * h.s + dz * h.c) / 3.43) ** 2 < 1
+    )
+      return true
+  }
   return reefs.get(key(x, z))?.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < p.r2)
 }
 export function openWater(x, z) {
   if (!inside(x, z) || coast(x, z) < 1.03 || obstacle(x, z)) return false
   const d = overDeck(x, z, 0.72)
   // Leave room for the head under the crown. The low wharf is solid.
-  return !d || (d !== wharf && deckHeight(d.x, z) > 1.23)
+  return !d || (d !== wharf && crown(d, stationAt(d, x, z)) > 1.23)
 }
 export function waterEntry(h, spot) {
   if (!spot || spot.depth >= 0) return

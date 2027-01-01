@@ -4,7 +4,7 @@ import { speaker } from './station.js'
 import { beachHeight } from './coast.js'
 import { phoneRig } from './phone/rig.js'
 import { paddle } from './paddling.js'
-import { frameBike } from './scooter.js'
+import { frameBike, bikeView } from './scooter.js'
 import { scooter, releaseRider } from './riders.js'
 import { buildTown, flight, gondola } from './scenery.js'
 import { footfalls } from './footfalls.js'
@@ -20,6 +20,9 @@ import {
   stage,
   fountain,
   deckHeight,
+  stationAt,
+  across,
+  crown,
   seaLevel,
   bridges,
   coast,
@@ -85,18 +88,20 @@ export function createPort(renderer, crew, library, bikes) {
     const { origin, direction } = ray.ray
     let nearest = Infinity
     for (const b of bridges) {
+      const pos = stationAt(b, origin.x, origin.z),
+        dir = stationAt(b, direction.x, direction.z)
       let y = 0
       for (let z = b.end; z < b.start; z += 0.5) {
-        const y1 = deckHeight(b.x, z + 0.5)
+        const y1 = crown(b, z + 0.5)
         const slope = (y1 - y) * 2
-        const t = (y - origin.y + slope * (origin.z - z)) / (direction.y - slope * direction.z)
-        const hitZ = origin.z + t * direction.z
+        const t = (y - origin.y + slope * (pos - z)) / (direction.y - slope * dir)
+        const hitZ = pos + t * dir
         if (
           t > 0 &&
           t < nearest &&
           hitZ >= z &&
           hitZ <= z + 0.5 &&
-          Math.abs(origin.x + t * direction.x - b.x) < b.half
+          Math.abs(across(b, origin.x + t * direction.x, origin.z + t * direction.z)) < b.half
         )
           nearest = t
         y = y1
@@ -121,6 +126,7 @@ export function createPort(renderer, crew, library, bikes) {
     }
     return { x: vec.x, z: vec.z }
   }
+  const focusPoint = new T.Vector3()
   function render(plaza, t, delta, order, players) {
     const { hero } = plaza
     const [camX, camZ] = plaza.cameraAt(plaza.swim?.alpha ?? hero.physical?.alpha)
@@ -143,7 +149,7 @@ export function createPort(renderer, crew, library, bikes) {
     )
     camera.rotation.order = 'YXZ'
     camera.aspect = aspect
-    camera.far = overview ? 800 : 106
+    camera.far = 106
     camera.near = overview ? 5 : 0.18
     camera.fov = walking.fov
     const line = plaza.fishing || plaza.stowing
@@ -172,15 +178,19 @@ export function createPort(renderer, crew, library, bikes) {
       const highBank =
         coast(cx + sin(yaw) * 6, cz + cos(yaw) * 6) < 1 || coast(cx + sin(yaw) * 3.4, cz + cos(yaw) * 3.4) < 1
       const close = bridges.find(
-        (d) => Math.abs(cx - d.x) < d.half + 4.5 && Math.abs(cz - d.z) < d.length * 0.5
+        (d) =>
+          Math.abs(across(d, cx, cz)) < d.half + 4.5 &&
+          Math.abs(stationAt(d, cx - d.x, cz - d.z)) < d.length * 0.5
       )
-      const below = close && deckHeight(close.x, cz) > 1.03
+      const below = close && crown(close, stationAt(close, cx, cz)) > 1.03
       // Start turning before the deck reaches the camera. Keep the entry
       // side until we clear the far rail to avoid a mid-arch 180° flip.
-      const arc = below ? 1 - T.MathUtils.smoothstep(Math.abs(cx - close.x) - close.half, 0.86, 4.43) : 0
-      if (arc > 0) s.underSide ??= Math.sign(cx - close.x) || 1
+      const arc = below
+        ? 1 - T.MathUtils.smoothstep(Math.abs(across(close, cx, cz)) - close.half, 0.86, 4.43)
+        : 0
+      if (arc > 0) s.underSide ??= Math.sign(across(close, cx, cz)) || 1
       else s.underSide = undefined
-      const archYaw = ((s.underSide || 1) * Math.PI) / 2 - yaw
+      const archYaw = ((s.underSide || 1) * Math.PI) / 2 + (close?.east ? Math.PI / 2 : 0) - yaw
       const a = yaw + Math.atan2(sin(archYaw), cos(archYaw)) * arc
       const aim = Math.min(1.08, Math.max(0.19, tilt + (highBank ? 0.431 : 0.044)))
       s.tilt = T.MathUtils.lerp(s.tilt ?? aim, aim, 1 - Math.exp(-delta * 10))
@@ -243,10 +253,12 @@ export function createPort(renderer, crew, library, bikes) {
     // Ordinary walking retains the interpolated V9 camera. Attractions
     // use their moving reference frames only while the visitor is aboard.
     if (overview) {
-      const high = Math.max(144, 150 / aspect)
-      camera.position.set(-3, high, 76 + Math.max(0, high - 144) * 0.15)
+      // Keep the full southern arcade and beacon in frame at any aspect.
+      const radius = Math.max(171, 159 / aspect + 38)
+      camera.far = Math.max(800, radius * 1.96)
+      camera.position.set(0, radius * 0.787, -9 + radius * 0.617)
       camera.fov = 58
-      camera.lookAt(-3, 0, -20)
+      camera.lookAt(0, 0, -9)
     } else if (activity?.id === 'wheel') {
       const [x, y, z] = gondola(plaza.elapsed)
       camera.position.set(x + 7.1 + mobile * 3.24, y + 1.09, z - 1.16)
@@ -336,7 +348,7 @@ export function createPort(renderer, crew, library, bikes) {
       const { x, z } = actor.root.position
       const ground = deckHeight(x, z)
       const slope = Math.atan2(deckHeight(x, z + 0.12) - deckHeight(x, z - 0.12), 0.24)
-      const cross = ground < 0 ? Math.atan2(deckHeight(x + 0.12, z) - deckHeight(x - 0.12, z), 0.24) : 0
+      const cross = ground !== 0 ? Math.atan2(deckHeight(x + 0.12, z) - deckHeight(x - 0.12, z), 0.24) : 0
       for (const sh of [actor.shade, actor.shoe]) {
         sh.rotation.x = -Math.PI / 2 - slope
         sh.rotation.y = -cross
@@ -375,12 +387,20 @@ export function createPort(renderer, crew, library, bikes) {
     phones.draw(camera, plaza.phone)
     camera.updateMatrixWorld()
     const subject = vec.set(cx, 1.5, cz).applyMatrix4(camera.matrixWorldInverse)
-    townHorizon(scene.fog, -subject.z, overview)
+    townHorizon(scene.fog, overview ? camera.position.length() : -subject.z, overview)
+    const lookAtPlayer =
+      !overview &&
+      !plaza.door &&
+      !plaza.swim &&
+      plaza.bike?.view !== bikeView.first &&
+      !plaza.phone?.mode &&
+      (!activity || seated)
+    if (lookAtPlayer) focusPoint.set(cx, hero.y + 1.52, cz)
     camera.updateProjectionMatrix()
     updateBoardwalk.update(t, plaza)
     town.animate(t, plaza, overview, camera)
     stereo(camera, plaza.radio, overview)
-    const seen = town.update(t, camera, plaza, overview)
+    const seen = town.update(t, camera, plaza, overview, lookAtPlayer ? focusPoint : null)
     doors(plaza, seen)
     // Once the action button is in reach, the floating label would repeat
     // the prompt and can sit over a hat on short landscape screens.

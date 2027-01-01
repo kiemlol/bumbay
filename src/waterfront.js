@@ -1,5 +1,17 @@
 import { Angler } from './camp/lake.js'
-import { coast, decks, wharf, river, onLand, seaLevel, obstacles } from './town.js'
+import {
+  fountain,
+  coast,
+  decks,
+  wharf,
+  river,
+  onLand,
+  seaLevel,
+  obstacles,
+  across,
+  overDeck,
+  riverDistance,
+} from './town.js'
 
 import { ramp, gait } from './balance.js'
 
@@ -7,14 +19,17 @@ const turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k
 // Swimming still uses the shoreline normal on the bridges. The low
 // harbour wharf remains a fishing location, separate from the crossings.
 export function shoreline(x, z) {
-  const above = decks.find((d) => z <= d.start && z >= d.end && Math.abs(x - d.x) <= d.half)
+  // Reserve the spray show apron for its interaction, including the north steps.
+  if (Math.hypot(x - fountain.x, z - fountain.z) < 5.69) return
+  const above = decks.find((d) => overDeck(d, x, z))
   if (!above && coast(x, z) < -3.85) return
-  const normal = above ? Math.sign(x - above.x) || 1 : coast(x + 0.25, z) - coast(x - 0.25, z)
-  const along = above ? 0 : coast(x, z + 0.25) - coast(x, z - 0.25)
+  const sign = above && (Math.sign(across(above, x, z)) || 1)
+  const normal = above ? (above.east ? 0 : sign) : coast(x + 0.25, z) - coast(x - 0.25, z)
+  const along = above ? (above.east ? -sign : 0) : coast(x, z + 0.25) - coast(x, z - 0.25)
   const heading = Math.atan2(normal, along)
   // At a bridgehead a perpendicular throw can land back on the bank.
   // Fan out over the water, first at normal reach, then on a longer line.
-  const preferred = above ? above.half - Math.abs(x - above.x) + 5.4 : 6.69
+  const preferred = above ? above.half - Math.abs(across(above, x, z)) + 5.4 : 6.69
   for (const span of [preferred, 9.86, 12.14])
     for (const off of [
       0, 0.25, -0.25, 0.48, -0.48, 0.69, -0.69, 0.89, -0.89, 1.07, -1.07, 1.31, -1.31, 1.56, -1.56,
@@ -22,12 +37,7 @@ export function shoreline(x, z) {
       const angle = heading + off
       const tx = x + Math.sin(angle) * span,
         tz = z + Math.cos(angle) * span
-      if (
-        coast(tx, tz) < 1.36 ||
-        onLand(tx, tz) ||
-        decks.some((d) => tz <= d.start + 0.33 && tz >= d.end - 0.33 && Math.abs(tx - d.x) < d.half + 0.85)
-      )
-        continue
+      if (coast(tx, tz) < 1.36 || onLand(tx, tz) || decks.some((d) => overDeck(d, tx, tz, 0.85))) continue
       return {
         bridge: !!above && above !== wharf,
         angle,
@@ -35,7 +45,7 @@ export function shoreline(x, z) {
         raised: !!above,
         depth: seaLevel + 0.045,
         side: 0,
-        water: Math.abs(tz - river.z) < river.half ? 'Sông Ngân' : 'Vịnh Bông',
+        water: riverDistance(tx, tz) > -4 ? 'Sông Ngân' : 'Vịnh Bông',
       }
     }
 }
@@ -79,9 +89,7 @@ function castView(f, spot) {
 // Find the first unobstructed stretch of water along the chosen bearing.
 // Leave clearance to reel back to the shoreline or the edge of the wharf.
 export function townWaters(spot) {
-  const openWater = (x, z) =>
-    coast(x, z) > 0.18 &&
-    !decks.some((d) => z < d.start + 0.25 && z > d.end - 0.25 && Math.abs(x - d.x) < d.half + 0.34)
+  const openWater = (x, z) => coast(x, z) > 0.18 && !decks.some((d) => overDeck(d, x, z, 0.34))
   let last
   function lane(p, angle, rod) {
     if (last && last.angle === angle && last.rod === rod && last.x === p.x && last.z === p.z) return last
@@ -121,7 +129,7 @@ export function townWaters(spot) {
     const path = lane(p, angle, rod)
     if (!path.usable) return null
     const m = toss(p, angle, power, rod)
-    const stream = Math.abs(m.z - river.z) < river.half
+    const stream = riverDistance(m.x, m.z) > -4
     const area = m.span > 9 ? 3 : !stream ? 1 : m.z < river.z ? 2 : 0
     return { ...m, landing: path.landing, area, water: stream ? 'Sông Ngân' : 'Vịnh Bông' }
   }

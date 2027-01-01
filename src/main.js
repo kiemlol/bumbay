@@ -258,7 +258,7 @@ plaza.townView = true
 try {
   const st = savedSettings
   if (st) {
-    plaza.winter = st.winter !== false
+    if (typeof st.winter === 'boolean') plaza.winter = st.winter
     if ([0, 1, 2, 3].includes(st.dayMode)) plaza.dayMode = st.dayMode
     audio = st.audio !== false
     level = st.level

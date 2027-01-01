@@ -7,14 +7,14 @@ import { blocked } from '../src/town.js'
 import { dt } from '../src/rules.js'
 
 const start = new Plaza()
-Object.assign(start.hero, { x: -18.96, z: -0.34 })
+Object.assign(start.hero, { x: -23.35, z: 20.65 })
 start.step({}, dt)
 assert(launch(start))
 for (let i = 0; i < 2 / dt; i++) swimStep(start, 0, 0, {}, dt)
 let tested = 0
 const failures = []
 for (let x = swimArea.west; x <= swimArea.east; x += 3)
-  for (let z = swimArea.north; z <= swimArea.south; z += 4) {
+  for (let z = swimArea.north; z <= swimArea.south; z += 3) {
     if (!openWater(x, z)) continue
     tested++
     const g = {

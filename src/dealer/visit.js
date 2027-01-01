@@ -71,6 +71,8 @@ export function openGallery(scene, pet, phone, exit, prefer) {
   const head = get('header'),
     coins = get('.mcCoins b')
   const actions = indoorActions({
+    phone: phone.state,
+    collide,
     zone: () => 'garage',
     yaw: () => view.yaw,
     roaming: () => !closed && !leaving && !view.stand && entry >= 1,
@@ -413,6 +415,7 @@ export function openGallery(scene, pet, phone, exit, prefer) {
     marker.style.top = (edge ? at.y : fallback) + 'px'
   }
   function step(input, time, dt) {
+    if (hero.balloon) input = { x: 0, z: 0 }
     clock += dt
     if (hint && clock > expiry) tell('')
     const x0 = hero.x,
@@ -457,12 +460,12 @@ export function openGallery(scene, pet, phone, exit, prefer) {
           hero.z += z * move
         }
         collide(hero)
-        if (!view.stand && Math.hypot(x, z) > 0.001)
+        if (!view.stand && !hero.punch && !hero.flip && Math.hypot(x, z) > 0.001)
           hero.a = delta(hero.a + delta(atan2(x, z) - hero.a) * (1 - Math.exp(-17 * dt)))
         if (!leaving && hero.z >= 15.39 && Math.abs(hero.x) < 1.7 && z > 0.05) leave()
       }
     }
-    actions.animate(input, dt)
+    actions.animate(input, dt, x0, z0, !!path.length)
     const interval = Math.max(0.001, dt)
     hero.vx = (hero.x - x0) / interval
     hero.vz = (hero.z - z0) / interval

@@ -283,6 +283,8 @@ export function openCafe(view, pet, outfit, exit, presence, floor = 1) {
   let riding = 0,
     toLift = false
   const actions = indoorActions({
+    phone: presence,
+    collide,
     zone: () => 'casino' + floor,
     yaw: () => angle,
     roaming: () => !closed && !leaving && !riding && entry >= 1 && idx < 0 && watch < 0 && !modal,
@@ -1299,13 +1301,16 @@ export function openCafe(view, pet, outfit, exit, presence, floor = 1) {
     timer.parentElement.classList.toggle('urgent', seconds <= 2)
   }
   function step(input, time, dt) {
+    if (hero.balloon) input = { x: 0, z: 0 }
+    const ox = me.x,
+      oz = me.z
     if (riding) {
       actions.animate({}, dt)
       elevator(dt)
       return
     }
     const t = table()
-    if (idx < 0 && watch < 0 && !modal) {
+    if (idx < 0 && watch < 0 && !modal && !hero.balloon) {
       const old = { x: me.x, z: me.z }
       if (entry < 1 && entry + dt >= 1) {
         entry = 1
@@ -1354,7 +1359,7 @@ export function openCafe(view, pet, outfit, exit, presence, floor = 1) {
           const step = (speed * dt) / (walking.length ? magnitude : Math.max(1, magnitude))
           me.x += x * step
           me.z += z * step
-          me.a = Math.atan2(x, z)
+          if (!hero.punch && !hero.flip) me.a = Math.atan2(x, z)
           collide(me)
         }
         if (near !== nearest(me)) {
@@ -1379,9 +1384,11 @@ export function openCafe(view, pet, outfit, exit, presence, floor = 1) {
       me.tilt = tilt
       channel.moved()
     }
-    if (hero.dance && !walking.length && !input.x && !input.z) me.a = hero.a
+    if ((hero.dance || hero.balloon) && !walking.length && !input.x && !input.z) me.a = hero.a
     Object.assign(hero, { x: me.x, z: me.z, a: me.a })
-    actions.animate(input, dt)
+    actions.animate(input, dt, ox, oz, !!walking.length)
+    me.x = hero.x
+    me.z = hero.z
     const dance = hero.dance
     me.dance = dance && !dance.stopping ? [dance.age, dance.weight] : null
     me.swing = hero.punch * (hero.hand || 1)

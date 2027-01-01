@@ -7,14 +7,14 @@ export function peerFrames() {
     if (data.reset) roster.clear()
     for (const slot of data.gone) roster.delete(slot)
     for (const p of data.peers) roster.set(p.slot, p)
-    for (const [slot, x, y, z, a, tilt, action, hand, on, sprinting, vy, dance = null] of data.moves) {
+    for (const [slot, x, y, z, a, tilt, action, hand, on, sprinting, vy, dance = null, trick] of data.moves) {
       const old = roster.get(slot)
       if (!old) continue
       const motion = Array.isArray(hand)
-        ? { look: action, swing: hand[0], dance: hand[1] }
+        ? { look: action, swing: hand[0], dance: hand[1], trick: hand[2] }
         : hand === undefined
           ? { look: action }
-          : { punch: action, hand, on: !!on, sprinting: !!sprinting, vy, dance }
+          : { punch: action, hand, on: !!on, sprinting: !!sprinting, vy, dance, trick }
       roster.set(slot, { ...old, x, y, z, a, tilt, ...motion })
     }
     return [...roster.values()]
@@ -73,6 +73,13 @@ export function motionBuffer(delay = 130) {
       }
       for (const key of ['tilt', 'look', 'vy'])
         if (Number.isFinite(p[key]) && Number.isFinite(q[key])) out[key] = mix(p[key], q[key])
+      if (
+        p.trick &&
+        p.trick[0] === q.trick?.[0] &&
+        p.trick[1] <= q.trick[1] &&
+        Math.sign(p.trick[2]) === Math.sign(q.trick[2])
+      )
+        out.trick = [p.trick[0], mix(p.trick[1], q.trick[1]), mix(p.trick[2], q.trick[2])]
       if (p.dance && q.dance && p.dance[0] <= q.dance[0])
         out.dance = p.dance.map((v, i) => mix(v, q.dance[i]))
       if (p.punch >= q.punch && p.hand === q.hand) out.punch = mix(p.punch, q.punch)

@@ -1,3 +1,4 @@
+import { airCamera } from '../air-art.js'
 import * as T from 'three'
 import { inNameRange, projectedPlate } from '../plate-layer.js'
 import { phoneRig } from '../phone/rig.js'
@@ -116,7 +117,7 @@ function architecture(scene, library) {
   rim.position.set(3, 4, -7)
   scene.add(key, rim, new T.HemisphereLight(0xfffcf3, 0xffcfbc, 1.77))
   let level = 1
-  return (pos, door, center, floor) => {
+  return (pos, door, center, floor, flying) => {
     if (level !== floor) {
       level = floor
       const vip = floor === 2
@@ -127,7 +128,7 @@ function architecture(scene, library) {
       key.color.setHex(vip ? 0xffe6cd : 0xffeccf)
       rim.color.setHex(vip ? 0xbbcdff : 0xffe5c5)
     }
-    ceiling.visible = pos.y < 7.06
+    ceiling.visible = !flying && pos.y < 7.06
     lamps.forEach((lamp, i) => {
       // Hide overhead fixtures in the near field of the orbit camera.
       lamp.visible = dist(layout[i], center) > 4.4 && dist(pos, layout[i]) > 8.3
@@ -373,6 +374,7 @@ export function cafeScene(renderer, crew, resize, library) {
       const decorated = t?.pranks?.some((e) => e.target === p.id && now - e.at > 960 && now - e.at < 4340)
       if (
         !self &&
+        m.actor.root.visible &&
         (p.bot || inNameRange(viewer, m.actor.root.position)) &&
         !(t?.stage === 'fuse' && t.turn === p.id) &&
         (!decorated || aiming)
@@ -436,11 +438,12 @@ export function cafeScene(renderer, crew, resize, library) {
     // Settle optically instead of interpolating through another occupant.
     // The eye stays on the head socket throughout the transition.
     if (!mode) camera.fov += 4.2 * clamp(1 - (clock - switched) / 0.26, 0, 1) ** 3
+    if (idx < 0) airCamera(camera, hero)
     if (idx < 0) person(me)
     if (phone?.mode && idx < 0) device.draw(camera, phone)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    walls(camera.position, door, center, floor)
+    walls(camera.position, door, center, floor, hero?.balloon)
     surfaces.forEach(({ render, menu }, i) => {
       const t = state?.tables[i]
       const { x, z } = layout[i]

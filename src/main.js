@@ -1,3 +1,4 @@
+import { tickBalloon } from './balloon.js'
 import { startup, takeTownJob, audioReady, radio, settings as savedSettings } from './startup.js'
 import { platePicker } from './plate-picker.js'
 import { roomScreen } from './room-screen.js'
@@ -57,6 +58,7 @@ import {
   Biohazard,
   CarFront,
   Music2,
+  Wind,
   Camera,
   CircleStop,
   Fish,
@@ -116,6 +118,7 @@ const icons = {
   Biohazard,
   CarFront,
   Music2,
+  Wind,
   Camera,
   CircleStop,
   Fish,
@@ -251,6 +254,7 @@ const phone = createPhone({
   },
 })
 plaza.phone = phone.state
+plaza.townView = true
 try {
   const st = savedSettings
   if (st) {
@@ -551,7 +555,31 @@ $('bikeView').onclick = nextView
 $('getOff').onclick = getOff
 function toggleDance() {
   const scene = area?.indoor || area?.lake ? area : plaza
-  scene.dance()
+  if (scene.hero.balloon || scene.hero.dance) return startMove(scene, false)
+  if (panel || $('dance').disabled) return
+  modal(
+    'movePanel',
+    'Nhảy múa',
+    '<div class="moveList"><button id="musicMove"><i>' +
+      icon('music-2') +
+      '</i><b>Nhảy theo nhạc</b></button>' +
+      '<button id="airMove"><i>' +
+      icon('wind') +
+      '</i><b>Hút hơi</b></button></div>'
+  )
+  $('musicMove').onclick = () => {
+    close()
+    startMove(scene, false)
+  }
+  $('airMove').onclick = () => {
+    close()
+    startMove(scene, true)
+  }
+}
+function startMove(scene, air) {
+  scene.dance(air)
+  clearInput()
+  if (scene.hero.balloon) return
   // Start on the input event, before any costly render or network update.
   danceAudio(
     scene.hero.dance,
@@ -575,10 +603,10 @@ function roomTools() {
   const free = area.roaming
   bagUI.sync(free)
   const dance = $('dance')
-  const performing = !!area.hero.dance
+  const performing = !!(area.hero.dance || area.hero.balloon)
   if (dance.hidden === free) dance.hidden = !free
   if ($('strike').hidden === free) $('strike').hidden = !free
-  if (dance.disabled === free) dance.disabled = !free
+  dance.disabled = !free || area.hero.balloon?.release >= 0
   danceLabel(dance, performing)
   document.body.classList.toggle('roomRoam', free)
 }
@@ -593,10 +621,11 @@ function festivities() {
       !plaza.stowing &&
       plaza.active < 0 &&
       !plaza.exitTime &&
-      !plaza.hero.dance
+      !plaza.hero.dance &&
+      !plaza.hero.balloon
   )
   const dance = $('dance')
-  const performing = !!plaza.hero.dance
+  const performing = !!(plaza.hero.dance || plaza.hero.balloon)
   dance.hidden =
     !performing &&
     !!(
@@ -613,7 +642,7 @@ function festivities() {
       plaza.route.length ||
       plaza.near >= 0
     )
-  dance.disabled = !performing && !plaza.canDance()
+  dance.disabled = plaza.hero.balloon?.release >= 0 || (!performing && !plaza.canDance())
   danceLabel(dance, performing)
   const swim = plaza.swim
   const canSwim =
@@ -1464,6 +1493,7 @@ let swipe
 $('hud').addEventListener('pointerdown', (e) => {
   if (
     area ||
+    plaza.hero.balloon ||
     !inPlaza ||
     panel ||
     plaza.overview ||
@@ -1501,6 +1531,7 @@ $('hud').addEventListener('pointermove', (e) => {
 $('hud').addEventListener('click', (e) => {
   if (
     area ||
+    plaza.hero.balloon ||
     !inPlaza ||
     plaza.overview ||
     plaza.door ||
@@ -1538,6 +1569,10 @@ initControls(
           : 0,
   (key) => {
     if (!view || enteringRoom || !$('loading').hidden) return false
+    if ((area?.hero || plaza.hero).balloon) {
+      if (key === 'KeyN') toggleDance()
+      return true
+    }
     if (!panel && !bagUI.active && phone.key(key)) return true
     if (phone.active) return false
     if (!panel && !plaza.overview && bagUI.key(key)) return true
@@ -1717,6 +1752,23 @@ function frame(time) {
     return
   }
   const place = phoneArea()
+  const social = lake || area?.indoor ? area.hero : plaza.hero
+  if (social.balloon && !dancePaused && wallDelta > delta) tickBalloon(social, wallDelta - delta)
+  document.body.classList.toggle('airMove', !!social.balloon)
+  social.roam =
+    !!(inTown || lake || area?.indoor) &&
+    !panel &&
+    !bagUI.active &&
+    !phone.active &&
+    (area
+      ? area.roaming && !social.swim
+      : !plaza.bike &&
+        !plaza.swim &&
+        !plaza.door &&
+        !plaza.fishing &&
+        !plaza.overview &&
+        plaza.active < 0 &&
+        !plaza.exitTime)
   if (place || phone.active) phone.tick(place, delta)
   else if (dancing === stageDance && !dancePaused) phone.presence({ zone: 'port', hero: performer })
   else if ((panel || plaza.hero.dance) && inPlaza && !area)
@@ -1763,7 +1815,7 @@ function frame(time) {
     )
   }
   if (area && !panel) {
-    area.step(phone.active ? { x: 0, z: 0 } : readInputs(1)[0], t, delta)
+    area.step(phone.active || social.balloon ? { x: 0, z: 0 } : readInputs(1)[0], t, delta)
     if (area?.indoor) roomTools()
     phone.after()
     requestAnimationFrame(frame)
@@ -1792,7 +1844,7 @@ function frame(time) {
     if (!panel) {
       acc += delta
       while (acc >= dt) {
-        const keys = phone.active ? { x: 0, z: 0 } : readInputs(1)[0]
+        const keys = phone.active || social.balloon ? { x: 0, z: 0 } : readInputs(1)[0]
         if (bag.held && !plaza.bike) keys.hit = keys.tap = false
         if (!plaza.bike && !plaza.hero.flip && keys.jump && plaza.hero.on && !plaza.hero.preload)
           sound('jump')

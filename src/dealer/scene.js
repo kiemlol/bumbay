@@ -1,3 +1,4 @@
+import { airCamera } from '../air-art.js'
 import * as T from 'three'
 import { actor } from '../actors.js'
 import { shadow } from '../art.js'
@@ -155,13 +156,13 @@ function architecture(scene, lib, still) {
     group.forEach(({ x, z }, i) => mesh.setMatrixAt(i, new T.Matrix4().makeTranslation(x, 0, z)))
     scene.add(mesh)
   }
-  return (eye, door) => {
+  return (eye, door, flying) => {
     leaves[0].position.x = -(leaves[1].position.x = 1.03 + door * 2.07)
     right.visible = eye.x < 16.12
     left.visible = eye.x > -16.12
     club.visible = eye.z > -16.12
     entry.visible = eye.z < 16.12
-    ceiling.visible = eye.y < 10.04
+    ceiling.visible = !flying && eye.y < 10.04
   }
 }
 function exhibit(scene, displays, stand) {
@@ -332,6 +333,7 @@ export function galleryScene(renderer, crew, resize, lib, displays, still = () =
       )
     }
     camera.lookAt(target)
+    airCamera(camera, hero)
     for (const show of stalls) show(t, focus, amount, spin, current)
     if (self !== actors.get(pet)) {
       self?.hide()
@@ -350,7 +352,7 @@ export function galleryScene(renderer, crew, resize, lib, displays, still = () =
     visitors.draw(camera, phone)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    walls(camera.position, door)
+    walls(camera.position, door, hero.balloon)
     visitors.render(renderer, camera, phone, t, dt, hero)
   }
   return {

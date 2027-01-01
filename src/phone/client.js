@@ -1,3 +1,4 @@
+import { actions, receiveBlow } from '../playmates.js'
 import { realtime } from './live.js'
 import { feedCache } from './feed-cache.js'
 import { fleetState, purchase } from '../fleet.js'
@@ -352,6 +353,8 @@ export function connection(state, pet, save, notify) {
     if (area !== zone) {
       area = zone
       state.peers = []
+      state.bodies = null
+      state.incoming = null
     }
     const now = Date.now()
     const casino = zone === 'casino1' || zone === 'casino2'
@@ -360,6 +363,7 @@ export function connection(state, pet, save, notify) {
         ? { zone }
         : casino
           ? {
+              ...actions(p),
               x: p.x,
               y: p.y,
               z: p.z,
@@ -391,6 +395,7 @@ export function connection(state, pet, save, notify) {
                 vy: p.vy,
                 dance: p.dance && !p.dance.stopping ? [p.dance.age, p.dance.weight] : null,
               }),
+              ...actions(p),
               x: p.x,
               y: p.y,
               z: p.z,
@@ -418,7 +423,8 @@ export function connection(state, pet, save, notify) {
         .then((r) => {
           if (live?.connected || revision !== live?.revision || document.hidden) return
           if (zone !== area) return
-          state.peers = r.peers
+          receiveBlow(state, r, zone)
+          state.bodies = state.peers = r.peers
           if (r.radio) state.radio = r.radio
           state.population = r.count ?? r.online.length + 1
           state.online = r.online
@@ -428,12 +434,14 @@ export function connection(state, pet, save, notify) {
           if (live?.connected || revision !== live?.revision || document.hidden) return
           failures++
           state.population = null
-          state.peers = []
+          state.bodies = state.peers = []
           state.online = []
         })
         .finally(() => {
           pulsing = false
-          nextPulse = Date.now() + (failures ? 14000 : state.peers.length ? (state.mode ? 320 : 540) : 2600)
+          nextPulse =
+            Date.now() +
+            (failures ? 14000 : state.peers.length ? (state.mode ? 320 : live ? 125 : 540) : 2600)
         })
     }
     if (data && !busy && now > nextSocial) {

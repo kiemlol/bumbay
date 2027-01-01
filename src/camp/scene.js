@@ -1,3 +1,4 @@
+import { airCamera } from '../air-art.js'
 import { phoneRig } from '../phone/rig.js'
 import * as T from 'three'
 import { party } from '../actors.js'
@@ -342,6 +343,7 @@ export function campScene(renderer, crew, resize, library, port, kit) {
       camera.fov = lerp(camera.fov, baseView.fov, back)
       return
     }
+    airCamera(camera, p)
     phones.draw(camera, state.phone)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()

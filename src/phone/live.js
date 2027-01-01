@@ -1,3 +1,4 @@
+import { receiveBlow } from '../playmates.js'
 import { motionBuffer, peerFrames } from '../remote.js'
 
 // VM builds use same-origin WebSockets. The page can lose requestAnimationFrame
@@ -34,7 +35,8 @@ export function realtime(state, tab, pulse) {
     const old = socket
     socket = null
     old?.close()
-    state.peers = []
+    state.bodies = state.peers = []
+    state.incoming = null
     state.online = []
     state.population = null
     buffer.clear()
@@ -91,11 +93,11 @@ export function realtime(state, tab, pulse) {
       }
       if (data.radio) state.radio = { ...data.radio, now: data.now, received: performance.now() }
       const players = unpack(data)
-      if (!data.zone || data.zone === zone)
-        buffer.push(
-          players.filter((p) => p.zone === zone),
-          data.now ?? lastReceived
-        )
+      if (!data.zone || data.zone === zone) {
+        receiveBlow(state, data, zone)
+        state.bodies = players.filter((p) => p.zone === zone)
+        buffer.push(state.bodies, data.now ?? lastReceived)
+      }
       if (data.online) state.online = data.online
       state.population = data.count ?? state.online.length + 1
     }
@@ -138,6 +140,8 @@ export function realtime(state, tab, pulse) {
     revision++
     nextTry = failures = 0
     buffer.clear()
+    state.bodies = state.peers = []
+    state.incoming = null
     const now = Date.now()
     // A long suspension can leave a socket OPEN locally but dead upstream.
     if (socket && now - lastReceived > 25000) stop()

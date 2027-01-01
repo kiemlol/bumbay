@@ -1,3 +1,5 @@
+import { flight } from '../balloon.js'
+import { remotePose } from '../playmates.js'
 import { sleepPose, clearSleep } from '../sleep.js'
 import { selfiePass } from './selfie.js'
 import * as T from 'three'
@@ -192,6 +194,12 @@ export function visitorView() {
     if (fog?.isFog && fog.far < camera.far) frustum.planes[4].constant -= camera.far - fog.far
     return peers.filter((p) => {
       sphere.center.set(p.x, p.y + 1.7, p.z)
+      if (p.trick?.[0] === 1) {
+        const { x, z, lift } = flight({ age: p.trick[1], release: p.trick[2] })
+        sphere.center.x += x * cos(p.a) + z * sin(p.a)
+        sphere.center.z += z * cos(p.a) - x * sin(p.a)
+        sphere.center.y += lift
+      }
       return frustum.intersectsSphere(sphere)
     })
   }
@@ -206,7 +214,7 @@ export function phoneRig(
   const local = mountPhone()
   const selfie = selfiePass(scene)
   let localActor, phone
-  // Visitors are visual peers, independent of the three local sparring partners.
+  // Rendering is culled by the camera. Contacts use the full room roster.
   const roster = new Map(),
     pool = new Map()
   function retire(id, g) {
@@ -255,6 +263,7 @@ export function phoneRig(
         h.dance = p.dance ? { age: p.dance[0], weight: p.dance[1] } : null
         if (p.on) h.ground = p.y
       }
+      remotePose(h, p, dt)
       const dx = (p.x - h.x) * k,
         dz = (p.z - h.z) * k
       h.x += dx
@@ -271,7 +280,7 @@ export function phoneRig(
       const distance = model.root.position.distanceTo(camera.position)
       const interval = indoor ? 0 : distance > 51 ? 1 / 12 : distance > 32 ? 1 / 24 : 0
       g.skinAge += dt
-      if (g.skinAge >= interval || g.mode !== p.mode) {
+      if (g.skinAge >= interval || g.mode !== p.mode || h.balloon || model.air?.active) {
         const elapsed = Number.isFinite(g.skinAge) ? Math.min(0.15, g.skinAge) : dt
         g.skinAge = 0
         g.mode = p.mode

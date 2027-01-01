@@ -1,3 +1,4 @@
+import { airCamera } from './air-art.js'
 import { buildSpeaker } from './speaker.js'
 import { speaker } from './station.js'
 import { beachHeight } from './coast.js'
@@ -370,6 +371,7 @@ export function createPort(renderer, crew, library, bikes) {
       }
       actor.skin()
     })
+    airCamera(camera, hero)
     phones.draw(camera, plaza.phone)
     camera.updateMatrixWorld()
     const subject = vec.set(cx, 1.5, cz).applyMatrix4(camera.matrixWorldInverse)

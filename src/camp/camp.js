@@ -1,3 +1,4 @@
+import { clearPath, socialStep } from '../playmates.js'
 import {
   createElement,
   ArrowLeft,
@@ -21,6 +22,7 @@ import {
   grades,
   gradeInks,
   passable,
+  walkable,
   pier,
   depth,
   approach,
@@ -54,7 +56,11 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
   document.body.classList.remove('passage')
   clearInput()
   const field = town ? null : new Plaza(diary)
-  if (field) field.friends = []
+  if (field) {
+    field.friends = []
+    field.phone = phone
+    field.clearLine = (a, b) => clearPath(a, b, walkable)
+  }
   const p = (plaza ?? field).hero
   if (!town) Object.assign(p, { x: 0, z: 8.22, a: PI, swim: 0, phase: 0, pace: 0 })
   const l = plaza?.fishing ?? new Angler()
@@ -278,11 +284,11 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
     bagUI.sync(roaming)
     if (roaming) {
       const dance = document.getElementById('dance')
-      const performing = !!p.dance
+      const performing = !!(p.dance || p.balloon)
       const label = performing ? 'Dừng' : 'Nhảy múa'
       const freeHands = !diary.held && !p.swim && !auto
       dance.hidden = !performing && !freeHands
-      dance.disabled = !performing && !field.canDance()
+      dance.disabled = p.balloon?.release >= 0 || (!performing && !field.canDance())
       if (dance.getAttribute('aria-pressed') !== String(performing)) {
         dance.setAttribute('aria-pressed', String(performing))
         dance.setAttribute('aria-label', label)
@@ -413,6 +419,10 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
   function move(k, dt) {
     const free = l.state === 'roam' || l.state === 'stow'
     if (k.x || k.z || k.jump) auto = false
+    if (field && p.balloon) {
+      field.spar({}, dt)
+      return
+    }
     if (field) {
       if (!free || p.swim || diary.held || phone?.mode || auto) {
         if (p.dance || p.punch || p.flip) {
@@ -425,6 +435,10 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
         sound(field.sound)
         field.sound = null
       }
+    }
+    if (p.stun || p.tumble) {
+      k = { x: 0, z: 0 }
+      auto = false
     }
     let x = k.x * cos(state.orbit) + k.z * sin(state.orbit),
       z = k.z * cos(state.orbit) - k.x * sin(state.orbit)
@@ -459,9 +473,17 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
       oz = p.z
     if (passable(ox + p.vx * dt, oz)) p.x += p.vx * dt
     if (passable(p.x, oz + p.vz * dt)) p.z += p.vz * dt
+    if (field && free && !p.swim) {
+      socialStep(field, ox, oz, dt, !!auto)
+      if (!passable(p.x, p.z)) {
+        p.x = ox
+        p.z = oz
+      }
+    }
     if (auto && u > 0 && p.x === ox && p.z === oz) auto = false
     p.sprinting = k.sprint || k.dash
-    const turn = free && !p.dance && !p.flip && u > 0.032 ? Math.atan2(x, z) - p.a : 0
+    const turn =
+      free && !p.punch && !p.approach && !p.dance && !p.flip && u > 0.032 ? Math.atan2(x, z) - p.a : 0
     p.a = free ? p.a + Math.atan2(sin(turn), cos(turn)) * f : l.angle
     const d = pier(p.x, p.z) ? -1 : depth(p.x, p.z)
     const water = max(0, min(1, d / 0.94))
@@ -555,14 +577,16 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
     stop,
     help: () => menu('help'),
     walkTo(x, z, a) {
+      if (p.balloon) return
       const path = lakeRoute(p, x, z, a)
       auto = path.reduceRight((next, target) => ({ ...target, next }), false)
-      p.dance = null
+      p.balloon = p.dance = null
     },
-    dance() {
+    dance(air) {
       if (!this.roaming || !field || (diary.held && !p.dance)) return
       field.viewAngle = state.orbit
-      field.dance()
+      auto = false
+      field.dance(air)
     },
     phoneArea: () =>
       !town && !state.modal && l.state === 'roam'
@@ -572,7 +596,7 @@ export function openCamp(view, pet, diary, bagUI, exit, town, phone) {
             yaw: state.orbit,
             stop() {
               auto = false
-              p.dance = null
+              p.balloon = p.dance = null
               interrupt(p)
               p.vx = p.vz = 0
             },

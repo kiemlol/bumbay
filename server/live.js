@@ -1,3 +1,4 @@
+import { readTrick, spar } from './spar.js'
 import { randomBytes } from 'node:crypto'
 import { WebSocketServer, WebSocket } from 'ws'
 import { nearSpeaker } from '../src/station.js'
@@ -112,12 +113,37 @@ export function createLobby({
     }
     for (const k of ['x', 'y', 'z', 'a', 'look', 'tilt', 'punch', 'vy'])
       if (Number.isFinite(p[k])) p[k] = Math.round(p[k] * 1000) / 1000
+    const now = clock()
+    if (p.zone !== c.pose?.zone || sleeping) {
+      c.phase = c.combo = c.swings = 0
+      c.aggressor = null
+      c.blow = undefined
+      c.notify = false
+    }
+    if (!sleeping && p.zone !== 'away') {
+      if (data.roam === true) p.roam = true
+      if (p.roam && !p.mode && data.trick) p.trick = readTrick(data.trick)
+      if (c.blow && now - c.lastHurt < 720) p.blow = c.blow
+    }
     c.pose = p
-    c.updated = clock()
+    c.updated = now
+    spar(c, data, clients, now)
     // Appearance is sent only once per recipient, then again on edits.
-    c.style = JSON.stringify([p.zone, p.pet, p.wear, p.colors, p.mode, p.finish, p.tap, p.record, p.sleeping])
+    c.style = JSON.stringify([
+      p.zone,
+      p.pet,
+      p.wear,
+      p.colors,
+      p.mode,
+      p.finish,
+      p.tap,
+      p.record,
+      p.sleeping,
+      p.roam,
+      p.blow?.id,
+    ])
     c.move = casino
-      ? [c.slot, p.x, p.y, p.z, p.a, p.tilt, p.look, [p.swing, p.dance]]
+      ? [c.slot, p.x, p.y, p.z, p.a, p.tilt, p.look, [p.swing, p.dance, ...(p.trick ? [p.trick] : [])]]
       : [
           c.slot,
           p.x,
@@ -130,7 +156,7 @@ export function createLobby({
           p.on ? 1 : 0,
           p.sprinting ? 1 : 0,
           p.vy,
-          ...(p.dance ? [p.dance] : []),
+          ...(p.trick ? [p.dance, p.trick] : p.dance ? [p.dance] : []),
         ]
     c.change = c.move.join(',')
     return c
@@ -170,6 +196,8 @@ export function createLobby({
     return Response.json(
       {
         peers: neighbours(c).map(publicPose),
+        self: c.pose.id,
+        blow: clock() - c.lastHurt < 750 ? c.blow : undefined,
         online,
         count: online.length + 1,
         radio: radio && { ...radio.current, now: clock() },
@@ -183,6 +211,10 @@ export function createLobby({
     for (const [k, c] of clients) {
       // A slow render can delay JS heartbeats even when the network is
       // healthy. Native WebSocket pongs get a bounded grace period.
+      if (c.pose.blow && now - c.lastHurt >= 720) {
+        delete c.pose.blow
+        c.style += ':clear'
+      }
       const idle = now - c.updated
       // Hidden tabs may get just one JS timer per minute. A frozen or
       // discarded page must expire even when native pongs still arrive.
@@ -212,8 +244,16 @@ export function createLobby({
       const reset = c.lastZone !== zone || !c.sent
       const roster = reset || c.users !== ids
       const tune = reset || radio?.current.started !== c.station
-      const message = { now, zone, count: online.length + 1, online: roster ? online : undefined }
+      const message = {
+        now,
+        zone,
+        self: reset ? c.pose.id : undefined,
+        count: online.length + 1,
+        online: roster ? online : undefined,
+      }
       if (tune && radio) message.radio = radio.current
+      if (c.notify && now - c.lastHurt < 750) message.blow = c.blow
+      c.notify = false
       if (c.compact) {
         const peers = [],
           moves = [],
@@ -230,7 +270,15 @@ export function createLobby({
           next.set(peer.slot, { style: peer.style, change: peer.change, plate })
         }
         for (const slot of prior.keys()) if (!next.has(slot)) gone.push(slot)
-        if (!tune && !roster && !peers.length && !moves.length && !gone.length && now - c.sent < 2500)
+        if (
+          !message.blow &&
+          !tune &&
+          !roster &&
+          !peers.length &&
+          !moves.length &&
+          !gone.length &&
+          now - c.sent < 2500
+        )
           continue
         Object.assign(message, { wire: 2, reset, peers, moves, gone })
         c.known = next
@@ -238,7 +286,7 @@ export function createLobby({
         // An open tab from the previous release still understands full frames.
         message.peers = others.map(publicPose)
         const changes = JSON.stringify(message.peers)
-        if (!tune && !roster && c.previous === changes && now - c.sent < 2500) continue
+        if (!message.blow && !tune && !roster && c.previous === changes && now - c.sent < 2500) continue
         c.previous = changes
       }
       s.send(JSON.stringify(message))

@@ -1,3 +1,5 @@
+import { approach, assistRange, clearPath, playerTarget, reach, socialStep } from './playmates.js'
+import { tickBalloon } from './balloon.js'
 import { journal } from './camp/lake.js'
 import {
   advanceChain,
@@ -17,7 +19,17 @@ import { cast, tickLine, shoreline, stow, tickStow } from './waterfront.js'
 import { beginPassage, passage, waitAtDoor } from './door.js'
 import { aimPalm, gait, withinSwing } from './balance.js'
 import { contact, preload, extension, topple, stepTumble } from './impact.js'
-import { pads, places, bounds, blocked, deckHeight, entrances, cafePlace, garagePlace } from './town.js'
+import {
+  pads,
+  places,
+  bounds,
+  blocked,
+  obstruction,
+  deckHeight,
+  entrances,
+  cafePlace,
+  garagePlace,
+} from './town.js'
 import { route } from './walk.js'
 export { pads, places, bounds, obstacles } from './town.js'
 export const limit = (v, a, b) => Math.min(b, Math.max(a, v))
@@ -25,7 +37,18 @@ const clampX = (x) => limit(x, -bounds.x, bounds.x)
 const clampZ = (z) => limit(z, bounds.minZ, bounds.maxZ)
 const length = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const angle = (n) => Math.atan2(Math.sin(n), Math.cos(n))
+let serial = 0
 const blank = () => ({
+  balloon: null,
+  shove: null,
+  strike: null,
+  approach: null,
+  roam: false,
+  tumble: null,
+  hit: 0,
+  stun: 0,
+  down: 0,
+  heavy: false,
   hand: -1,
   contacts: [],
   jumpDelay: 0,
@@ -61,6 +84,7 @@ export class Plaza {
   constructor(bag = journal()) {
     this.bag = bag
     this.hero = blank()
+    this.clearLine = (a, b) => clearPath(a, b, (x, z) => !blocked(x, z))
     this.catchCount = 0
     this.dayMode = 0
     this.winter = true
@@ -94,15 +118,11 @@ export class Plaza {
       x: side * (i === 2 ? 15 : 3.35),
       z: i === 0 ? 3.83 : i === 1 ? 4.34 : 2.34,
       a: -side * 1.14,
-      stun: 0,
-      hit: 0,
-      down: 0,
       offsetX: 0,
       offsetZ: 0,
       pause: 0,
       combo: 0,
       lastHit: -1,
-      tumble: null,
       cycle: (i + 1) * 1.57,
     }))
   }
@@ -123,6 +143,8 @@ export class Plaza {
       !this.route.length &&
       this.active < 0 &&
       this.near < 0 &&
+      !f.stun &&
+      !f.balloon &&
       !f.flip &&
       !f.punch &&
       !f.preload &&
@@ -130,8 +152,15 @@ export class Plaza {
       f.on
     )
   }
-  dance() {
+  dance(balloon = false) {
     const h = this.hero
+    if (h.balloon) {
+      if (h.balloon.release < 0) {
+        h.balloon.release = 0
+        if (this.townView && h.balloon.obstructed) this.orbit = h.a
+      }
+      return
+    }
     if (h.dance) {
       h.dance.stopping = true
       return
@@ -143,7 +172,25 @@ export class Plaza {
     this.contact = null
     interrupt(h)
     h.a = this.viewAngle
-    h.dance = { age: 0, weight: 0, stopping: false }
+    if (balloon) {
+      // Pick a clear sight line before takeoff. Never turn a spectator's camera.
+      let obstructed = false
+      if (this.townView) {
+        for (const offset of [0, 0.46, -0.46, 0.94, -0.94, 1.52, -1.52, 2.13, -2.13, Math.PI]) {
+          const a = this.viewAngle + offset
+          const eye = { x: h.x + 16.5 * Math.sin(a), z: h.z + 16.5 * Math.cos(a) }
+          if (clearPath(h, eye, (x, z) => !obstruction(x, z, 0.38, 1.85))) {
+            obstructed = offset !== 0
+            h.a = a
+            break
+          }
+        }
+      }
+      h.balloon = { age: 0, release: -1, obstructed }
+      h.approach = h.shove = null
+      h.walk = h.run = h.vy = 0
+      h.steps = null
+    } else h.dance = { age: 0, weight: 0, stopping: false }
   }
   canCast() {
     const h = this.hero
@@ -205,7 +252,7 @@ export class Plaza {
   }
   stop() {
     if (this.door) return
-    this.hero.dance = null
+    this.hero.balloon = this.hero.approach = this.hero.dance = null
     resetChain(this.hero)
     if (this.bike) dismount(this)
     stow(this)
@@ -227,7 +274,7 @@ export class Plaza {
   }
   walkTo(x, z, target = -1) {
     if (this.swim) return returnToLand(this, () => this.walkTo(x, z, target))
-    if (this.door) return
+    if (this.door || this.hero.balloon) return
     this.stop()
     this.destination = target
     this.route = route(this.hero, { x: clampX(x), z: clampZ(z) })
@@ -241,7 +288,24 @@ export class Plaza {
     this.time += dt
     for (const f of [h, ...this.friends]) f.contacts.length = 0
     stepTumble(h, dt)
+    h.hit = Math.max(0, h.hit - dt * 4.8)
+    h.stun = Math.max(0, h.stun - dt)
+    h.down = h.heavy && h.tumble ? Math.min(1, h.tumble.age * 5) * (1 - h.tumble.progress) : h.hit * 0.22
+    const received = this.phone?.incoming
+    if (received && h.roam) {
+      this.phone.incoming = null
+      if (!h.balloon && received.until > performance.now()) {
+        interrupt(h)
+        h.dance = h.approach = this.contact = this.welcome = null
+        this.queued = 0
+        this.impact(h, received.power === 4, received.hand, false, received)
+      }
+    }
+    const flying = tickBalloon(h, dt)
     const active =
+      flying ||
+      h.tumble ||
+      h.stun > 0 ||
       this.door ||
       this.swim ||
       this.fishing ||
@@ -280,6 +344,11 @@ export class Plaza {
           this.sound = 'jump'
         },
         (move) => {
+          const remote = playerTarget(this, null, (p) => inKickArc(h, p, 2.36))
+          if (remote) {
+            this.strike(remote, move.side, false)
+            return true
+          }
           const target = this.friends
             .filter((f) => inKickArc(h, f, 2.36))
             .sort((a, b) => length(h, a) - length(h, b))[0]
@@ -289,13 +358,21 @@ export class Plaza {
         }
       )
     if (this.contact && before > 1 - extension && h.punch <= 1 - extension) {
-      const f = this.contact
+      const f = this.contact.peer
+        ? playerTarget(this, this.contact.peer, (p) => {
+            const a = Math.atan2(p.x - h.x, p.z - h.z)
+            return Math.cos(a - h.a) >= 0.36 && Math.abs(h.y - p.y) < 1.48
+          })
+        : this.contact
       this.contact = null
-      if (Math.hypot(f.x - h.x, f.z - h.z) < 2.34 && h.y < 1.16 && withinSwing(h, h.palm)) {
-        this.impact(f, false, h.hand, !!(input.hit || input.tap || h.pending))
+      if (f && Math.hypot(f.x - h.x, f.z - h.z) < 2.34 && h.y - h.ground < 1.16 && withinSwing(h, h.palm)) {
+        const keep = !!(input.hit || input.tap || h.pending)
+        if (f.id) this.strike(f, h.hand, keep)
+        else this.impact(f, false, h.hand, keep)
       }
     }
     let near,
+      companion,
       range = 2.23
     for (const f of this.friends) {
       // Finish the exchange in place, then resume the interrupted stroll.
@@ -403,15 +480,50 @@ export class Plaza {
             ? Math.atan2(h.x - f.x, h.z - f.z)
             : -side * 0.91 + Math.sin(cycle) * 0.22
       const gap = Math.hypot(f.x - h.x, f.z - h.z)
+      if (!f.tumble && gap <= assistRange && (!companion || length(companion, h) > gap)) companion = f
       if (gap < range) {
         range = gap
         near = f
       }
     }
-    if (active || h.flip || (dance && !dance.stopping)) return
+    if (active || h.flip || (dance && !dance.stopping)) {
+      h.approach = null
+      return
+    }
+    const chasing = approach(this, input)
+    if (chasing) {
+      Object.assign(h.approach, { x: chasing.x, z: chasing.z })
+      return
+    }
     if (input.jump || !h.on) resetChain(h)
     this.queued = input.tap ? 0.17 : Math.max(0, this.queued - dt)
     if ((input.hit || this.queued || h.pending) && this.time + 1e-7 >= this.nextPunch) {
+      const peer = playerTarget(this, null, (p) => Math.abs(h.y - p.y) < 1.35)
+      if (peer && length(peer, h) <= reach) near = { peer: peer.id, x: peer.x, z: peer.z }
+      else if (
+        h.roam &&
+        h.on &&
+        !input.jump &&
+        !this.route.length &&
+        Math.hypot(input.x || 0, input.z || 0) < 0.26
+      ) {
+        const target = peer || (!near && companion && this.clearLine(h, companion) ? companion : null)
+        if (target) {
+          this.queued = 0
+          h.approach = {
+            taps: 0,
+            id: peer?.id,
+            friend: peer ? null : companion,
+            until: this.time + 0.59,
+            x: target.x,
+            z: target.z,
+          }
+          h.a = Math.atan2(target.x - h.x, target.z - h.z)
+          h.vx = h.vz = 0
+          this.welcome = null
+          return
+        }
+      }
       this.nextPunch = this.time + punchDuration
       this.queued = 0
       wind(h)
@@ -421,19 +533,26 @@ export class Plaza {
       aimPalm(h, near)
       if (near) {
         h.a = Math.atan2(near.x - h.x, near.z - h.z)
-        near.pause = Math.max(near.pause, 0.31)
+        if (!near.peer) near.pause = Math.max(near.pause, 0.31)
       } else this.sound = 'miss'
     }
   }
-  impact(f, kick, hand, continuing = false) {
+  strike(target, hand, keep) {
     const h = this.hero
-    const angle = Math.atan2(f.x - h.x, f.z - h.z)
+    const angle = Math.atan2(target.x - h.x, target.z - h.z)
+    h.strike = { id: ++serial, target: target.id, keep, until: performance.now() + 360 }
+    contact(h, 'recoil', angle + Math.PI, h.flip ? 1.67 : 1, 1.46, hand)
+    this.sound = 'hit'
+  }
+  impact(f, kick, hand, continuing = false, received) {
+    const h = this.hero
+    const angle = received?.angle ?? Math.atan2(f.x - h.x, f.z - h.z)
     f.impactAngle = angle
-    f.combo = this.time - f.lastHit < 0.56 ? (f.combo % 3) + 1 : 1
+    f.combo = received ? Math.floor(received.power) : this.time - f.lastHit < 0.56 ? (f.combo % 3) + 1 : 1
     f.lastHit = this.time
     // In a committed flurry keep the third blow as a stagger so the
     // airborne finisher can still meet a standing target.
-    const stagger = f.combo === 3 && continuing && h.chain === 3
+    const stagger = received?.power === 2.5 || (f.combo === 3 && continuing && h.chain === 3)
     f.heavy = kick || (f.combo === 3 && !stagger)
     if (f.heavy || f.tumble) topple(f, false, f.heavy ? 0.86 : 0.43)
     contact(
@@ -446,12 +565,17 @@ export class Plaza {
       kick ? 0.37 : 0.16,
       kick ? null : h.palm
     )
-    contact(h, 'recoil', angle + Math.PI, f.heavy ? 1.67 : 1, 1.46, hand)
+    if (!received) contact(h, 'recoil', angle + Math.PI, f.heavy ? 1.67 : 1, 1.46, hand)
     f.spin = hand * (f.heavy ? 0.23 : 0.128)
     f.pause = f.heavy ? 0.82 : 0.61
     const shove = kick ? 4.4 : f.heavy ? 2.53 : f.combo === 2 ? 3.27 : 2.58
-    f.vx = Math.sin(angle) * shove
-    f.vz = Math.cos(angle) * shove
+    if (received) {
+      f.shove = { speed: shove, drag: kick ? 2.35 : f.heavy ? 3.48 : 10.8, angle }
+      f.vx = f.vz = 0
+    } else {
+      f.vx = Math.sin(angle) * shove
+      f.vz = Math.cos(angle) * shove
+    }
     f.vy = kick ? 5.08 : stagger ? 2.03 : f.heavy ? 4.03 : f.combo === 2 ? 1.85 : 0.92
     f.on = false
     f.hit = 1
@@ -508,7 +632,15 @@ export class Plaza {
     if ((dx || dz || input.jump) && (this.route.length || this.active >= 0 || this.destination >= 0))
       this.stop()
     this.exitTime = Math.max(0, this.exitTime - dt)
+    const floating = !!h.balloon
     this.spar(this.stowing ? {} : input, dt)
+    if (floating) return -1
+    if (h.tumble || h.stun) {
+      dx = dz = 0
+      input = {}
+      this.route = []
+      this.destination = this.tour = -1
+    }
     if (
       this.welcome &&
       (this.time >= this.welcome.until || dx || dz || input.jump || h.punch || this.route.length)
@@ -556,7 +688,7 @@ export class Plaza {
       : (h.sprinting ? 9 : 6.4) * Math.min(1, d)
     if (d) {
       this.moved = true
-      if (!this.contact && !h.flip && !h.dance && h.punch < 0.39)
+      if (!this.contact && !h.approach && !h.flip && !h.dance && h.punch < 0.39)
         h.a += angle(Math.atan2(dx, dz) - h.a) * (1 - Math.exp(-dt * 17))
     }
     const cutting = dx * h.vx + dz * h.vz < -0.35
@@ -601,6 +733,18 @@ export class Plaza {
       h.z = z
     } else if (!blocked(x, h.z)) h.x = x
     else if (!blocked(h.x, z)) h.z = z
+    if (h.roam || h.shove) {
+      const px = h.x,
+        pz = h.z
+      socialStep(this, ox, oz, dt, this.route.length)
+      h.x = clampX(h.x)
+      h.z = clampZ(h.z)
+      if (blocked(h.x, h.z)) {
+        h.x = px
+        h.z = pz
+        h.approach = null
+      }
+    }
     this.shore = !this.route.length && this.active < 0 && h.on ? shoreline(h.x, h.z) : null
     this.bank = this.shore?.bridge ? null : this.shore
     this.spot = places.findIndex((p) => length(h, p.at) < 2.38)

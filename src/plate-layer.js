@@ -36,7 +36,7 @@ export function createPlateLayer(root) {
     const stack = []
     for (const [id, peer] of roster) {
       if (self && self === peer.user) continue
-      if (!inNameRange(viewer, peer.model.root.position)) continue
+      if (peer.model.root.visible === false || !inNameRange(viewer, peer.model.root.position)) continue
       const point = projectedPlate(peer.model, camera)
       if (!point.visible || point.depth >= far || point.y < 26) continue
       stack.push({ id, peer, ...point })

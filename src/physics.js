@@ -285,6 +285,7 @@ export class PhysicsWorld {
       if (game.id === 'gems' && f.held) p.gemIndex = game.gems.indexOf(f.held)
       const aboard = game.bike && (f === game.hero || f.i === game.bike.passenger)
       const active =
+        !f.balloon &&
         !(game.swim && f === game.hero) &&
         !aboard &&
         !f.out &&

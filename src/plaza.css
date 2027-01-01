@@ -987,3 +987,90 @@ button.portal.aim {
 .roomRoam #foot {
   pointer-events: auto;
 }
+
+/* Two actions share the existing control and stop button. */
+.movePanel {
+  width: min(25rem, 100%);
+  padding: 1.4rem 1.1rem 1.65rem;
+}
+.movePanel h1 {
+  margin: 0.12rem 0 1.12rem;
+  font-size: 1.72rem;
+}
+.moveList {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.83rem;
+}
+.moveList button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.67rem;
+  min-width: 0;
+  background: linear-gradient(#bb9dff, #8555df);
+  box-shadow:
+    inset 0 -0.33rem #6039b8,
+    inset 0 0.16rem #fff9,
+    0 0.16rem var(--ink);
+  color: white;
+  text-shadow: 0 0.1rem 0.08rem #4221678f;
+  border-radius: 1.4rem;
+  padding: 1rem 0.28rem 1.29rem;
+  font-size: 1.02rem;
+}
+.moveList #airMove {
+  background: linear-gradient(#6eeae5, #039caf);
+  box-shadow:
+    inset 0 -0.33rem #08607e,
+    inset 0 0.16rem #fff9,
+    0 0.16rem var(--ink);
+}
+.moveList i {
+  display: grid;
+  place-items: center;
+  background: #fffceb;
+  border: 0.17rem solid var(--ink);
+  width: 4.3rem;
+  height: 4.3rem;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 -0.22rem #ffdc8b,
+    0 0.2rem #152e5270;
+  transform: rotate(-10deg);
+}
+.moveList svg {
+  width: 2.6rem;
+  height: 2.6rem;
+  color: var(--ink);
+  fill: #ffd653;
+}
+#airMove svg {
+  fill: none;
+  color: #0a809b;
+  stroke-width: 2.65;
+}
+.airMove
+  :is(
+    #stick,
+    #foot,
+    #action,
+    #guideHint,
+    #up,
+    #strike,
+    #bagDock,
+    #castLine,
+    #wade,
+    #moment,
+    #may,
+    #motorClub,
+    #camp,
+    #gear,
+    #portalLabels
+  ) {
+  display: none !important;
+}
+.airMove #dance:disabled {
+  opacity: 0;
+  pointer-events: none;
+}

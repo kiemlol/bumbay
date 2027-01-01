@@ -20,6 +20,7 @@ for (const path of [
   'server/table-stream.js',
   'server/playback.js',
   'server/live.js',
+  'server/spar.js',
   'server/radio.js',
   'src/station.js',
   'src/pets.js',

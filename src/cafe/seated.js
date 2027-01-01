@@ -1,3 +1,4 @@
+import { remotePose } from '../playmates.js'
 import { sleepPose, clearSleep } from '../sleep.js'
 import { mountPhone } from '../phone/rig.js'
 import { gait } from '../balance.js'
@@ -109,7 +110,10 @@ export function guest(crew, scene, id, shop) {
     const action = (!seated && p.swing) || 0
     f.punch = Math.abs(action)
     f.hand = action < 0 ? -1 : 1
-    f.flip = seated ? null : local?.hero?.flip
+    if (local && !seated) {
+      for (const key of ['flip', 'balloon', 'reaction', 'down', 'heavy', 'hit', 'impactAngle'])
+        f[key] = local.hero[key]
+    } else remotePose(f, seated ? null : p, dt)
     f.dance = seated ? null : local?.hero?.dance || (p.dance ? { age: p.dance[0], weight: p.dance[1] } : null)
     a.pose(f, time, dt, true, p)
     a.root.scale.setScalar(plazaSize(false))

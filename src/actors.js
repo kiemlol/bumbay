@@ -1,3 +1,4 @@
+import { inflate, clearAir } from './air-art.js'
 import { readBytes } from './load-bytes.js'
 import { pets } from './pets.js'
 import { seatLegs } from './leg.js'
@@ -131,6 +132,7 @@ export function actor(crew, scene, id) {
     parts,
     dress,
     skin() {
+      if (this.current?.balloon) inflate(this, this.current.balloon)
       if (surface && this.current) {
         deform ??= flexSurface(this, surface)
         deform(this.current, this.clock, this.frameTime)
@@ -141,12 +143,14 @@ export function actor(crew, scene, id) {
       for (const pose of limbs) pose()
     },
     hide() {
+      clearAir(this)
       root.visible = shoe.visible = shade.visible = false
       this.guard = 0
       this.inertia = null
       deform = correct = null
     },
     pose(f, t, dt, lobby = false, set) {
+      clearAir(this)
       this.current = f
       f = framePosition(f)
       this.clock = t
@@ -182,6 +186,8 @@ export function actor(crew, scene, id) {
         lean += velocity * h
       }
       animate(this, f, t, dt, yaw, lean, lobby)
+      // Use neutral proportions for balloon poses, including during the spin.
+      if (f.balloon) pivot.scale.setScalar(1)
       if (f.physical?.id === id) f.physical.pose(this)
       const tuck = hem[names[id]]
       if (tuck && this.shirt === 5) {

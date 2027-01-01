@@ -46,10 +46,10 @@ test('Each dressed animal inflates only its torso, with no drift at the shoulder
     const shoulder = m.parts.Arm1.position.clone()
     const waist = m.parts.Waist.scale.x
     frame(1.5)
-    assert.ok(m.air.lips.visible && m.air.wind.visible, name)
+    assert.ok(m.parts.Jaw.rotation.x > 0.12 && m.air.wind.visible, name)
     assert.ok(m.parts.Waist.scale.x > waist * 1.2)
     frame(2.1)
-    assert.ok(!m.air.lips.visible && !m.air.wind.visible)
+    assert.ok(m.parts.Jaw.rotation.x === 0 && !m.air.wind.visible)
     for (let k = 0; k < 16; k++) frame(5 + dt * k)
     assert.ok(m.parts.Arm1.position.distanceTo(shoulder) < 0.06, name + ' drifting shoulder')
     assert.ok(Math.abs(m.root.position.y - h.y - 6) < 0.23)
@@ -59,7 +59,7 @@ test('Each dressed animal inflates only its torso, with no drift at the shoulder
     frame(6, 1.56)
     assert.ok(!m.root.visible && !m.shade.visible)
     frame(null)
-    assert.ok(m.root.visible && !m.air.wind.visible && !m.air.lips.visible)
+    assert.ok(m.root.visible && !m.air.wind.visible && m.parts.Jaw.rotation.x < 0.2)
     assert.equal(m.parts.Waist.scale.x, waist)
     assert.ok(m.parts.Arm1.position.distanceTo(shoulder) < 0.001, name + ' non-resting arm')
   }

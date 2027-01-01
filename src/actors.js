@@ -1,3 +1,4 @@
+import { setMouthOpen } from './mouth.js'
 import { inflate, clearAir } from './air-art.js'
 import { readBytes } from './load-bytes.js'
 import { pets } from './pets.js'
@@ -34,7 +35,7 @@ export async function loadCrew(progress = () => {}) {
     progress((portions[0] + portions[1]) / 2)
   }
   const [crew, added] = await Promise.all(
-    ['./crew.glb?v=lagoon3', './friends.bin?v=lagoon3'].map(async (url, i) => {
+    ['./crew.glb?v=jaw1', './friends.bin?v=jaw1'].map(async (url, i) => {
       const response = await fetch(url, { cache: 'force-cache' })
       if (!response.ok) throw Error('Không tải được nhân vật')
       const bytes = await readBytes(response, (part) => loaded(i, 0.85 * part))
@@ -145,6 +146,8 @@ export function actor(crew, scene, id) {
     hide() {
       clearAir(this)
       root.visible = shoe.visible = shade.visible = false
+      this.aperture = 0
+      setMouthOpen(this, 0)
       this.guard = 0
       this.inertia = null
       deform = correct = null

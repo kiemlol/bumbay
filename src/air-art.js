@@ -1,40 +1,11 @@
 import * as T from 'three'
+import { mouthOrigin, setMouthOpen } from './mouth.js'
 import { flight } from './balloon.js'
 const { sin, cos, PI, max, min } = Math
 const { lerp, smoothstep } = T.MathUtils
-// Mouth opening in the local face frame, just below each animal's muzzle.
-const snouts = [
-  [0.308, 1.063, 0.16],
-  [0.302, 1.018, 0.13],
-  [0.298, 1.006, 0.154],
-  [0.344, 0.893, 0.117],
-  [0.305, 0.896, 0.128],
-  [0.306, 1.066, 0.146],
-  [0.294, 1.015, 0.134],
-  [0.304, 0.917, 0.137],
-  [0.295, 1.118, 0.123],
-  [0.23, 0.85, 0.122],
-  [0.29, 1.476, 0.216],
-]
-const sphere = new T.SphereGeometry(1, 24, 16)
 function create(m) {
   const face = m.parts.Face
-  const [y, z, w] = snouts[m.id]
-  const lips = new T.Group()
-  lips.position.set(0, y, z)
-  lips.rotation.x = 0.29
-  face.add(lips)
-  function oval(x, y, z, w, h, d, color) {
-    const part = new T.Mesh(sphere, new T.MeshBasicMaterial({ color }))
-    part.position.set(x, y, z)
-    part.scale.set(w, h, d)
-    lips.add(part)
-  }
-  oval(0, 0, 0, w, 0.117, 0.047, 0x68313a)
-  oval(0, 0.006, 0.009, w * 0.9, 0.105, 0.047, 0x2e182e)
-  oval(0, -0.052, 0.052, w * 0.61, 0.034, 0.009, 0xf58484)
   const wind = new T.Group()
-  wind.position.set(0, y, z + 0.056)
   face.add(wind)
   // Ten tapered, curling ribbons and small glints in one dynamic mesh.
   const positions = [],
@@ -79,7 +50,7 @@ function create(m) {
     .filter(Boolean)
     .map((b) => [b, b.scale.clone()])
   const trunk = m.id === 9 && m.parts.Bill ? m.parts.Bill.rotation.clone() : null
-  return { torso, lips, wind, points, material, trunk }
+  return { torso, wind, points, material, trunk }
 }
 function stream(air, t, jet) {
   const { points } = air
@@ -124,7 +95,8 @@ export function clearAir(m) {
   if (!air?.active) return
   for (const [joint, rest] of air.torso) joint.scale.copy(rest)
   if (air.trunk) m.parts.Bill.rotation.copy(air.trunk)
-  air.wind.visible = air.lips.visible = air.active = false
+  air.wind.visible = air.active = false
+  setMouthOpen(m, m.aperture)
   m.root.rotation.x = m.root.rotation.z = 0
 }
 export function inflate(m, b) {
@@ -152,16 +124,14 @@ export function inflate(m, b) {
     leg.rotation.x += rise * (0.14 + 0.19 * sin(b.age * 3.8 + s)) + jet * s * 0.4
     leg.rotation.z += s * rise * 0.12
   }
-  if (parts.Tongue) parts.Tongue.visible = false
+  setMouthOpen(m, mouth)
   if (air.trunk) {
     parts.Bill.rotation.x -= 0.84 * mouth
     parts.Bill.rotation.z -= 0.56 * mouth
   }
-  if (parts.BillLower) parts.BillLower.rotation.x += 0.62 * mouth
-  air.lips.visible = mouth > 0.03
-  air.lips.scale.set(0.8 + 0.2 * mouth, mouth, 1)
   air.wind.visible = mouth > 0.005
   if (air.wind.visible) {
+    mouthOrigin(parts, air.wind.position)
     air.material.opacity = min(0.94, mouth)
     stream(air, p.r > 0 ? p.r : b.age, p.r > 0)
   }

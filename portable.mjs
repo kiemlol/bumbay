@@ -28,8 +28,8 @@ page = page
   })
   .replace(/<script type="module" crossorigin src="([^"]+)"><\/script>/g, (_, link) => {
     const js = read('dist' + link, 'utf8')
-      .replaceAll('./friends.bin?v=lagoon3', friends)
-      .replaceAll('./crew.glb?v=lagoon3', model)
+      .replaceAll('./friends.bin?v=jaw1', friends)
+      .replaceAll('./crew.glb?v=jaw1', model)
       .replaceAll('./roadster.bin?v=bay1', roadster)
       .replaceAll('./safari.bin?v=bay1', safari)
       .replaceAll('./salon.bin?v=motors2', salon)

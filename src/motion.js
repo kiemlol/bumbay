@@ -1,3 +1,4 @@
+import { articulate } from './mouth.js'
 import { dancePose } from './dance.js'
 import { airTime, crouchTime, flipAngle, landingTime } from './combo.js'
 import { balance, trail } from './inertia.js'
@@ -103,21 +104,14 @@ function guide(m, s, point, w) {
   arm.position.lerp(origin, 1 - w)
 }
 
-function express(m, t, b, hit, down, effort, air) {
-  const { Eyes, Lids, Tuft, Tongue, BillLower } = m.parts
+function express(m, t, b, hit, down) {
+  const { Eyes, Lids, Tuft } = m.parts
   const blink = Math.pow(max(0, cos(t * 1.66 + m.id * 1.63 + 0.32 * sin(0.81 * t))), 196)
   const close = max(blink, smooth(down, 0.19, 0.6), smooth(hit, 0.39, 0.83))
   Eyes.scale.y = 1 - 0.97 * close
   Eyes.visible = close < 0.75
   Lids.visible = !Eyes.visible
   if (Tuft) Tuft.rotation.x = m.inertia.flop * 0.94 + 0.089 * sin(b * 2.4)
-  if (Tongue) {
-    Tongue.scale.y = 0.78 + 0.193 * sin(2.82 * b) + 0.349 * effort
-    Tongue.visible = down < 0.4 && hit < 0.16
-    Tongue.rotation.z = 0.18 * sin(b * 3.1)
-  }
-  if (BillLower)
-    BillLower.rotation.x = 0.027 + 0.037 * sin(1.2 * b) + 0.221 * hit + 0.13 * air + 0.137 * effort
 }
 
 // Only desired joint angles are authored here. During a loss of balance
@@ -363,7 +357,8 @@ export function animate(m, f, t, dt, yaw, lean, lobby) {
       0.175 * fallen * backward,
     'YXZ'
   )
-  express(m, t, b, hit, max(down, fallen), max(run, drive), air)
+  express(m, t, b, hit, max(down, fallen))
+  articulate(m, f.mouthOpen, dt, b, hit, max(down, fallen), max(run, drive), air)
   parts.Tail.rotation.y =
     0.22 * stride +
     0.15 * shoulders +

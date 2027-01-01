@@ -54,6 +54,17 @@ function mount(model, parts, key, on) {
 }
 export function bindRig(model, parts) {
   if (!model.userData.anchors) return false
+  // The compact GLB keeps authored pivots as nodes so a rigid bill and
+  // skinned lips can share the same jaw in the live skeleton.
+  for (const key of ['Jaw', 'Tongue']) {
+    const node = parts[key]
+    if (!node || node.isBone) continue
+    const bone = new T.Bone().copy(node, false)
+    node.parent.add(bone)
+    node.removeFromParent()
+    for (const child of [...node.children]) bone.add(child)
+    parts[key] = bone
+  }
   mount(model, parts, 'Pelvis')
   mount(model, parts, 'Waist')
   mount(model, parts, 'Chest')

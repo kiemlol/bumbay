@@ -1,3 +1,4 @@
+import { setMouthOpen } from './mouth.js'
 import * as T from 'three'
 
 // Crown heights in the rigs' unscaled coordinates. Keep a small air gap even
@@ -78,7 +79,7 @@ export function sleepPose(m, asleep, dt, seated = false) {
   const phase = nap.age * 1.93 + m.id * 0.7
   const breath = sin(phase),
     nod = 0.5 - 0.5 * cos(phase)
-  const { Face, Eyes, Lids, Tongue } = m.parts
+  const { Face, Eyes, Lids } = m.parts
   // The muzzle faces +Z. Bow at the neck with a slower sway at the hips.
   Face.rotation.x = lerp(Face.rotation.x, (seated ? 0.33 : 0.16) + 0.088 * nod, k)
   Face.rotation.z = lerp(Face.rotation.z, 0.11 + 0.035 * sin(phase * 0.5), k)
@@ -87,8 +88,8 @@ export function sleepPose(m, asleep, dt, seated = false) {
   if (k > 0.56) {
     Eyes.visible = false
     Lids.visible = true
-    if (Tongue) Tongue.visible = false
   }
+  setMouthOpen(m, (m.aperture ?? 0) * (1 - k))
   if (!seated) {
     const { pivot } = m
     pivot.rotation.x = lerp(pivot.rotation.x, 0.048 + 0.023 * nod, k)

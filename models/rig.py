@@ -43,12 +43,26 @@ def smooth(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def weights(part, name, p):
+# Match rest positions before/after the GLB exporter splits colour seams.
+oral_weights = {}
+
+
+def weights(who, part, name, p):
     # Work in the rest frame of the part, before applying the axis correction.
     x, y, z = p
     if part == "Tummy":
         h = y + 1.05
         neck = smooth(1.427, 1.94, h)
+        oral = oral_weights[who].get(p)
+        if oral:
+            lower, tongue = oral
+            return {
+                "Chest": (1 - neck) ** 2,
+                "Neck": 2 * neck * (1 - neck),
+                "Face": neck * neck * (1 - lower),
+                "Jaw": neck * neck * (lower - tongue),
+                "Tongue": neck * neck * tongue,
+            }
         if neck > 0 or h >= 1.94:
             cheek = math.exp(
                 -(
@@ -98,11 +112,12 @@ def weights(part, name, p):
     return {part: 1.0}
 
 
-def palette(part, name, p):
+def palette(who, part, name, p):
     a = sorted(
-        ((k, v) for k, v in weights(part, name, p).items() if v > 1e-6),
+        ((k, v) for k, v in weights(who, part, name, p).items() if v > 1e-6),
         key=lambda t: -t[1],
     )
+    assert len(a) <= 4
     return a
 
 
@@ -158,7 +173,10 @@ def hierarchy(root):
             )
     under("Tail", "Pelvis", (0, 0.024, -0.19))
     joint("TailTip", (0, 0.818, -0.687), "Tail", (0, 0.144, -0.111))
-    for key in ("Eyes", "Lids", "Bill", "BillLower", "Tongue", "Tuft", "Bow"):
+    under("Jaw", "Face", (0, -0.045, controls["Jaw"]["lip"][2]))
+    under("Tongue", "Jaw", (0, 0.024, 0.145))
+    under("BillLower", "Jaw", (0, -0.02, 0.29))
+    for key in ("Eyes", "Lids", "Bill", "Tuft", "Bow"):
         under(
             key,
             "Ear-1" if key == "Bow" else "Face",
@@ -401,6 +419,7 @@ def animate(rig, who):
 
 
 def build(root):
+    oral_weights[root.name] = {}
     table = hierarchy(root)
     data = bpy.data.armatures.new(root.name + "Rig")
     rig = bpy.data.objects.new(root.name + "Rig", data)
@@ -430,9 +449,17 @@ def build(root):
         o.parent = rig
         o.matrix_parent_inverse = Matrix.Identity(4)
         o.matrix_world = world
+        if parent == "Tummy":
+            jaw = o.data.attributes["jaw"].data
+            tongue = o.data.attributes["tongue"].data
+            oral_weights[root.name] = {
+                game(v.co): (jaw[v.index].value, tongue[v.index].value)
+                for v in o.data.vertices
+                if jaw[v.index].value > 0
+            }
         groups = {}
         for v in o.data.vertices:
-            for k, w in palette(parent, name, game(v.co)):
+            for k, w in palette(root.name, parent, name, game(v.co)):
                 assert k in table, (k, o.name)
                 if k not in groups:
                     groups[k] = o.vertex_groups.new(name=k)
@@ -533,7 +560,7 @@ def visit(index, who, parent=""):
             p = struct.unpack_from(
                 "<fff", raw, i + 8 + pos + v.get("byteStride", 12) * j
             )
-            vals = palette(parent, typ, p)
+            vals = palette(who, parent, typ, p)
             keys = [k for k, w in vals]
             for k in keys:
                 if k not in names:
@@ -542,6 +569,8 @@ def visit(index, who, parent=""):
             l[0] += 255 - sum(l)
             ids.extend([names.index(k) for k in keys] + [0] * (4 - len(keys)))
             ws.extend(l + [0] * (4 - len(l)))
+        if parent == "Tummy" and who != "Chirp":
+            assert "Jaw" in names and "Tongue" in names, (who, names)
         at["_FURJOINTS"] = add(ids)
         at["_FURWEIGHTS"] = add(ws, True)
         n.setdefault("extras", {})["plushBones"] = names

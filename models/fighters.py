@@ -17,6 +17,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 folder = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, folder)
 from breeds import PORTRAITS
+from mouth import carve, dentition, lip_curve, mouth_bones
 
 
 def vec(p):
@@ -69,12 +70,21 @@ def bone(name, p, parent=None):
     return part
 
 
+mouth_weights = {}
+
+
 def flush(label=None):
     if not verts:
         return
     mesh = bpy.data.meshes.new(part.name)
     mesh.from_pydata(verts, [], tris)
     mesh.update()
+    if mouth_weights:
+        for n, key in enumerate(("jaw", "tongue")):
+            layer = mesh.attributes.new(key, "FLOAT", "POINT")
+            for i, pair in mouth_weights.items():
+                layer.data[i].value = pair[n]
+        mouth_weights.clear()
     for p in mesh.polygons:
         p.use_smooth = True
     c = mesh.color_attributes.new(name="Color", type="FLOAT_COLOR", domain="POINT")
@@ -170,7 +180,7 @@ def spot(x, y, rx, ry):
     return math.exp(-((x / rx) ** 2 + (y / ry) ** 2) * 1.38)
 
 
-def loft(profile, emit, paint, segments=72, divisions=4, lining=None):
+def loft(profile, emit, paint, segments=72, divisions=4, lining=None, sculpt=None):
     # A closed latitude grid with a single vertex at each pole. Sample a
     # cubic spline through the cross sections, interpolating all axes at once.
     rows = []
@@ -205,6 +215,8 @@ def loft(profile, emit, paint, segments=72, divisions=4, lining=None):
                 c, d = ring[(k + 1) % len(ring)], ring[k % len(ring)]
                 faces.append((a, c, d) if a == b else (a, b, c) if c == d else (a, b, c, d))
         prev = ring
+    if sculpt:
+        sculpt(points, shades, faces, segments)
     add(points, faces, shades[0])
     colors[-len(points) :] = shades
 
@@ -246,11 +258,18 @@ def snout(x, y, animal):
             - 0.021 * spot(side - ex, y - ey, 0.169, 0.121)
         )
     if root.name == "Croc":
-        # Blend a wide rounded paddle into the existing head directly.
-        # The squared shoulders give way to a soft radius at the nose.
-        q = (side / width) ** 4 + ((y - height) / 0.212) ** 4
-        paddle = length * ramp(1.68, 0.728, q) ** 0.643 * max(0.52, 1 - 0.276 * q)
-        return paddle + 0.101 * spot(side - ex, y - 2.154, 0.191, 0.225)
+        # Keep a cushion under the lower teeth, then round back towards
+        # the throat. The lateral taper continues round the dental arch.
+        breadth = side / width
+        cross = max(0, 1 - 0.30 * breadth**2) * ramp(1.32, 0.68, breadth)
+        chin = 1 - ramp(1.636, 1.39, y) ** 1.48
+        bridge = ramp(2.044, 1.824, y)
+        cushion = 0.052 * spot(side - 0.535, y - 1.845, 0.157, 0.132)
+        return (
+            length * cross * bridge * chin
+            + cushion
+            + 0.101 * spot(side - ex, y - 2.154, 0.191, 0.225)
+        )
     if duck:
         lip = chin = bridge = 0
     cheek = spot(side - 0.49, y - 1.779, 0.235, 0.165)
@@ -375,7 +394,6 @@ def markings(name, current, u, y, d, front, rough):
     if name == "Croc":
         smile = lip_curve(x)
         dye("ffe6aa", ramp(smile + 0.015, smile - 0.021, y) * ramp(-0.347, 0.504, d))
-        dye("493331", ramp(0.032, 0.005, abs(y - smile)) * ramp(0.678, 0.582, x) * front)
         for a, b, r in [
             (0.628, 1.91, 0.043),
             (0.738, 1.864, 0.028),
@@ -391,17 +409,6 @@ def markings(name, current, u, y, d, front, rough):
 
 
 def expression(name, at):
-    # Thin embroidered patches follow the sculpt, including the steep
-    # sides of the muzzle. This avoids detached lips in the profile view.
-    def arc(l, r, h, bend, thick, ink="4c2630", tilt=0):
-        path = []
-        for j in range(19):
-            t = j / 18
-            x = l + (r - l) * t
-            y = h - bend * sin(t * pi) + tilt * (t - 0.5)
-            path.append((x, y, at(x, y) + 0.01))
-        line(path, thick, ink, 8)
-
     def patch(cx, cy, w, h, ink, relief=0.011, smile=0):
         def point(row, t):
             r, d = row
@@ -418,24 +425,10 @@ def expression(name, at):
             divisions=2,
         )
 
-    if name in ("Corgi", "Firefox"):
-        dog = name == "Corgi"
-        w = 0.212 if dog else 0.137
-        patch(0, 1.689, w, 0.061 if dog else 0.043, "552333", 0.013, 0.039)
-        arc(-w, w, 1.735, 0.032, 0.012)
-        if not dog:
-            patch(0, 1.673, 0.077, 0.021, "fc7a7a", 0.025, 0.012)
-    elif name == "Mochi":
-        line([(0, v, at(0, v) + 0.004) for v in (1.73, 1.76, 1.803)], 0.011, "713441", 7)
-        for s in (-1, 1):
-            arc(min(0, s * 0.091), max(0, s * 0.091), 1.737, 0.022, 0.012, "743844", tilt=0.014 * s)
-    elif name == "Panda":
-        line([(0, v, at(0, v) + 0.005) for v in (1.712, 1.746, 1.795)], 0.012, "4e292e", 7)
-        arc(-0.137, 0.137, 1.746, 0.039, 0.013, "4e292e", 0.009)
-    elif name == "Koala":
-        arc(-0.092, 0.12, 1.71, 0.028, 0.012, "553342", 0.014)
-    elif name == "Fawn":
-        arc(-0.102, 0.114, 1.697, 0.028, 0.011, "603425", 0.016)
+    if name in ("Mochi", "Panda", "Calico", "Tiger"):
+        y = 1.712 if name == "Panda" else 1.727
+        line([(0, v, at(0, v) + 0.004) for v in (y, 1.752, 1.789)], 0.009, "633136", 7)
+    if name == "Fawn":
         for s in (-1, 1):
             for x, y, r in [
                 (0.062, 2.352, 0.032),
@@ -445,12 +438,9 @@ def expression(name, at):
                 (0.514, 1.78, 0.02),
             ]:
                 patch(s * x, y, r, r * 0.91, "fff5df")
-    else:
+    elif name in ("Tiger", "Calico"):
         tiger = name == "Tiger"
-        line([(0, v, at(0, v) + 0.007) for v in (1.733, 1.751, 1.799)], 0.011, "633136", 7)
         for s in (-1, 1):
-            width = 0.174 if tiger else 0.134
-            arc(min(0, width * s), max(0, width * s), 1.751, 0.026, 0.012, tilt=s * 0.014)
             for j in range(3):
                 x = 0.179 + 0.043 * j
                 y = 1.79 - 0.033 * (j % 2)
@@ -509,40 +499,59 @@ def calf_trunk(head):
     loft(path, trunk, tint, 40, 6)
     for s in (-1, 1):
         ball((-0.352 + s * 0.057, 1.57, 1.251), (0.033, 0.018, 0.051), "405382", (0.781, 0, 0), n=18)
-    # Short dimples on each side of the trunk.
-    for s in (-1, 1):
-        pts = []
-        for i in range(10):
-            x = 0.14 + i * 0.02
-            y = 1.678 + 0.048 * (i / 9) ** 2
-            pts.append((s * x, y, front(x, y, (False,) * 4) + 0.005))
-        line(pts, 0.012, "554667", 7)
-
-
-def lip_curve(x):
-    return 1.666 + 0.019 * cos(13 * x) + 0.134 * ramp(0.411, 0.718, x)
 
 
 def crocodile(head, at):
     bone("Bill", (0, 1.783, 0.782), head)
     for s in (-1, 1):
-        # Paired nostrils, tiny milk teeth and dimples embedded in the jaw.
-        ball((s * 0.201, 1.944, 1.207), (0.123, 0.103, 0.131), "56b979", n=26)
-        ball((s * 0.201, 2.012, 1.268), (0.052, 0.024, 0.055), "234f42", (0.691, 0, s * -0.19), n=18)
-        for x, r in [(0.346, 0.057), (0.56, 0.043)]:
-            y = lip_curve(x)
-            ball(
-                (s * x, y + 0.008, at(x, y) + 0.012),
-                (r, r * 1.58, r),
-                "fff8e1",
-                (0, 0, s * 0.096),
-                t=-0.441,
-                n=22,
-            )
+        # Recess each nostril inside a rounded, tapered alar rim, directed
+        # forward and up. The last few rings turn inward into the opening.
+        def nares(row, a):
+            radius, relief = row
+            u, v = radius * sin(a), -radius * cos(a)
+            x = 0.209 * s + 0.152 * u + 0.013 * v * s
+            y = 1.904 + 0.067 * v
+            z = 1.260 - 0.127 * v
+            # Sample the surface along the inclined normal. Melt the
+            # perimeter into the nose, turning the central rings inward.
+            lo, hi = -0.19, 0.19
+            for _ in range(10):
+                t = (lo + hi) * 0.5
+                if z + 0.46 * t < at(x, y + 0.888 * t):
+                    lo = t
+                else:
+                    hi = t
+            rim = ramp(0.90, 0.39, radius)
+            rise = lo + relief + 0.071 * v * rim
+            return x, y + 0.888 * rise - 0.016 * rim, z + 0.46 * rise + 0.032 * rim
+
+        def lining(row, a):
+            r, h = row
+            outer = mix(col("56bd83"), col("81cd7e"), ramp(0.94, 0.4, r))
+            return mix(col("173b33"), outer, ramp(0.319, 0.435, r))
+
+        loft(
+            [
+                (0, -0.071),
+                (0.85, -0.042),
+                (1.12, -0.012),
+                (0.97, 0.003),
+                (0.74, 0.027),
+                (0.6, 0.071),
+                (0.47, 0.084),
+                (0.39, 0.075),
+                (0.328, 0.045),
+                (0.23, 0.019),
+                (0, 0.009),
+            ],
+            nares,
+            None,
+            24,
+            2,
+            lining=lining,
+        )
         for x, y in [(0.353, 1.857), (0.417, 1.824), (0.382, 1.886)]:
             dot(s * x, y, at(x, y) + 0.003, 0.014, "38845d", 10)
-        x = 0.624
-        dot(s * x, lip_curve(x), at(x, lip_curve(x)), 0.023, "493331", 12)
 
 
 def special_face(head, name, at):
@@ -1130,7 +1139,8 @@ def make_coat(animal, body, sx, sz):
         x = w * pw(sin(t), 2 / exponent)
         depth = z + r * pw(cos(t), 2 / exponent)
         y = (h - HINGE) / SY + FACE_Y
-        depth += sz * snout(x / sx, y, animal) * ramp(0.07, 0.6, cos(t)) * ramp(1.347, 1.639, y)
+        support = ramp(1.353, 1.479 if root.name == "Croc" else 1.639, y)
+        depth += sz * snout(x / sx, y, animal) * ramp(0.07, 0.6, cos(t)) * support
         return x, h, depth
 
     coat = col(body)
@@ -1201,7 +1211,66 @@ def make_coat(animal, body, sx, sz):
     assert len(rows) == len(profile) - 1
     if root.name == "Croc":
         rows = (*rows[:12], 5, 9, 12, 10, 9, *rows[17:])
-    loft(profile, point, paint, segments=160 if root.name == "Croc" else 136, divisions=rows)
+
+    def mouth(points, shades, faces, segments):
+        seam = next(j for j, (y, *_) in enumerate(CROWN) if y == 1.68)
+        ring = sum(rows[: len(profile) - len(CROWN) + seam])
+        mouth_weights.update(
+            carve(
+                root.name,
+                points,
+                shades,
+                faces,
+                segments,
+                ring,
+                (sx, SY, sz),
+                (HINGE, FACE_Y),
+                lambda x, y: front(x, y, animal),
+                paint,
+                col,
+                mix,
+            )
+        )
+
+    loft(
+        profile,
+        point,
+        paint,
+        segments=160 if root.name == "Croc" else 136,
+        divisions=rows,
+        sculpt=None if duck else mouth,
+    )
+    if duck:
+        # The soft tissue behind the bill flexes at its lower edge. Wrap
+        # the rear of the tongue all the way to both corners of the gape.
+        start = len(verts)
+
+        def hinge(ring, a):
+            height, radius = ring
+            u, v = sin(a) * radius, cos(a) * radius
+            d = 0.792 + 0.092 * v + 0.12 * u * u
+            return 0.359 * sx * u, HINGE + (height + 0.037 * u * u - FACE_Y) * SY, 0.038 + sz * d
+
+        loft(
+            [
+                (1.687, 0),
+                (1.701, 0.73),
+                (1.739, 0.965),
+                (1.768, 1),
+                (1.803, 0.91),
+                (1.848, 0.56),
+                (1.854, 0),
+            ],
+            hinge,
+            None,
+            32,
+            2,
+            lining=lambda row, a: mix(col("391427"), col("852b32"), abs(sin(a)) ** 2),
+        )
+        for i in range(start, len(verts)):
+            local = verts[i]
+            y = FACE_Y + (local.z + 1.05 - HINGE) / SY
+            mouth_weights[i] = (ramp(1.791, 1.723, y - 0.037 * (local.x / (sx * 0.359)) ** 2), 0)
 
 
 def features(head, animal):
@@ -1210,8 +1279,13 @@ def features(head, animal):
     def at(x, y):
         return front(x, y, animal)
 
+    jaw = mouth_bones(root.name, head, at, empty)
     if root.name in new_names:
         special_face(head, root.name, at)
+        dentition(root.name, at, loft, col, mix)
+        if root.name == "Croc":
+            bone("BillLower", (0, 1.672, 0.75), jaw)
+            dentition("Croc", at, loft, col, mix, lower=True)
     elif not duck:
         w, h, d = (
             (0.171, 0.107, 0.112) if dog else (0.137, 0.075, 0.082) if bear else (0.074, 0.05, 0.044)
@@ -1246,11 +1320,7 @@ def features(head, animal):
                 for x, sy in [(0.219, 1.841), (0.27, 1.798), (0.257, 1.749)]:
                     dot(s * x, sy, at(x, sy) + 0.008, 0.014, "995e4c", 10)
         expression(root.name, at)
-        if dog:
-            z = at(0, 1.676)
-            bone("Tongue", (0, 1.712, z), head)
-            ball((0, 1.643, z + 0.025), (0.089, 0.083, 0.047), "fd7484", (0.216, 0, 0), n=26)
-            line([(0, 1.668, z + 0.068), (0, 1.639, z + 0.065)], 0.009, "ca485b", 7)
+        dentition(root.name, at, loft, col, mix)
         if bunny:
             bone("Tuft", (0, 2.526, 0.171), head)
             for i in range(3):
@@ -1264,20 +1334,79 @@ def features(head, animal):
     else:
         bone("Bill", (0, 1.789, 0.811), head)
 
-        # Broad at the base, curling up a little at the tip.
-        def bill(x, y, z):
-            return (
-                x * (1 + 0.085 * z),
-                y * (1 - 0.185 * z) + 0.371 * (z * z - 0.47 * z) + 0.102 * x * x,
-                z,
+        # Two curved keratin shells. The soft inner surfaces recede into the
+        # bill, leaving room for a separate tongue that follows the mandible.
+        def shell(upper):
+            def bill(row, t):
+                z, radius, arch = row
+                x = sin(t)
+                v = -cos(t) if upper else cos(t)
+                inner = v < 0
+                rim = 1.763 + 0.039 * x * x * radius + 0.23 * (z - 1.013) ** 2
+                curve = 0.004 + (arch * v if not inner else -0.028 * v * radius)
+                return (0.41 if upper else 0.38) * x * radius, rim + (curve if upper else -curve), z
+
+            def shade(row, t):
+                inside = cos(t) * (1 if upper else -1)
+                outer = "ffb32b" if upper else "fa9023"
+                return mix(
+                    col(outer),
+                    col("6e2530" if upper else "873339"),
+                    ramp(-0.08, 0.25, inside) * ramp(0.12, 0.38, row[1]),
+                )
+
+            length = 0 if upper else -0.034
+            size = 1 if upper else 0.74
+            loft(
+                [
+                    (0.61, 0, 0),
+                    (0.719, 0.76, 0.145 * size),
+                    (0.897, 1, 0.165 * size),
+                    (1.07, 0.96, 0.142 * size),
+                    (1.223 + length, 0.67, 0.09 * size),
+                    (1.288 + length, 0.30, 0.046 * size),
+                    (1.302 + length, 0, 0),
+                ],
+                bill,
+                None,
+                40,
+                4,
+                lining=shade,
             )
 
-        ball((0, 1.811, 0.931), (0.413, 0.135, 0.357), "ffb32b", (0.064, 0, 0), n=38, warp=bill)
+        shell(True)
         for s in [-1, 1]:
-            ball((s * 0.127, 1.92, 1.048), (0.026, 0.011, 0.037), "af5118", (0.32, s * 0.08, 0), n=16)
-        bone("BillLower", (0, 1.776, 0.751), head)
-        ball((0, 1.725, 0.92), (0.37, 0.098, 0.326), "fa8c23", (0.035, 0, 0), n=30, warp=bill)
-        ball((0, 1.753, 0.962), (0.387, 0.04, 0.321), "a94417", (0.035, 0, 0), n=30, warp=bill)
+            ball(
+                (s * 0.127, 1.919, 1.038),
+                (0.026, 0.011, 0.037),
+                "af5118",
+                (0.22, s * 0.08, 0),
+                n=16,
+            )
+        bone("BillLower", (0, 1.776, 0.751), jaw)
+        shell(False)
+        bone("Tongue", (0, 1.738, 0.856), jaw)
+
+        def tip(row, a):
+            z, w, h = row
+            x = w * sin(a)
+            center = 1.725 + 0.15 * (z - 0.99) ** 2
+            return x, center - h * cos(a) - 0.006 * spot(x, z - 1.06, 0.032, 0.112), z
+
+        loft(
+            [
+                (0.792, 0, 0),
+                (0.87, 0.131, 0.025),
+                (0.988, 0.167, 0.029),
+                (1.091, 0.153, 0.024),
+                (1.161, 0.102, 0.015),
+                (1.185, 0, 0),
+            ],
+            tip,
+            lambda x, y, z: mix(col("a8364d"), col("ff8f90"), ramp(0.81, 1.129, z)),
+            30,
+            3,
+        )
         bone("Tuft", (0, 2.52, -0.06), head)
         for j in [-1, 0, 1]:
             ball(

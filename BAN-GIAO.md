@@ -2,6 +2,13 @@
 
 Xem [hướng dẫn và ảnh trong game](docs/v10/LA-BAN.md). Nhánh `feature/v10-compass-bay` lấy nền online `50dc206`. Miền `bumpmap.style.dev` chạy riêng trên `vm-ca071fc3f1b7443b9a8023f4a6574916`. Chỉ cập nhật máy này cho vòng thử bản đồ. Giữ riêng mã mời, khóa phiên, nhạc và SQLite. Chờ chủ dự án duyệt trước khi hợp nhất.
 
+## Vịnh Bông và Trại Hồ Thông · `bay-8ff10fc`
+
+- Dời khách sạn ra doi đất tây bắc, dọn đường vòng hai chiều và đưa đài cá voi về giữa la bàn. Cây, bồn hoa và đá dùng mẫu mới. Camping có thêm thông, phong, anh đào, đá bờ hồ và vách đá thác mới.
+- Chỉ các tòa nhà tại thị trấn mờ dần khi chắn nhân vật. Cảnh vật khác vẫn hiện rõ. Đã khôi phục cách chọn mùa của nhánh `feature/v10-freestyle-server` và giữ cơ chế góc nhìn cũ ở các bản đồ khác.
+- Gói ứng dụng và máy chủ ở commit `8ff10fc` đã chạy tại [bản thử](https://bumpmap.style.dev/). Đã sao lưu và kiểm tra SQLite trước khi chuyển phiên bản. Đường dẫn bản trước là `/opt/bump-bay/releases/bay-97ee858`. Đã xác minh đăng nhập, mã ứng dụng, hai tệp mô hình và WebSocket qua tên miền thử.
+- Đạt 317/317 kiểm thử, 2.090 điểm bơi về bờ và thử 40 kết nối đồng thời ở máy cục bộ. Đã xem ảnh Chromium dọc và ngang, ngày và đêm, thử nạp HTML khi ngắt mạng. Chưa đo trên điện thoại thật.
+
 ---
 
 # Bump Bay · Bàn giao Casino

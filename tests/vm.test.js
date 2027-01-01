@@ -508,3 +508,52 @@ test(
     for (const p of [a, b, vip]) p.ws.close()
   }
 )
+
+test('Closing the last socket plays the VIP turn, then restores only the same account', async (t) => {
+  const { post, joinGame, socket } = await fixture(t)
+  const owner = await joinGame(),
+    stranger = await joinGame()
+  const session = 'a'.repeat(24),
+    pose = { zone: 'casino2', x: 0, z: 1, a: 0, pet: 2 }
+  const send = async (type, options = {}) =>
+    (await post('/api/cafe', { floor: 2, table: 0, pose, session, cycle: 0, type, ...options }, owner)).json()
+  const arrive = async (cookie) => (await post('/api/arrival', '', cookie)).json()
+  const ws = socket(owner)
+  await once(ws, 'open')
+  ws.send(JSON.stringify({ wire: 2, pose, tab: session }))
+  ws.send(
+    JSON.stringify({ cafe: { rid: 'listen', cmd: { type: 'sync', pose, floor: 2, session, cycle: 0 } } })
+  )
+  const signal = AbortSignal.timeout(5000)
+  while (true) {
+    const [raw] = await once(ws, 'message', { signal })
+    if (JSON.parse(raw).cafe?.rid === 'listen') break
+  }
+  await send('sit')
+  await send('create', { game: 'uno', stake: 5 })
+  await send('bot')
+  const first = await send('start')
+  const me = first.id,
+    stamp = first.tables[0].stamp
+  ws.terminate()
+  await once(ws, 'close')
+  await new Promise((resolve) => setTimeout(resolve, 3050))
+  assert.equal((await arrive(owner)).casino, 2)
+  assert.equal((await arrive(stranger)).casino, undefined)
+  const page = 'b'.repeat(24)
+  const back = await send('sync', { session: page })
+  assert.equal(back.id, me)
+  assert(back.tables[0].stamp > stamp)
+  assert(!back.tables[0].seats[0].away)
+  assert.equal(back.tables[0].seats[0].coins, 495)
+  assert.equal(back.tables[0].seats[0].id, me)
+  assert(!back.visitors.some((p) => 'presence' in p))
+  assert((await send('away', { cycle: 1 })).ignored)
+  const away = await send('away', { session: page, cycle: 1 })
+  assert(away.tables[0].seats[0].away)
+  const again = await send('sync', { session: page, cycle: 2 })
+  assert(!again.tables[0].seats[0].away)
+  assert((await send('away', { session: page, cycle: 1 })).ignored)
+  await send('leave', { session: page, cycle: 2 })
+  assert.equal((await arrive(owner)).casino, undefined)
+})

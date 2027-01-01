@@ -59,6 +59,8 @@ export function connect(pose, receive, status, floor = 1, link) {
   const poses = motionBuffer(265)
   const endpoint = '/api/cafe'
   let offline = ['file:', 'about:'].includes(location.protocol),
+    suspended = !!globalThis.document?.hidden,
+    cycle = 0,
     closed = false,
     connected = false,
     active,
@@ -86,7 +88,7 @@ export function connect(pose, receive, status, floor = 1, link) {
     return {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...cmd, token, pose, floor }),
+      body: JSON.stringify({ session, cycle, ...cmd, token, pose, floor }),
     }
   }
   function cancel(job) {
@@ -185,24 +187,42 @@ export function connect(pose, receive, status, floor = 1, link) {
   // A button press bypasses a background read. Replies to an old request
   // can never undo an action or shift the following action out of the queue.
   function poll(cmd = { type: 'sync' }) {
-    if (closed || (active && (cmd.type === 'sync' || active.cmd.type !== 'sync'))) return
+    if (closed || suspended || (active && (cmd.type === 'sync' || active.cmd.type !== 'sync'))) return
     clearTimeout(timer)
     cancel(active)
-    const { startedAt, ...wire } = cmd
+    const { startedAt, ...wire } = { ...cmd, session, cycle }
     if (wire.type !== 'sync') wire.op ??= randomId()
     active = { cmd, wire, began: performance.now(), rid: session + '-' + ++sequence }
     dispatch(active)
   }
   function resume() {
-    if (!globalThis.document?.hidden) poll()
+    if (closed || globalThis.document?.hidden) return
+    if (suspended) {
+      suspended = false
+      cycle++
+    }
+    poll()
   }
-  function quit(event) {
-    if (event?.persisted) return
-    if (!offline) fetch(endpoint, { ...packet({ type: 'quit' }), keepalive: true }).catch(() => {})
+  function notify(type) {
+    if (!offline) fetch(endpoint, { ...packet({ type }), keepalive: true }).catch(() => {})
   }
+  function suspend() {
+    if (closed || suspended) return
+    suspended = true
+    cycle++
+    clearTimeout(timer)
+    queued = null
+    if (active) {
+      const job = active
+      cancel(job)
+      status('', job.cmd)
+    }
+    notify('away')
+  }
+  const visibility = () => (globalThis.document?.hidden ? suspend() : resume())
   if (link) {
     link.receive = ({ rid, state, floor: side, retry }) => {
-      if (closed || side !== floor) return
+      if (closed || suspended || side !== floor) return
       if (rid && active?.rid !== rid) return
       if (rid && retry) return http(active)
       if (!rid && (!state?.tables || state.revision <= revision)) return
@@ -250,10 +270,12 @@ export function connect(pose, receive, status, floor = 1, link) {
       dispatch(active)
     }
   }
-  globalThis.document?.addEventListener?.('visibilitychange', resume)
+  globalThis.document?.addEventListener?.('visibilitychange', visibility)
+  globalThis.document?.addEventListener?.('freeze', suspend)
+  globalThis.document?.addEventListener?.('resume', resume)
   window.addEventListener('online', resume)
   window.addEventListener('pageshow', resume)
-  window.addEventListener('pagehide', quit)
+  window.addEventListener('pagehide', suspend)
   poll()
   return {
     visitors(live) {
@@ -279,11 +301,13 @@ export function connect(pose, receive, status, floor = 1, link) {
         delete link.lost
         delete link.resume
       }
-      globalThis.document?.removeEventListener?.('visibilitychange', resume)
+      globalThis.document?.removeEventListener?.('visibilitychange', visibility)
+      globalThis.document?.removeEventListener?.('freeze', suspend)
+      globalThis.document?.removeEventListener?.('resume', resume)
       window.removeEventListener('online', resume)
       window.removeEventListener('pageshow', resume)
-      window.removeEventListener('pagehide', quit)
-      quit()
+      window.removeEventListener('pagehide', suspend)
+      notify('quit')
     },
   }
 }

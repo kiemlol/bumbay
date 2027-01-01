@@ -198,7 +198,7 @@ test('Xi dach forces 16 to stand, dealer plays last, reveals at settlement and r
   act(room, a, { type: 'start' }, 9)
   assert.equal(t.dealer, c.id)
 })
-test('Concurrent final seat is claimed once, updates are versioned and disconnected players expire', async () => {
+test('Concurrent final seat is claimed once, expired seats play on and leave at settlement', async () => {
   const db = localCafe()
   const send = (n, type, now = 0) =>
     handle(
@@ -217,7 +217,12 @@ test('Concurrent final seat is claimed once, updates are versioned and disconnec
   assert.equal(t.seats.length, 4)
   assert.equal(t.seats.filter((p) => p.hand).length, 1)
   assert.equal(t.opening, 0)
-  assert.equal((await send(7, 'sync', 45500)).tables[1], null)
+  let automated = (await send(7, 'sync', 45500)).tables[1]
+  assert(automated.seats.every((p) => p.away && !p.bot))
+  for (let n = 0; n < 300 && automated; n++)
+    automated = (await send(7, 'sync', automated.until + 1)).tables[1]
+  assert.equal(automated, null)
+  db.close()
 })
 test('Automated tables resolve each game through legal moves, including expiry and turn skipping', () => {
   for (const game of Object.keys(games)) {
@@ -311,4 +316,69 @@ test('Two floors isolate visitors, seats, commands, bots and cards at the same t
   assert.equal(common.tables[0].seats.length, 2)
   await send(1, 1, 'quit')
   assert.equal((await send(3, 2, 'sync')).tables[0].game, 'tien')
+})
+
+test('A substitute uses the original hand, stake and clock and returns the seat mid-turn', () => {
+  const room = prepare('cats')
+  const t = room[2]
+  act(room, a, { type: 'start' }, 50)
+  const host = t.seats[0]
+  host.hand = [84]
+  t.deck = [12, 24, 96]
+  const stamp = t.stamp,
+    until = t.until,
+    pot = t.pot
+  tick(room, [b], 100)
+  assert(host.away && !host.bot)
+  assert.equal(t.autoAt, 1350)
+  tick(room, [a, b], 500)
+  assert.equal(host.away, undefined)
+  assert.equal(t.autoAt, undefined)
+  assert.equal(t.until, until)
+  assert.equal(t.stamp, stamp)
+  assert.equal(t.pot, pot)
+  tick(room, [b], 600)
+  tick(room, [b], 1850)
+  assert.equal(t.stage, 'fuse')
+  tick(room, [b], t.autoAt)
+  assert.equal(t.stage, 'bury')
+  assert.equal(t.until - t.event.at, 5000)
+  const due = t.until
+  tick(room, [a, b], due - 100)
+  assert(!host.away)
+  assert.equal(t.until, due)
+  assert.deepEqual(host.hand, [])
+  tick(room, [a, b], due)
+  assert.equal(t.turn, b.id)
+  assert.equal(t.deck.filter((c) => c === 96).length, 1)
+})
+
+test('An absent host gets paid before leaving and cannot be dealt into the next round', () => {
+  const room = prepare('uno', 3)
+  const t = room[2]
+  act(room, a, { type: 'start' }, 60)
+  t.seats[0].hand = [0]
+  t.pile = [1]
+  t.hue = 0
+  tick(room, [b, c], 70)
+  tick(room, [b, c], t.autoAt)
+  assert.equal(t.phase, 'end')
+  assert.equal(t.host, c.id)
+  assert.equal(t.seats.length, 2)
+  assert.equal(t.result.lines.find((line) => line.id === a.id).delta, 40)
+  tick(room, [a, b, c], 3000)
+  act(room, c, { type: 'start' }, 3001)
+  assert(!t.seats.some((p) => p.id === a.id))
+})
+test('Every game continues with absent players, including when no one is watching', () => {
+  for (const game of Object.keys(games)) {
+    const room = prepare(game, 3)
+    const t = room[2]
+    act(room, a, { type: 'start' }, 5)
+    if (t.phase === 'end') continue
+    tick(room, [], 10)
+    for (let j = 0; j < 900 && room[2]; j++) tick(room, [], (t.autoAt ?? t.until) + 1)
+    assert.equal(t.phase, 'end', game)
+    assert.equal(room[2], null, game)
+  }
 })

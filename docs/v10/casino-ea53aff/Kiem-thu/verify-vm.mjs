@@ -78,7 +78,7 @@ try{
   }
   assert.equal(t.bombs,5)
   assert.equal(t.stock,33)
-  let draws=0,peeks=0,shields=0
+  let draws=0,peeks=0,shields=0,magnets=0
   while(t.phase==='play' && draws<=70) {
    const i=ids.get(t.turn)
    t=await call(i)
@@ -93,6 +93,14 @@ try{
     if(p.hand.some(c=>catFace(c).key==='defuse')){
       t=await call(i,'defuse',{stamp:t.stamp})
       assert.equal(t.event.kind,'defuse')
+      assert.equal(t.stage,'bury')
+      const stamp=t.stamp,position=[1,t.stock+1,0][shields%3]
+      assert.equal((await call(i)).stamp,stamp)
+      await call((i+1)%6,'bury',{stamp,position},true)
+      t=await call(i,'bury',{stamp,position})
+      assert.equal(t.stage,'play')
+      assert.equal(t.event.kind,'buried')
+      await call(i,'bury',{stamp,position},true)
       assert(!('position' in (await call(6)).event))
       shields++
     }else{
@@ -100,6 +108,22 @@ try{
       await pause(3750)
     }
     continue
+   }
+   const magnet=p.hand.find(c=>catFace(c).key==='steal')
+   const other=t.seats.find(q=>!q.out && q.id!==p.id && q.count)
+   if(!magnets && magnet!=null && other){
+    t=await call(i,'play',{stamp:t.stamp,cards:[magnet],target:other.id})
+    assert.equal(t.stage,'give')
+    assert.equal(t.turn,other.id)
+    const giver=ids.get(other.id)
+    const card=(await call(giver)).seats.find(q=>q.id===other.id).hand[0]
+    t=await call(giver,'give',{stamp:t.stamp,card})
+    assert.equal(t.turn,p.id)
+    assert.equal(t.stage,'play')
+    assert(!('cards' in (await call(6)).event))
+    t=await call(i)
+    assert(t.seats.find(q=>q.id===p.id).hand.includes(card))
+    magnets++
    }
    const oracle=p.hand.find(c=>catFace(c).key==='oracle')
    if(oracle!=null){
@@ -123,7 +147,7 @@ try{
   assert.equal(t.seats.filter(p=>!p.out).length,1)
   assert.equal(t.seats.reduce((s,p)=>s+p.coins,0),3000)
   assert.equal((await call(6)).phase,'end')
-  console.log('6 player cats', {draws,peeks,shields},'5 eliminated, hidden peeks + random reinsertion, chips settled')
+  console.log('6 player cats', {draws,peeks,shields,magnets},'5 eliminated, hidden peeks + private bomb placement, chips settled')
  }
  await play(1,4,'bluff')
  await play(2,6,'cats')

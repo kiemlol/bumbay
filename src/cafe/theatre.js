@@ -1,12 +1,12 @@
 import { impact } from './playthings.js'
-import { catFace, catFaces } from './cards.js'
+import { catFace, bombFace } from './cards.js'
 import { paintAction } from './cat-art.js'
 import { blastDelay, fuseTime, wireDelay } from './survival.js'
 import './theatre.css'
 
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n))
 
-const bombKey = 'cats/' + catFaces.findIndex((f) => f.key === 'bomb') * 12
+const bombKey = 'cats/' + bombFace
 // The fuse uses the same artwork as the drawn card. The live spark sits at
 // the wick and the bar follows the server clock, including after reconnects.
 function showFuse(root, image) {

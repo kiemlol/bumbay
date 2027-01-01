@@ -10,7 +10,7 @@ import { createRadio, audioRange } from './radio.js'
 import { tracks } from '../src/station.js'
 import { createLobby } from './live.js'
 import { phoneEndpoint, phoneUser } from './phone.js'
-import { endpoint as cafe, cafeUser } from './cafe.js'
+import { endpoint as cafe, cafeUser, occupiedFloor } from './cafe.js'
 import { tableStream } from './table-stream.js'
 
 const types = {
@@ -157,7 +157,10 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
     if (key === '/api/arrival' && !get) {
       if (!allowed(account, 60)) return res.writeHead(429).end()
       const spot = lobby.arrival(await phoneUser(account))
-      return res.writeHead(spot ? 200 : 503, { 'Content-Type': 'application/json' }).end(JSON.stringify(spot))
+      const casino = spot && (await occupiedFloor(db, account))
+      return res
+        .writeHead(spot ? 200 : 503, { 'Content-Type': 'application/json' })
+        .end(JSON.stringify(casino ? { ...spot, casino } : spot))
     }
     if (key === '/api/radio') {
       let status = 200

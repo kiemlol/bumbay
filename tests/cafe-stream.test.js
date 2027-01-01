@@ -174,3 +174,27 @@ test('Socket recovery completes an in-flight action even while HTTP is blocked',
     [2, 'draw'],
   ])
 })
+
+test('A hidden page signals away once, stops polling and refreshes the seat on wake', async (t) => {
+  const doc = (globalThis.document = new EventTarget())
+  t.after(() => delete globalThis.document)
+  const { client, out, requests, reply, delivered } = transport(t)
+  reply(1, out[0])
+  doc.hidden = true
+  doc.dispatchEvent(new Event('visibilitychange'))
+  window.dispatchEvent(new Event('pagehide'))
+  client.moved()
+  assert.equal(out.length, 1)
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].cmd.type, 'away')
+  doc.hidden = false
+  window.dispatchEvent(new Event('pageshow'))
+  assert.equal(out[1].cmd.type, 'sync')
+  assert.equal(out[1].cmd.session, requests[0].cmd.session)
+  assert(out[1].cmd.cycle > requests[0].cmd.cycle)
+  reply(3, out[1])
+  assert.deepEqual(delivered, [
+    [1, 'sync'],
+    [3, 'sync'],
+  ])
+})

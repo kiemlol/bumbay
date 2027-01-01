@@ -66,17 +66,26 @@ function seat(t, person) {
   t.seats.push({ ...person, chair, wait: t.phase === 'play', hand: [], coins: 500 })
   t.seats.sort((a, b) => a.chair - b.chair)
 }
+function turnLength(t, p, bot) {
+  if (t.stage === 'wire') return 3420
+  if (t.stage === 'fuse') return bot && p.hand.some((c) => face(c, 'cats').key === 'defuse') ? 2150 : fuseTime
+  if (t.stage === 'bury') return p.bot ? 1250 : 5000
+  if (t.stage === 'give') return bot ? 1600 : 10000
+  if (t.stage === 'pause') return t.game === 'bluff' ? 3950 : t.event.kind === 'boom' ? 2600 : 1490
+  if (t.game === 'bluff') return bot ? (t.event ? 1800 : 3050) : 30000
+  return bot ? 1250 : 20000
+}
+// A substitute keeps the original seat and deadline. Switching tabs can
+// neither reset the clock nor shorten a fuse or a private shovel choice.
+function cover(t, p, now) {
+  t.autoAt = Math.min(t.until, now + turnLength(t, p, true))
+}
 function turn(t, p, now) {
   t.turn = p.id
   t.stamp++
-  let duration = p.bot ? 1250 : 20000
-  if (t.stage === 'wire') duration = 3420
-  else if (t.stage === 'fuse')
-    duration = p.bot && p.hand.some((c) => face(c, 'cats').key === 'defuse') ? 2150 : fuseTime
-  else if (t.stage === 'give') duration = p.bot ? 1600 : 10000
-  else if (t.stage === 'pause') duration = t.game === 'bluff' ? 3950 : t.event.kind === 'boom' ? 2600 : 1490
-  else if (t.game === 'bluff') duration = p.bot ? (t.event ? 1800 : 3050) : 30000
-  t.until = now + duration
+  t.until = now + turnLength(t, p, p.bot)
+  delete t.autoAt
+  if (p.away) cover(t, p, now)
 }
 function announce(t, p, now, kind, message, amount = 0) {
   t.event = { id: p.id, at: now, kind, message, amount, chair: p.chair }
@@ -151,6 +160,7 @@ function finish(t, result) {
   t.turn = null
   t.stamp++
   t.until = 0
+  delete t.autoAt
 }
 function xiTurn(t, now) {
   const people = active(t)
@@ -388,8 +398,8 @@ function auto(t, p, now) {
     const cards = suggestion(p.hand, t.pile, t.opening)
     cmd = cards ? { type: 'play', cards } : { type: 'pass' }
   } else if (t.game === 'xi') {
-    if (points(p.hand).best >= (p.bot ? 17 : p.id === t.dealer ? 15 : 16)) cmd.type = 'pass'
-  } else if (p.bot) {
+    if (points(p.hand).best >= (p.bot || p.away ? 17 : p.id === t.dealer ? 15 : 16)) cmd.type = 'pass'
+  } else if (p.bot || p.away) {
     const c = p.hand.find((c) => accepts(t, [c]))
     if (c != null) {
       const cards = [c, ...p.hand.filter((k) => k !== c && face(k, 'uno').value === face(c, 'uno').value)]
@@ -404,8 +414,14 @@ function auto(t, p, now) {
   play(t, p, cmd, now)
 }
 
-// Advance a single visible gesture per tick. Inactive sessions are pruned
-// before selecting a player, so no abandoned table can block the room.
+// Settle everyone first, then release absent players. The result retains
+// their payouts even when the host changes or the last human goes away.
+function releaseAbsent(room, i, now) {
+  const t = room[i]
+  if (t?.phase === 'end') {
+    for (const p of t.seats) if (p.away && room[i]) leave(room, i, p.id, now)
+  }
+}
 export function tick(room, visitors, now) {
   const live = new Set(visitors.map((v) => v.id))
   room.forEach((t, i) => {
@@ -420,9 +436,29 @@ export function tick(room, visitors, now) {
       if (resumed) turn(t, resumed, now)
     }
     for (const p of [...t.seats]) {
-      if (!p.bot && !live.has(p.id) && room[i]) leave(room, i, p.id, now)
+      if (p.bot || !room[i]) continue
+      if (!live.has(p.id)) {
+        if (t.phase !== 'play' || p.wait) leave(room, i, p.id, now)
+        else if (!p.away) {
+          p.away = true
+          if (t.turn === p.id) cover(t, p, now)
+        }
+      } else if (p.away && (t.turn !== p.id || now < (t.autoAt ?? t.until))) {
+        delete p.away
+        if (t.turn === p.id) delete t.autoAt
+      }
     }
-    if (room[i]?.phase === 'play' && now >= t.until) auto(t, nowPlaying(t), now)
+    if (room[i]?.phase === 'play' && now >= (t.autoAt ?? t.until)) {
+      const actor = nowPlaying(t)
+      auto(t, actor, now)
+      // A reconnect can race an already due bot move. Apply it exactly
+      // once before restoring control if the round is still in progress.
+      if (t.phase === 'play' && actor.away && live.has(actor.id)) {
+        delete actor.away
+        if (t.turn === actor.id) delete t.autoAt
+      }
+    }
+    releaseAbsent(room, i, now)
   })
 }
 export function act(room, me, cmd, now) {
@@ -452,7 +488,10 @@ export function act(room, me, cmd, now) {
     return
   }
   if (!t) fail('Bạn chưa ngồi vào bàn')
-  if (cmd.type === 'leave') return leave(room, i, me.id, now)
+  if (cmd.type === 'leave') {
+    leave(room, i, me.id, now)
+    return releaseAbsent(room, i, now)
+  }
   if (t.phase === 'choose') {
     if (
       cmd.type !== 'create' ||
@@ -508,6 +547,7 @@ export function act(room, me, cmd, now) {
   )
     fail('Lượt đã thay đổi')
   play(t, nowPlaying(t), cmd, now)
+  releaseAbsent(room, i, now)
 }
 // Record successful intents in the same versioned write as the hand.
 // A delayed WebSocket reply and its HTTP retry can race on separate
@@ -541,9 +581,10 @@ export function snapshot(room, visitors, id, now, error) {
     visitors,
     tables: room.map((t) => {
       if (!t) return null
-      const { deck, pile, seats, loose, ...publicState } = t
+      const { deck, pile, seats, loose, autoAt, ...publicState } = t
       return {
         ...publicState,
+        ...(autoAt != null && { until: autoAt }),
         pile: t.game === 'uno' ? pile.slice(-1) : pile,
         ...(deck && survivalView(t, id)),
         seats: seats.map(({ hand, liveWire, receipts, ...p }) => ({

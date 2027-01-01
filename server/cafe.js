@@ -15,6 +15,20 @@ export async function cafeUser(token, vip = false) {
   )
 }
 
+// Only the authenticated owner can discover their active floor on a fresh page.
+export async function occupiedFloor(db, token) {
+  const id = await cafeUser(token)
+  const { results } = await db.prepare("SELECT id,data FROM cafe WHERE id IN ('room','vip')").bind().all()
+  for (const row of results) {
+    const vip = row.id === 'vip'
+    const player = vip ? 'v-' + id : id
+    if (
+      JSON.parse(row.data).some((t) => t?.phase === 'play' && t.seats.some((p) => p.id === player && !p.wait))
+    )
+      return vip ? 2 : 1
+  }
+}
+
 // Sessions supply only their own pose and an intent. Updating a single versioned
 // seating plan keeps simultaneous joins, moves and timed turns atomic across workers.
 export async function handle(db, body, now = Date.now(), publish) {
@@ -38,12 +52,31 @@ async function processFloor(db, vip, me, body, now, publish) {
     const rows = (await stmt(list, roomId, now - lease, vip ? 'v-*' : '[0-9a-f]*').all()).results
     const saved = rows.find((r) => r.id === roomId)
     const prev = rows.find((r) => r.id === id)
-    const live = rows.filter((r) => r.id !== roomId && r.id !== id).map((r) => JSON.parse(r.data))
+    const live = []
     const changes = []
-    if (me && body.type !== 'quit') {
+    let prior
+    for (const row of rows) {
+      if (row.id === roomId) continue
+      // The page identifier and visibility revision stay in the presence row,
+      // never in a public visitor, a hand, or a seat.
+      const { presence, ...person } = JSON.parse(row.data)
+      if (row.id === id) prior = presence
+      else if (!presence?.away) live.push(person)
+    }
+    const away = body?.type === 'away' || body?.type === 'quit'
+    const session =
+      typeof body?.session === 'string' && /^[a-f0-9]{24}$/.test(body.session) ? body.session : ''
+    const cycle = Number.isSafeInteger(body?.cycle) ? body.cycle : 0
+    if (
+      me &&
+      prior &&
+      ((away && prior.session !== session) || (prior.session === session && cycle < prior.cycle))
+    )
+      return { ignored: true }
+    if (me && (!away || prev)) {
       if (!prev && live.length >= 64) return { error: 'Tầng này đã đủ khách' }
-      live.push(me)
-      const data = JSON.stringify(me)
+      if (!away) live.push(me)
+      const data = JSON.stringify({ ...me, presence: { session, cycle, away } })
       if (requested && (!prev || prev.data !== data || now - prev.touched >= 8000)) {
         changes.push(stmt(renew, id, now, data))
         if (!prev)
@@ -51,13 +84,13 @@ async function processFloor(db, vip, me, body, now, publish) {
             stmt('DELETE FROM cafe WHERE id NOT IN (?,?) AND touched < ?', 'room', 'vip', now - lease)
           )
       }
-    } else if (me && requested) changes.push(stmt('DELETE FROM cafe WHERE id = ?', id))
+    }
     const room = saved ? JSON.parse(saved.data) : tables()
     const previous = publish && room.map((t) => JSON.stringify(t))
     tick(room, live, now)
     let error
     try {
-      if (me) applyOnce(room, me, body, now)
+      if (me && !away) applyOnce(room, me, body, now)
     } catch (e) {
       error = e.message
     }
@@ -75,7 +108,7 @@ async function processFloor(db, vip, me, body, now, publish) {
       const indices = room.flatMap((t, i) => (JSON.stringify(t) === previous[i] ? [] : [i]))
       publish(vip ? 2 : 1, room, indices, now, revision)
     }
-    if (!me) return
+    if (!me) return { tables: room, revision }
     return { ...snapshot(room, live, id, now, error), revision }
   }
   return { error: 'Bàn đang thay đổi, thử lại nhé' }

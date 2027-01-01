@@ -22,6 +22,7 @@ Mỗi tầng có **8 bàn** và danh sách khách riêng. Hai bàn cùng số tr
 - Khi chọn trò, camera nhìn xuống toàn bộ mặt bàn. Từ lúc mở hoặc tham gia bàn, camera đi theo mắt của thú. Vuốt ngang để quay đầu, vuốt dọc để nhìn lên hoặc xuống. Bấm biểu tượng mắt hoặc nhấn **R** để nhìn về giữa bàn.
 - Hai tay đỡ bài sát mép bàn. Chạm trực tiếp vào lá để chọn, chạm lại để bỏ chọn. Nếu có hơn 7 lá Mèo nổ hoặc hơn 13 lá ở trò khác, bấm **Bài 1 / 2** để chuyển trang. Các lá đã chọn vẫn được giữ khi chuyển trang.
 - Người cùng bàn và khách đi ngang thấy hướng quay đầu, động tác cầm, rút và đánh bài. Khi nhìn vào bài trên tay người khác, mặt trong hiện chú hề, mặt ngoài là lưng bài Bump Bay. Các lá đã đánh hiện công khai trên bàn, trừ bài úp ở Ăn gian nói dối. Bấm tim hoặc hoa để chào.
+- Ở bản online, nếu chuyển tab hoặc đóng trình duyệt giữa ván, máy đánh thay trên đúng ghế, giữ bài và mức cược của bạn. Mở lại game bằng cùng phiên trình duyệt để về đúng tầng và nhận lại quyền đánh khi ván còn diễn ra. Hết ván, máy chủ tính xu rồi nhả ghế của người còn vắng. Ván vẫn chạy khi không còn ai mở bàn.
 - **Đứng dậy** rời ghế. Nếu đang đánh, cần xác nhận bỏ ván. Khi chủ bàn rời đi, một người còn ngồi sẽ tiếp quản. Bàn trở lại trống khi người thật cuối cùng rời ghế.
 
 ## Năm trò chơi
@@ -60,10 +61,10 @@ Mỗi người nhận 4 lá hành động và 1 lá **Gỡ**. Chồng bài còn 
 | Bốc ở dưới | Bốc một lá dưới đáy thay vì trên cùng, sau đó chuyển lượt. |
 | Luật xa gần | Chỉ người dùng thấy tối đa 3 lá sắp bốc theo thứ tự. |
 | Lời tiên tri | Chỉ người dùng thấy vị trí quả bom gần nhất tính từ trên xuống. |
-| Yêu cầu | Chọn một người còn bài. Người đó có 10 giây để đưa 1 lá. Hết giờ máy tự chọn. Lá trao đi luôn úp đối với người ngoài. |
+| Yêu cầu (nam châm) | Camera lùi ra như khi Úp chảo. Chạm vào một thú khác còn bài hoặc tên trên đầu thú. Người đó có 10 giây để đưa 1 lá. Hết giờ máy tự chọn. Lá trao đi luôn úp đối với người ngoài. |
 | Đổi | Hoán đổi toàn bộ bài còn lại với người được chọn. |
 | Mèo nổ | Bạn bốc trúng bom sẽ thấy lá lớn và thanh đếm ngược 3,6 giây ở giữa màn hình như trước. Những người khác thấy lá bom lơ lửng trên đầu bạn. Hết giờ mà chưa gỡ thì bị loại. |
-| Gỡ | Nhấn **Gỡ** trước khi hết giờ. Lá Gỡ được dùng một lần và bom được đặt lại ngẫu nhiên. |
+| Gỡ | Nhấn **Gỡ** trước khi hết giờ. Dùng xẻng một lần rồi chọn vị trí đặt lại bom trong 5 giây. Số 1 là lá trên cùng, số cuối là đáy. Bạn có thể chọn ngẫu nhiên hoặc để máy chọn khi hết giờ. Chỉ bạn thấy bảng chọn. |
 
 Người về nhất được thêm một mức cược, người chót mất một mức. Từ 4 người trở lên, hạng nhì được thêm nửa mức và áp chót mất nửa mức, làm tròn xuống theo xu nguyên. Các hạng còn lại hòa. Tiền cược bỏ lại khi rời bàn thuộc về người thắng.
 
@@ -88,7 +89,7 @@ Dùng Node.js 24 cho máy chủ thử nghiệm. Chạy `npm ci`, sau đó `npm r
 
 ## Đồng bộ bàn chơi
 
-Giao diện phản hồi ngay khi chọn ghế, mở bàn hoặc đứng dậy. Nếu có người giành ghế trước, giao diện khôi phục trạng thái đã xác nhận và báo lý do. Máy chủ chia bài, kiểm tra lượt đánh và tính xu. Trong ván, mỗi phiên chỉ nhận giá trị các lá trên tay mình. Mỗi lượt có mã riêng để loại thao tác tới muộn. Bản ghi phòng có số phiên bản để hai người tranh ghế không thể cùng ngồi. Phiên không gửi tín hiệu trong 45 giây được dọn ở lần kiểm tra tiếp theo.
+Giao diện phản hồi ngay khi chọn ghế, mở bàn hoặc đứng dậy. Nếu có người giành ghế trước, giao diện khôi phục trạng thái đã xác nhận và báo lý do. Máy chủ chia bài, kiểm tra lượt đánh và tính xu. Trong ván, mỗi phiên chỉ nhận giá trị các lá trên tay mình. Mỗi lượt có mã riêng để loại thao tác tới muộn. Bản ghi phòng có số phiên bản để hai người tranh ghế không thể cùng ngồi. Khi mất kết nối đột ngột, máy chủ chờ 1,2 giây để trình duyệt nối lại WebSocket. Nếu thiếu cả tín hiệu rời trang và thông báo ngắt kết nối, phiên hết hạn sau 45 giây. Ghế đang chơi được máy tiếp quản tới hết ván.
 
 Trên VM, mỗi lần có thay đổi, máy chủ gửi các bàn vừa cập nhật qua WebSocket `/api/live`. Mỗi người nhận riêng nội dung họ được xem. Máy chủ tự xử lý lượt của bạn máy và lượt hết giờ. Khi thiếu một bản cập nhật hoặc kết nối lại, game lấy lại trạng thái toàn tầng.
 

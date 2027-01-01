@@ -1203,7 +1203,7 @@ function enterPlaza(at = returnPad) {
 }
 // Called at the far end of the door passage. Leave the town frozen under
 // the transition and let the browser paint before doing any room work.
-async function enterRoom(i) {
+async function enterRoom(i, floor = 1) {
   if (enteringRoom) return
   enteringRoom = true
   const casino = i === cafePad
@@ -1245,7 +1245,8 @@ async function enterRoom(i) {
               area = null
               enterPlaza(cafePad)
             },
-            phone.state
+            phone.state,
+            floor
           )
         } else home(i, true)
         await screen.report(94)
@@ -1902,6 +1903,7 @@ try {
     startup.update('draw')
     await view.firstFrame()
     await startup.finish()
+    if (spot?.casino === 1 || spot?.casino === 2) await enterRoom(cafePad, spot.casino)
     prev = performance.now()
     requestAnimationFrame(frame)
   }

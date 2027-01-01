@@ -106,3 +106,28 @@ test('Toy motion follows the round clock and all reactions return to rest', () =
     assert.equal(parent.children[0].visible, false)
   }
 })
+
+test('Magnet view picks only opponents still in play with at least one card', () => {
+  const targets = seats.map((p) => ({
+    ...p,
+    count: p.chair === 3 ? 0 : 2,
+    wait: p.chair === 4,
+    out: p.chair === 5,
+  }))
+  const raycaster = new T.Raycaster()
+  for (const aspect of [390 / 844, 844 / 390])
+    for (let i = 0; i < 6; i++) {
+      setView('pan', (i * Math.PI) / 3, 0, aspect)
+      for (const p of targets) {
+        raycaster.setFromCamera(guests.get(p.id).head.clone().project(camera), camera)
+        assert.equal(
+          pickPlayer(raycaster.ray, { seats: targets }, index, guests, seats[0].id, 'steal'),
+          [1, 2].includes(p.chair) ? p.id : undefined
+        )
+        assert.equal(
+          pickPlayer(raycaster.ray, { seats: targets }, index, guests, seats[0].id, 'pan'),
+          p.chair < 4 ? p.id : undefined
+        )
+      }
+    }
+})

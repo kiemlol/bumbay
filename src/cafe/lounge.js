@@ -22,6 +22,12 @@ import {
   Gem,
   CakeSlice,
   Crosshair,
+  Magnet,
+  Timer,
+  LockKeyhole,
+  Shuffle,
+  ArrowUpToLine,
+  ArrowDownToLine,
 } from 'lucide'
 import { sound, paperSound } from '../effects.js'
 import { indoorActions } from '../indoor.js'
@@ -43,9 +49,10 @@ import {
   symbols,
   catFace,
   catFaces,
+  bombFace,
 } from './cards.js'
 import { theatre } from './theatre.js'
-import { mustChallenge, survivors, wireColors, wireDelay, blastDelay } from './survival.js'
+import { canTargetCat, mustChallenge, survivors, wireColors, wireDelay, blastDelay } from './survival.js'
 import './lounge.css'
 
 const toyIcons = { bomb: Bomb, banana: Banana, stone: Gem, pie: CakeSlice }
@@ -80,7 +87,7 @@ const title = (t) => games[t?.game]?.title || 'Chọn trò'
 const badge = (t) =>
   t ? (t.game ? title(t) + ' · ' + t.seats.length + '/' + cap(t) : 'Đang chọn trò') : 'Bàn trống'
 const coin = (amount) => '<span class="mayCoin">★</span> ' + amount
-const turnCommands = new Set(['play', 'pass', 'draw', 'challenge', 'give', 'defuse'])
+const turnCommands = new Set(['play', 'pass', 'draw', 'challenge', 'give', 'defuse', 'bury'])
 const isTurn = (cmd) => turnCommands.has(cmd.type)
 const hints = {
   bluff:
@@ -97,9 +104,10 @@ const setHTML = (el, s) => {
   }
 }
 
-export function openCafe(view, pet, outfit, exit, presence) {
+export function openCafe(view, pet, outfit, exit, presence, floor = 1) {
   const root = document.createElement('div')
   root.id = 'may'
+  root.classList.toggle('vip', floor === 2)
   root.innerHTML =
     '<button id="mayLift" data-may="lift" hidden></button><div id="mayCurtain"></div><div id="mayTags"></div><div id="mayGames"></div><div id="mayStage"></div><div id="mayTop"></div><div id="mayNote"></div><div id="mayStatus"></div><div id="mayBottom"></div><div id="maySheet" hidden></div>'
   document.body.append(root)
@@ -204,6 +212,13 @@ export function openCafe(view, pet, outfit, exit, presence) {
       state = confirmed
     }
     idx = atTable(state.tables, state.id)
+    // A restored seat skips the entrance walk, which otherwise blocks dragging
+    // and tapping characters until the player stands up.
+    if (idx >= 0 && entry < 1) {
+      entry = 1
+      door = 0
+      me.z = 11.83
+    }
     if (last !== idx || (watch >= 0 && !state.tables[watch])) {
       watch = -1
       aiming = false
@@ -252,6 +267,11 @@ export function openCafe(view, pet, outfit, exit, presence) {
         modal = ''
       if ((t?.peek || t?.oracle) && !modal) modal = 'peek'
       if (t?.stage === 'fuse' && t.turn === state.id && modal === 'help') modal = ''
+      if (t?.phase === 'play' && t.stage === 'bury' && t.turn === state.id) {
+        modal = 'bury'
+        drag = null
+        clearInput()
+      }
       if (t?.stage === 'wire') angle = tilt = 0
       if (t?.phase === 'starting') angle = tilt = 0
     }
@@ -259,8 +279,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
     if (error) tell(error)
     return !error
   }
-  let floor = 1,
-    riding = 0,
+  let riding = 0,
     toLift = false
   const actions = indoorActions({
     zone: () => 'casino' + floor,
@@ -384,8 +403,10 @@ export function openCafe(view, pet, outfit, exit, presence) {
     }
   }
   function labelsFor(p, at, t, i, overview = false) {
-    if (aiming && (!p || p.out || p.wait)) return
+    if (aiming && !canTargetCat(aiming, state.id, p)) return
     if (watch >= 0 && (i !== watch || !p)) return
+    // Leave space for the turn clock as the far player's head bobs.
+    if (aiming && overview) at.y = Math.max(at.y, 62)
     if (!at.visible || at.x < 8 || at.x > innerWidth - 8 || at.y < 58 || at.y > innerHeight - 70) return
     const margin = overview ? 35 : t?.game === 'bluff' && !p ? 92 : t?.game ? 69 : 34
     at.x = Math.min(innerWidth - margin, Math.max(margin, at.x))
@@ -418,6 +439,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
     const words = p
       ? (wave ? (t.wave.icon === 'heart' ? '♥' : '🌸') + ' ' : '') +
         p.name +
+        (p.away ? ' · Máy đánh thay' : '') +
         (t?.dealer === p.id ? ' · Cái' : '') +
         (t?.phase === 'play'
           ? p.wait
@@ -437,7 +459,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
     setHTML(
       el,
       overview
-        ? (aiming ? icon(Crosshair) : '') +
+        ? (aiming ? icon(aiming === 'steal' ? Magnet : Crosshair) : '') +
             (p.id === state.id ? 'Bạn' : p.name.split(' ')[0]) +
             (aiming || t.phase !== 'play' ? '' : p.out ? ' · Loại' : p.wait ? ' · Chờ' : ' · ' + p.count)
         : (event ? '<b class="mayBubble ' + t.event.kind + '">' + t.event.message + '</b>' : '') + words
@@ -484,7 +506,8 @@ export function openCafe(view, pet, outfit, exit, presence) {
       if (
         t.turn === state.id &&
         t.stage === 'play' &&
-        catFace(selected[0])?.key === 'pan' &&
+        catFace(selected[0])?.key === aiming &&
+        canTargetCat(aiming, state.id, p) &&
         !pending.some(isTurn)
       )
         command('play', { cards: selected, target: id })
@@ -498,12 +521,12 @@ export function openCafe(view, pet, outfit, exit, presence) {
     show('prank')
   }
   function play() {
-    if (table().game === 'cats' && catFace(selected[0])?.key === 'pan') {
-      aiming = true
+    const key = table().game === 'cats' && catFace(selected[0])?.key
+    if (key === 'pan' || key === 'steal') {
+      aiming = key
       resetOrbit()
       clearInput()
-    } else if (table().game === 'cats' && ['swap', 'steal'].includes(catFace(selected[0])?.key))
-      show('target')
+    } else if (key === 'swap') show('target')
     else if (table().game === 'uno' && face(selected.at(-1), 'uno').hue === -1) show('color')
     else command('play', { cards: selected })
   }
@@ -581,6 +604,11 @@ export function openCafe(view, pet, outfit, exit, presence) {
       case 'give':
         command('give', { card: selected[0] })
         break
+      case 'depth':
+        if (modal === 'bury' && t?.stage === 'bury' && t.turn === state.id)
+          command('bury', { position: n === 'top' ? 1 : n === 'bottom' ? t.stock + 1 : Number(n) })
+        break
+      case 'bury':
       case 'peek':
         show(type)
         break
@@ -724,18 +752,30 @@ export function openCafe(view, pet, outfit, exit, presence) {
       heading = card.value + ' với ai?'
       body =
         '<div class="mayTargets">' +
-        survivors(t)
-          .filter((p) => p.id !== state.id)
+        t.seats
+          .filter((p) => canTargetCat(card.key, state.id, p))
           .map((p) =>
-            btn(
-              'target-' + p.chair,
-              icon(UserRound) + (p.id === state.id ? 'Chính bạn' : p.name) + ' · ' + p.count + ' lá',
-              'plain wide',
-              card.key === 'steal' && !p.count
-            )
+            btn('target-' + p.chair, icon(UserRound) + p.name + ' · ' + p.count + ' lá', 'plain wide')
           )
           .join('') +
         '</div>'
+    } else if (modal === 'bury') {
+      const count = t.stock + 1
+      heading = 'Đặt lại Mèo nổ'
+      body =
+        '<div class="mayBuryInfo"><span data-face="' +
+        bombFace +
+        '"></span><div><b>' +
+        icon(LockKeyhole) +
+        'Chỉ bạn thấy vị trí</b><p>Lá số 1 sẽ được bốc tiếp theo.</p></div></div>' +
+        '<div class="mayBuryQuick">' +
+        btn('depth-top', icon(ArrowUpToLine) + 'Trên cùng', 'gold') +
+        btn('depth-bottom', icon(ArrowDownToLine) + 'Dưới đáy', 'blue') +
+        btn('depth-0', icon(Shuffle) + 'Ngẫu nhiên', 'mix') +
+        '</div>' +
+        '<div class="mayDepths" role="group" aria-label="Vị trí từ trên xuống">' +
+        Array.from({ length: count }, (_, i) => btn('depth-' + (i + 1), i + 1, 'cream')).join('') +
+        '</div><small>Hết giờ, máy sẽ đặt bom ngẫu nhiên.</small>'
     } else if (modal === 'peek' && t.oracle) {
       heading = 'Lời tiên tri'
       body =
@@ -827,7 +867,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
         (t?.game === 'bluff'
           ? '<p><b>Nghi ngờ</b> để lật lượt úp gần nhất. Chỉ cần 1 lá sai, người vừa đánh phải cắt dây. Nếu đúng hết, bạn cắt. Hết bài thì chờ vòng sau. Người cuối còn bài phải lật.</p><p>Thú tự cắt ngẫu nhiên 1 trong 3 dây còn nguyên. Có đúng 1 dây gây nổ. Bài lật xanh là đúng, đỏ là nói dối. Dây an toàn đã cắt sẽ mất đi. Sau mỗi lần cắt, người còn lại nhận bài mới. Người trụ cuối cùng thắng cả bàn.</p>'
           : t?.game === 'cats'
-            ? '<p>Gặp Mèo nổ, nhấn Gỡ trước khi ngòi cháy hết. Sau khi gỡ, bom trở lại một vị trí ngẫu nhiên. Nếu không gỡ kịp, bạn bị loại. Sau khi bị loại, vuốt ngang để xoay quanh bàn, vuốt dọc để đổi độ cao.</p><p>Ra lá Úp chảo rồi chạm vào thú muốn chọn, kể cả chính bạn.</p><p>Nhất nhận thêm một mức cược, chót mất một mức. Từ 4 người, hạng nhì được thêm nửa mức, áp chót mất nửa mức (làm tròn xuống). Các hạng khác hòa.</p><div class="mayLegend">' +
+            ? '<p>Gặp Mèo nổ, nhấn Gỡ trước khi ngòi cháy hết. Sau khi dùng xẻng, bạn có 5 giây để đặt lại bom. Số 1 là lá trên cùng. Hết giờ máy chọn ngẫu nhiên. Nếu không gỡ kịp, bạn bị loại. Sau khi bị loại, vuốt ngang để xoay quanh bàn, vuốt dọc để đổi độ cao.</p><p>Ra lá Úp chảo rồi chạm vào thú muốn chọn, kể cả chính bạn. Với lá Yêu cầu (nam châm), chạm vào một thú khác còn bài. Thú đó chọn một lá để đưa cho bạn.</p><p>Nhất nhận thêm một mức cược, chót mất một mức. Từ 4 người, hạng nhì được thêm nửa mức, áp chót mất nửa mức (làm tròn xuống). Các hạng khác hòa.</p><div class="mayLegend">' +
               catFaces
                 .map(
                   (f) =>
@@ -842,12 +882,17 @@ export function openCafe(view, pet, outfit, exit, presence) {
                 .join('') +
               '</div>'
             : '') +
-        '<p>Chạm vào thú khác cùng bàn để ném đồ trêu bạn. Mỗi lần ném cách nhau 4,5 giây và không ảnh hưởng ván bài.</p><p>Chạm lá bài trên tay để chọn. Vuốt để quay đầu và nhìn lên xuống. Bấm biểu tượng mắt hoặc phím R để nhìn về bàn.</p><p>Chủ bàn có thể thêm bạn máy hoặc chờ người thật rồi bấm Bắt đầu. Lượt thường kéo dài 20 giây, riêng Ăn gian nói dối là 30 giây. Xì dách so với nhà cái, Mèo nổ tính theo hạng, các trò còn lại người thắng nhận tổng cược.</p><p>500 xu ảo mỗi lần ngồi, không quy đổi. Bài riêng chỉ mình bạn thấy trong ván.</p>'
+        '<p>Chạm vào thú khác cùng bàn để ném đồ trêu bạn. Mỗi lần ném cách nhau 4,5 giây và không ảnh hưởng ván bài.</p><p>Chạm lá bài trên tay để chọn. Vuốt để quay đầu và nhìn lên xuống. Bấm biểu tượng mắt hoặc phím R để nhìn về bàn.</p><p>Chủ bàn có thể thêm bạn máy hoặc chờ người thật rồi bấm Bắt đầu. Lượt thường kéo dài 20 giây, riêng Ăn gian nói dối là 30 giây. Khi bạn chuyển tab hoặc đóng trình duyệt giữa ván, máy đánh thay đến khi bạn trở lại. Hết ván, ghế trống được trả lại cho bàn. Xì dách so với nhà cái, Mèo nổ tính theo hạng, các trò còn lại người thắng nhận tổng cược.</p><p>500 xu ảo mỗi lần ngồi, không quy đổi. Bài riêng chỉ mình bạn thấy trong ván.</p>'
     }
     return (
-      '<section role="dialog" aria-modal="true"><header><h2>' +
+      '<section role="dialog" aria-modal="true"' +
+      (modal === 'bury' ? ' class="mayBury"' : '') +
+      '><header><h2>' +
       heading +
       '</h2>' +
+      (modal === 'bury'
+        ? '<b class="mayBuryClock">' + icon(Timer) + '<span id="mayBuryTime" role="timer"></span></b>'
+        : '') +
       close +
       '</header>' +
       body +
@@ -866,6 +911,11 @@ export function openCafe(view, pet, outfit, exit, presence) {
       ]
     if (t.game === 'cats') {
       const card = catFace(selected[0])
+      if (t.stage === 'bury')
+        return [
+          mine ? 'Chọn vị trí đặt lại bom' : actor.name + ' đang đặt lại bom',
+          mine ? btn('bury', icon(Bomb) + 'Đặt lại bom', 'gold', sending) : '',
+        ]
       if (t.stage === 'fuse') {
         const armed = p.hand.some((c) => catFace(c).key === 'defuse')
         return [
@@ -887,7 +937,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
       const possible =
         card &&
         card.key !== 'defuse' &&
-        (card.key !== 'steal' || survivors(t).some((q) => q.id !== p.id && q.count))
+        (card.key !== 'steal' || t.seats.some((q) => canTargetCat(card.key, p.id, q)))
       return [
         card?.value || (p.count ? '' : 'Hết bài trên tay · Hãy bốc bài'),
         (t.peek || t.oracle ? btn('peek', icon(Eye), 'plain', sending) : '') +
@@ -1113,8 +1163,10 @@ export function openCafe(view, pet, outfit, exit, presence) {
     else if (active && !p.wait) {
       content = aiming
         ? '<div class="mayAim">' +
-          icon(Crosshair) +
-          '<span>Chạm vào thú để Úp chảo</span>' +
+          icon(aiming === 'steal' ? Magnet : Crosshair) +
+          '<span>' +
+          (aiming === 'steal' ? 'Chạm vào thú để lấy 1 lá' : 'Chạm vào thú để Úp chảo') +
+          '</span>' +
           btn('cancel', 'Hủy', 'plain', pending.some(isTurn)) +
           '</div>'
         : playing(t, p)
@@ -1199,17 +1251,32 @@ export function openCafe(view, pet, outfit, exit, presence) {
       const bet = sheet.querySelector('.mayBet')
       if (!bet.querySelector('canvas')) bet.prepend(scene.image(game))
     }
-    if (modal === 'peek' || modal === 'help')
+    if (modal === 'peek' || modal === 'help' || modal === 'bury')
       for (const slot of sheet.querySelectorAll('[data-face]:empty')) {
         const original = scene.image('cats/' + slot.dataset.face)
         const copy = original.cloneNode()
         copy.getContext('2d').drawImage(original, 0, 0)
         slot.append(copy)
       }
+    if (modal === 'bury') {
+      // Keep the sheet mounted while waiting for the server to avoid replaying its entrance.
+      const sending = pending.some(isTurn)
+      for (const button of sheet.querySelectorAll('[data-may^="depth-"]')) {
+        if (button.disabled !== sending) button.disabled = sending
+      }
+      buryClock(t)
+    }
     get('Lift').hidden = controlled
     get('Lift').innerHTML =
       icon(ArrowUpDown) + (toLift ? 'Đến thang máy…' : floor === 1 ? 'Lên VIP' : 'Xuống tầng 1')
     top.hidden = leaving
+  }
+  function buryClock(t) {
+    const seconds = Math.max(0, Math.ceil((t.until - now()) / 1000))
+    const timer = get('BuryTime')
+    const label = seconds + ' s'
+    if (timer.textContent !== label) timer.textContent = label
+    timer.parentElement.classList.toggle('urgent', seconds <= 2)
   }
   function step(input, time, dt) {
     if (riding) {
@@ -1301,6 +1368,7 @@ export function openCafe(view, pet, outfit, exit, presence) {
     me.a = hero.a
     me.y = hero.y
     const watching = state?.tables[watch]
+    if (modal === 'bury') buryClock(t)
     const inCut = t?.stage === 'pause' && t.game === 'bluff' && t.phase === 'play'
     const suspense = inCut && now() - t.event.at < blastDelay
     const wire = t?.stage === 'wire' && t.phase === 'play'

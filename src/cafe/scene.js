@@ -312,7 +312,12 @@ export function cafeScene(renderer, crew, resize, library) {
       table.pan?.id === state.id &&
       now - table.pan.at < 1350 &&
       table.stage === 'play'
-    const mode = out || watch >= 0 ? 'out' : aiming || striking ? 'pan' : ''
+    const magnet =
+      table?.phase === 'play' &&
+      table.stage === 'give' &&
+      table.event?.id === state.id &&
+      now - table.event.at < 1260
+    const mode = out || watch >= 0 ? 'out' : aiming || striking || magnet ? 'pan' : ''
     const first = table && !chooser && !mode
     pointed = table && !chooser ? { table, idx, id: state.id, aiming } : null
     const center = place || layout[watch] || me

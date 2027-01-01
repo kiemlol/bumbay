@@ -3,6 +3,13 @@
 import { bluffFace, catFace, deck, games, shuffle, sortHand, symbols } from './cards.js'
 
 export const survivors = (t) => t.seats.filter((p) => !p.wait && !p.out)
+// Private hands on the server, public counts for the same check on a phone.
+export function canTargetCat(key, from, player) {
+  if (!player || player.wait || player.out) return false
+  if (key === 'pan') return true
+  if (player.id === from) return false
+  return key === 'swap' || (key === 'steal' && (player.hand?.length ?? player.count) > 0)
+}
 const random = (n) => Math.floor(Math.random() * n)
 const sample = (a) => a[random(a.length)]
 const intact = (p) => wireColors.map((_, i) => i).filter((i) => !p.cut.includes(i))
@@ -29,8 +36,8 @@ export const wireDelay = 1750
 export const fuseTime = 3600
 export const blastDelay = 1150
 
-// A saved room can span an upgrade. Retire the five-wire and manual
-// reinsertion prompts once, without discarding the hand or charging twice.
+// Preserve a live shovel choice through syncs and reconnects. Only repair
+// incomplete legacy rooms without a corresponding defuse event.
 export function resumeSurvival(t) {
   if (t.game === 'bluff') {
     for (const p of t.seats) {
@@ -38,7 +45,7 @@ export function resumeSurvival(t) {
       p.cut = (p.cut || []).filter((i) => i < wireColors.length).slice(0, wireColors.length - 1)
       p.liveWire = sample(intact(p))
     }
-  } else if (t.game === 'cats' && t.stage === 'bury') {
+  } else if (t.game === 'cats' && t.stage === 'bury' && t.event?.kind !== 'defuse') {
     const p = t.seats.find((s) => s.id === t.turn)
     if (t.loose != null) t.deck.splice(random(t.deck.length + 1), 0, t.loose)
     t.loose = null
@@ -163,8 +170,9 @@ function cats(t, p, cmd, now) {
     if (cmd.type === 'defuse' && shield != null) {
       p.hand.splice(p.hand.indexOf(shield), 1)
       t.pile = [shield]
-      t.deck.splice(random(t.deck.length + 1), 0, t.loose)
-      event(t, p, now, 'defuse', 'Đã gỡ · Bom trở về chồng bài', [shield])
+      t.stage = 'bury'
+      event(t, p, now, 'defuse', 'Đã gỡ bom', [shield])
+      return p
     } else if (cmd.type === 'explode' && now >= t.until) {
       p.rank = survivors(t).length
       eliminate(p)
@@ -172,6 +180,19 @@ function cats(t, p, cmd, now) {
     } else throw Error('Cần lá Gỡ để cứu mình')
     t.loose = null
     t.stage = 'pause'
+    return nextSeat(t, p)
+  }
+  if (t.stage === 'bury') {
+    const n = t.deck.length + 1
+    const position = cmd.position
+    if (cmd.type !== 'bury' || !Number.isInteger(position) || position < 0 || position > n)
+      throw Error('Chọn vị trí đặt lại bom')
+    // pop() draws the top. Index 1 is next to draw, n is the bottom,
+    // and 0 asks the server to pick one of the n slots privately.
+    t.deck.splice(position === 0 ? random(n) : n - position, 0, t.loose)
+    t.loose = null
+    t.stage = 'play'
+    event(t, p, now, 'buried', 'Đã đặt lại bom')
     return nextSeat(t, p)
   }
   if (t.stage === 'give') {
@@ -197,9 +218,9 @@ function cats(t, p, cmd, now) {
   const [c] = cmd.cards
   const { key, value } = catFace(c)
   if (key === 'defuse') throw Error('Chỉ dùng Gỡ khi gặp bom')
-  const q = survivors(t).find((s) => s.id === cmd.target && (key === 'pan' || s !== p))
+  const q = t.seats.find((s) => s.id === cmd.target)
   const targeted = ['swap', 'steal', 'pan'].includes(key)
-  if (targeted && (!q || (key === 'steal' && !q.hand.length))) throw Error('Chọn người chơi hợp lệ')
+  if (targeted && !canTargetCat(key, p.id, q)) throw Error('Chọn người chơi hợp lệ')
   p.hand = p.hand.filter((v) => v !== c)
   t.pile = [c]
   event(t, p, now, key, value, [c])
@@ -236,7 +257,8 @@ export function survivalMove(t, p, cmd, now) {
 export function survivalAuto(t, p) {
   if (t.stage === 'pause') return { type: 'redeal' }
   if (t.stage === 'wire') return { type: 'cut' }
-  if (t.stage === 'fuse') return { type: p.bot && p.hand.some(isShield) ? 'defuse' : 'explode' }
+  if (t.stage === 'fuse') return { type: (p.bot || p.away) && p.hand.some(isShield) ? 'defuse' : 'explode' }
+  if (t.stage === 'bury') return { type: 'bury', position: 0 }
   if (t.stage === 'give')
     return { type: 'give', card: sample(p.hand.filter((c) => !isShield(c))) ?? p.hand[0] }
   if (t.game === 'bluff') {
@@ -247,7 +269,7 @@ export function survivalAuto(t, p) {
     const options = good.length && Math.random() < 0.69 ? good : shuffle([...p.hand])
     return { type: 'play', cards: options.slice(0, 1 + random(Math.min(3, options.length))) }
   }
-  if (p.bot) {
+  if (p.bot || p.away) {
     const others = survivors(t).filter((s) => s !== p)
     const peeked = ['peek', 'oracle'].includes(t.event?.kind) && t.event.id === p.id
     const risky = peeked ? isBomb(t.deck.at(-1)) : t.deck.length <= others.length * 4

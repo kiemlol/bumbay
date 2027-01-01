@@ -48,7 +48,8 @@ def check(page):
         # A fuse only lasts 3.6 s. Waiting for two stable animation frames on a
         # software GPU can miss it. Hit-test the visible button at tap time.
         target = bottom.evaluate("""bar => {
-            const button = bar.querySelector('[data-may="defuse"]:enabled, [data-may="draw"]:enabled')
+            const button = document.querySelector('#maySheet [data-may="depth-top"]:enabled') ||
+                bar.querySelector('[data-may="defuse"]:enabled, [data-may="draw"]:enabled')
             if (!button) return null
             const rect = button.getBoundingClientRect()
             const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2

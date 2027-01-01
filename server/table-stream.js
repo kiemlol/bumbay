@@ -7,15 +7,22 @@ export function tableStream(db) {
   const watchers = new Map()
   const timers = new Map()
   let closed = false
+  // Timers belong to the round, including when the last browser is closed.
+  for (const { id, data, revision } of db
+    .prepare("SELECT id,data,revision FROM cafe WHERE id IN ('room','vip')")
+    .bind()
+    .all().results) {
+    schedule(id === 'vip' ? 2 : 1, JSON.parse(data), revision)
+  }
   function send(socket, data) {
     if (closed || socket.readyState !== 1 || socket.bufferedAmount > 128 * 1024) return
     socket.send(data)
   }
-  function schedule(floor, tables, revision) {
+  function schedule(floor, tables, revision, minimum = 1) {
     const last = timers.get(floor)
     if (closed || last?.revision >= revision) return
     clearTimeout(last?.timer)
-    const due = Math.min(...tables.map((t) => (t?.phase === 'play' ? t.until : Infinity)))
+    const due = Math.min(...tables.map((t) => (t?.phase === 'play' ? (t.autoAt ?? t.until) : Infinity)))
     if (!Number.isFinite(due)) {
       timers.delete(floor)
       return
@@ -23,14 +30,15 @@ export function tableStream(db) {
     const timer = setTimeout(
       async () => {
         timers.delete(floor)
-        if (closed || ![...watchers.values()].some((p) => p.floor === floor)) return
+        if (closed) return
         try {
-          await advanceFloor(db, floor, Date.now(), publish)
+          const next = await advanceFloor(db, floor, Date.now(), publish)
+          if (next?.tables) schedule(floor, next.tables, next.revision)
         } catch {
-          // The next sync will also tick the tables and re-arm their deadlines.
+          if (!closed && !timers.has(floor)) schedule(floor, tables, revision, 1000)
         }
       },
-      Math.max(1, due - Date.now() + 5)
+      Math.max(minimum, due - Date.now() + 5)
     )
     timer.unref()
     timers.set(floor, { timer, revision })
@@ -57,7 +65,17 @@ export function tableStream(db) {
     if (closed || !cmd || typeof rid !== 'string' || !/^[\w-]{1,56}$/.test(rid)) return
     if (!socket.tableSession) {
       socket.tableSession = 0
-      socket.once('close', () => watchers.delete(socket))
+      socket.once('close', () => {
+        const last = watchers.get(socket)
+        watchers.delete(socket)
+        if (!last || closed) return
+        // Give a reconnect time to replace the old socket. A lost tab may
+        // never have sent its visibility notification.
+        setTimeout(() => {
+          if (closed || [...watchers.values()].some((p) => p.id === last.id)) return
+          handle(db, { ...last, token: account, type: 'away', pose: {} }, Date.now(), publish).catch(() => {})
+        }, 1200).unref()
+      })
     }
     const session = ++socket.tableSession
     const floor = cmd.floor === 2 ? 2 : 1
@@ -78,7 +96,7 @@ export function tableStream(db) {
       )
       if (closed || socket.readyState !== 1 || !state) return
       if (session === socket.tableSession && state.tables) {
-        watchers.set(socket, { id: state.id, floor })
+        watchers.set(socket, { id: state.id, floor, session: cmd.session, cycle: cmd.cycle })
         schedule(floor, state.tables, state.revision)
       }
       // Send a full snapshot at join, periodic resync and after any gap.

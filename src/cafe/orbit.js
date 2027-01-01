@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { chair } from './plan.js'
+import { canTargetCat } from './survival.js'
 
 const { sin, cos, PI } = Math
 const { clamp, lerp } = T.MathUtils
@@ -46,6 +47,7 @@ export function pickPlayer(ray, table, index, guests, self, aiming) {
   let nearest = Infinity,
     player
   for (const p of table.seats) {
+    if (aiming === 'steal' && !canTargetCat(aiming, self, p)) continue
     if (p.out || p.wait || (!aiming && p.id === self)) continue
     const actor = guests.get(p.id)
     if (!actor) continue

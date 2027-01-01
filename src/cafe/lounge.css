@@ -750,6 +750,141 @@
 .mayPrompt svg {
   vertical-align: middle;
 }
+#maySheet .mayBury {
+  width: min(94vw, 415px);
+  padding: 1em 1.1em 1.25em;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+#maySheet .mayBury h2 {
+  flex: 1;
+  font-size: clamp(17px, 5.2vw, 22px);
+}
+.mayBuryClock,
+.mayBuryInfo,
+.mayBuryInfo b {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+.mayBuryClock {
+  justify-content: center;
+  min-width: 5.1em;
+  padding: 0.48em;
+  border-radius: 2em;
+  background: #442039;
+  color: #ffdc82;
+  font-variant-numeric: tabular-nums;
+}
+.mayBuryClock.urgent {
+  background: #ae2243;
+  color: white;
+}
+.mayBuryInfo {
+  gap: 1.1em;
+  text-align: left;
+  margin: 0.15em 0 1.1em;
+  padding: 0.56em 1em;
+  color: #fff4cf;
+  border-radius: 1.1em;
+  background: radial-gradient(ellipse at top left, #863551, #341432 80%);
+  box-shadow: inset 0 0 0 2px #d19b60;
+}
+.mayBuryInfo canvas {
+  width: 3.75em;
+  display: block;
+  transform: rotate(-8deg);
+  filter: drop-shadow(0 4px 3px #240c2280);
+}
+.mayBuryInfo b {
+  color: #ffde7b;
+  font-size: 1.13em;
+}
+#maySheet .mayBuryInfo p {
+  color: inherit;
+  margin: 0.35em 0 0;
+}
+.mayBuryQuick,
+.mayDepths {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45em;
+}
+#may .mayBuryQuick button {
+  gap: 0.27em;
+  flex-direction: column;
+  padding: 0.48em 0.08em 0.7em;
+  font-size: 1em;
+  border-radius: 1.05em;
+}
+.mayBuryQuick .mix {
+  background: linear-gradient(#a865dc, #67299c);
+}
+.mayDepths {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 1.1em 0 0.93em;
+  row-gap: 0.61em;
+}
+#may .mayDepths button {
+  color: #462343;
+  background: linear-gradient(#fffefa, #ffe9b7);
+  border: 1px solid #e1b66e;
+  min-height: clamp(39px, 5.4vh, 48px);
+  font-size: 1.15em;
+  border-radius: 0.8em;
+  padding: 0.2em 0;
+  box-shadow:
+    inset 0 2px 0 #fff,
+    0 3px 0 #cd9660;
+}
+#may .mayDepths button:active {
+  translate: 0 2px;
+  box-shadow: none;
+  background: #ffcb52;
+}
+.mayBury small {
+  color: #744560;
+  font-size: 0.93em;
+}
+@media (max-height: 510px) and (min-width: 555px) {
+  #maySheet .mayBury {
+    width: min(91vw, 655px);
+    padding: 0.62em 1em 1em;
+  }
+  #maySheet .mayBury header {
+    margin-bottom: 0.46em;
+  }
+  #maySheet .mayBury h2 {
+    font-size: 1.52em;
+  }
+  .mayBuryInfo {
+    padding: 0.48em 1em;
+    margin: 0 0 0.58em;
+  }
+  .mayBuryInfo canvas {
+    width: 2.48em;
+  }
+  .mayBuryInfo > div {
+    display: flex;
+    align-items: center;
+    gap: 1em;
+  }
+  #maySheet .mayBuryInfo p {
+    margin: 0;
+  }
+  #may .mayBuryQuick button {
+    flex-direction: row;
+    min-height: 2.9em;
+    gap: 0.5em;
+  }
+  .mayDepths {
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+    margin: 0.8em 0;
+  }
+  #may .mayDepths button {
+    min-height: clamp(32px, 10vh, 41px);
+  }
+}
 .mayTargets,
 .mayLegend {
   display: grid;

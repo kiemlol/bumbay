@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { act, tables, visitor, tick, snapshot } from '../src/cafe/room.js'
+import { act, applyOnce, tables, visitor, tick, snapshot } from '../src/cafe/room.js'
 import { mustChallenge, survivors } from '../src/cafe/survival.js'
 import { catFace, face, deck, games } from '../src/cafe/cards.js'
 import { handle } from '../server/cafe.js'
+import { tableStream } from '../server/table-stream.js'
+import { EventEmitter } from 'node:events'
 import { localCafe } from '../server/local.js'
 
 function table(game, n = 2) {
@@ -225,14 +227,14 @@ test('Peek and oracle are private, bottom draw can trigger a timed fuse, no publ
   assert.throws(() => doMove('draw'))
   assert.throws(() => doMove('explode'))
   doMove('defuse')
-  assert.equal(t.stage, 'pause')
+  assert.equal(t.stage, 'bury')
   assert.equal(a.hand.length, 0)
   assert(!('position' in view().event))
-  expire()
+  doMove('bury', { position: 1 })
   assert.equal(t.turn, b.id)
   assert.equal(view().bombs, 1)
   assert.equal(view().stock, 4)
-  t.deck = [0, 96]
+  assert.equal(t.deck.at(-1), 96)
   doMove('draw')
   expire()
   assert(b.out)
@@ -378,7 +380,83 @@ test('SQLite sync separates both floors, observers and out-of-turn commands', as
   db.close()
 })
 
-test('An interrupted older table resumes without asking a player to choose a wire or a deck position', () => {
+test('Magnet and shovel survive a live reconnect and a repeated HTTP placement on either floor', async (test) => {
+  const db = localCafe()
+  const stream = tableStream(db)
+  test.after(() => {
+    stream.close()
+    db.close()
+  })
+  for (const floor of [1, 2]) {
+    const token = 'a'.repeat(48)
+    const guest = 'b'.repeat(48)
+    const viewer = 'c'.repeat(48)
+    const pose = { pet: 0 }
+    function connect(token) {
+      const peer = new EventEmitter()
+      const messages = []
+      peer.readyState = 1
+      peer.send = (raw) => messages.push(JSON.parse(raw).cafe.state)
+      return {
+        messages,
+        close: () => peer.emit('close'),
+        async send(type, props = {}) {
+          const cmd = { type, floor, pose, table: 0, game: 'cats', stake: 5, ...props }
+          await stream.request(peer, token, { rid: 'test', cmd })
+          const answer = messages.at(-1)
+          assert(!answer.error, answer.error)
+          return answer.tables[0]
+        },
+      }
+    }
+    let a = connect(token)
+    const b = connect(guest)
+    const observer = connect(viewer)
+    await a.send('sit')
+    await a.send('create')
+    await b.send('join')
+    await a.send('start')
+    const row = floor === 2 ? 'vip' : 'room'
+    const data = db.prepare('SELECT data FROM cafe WHERE id=?').bind(row).all().results[0].data
+    const room = JSON.parse(data)
+    const t = room[0]
+    t.deck = [12, 24, 96]
+    t.seats[0].hand = [60]
+    t.seats[1].hand = [84]
+    db.prepare('UPDATE cafe SET data=? WHERE id=?').bind(JSON.stringify(room), row).run()
+    await observer.send('sync')
+    const give = await a.send('play', { stamp: t.stamp, cards: [60], target: t.seats[1].id })
+    assert.equal(give.stage, 'give')
+    const received = await b.send('give', { stamp: give.stamp, card: 84 })
+    assert.deepEqual(a.messages.at(-1).tables[0].seats[0].hand, [84])
+    const fuse = await a.send('draw', { stamp: received.stamp })
+    const choice = await a.send('defuse', { stamp: fuse.stamp })
+    a.close()
+    a = connect(token)
+    const resumed = await a.send('sync')
+    assert.equal(resumed.stage, 'bury')
+    assert.equal(resumed.until, choice.until)
+    const cmd = { position: 2, stamp: resumed.stamp, op: 'd'.repeat(24) }
+    const result = await a.send('bury', cmd)
+    const duplicate = await handle(db, { type: 'bury', token, floor, pose, ...cmd })
+    assert.equal(duplicate.tables[0].stamp, result.stamp)
+    assert.equal(result.turn, t.seats[1].id)
+    for (const state of observer.messages) {
+      const publicTable = state.tables[0]
+      assert(publicTable.seats.every((p) => !('hand' in p)))
+      assert(!('deck' in publicTable || 'loose' in publicTable))
+      assert(!JSON.stringify(publicTable).includes('"position"'))
+    }
+    const first = await b.send('draw', { stamp: result.stamp })
+    assert.deepEqual(first.seats[1].hand, [24])
+    assert.equal((await a.send('draw', { stamp: first.stamp })).stage, 'fuse')
+    a.close()
+    b.close()
+    observer.close()
+  }
+})
+
+test('Incomplete legacy tables resume without a second cut or a stray bomb', () => {
   const old = table('bluff')
   const [p] = old.t.seats
   delete p.liveWire
@@ -465,4 +543,94 @@ test('Reject stale pranks, invalid items, cross-table, eliminated and waiting pl
   t.stage = 'fuse'
   assert.throws(() => act(room, a, cmd, 500))
   assert.equal(t.pranks, undefined)
+})
+
+test('Shovel keeps its turn through sync, permits every draw depth and never publishes a position', () => {
+  for (const size of [1, 2, 13, 33]) {
+    for (let depth = 0; depth <= size; depth++) {
+      const { room, t, view, doMove } = table('cats')
+      const [a, b] = t.seats
+      a.hand = [84, 85]
+      const remaining = Array.from({ length: size - 1 }, (_, i) => i)
+      t.deck = [...remaining, 96]
+      doMove('draw')
+      doMove('defuse')
+      const stamp = t.stamp
+      tick(room, t.seats, t.until - 1)
+      assert.equal(t.stamp, stamp)
+      assert.equal(t.turn, a.id)
+      assert.equal(t.stage, 'bury')
+      assert.equal(t.loose, 96)
+      assert.deepEqual(a.hand, [85])
+      assert.deepEqual(t.deck, remaining)
+      for (const position of [undefined, null, 1.1, '1', -1, size + 1])
+        assert.throws(() => doMove('bury', { position }))
+      assert.throws(() => doMove('bury', { position: 1 }, b))
+      for (const cmd of ['draw', 'defuse', 'give', 'play']) assert.throws(() => doMove(cmd))
+      const move = { type: 'bury', stamp, position: depth, op: 'b'.repeat(24) }
+      applyOnce(room, a, move, 300)
+      const committed = structuredClone(t)
+      applyOnce(room, a, move, 350)
+      assert.deepEqual(t, committed)
+      assert.equal(t.turn, b.id)
+      assert.equal(t.stage, 'play')
+      assert.equal(t.loose, null)
+      if (depth !== 0) assert.equal(t.deck.at(-depth), 96)
+      assert.deepEqual(
+        t.deck.filter((c) => c !== 96),
+        remaining
+      )
+      for (const id of [a.id, b.id, 'viewer']) {
+        const shown = view(id)
+        assert.equal(shown.bombs, 1)
+        assert.equal(shown.stock, size)
+        assert.equal(shown.event.kind, 'buried')
+        assert(!('position' in shown || 'deck' in shown || 'loose' in shown))
+        assert(!('position' in shown.event || 'depth' in shown.event))
+      }
+    }
+  }
+})
+
+test('A shovel timeout or bot places exactly one bomb and respects reverse order', () => {
+  for (const bot of [true, false]) {
+    const { t, view, doMove, expire } = table('cats', 3)
+    const [a, , c] = t.seats
+    a.bot = bot
+    a.hand = [84]
+    t.direction = -1
+    t.deck = [96, 1, 2, 97]
+    doMove('draw')
+    if (bot) expire()
+    else doMove('defuse')
+    assert.equal(t.stage, 'bury')
+    assert.equal(t.until - t.event.at, bot ? 1250 : 5000)
+    expire()
+    assert.equal(t.turn, c.id)
+    assert.equal(t.stage, 'play')
+    assert.equal(t.event.kind, 'buried')
+    assert.equal(view().bombs, 2)
+    assert.equal(t.deck.filter((x) => x === 97).length, 1)
+  }
+})
+test('Leaving during placement cannot strand a loose bomb or move the turn twice', () => {
+  for (const who of [0, 1]) {
+    const { t, doMove, view } = table('cats', 4)
+    const [a, b, c] = t.seats
+    t.deck = [96, 97, 98]
+    a.hand = [84]
+    doMove('draw')
+    doMove('defuse')
+    doMove('leave', {}, t.seats[who])
+    if (who === 1) {
+      assert.equal(t.stage, 'bury')
+      assert.equal(t.turn, a.id)
+      assert.throws(() => doMove('bury', { position: 3 }))
+      doMove('bury', { position: 2 })
+    }
+    assert.equal(t.loose, null)
+    assert.equal(t.stage, 'play')
+    assert.equal(t.turn, who === 0 ? b.id : c.id)
+    assert.equal(view().bombs, 2)
+  }
 })

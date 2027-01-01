@@ -24,9 +24,19 @@ export const catFaces = [
   { key: 'reverse', value: 'Đổi chiều', color: '#514cc5', tip: 'Đảo chiều và qua lượt, không bốc bài' },
   { key: 'shuffle', value: 'Xáo bài', color: '#007d65', tip: 'Trộn lại toàn bộ chồng bài' },
   { key: 'peek', value: 'Luật xa gần', color: '#7540c8', tip: 'Xem riêng 3 lá sắp bốc, theo thứ tự' },
-  { key: 'steal', value: 'Yêu cầu', color: '#cf375c', tip: 'Chỉ định người chọn 1 lá đưa cho bạn' },
+  {
+    key: 'steal',
+    value: 'Yêu cầu',
+    color: '#cf375c',
+    tip: 'Dùng nam châm rồi chạm vào thú còn bài. Thú đó chọn 1 lá đưa cho bạn',
+  },
   { key: 'swap', value: 'Đổi', color: '#227fb5', tip: 'Đổi toàn bộ bài trên tay với đối thủ' },
-  { key: 'defuse', value: 'Gỡ', color: '#c52752', tip: 'Khi gặp bom, nhấn Gỡ trước khi hết giờ' },
+  {
+    key: 'defuse',
+    value: 'Gỡ',
+    color: '#c52752',
+    tip: 'Dùng xẻng gỡ bom rồi chọn vị trí đặt lại trong chồng bài',
+  },
   { key: 'bomb', value: 'Mèo nổ', color: '#ab2434', tip: 'Bom nổ sẽ loại bạn khỏi ván' },
   {
     key: 'oracle',
@@ -37,6 +47,7 @@ export const catFaces = [
   { key: 'bottom', value: 'Bốc ở dưới', color: '#078956', tip: 'Bốc 1 lá dưới đáy chồng bài rồi qua lượt' },
 ]
 export const catFace = (c) => catFaces[Math.floor(c / 12)]
+export const bombFace = catFaces.findIndex((f) => f.key === 'bomb') * 12
 export const bluffFace = (c) => symbols[Math.floor(c / 6)]
 export const hues = ['Đỏ', 'Lam', 'Lục', 'Vàng']
 export const colors = ['#e83052', '#1372df', '#00a775', '#f7a313']

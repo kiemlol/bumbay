@@ -11,17 +11,14 @@ export function tableStream(db) {
     clearTimeout(disconnects.get(id))
     disconnects.delete(id)
   }
+  function subscribed({ id, session, cycle }) {
+    return [...watchers.values()].some((p) => p.id === id && p.session === session && p.cycle === cycle)
+  }
   function expectReconnect(last, account, delay) {
     cancelDisconnect(last.id)
     const timer = setTimeout(() => {
       disconnects.delete(last.id)
-      if (
-        closed ||
-        [...watchers.values()].some(
-          (p) => p.id === last.id && p.session === last.session && p.cycle === last.cycle
-        )
-      )
-        return
+      if (closed || subscribed(last)) return
       handle(db, { ...last, token: account, type: 'away', pose: {} }, Date.now(), publish).catch(() => {})
     }, delay)
     timer.unref()
@@ -37,11 +34,9 @@ export function tableStream(db) {
       !state.tables.some((t) => t?.phase === 'play' && t.seats.some((p) => p.id === id && !p.wait && !p.away))
     )
       return
-    expectReconnect(
-      { id, floor: cmd.floor === 2 ? 2 : 1, session: cmd.session, cycle: cmd.cycle },
-      cmd.token,
-      6000
-    )
+    const last = { id, floor: cmd.floor === 2 ? 2 : 1, session: cmd.session, cycle: cmd.cycle }
+    // An HTTP retry of a live move is still covered by the socket close handler.
+    if (!subscribed(last)) expectReconnect(last, cmd.token, 6000)
   }
   let closed = false
   // Timers belong to the round, including when the last browser is closed.

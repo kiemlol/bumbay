@@ -89,7 +89,7 @@ Dùng Node.js 24 cho máy chủ thử nghiệm. Chạy `npm ci`, sau đó `npm r
 
 ## Đồng bộ bàn chơi
 
-Giao diện phản hồi ngay khi chọn ghế, mở bàn hoặc đứng dậy. Nếu có người giành ghế trước, giao diện khôi phục trạng thái đã xác nhận và báo lý do. Máy chủ chia bài, kiểm tra lượt đánh và tính xu. Trong ván, mỗi phiên chỉ nhận giá trị các lá trên tay mình. Mỗi lượt có mã riêng để loại thao tác tới muộn. Bản ghi phòng có số phiên bản để hai người tranh ghế không thể cùng ngồi. Khi mất kết nối đột ngột, máy chủ chờ 1,2 giây để trình duyệt nối lại WebSocket. Nếu thiếu cả tín hiệu rời trang và thông báo ngắt kết nối, phiên hết hạn sau 45 giây. Ghế đang chơi được máy tiếp quản tới hết ván.
+Giao diện phản hồi ngay khi chọn ghế, mở bàn hoặc đứng dậy. Nếu có người giành ghế trước, giao diện khôi phục trạng thái đã xác nhận và báo lý do. Máy chủ chia bài, kiểm tra lượt đánh và tính xu. Trong ván, mỗi phiên chỉ nhận giá trị các lá trên tay mình. Mỗi lượt có mã riêng để loại thao tác tới muộn. Bản ghi phòng có số phiên bản để hai người tranh ghế không thể cùng ngồi. Khi mất kết nối đột ngột, máy chủ chờ 1,2 giây để trình duyệt nối lại WebSocket. Khi trình duyệt chỉ còn dùng HTTP để cập nhật bàn rồi đóng đột ngột, máy chủ chờ 6 giây sau yêu cầu cuối. Phiên khách hết hạn sau 45 giây nếu thiếu mọi tín hiệu. Ghế đang chơi được máy tiếp quản tới hết ván.
 
 Trên VM, mỗi lần có thay đổi, máy chủ gửi các bàn vừa cập nhật qua WebSocket `/api/live`. Mỗi người nhận riêng nội dung họ được xem. Máy chủ tự xử lý lượt của bạn máy và lượt hết giờ. Khi thiếu một bản cập nhật hoặc kết nối lại, game lấy lại trạng thái toàn tầng.
 

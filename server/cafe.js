@@ -113,7 +113,7 @@ async function processFloor(db, vip, me, body, now, publish) {
   }
   return { error: 'Bàn đang thay đổi, thử lại nhé' }
 }
-export async function endpoint(request, db, publish) {
+export async function endpoint(request, db, publish, onHttp) {
   const origin = request.headers.get('origin')
   if (
     request.method !== 'POST' ||
@@ -132,6 +132,7 @@ export async function endpoint(request, db, publish) {
       return new Response(null, { status: 400 })
     }
     out = await handle(db, body, Date.now(), publish)
+    if (out?.tables) onHttp?.(out, body)
   }
   return Response.json(out, { status: out ? 200 : 400, headers: { 'Cache-Control': 'private, no-store' } })
 }

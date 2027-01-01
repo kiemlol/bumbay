@@ -215,7 +215,7 @@ export function bayServer({ origin, invite, secret, database, root, capacity = 4
                   : undefined
               )
             )
-          : await cafe(request, db, stream.publish)
+          : await cafe(request, db, stream.publish, stream.onHttp)
         res.writeHead(result.status, Object.fromEntries(result.headers))
         if (!result.body) return res.end()
         return await pipeline(Readable.fromWeb(result.body), res)

@@ -557,3 +557,36 @@ test('Closing the last socket plays the VIP turn, then restores only the same ac
   await send('leave', { session: page, cycle: 2 })
   assert.equal((await arrive(owner)).casino, undefined)
 })
+
+test('A page closed during HTTP fallback hands off its seat even without a final pagehide', async (t) => {
+  const { post, joinGame } = await fixture(t)
+  const cookie = await joinGame(),
+    watcher = await joinGame()
+  const send = async (type, who = cookie) =>
+    (
+      await post(
+        '/api/cafe',
+        {
+          pose: { pet: 0 },
+          game: 'bluff',
+          floor: 1,
+          table: 3,
+          stake: 10,
+          session: 'd'.repeat(24),
+          cycle: 0,
+          type,
+        },
+        who
+      )
+    ).json()
+  await send('sit')
+  await send('create')
+  await send('join', watcher)
+  const deal = await send('start')
+  const first = deal.tables[3]
+  await new Promise((resolve) => setTimeout(resolve, 6500))
+  const seen = (await send('sync', watcher)).tables[3]
+  assert(seen.seats.find((p) => p.id === deal.id).away)
+  assert(seen.until < first.until)
+  assert(!(await send('sync')).tables[3].seats.find((p) => p.id === deal.id).away)
+})

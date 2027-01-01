@@ -6,6 +6,43 @@ import { snapshot } from '../src/cafe/room.js'
 export function tableStream(db) {
   const watchers = new Map()
   const timers = new Map()
+  const disconnects = new Map()
+  function cancelDisconnect(id) {
+    clearTimeout(disconnects.get(id))
+    disconnects.delete(id)
+  }
+  function expectReconnect(last, account, delay) {
+    cancelDisconnect(last.id)
+    const timer = setTimeout(() => {
+      disconnects.delete(last.id)
+      if (
+        closed ||
+        [...watchers.values()].some(
+          (p) => p.id === last.id && p.session === last.session && p.cycle === last.cycle
+        )
+      )
+        return
+      handle(db, { ...last, token: account, type: 'away', pose: {} }, Date.now(), publish).catch(() => {})
+    }, delay)
+    timer.unref()
+    disconnects.set(last.id, timer)
+  }
+  // While the motion socket is reconnecting, the visible page polls over
+  // HTTP. A force-closed browser can disappear without a final pagehide.
+  function onHttp(state, cmd) {
+    if (closed || !cmd.session) return
+    const { id } = state
+    cancelDisconnect(id)
+    if (
+      !state.tables.some((t) => t?.phase === 'play' && t.seats.some((p) => p.id === id && !p.wait && !p.away))
+    )
+      return
+    expectReconnect(
+      { id, floor: cmd.floor === 2 ? 2 : 1, session: cmd.session, cycle: cmd.cycle },
+      cmd.token,
+      6000
+    )
+  }
   let closed = false
   // Timers belong to the round, including when the last browser is closed.
   for (const { id, data, revision } of db
@@ -71,10 +108,7 @@ export function tableStream(db) {
         if (!last || closed) return
         // Give a reconnect time to replace the old socket. A lost tab may
         // never have sent its visibility notification.
-        setTimeout(() => {
-          if (closed || [...watchers.values()].some((p) => p.id === last.id)) return
-          handle(db, { ...last, token: account, type: 'away', pose: {} }, Date.now(), publish).catch(() => {})
-        }, 1200).unref()
+        if (!disconnects.has(last.id)) expectReconnect(last, account, 1200)
       })
     }
     const session = ++socket.tableSession
@@ -96,6 +130,7 @@ export function tableStream(db) {
       )
       if (closed || socket.readyState !== 1 || !state) return
       if (session === socket.tableSession && state.tables) {
+        cancelDisconnect(state.id)
         watchers.set(socket, { id: state.id, floor, session: cmd.session, cycle: cmd.cycle })
         schedule(floor, state.tables, state.revision)
       }
@@ -119,10 +154,13 @@ export function tableStream(db) {
   }
   return {
     request,
+    onHttp,
     publish,
     close() {
       closed = true
       watchers.clear()
+      for (const timer of disconnects.values()) clearTimeout(timer)
+      disconnects.clear()
       for (const { timer } of timers.values()) clearTimeout(timer)
       timers.clear()
     },

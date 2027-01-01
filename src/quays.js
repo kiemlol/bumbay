@@ -1,4 +1,4 @@
-import { hub, island, rim, basin, rimX, beaches, promenade } from './coast.js'
+import { hub, island, rim, basin, rimX, beaches, promenade, headland } from './coast.js'
 
 // One traversal per uninterrupted fence. The masonry face is local +Z.
 // Splitting arcs by angle keeps the cap stones joined on tight returns.
@@ -39,8 +39,13 @@ export function waterfrontRails(bridges, wharf, edge) {
     to(right, promenade + 0.27)
     move(left, promenade + 0.27)
   }
-  to(-56.31, promenade + 0.27)
-  to(-56.31, rim.top + 0.27)
+  const corner = beaches[0].left - 0.31
+  to(corner, promenade + 0.27)
+  // Use short chords where the headland turns back towards the cove.
+  for (let i = 0; i <= 26; i++) {
+    const u = corner - (corner + x) * (i / 26)
+    to(u, headland(u) + 0.27)
+  }
   arc(-x, t, r, -q, -PI)
   for (let i = 0; i <= 20; i++) {
     const z = -44 + i * 3.6

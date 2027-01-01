@@ -44,7 +44,7 @@ export async function loadTown(base = location.href, progress = () => {}) {
     progress(portions[0] * 0.91 + portions[1] * 0.03 + portions[2] * 0.06)
   }
   const [town, casino, marina] = await Promise.all(
-    ['./bay.bin?v=motors2', './palace.bin?v=royal1', './marina.bin?v=compass1'].map(async (url, i) => {
+    ['./bay.bin?v=motors2', './palace.bin?v=royal1', './marina.bin?v=compass2'].map(async (url, i) => {
       const models = await townPart(new URL(url, base), (fraction) => update(i, fraction * 0.9), i === 0)
       update(i, 1)
       return models
@@ -58,7 +58,7 @@ export async function loadTown(base = location.href, progress = () => {}) {
 export async function roomMeshes(area, base, progress) {
   const path =
     area === 'camp'
-      ? './lake.bin?v=islets1'
+      ? './lake.bin?v=islets2'
       : area === 'garage'
         ? './salon.bin?v=motors2'
         : './cafe.bin?v=royal2'

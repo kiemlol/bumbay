@@ -1,3 +1,4 @@
+import { speaker } from '../src/station.js'
 import { test } from 'node:test'
 import { once } from 'node:events'
 import assert from 'node:assert/strict'
@@ -283,7 +284,7 @@ test(
     const move = (x, zone = 'port') =>
       post(
         '/api/phone',
-        { type: 'pulse', tab, pose: { zone, x, z: 22.75, y: 0, a: 0, pet: 3, dance: [1, 0.8] } },
+        { type: 'pulse', tab, pose: { zone, x, z: speaker.z - 2.4, y: 0, a: 0, pet: 3, dance: [1, 0.8] } },
         a
       )
     const select = (track = 'chill', who = a) => post('/api/radio', { tab, track }, who)
@@ -293,9 +294,9 @@ test(
     assert.ok(first.now >= first.started)
     await move(0)
     assert.equal((await select()).status, 403)
-    await move(-13, 'lake')
+    await move(speaker.x, 'lake')
     assert.equal((await select()).status, 403)
-    assert.equal((await (await move(-13)).json()).radio.started, first.started)
+    assert.equal((await (await move(speaker.x)).json()).radio.started, first.started)
     assert.equal((await select('unlisted')).status, 400)
     assert.equal((await select('chill', b)).status, 403)
     const s = socket(b)

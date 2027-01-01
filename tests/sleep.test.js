@@ -1,14 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
+import { speaker } from '../src/station.js'
 import { createLobby, sleepLease } from '../server/live.js'
 import { realtime } from '../src/phone/live.js'
 
 const tab = 'a'.repeat(24)
 const pose = {
   zone: 'port',
-  x: -13,
-  z: 22.75,
+  x: speaker.x,
+  z: Number((speaker.z - 2.4).toFixed(2)),
   y: 1.2,
   ground: 0.35,
   pet: 4,
@@ -36,7 +37,7 @@ test('Only a living hidden page renews a nap. An expired sleeper frees the last 
   // An old HTTP frame overtaken by the sleep signal must not wake the cat.
   lobby.pulse('cat', { ...packet, pose: { ...pose, x: 50 } })
   const [p] = (await observe()).peers
-  assert.deepEqual([p.id, p.x, p.z, p.y, p.pet, p.a, p.sleeping], [id, -13, 22.75, 0.35, 4, 1, true])
+  assert.deepEqual([p.id, p.x, p.z, p.y, p.pet, p.a, p.sleeping], [id, pose.x, pose.z, 0.35, 4, 1, true])
   assert.deepEqual(
     [p.on, p.vy, p.punch, p.sprinting, p.dance, p.mode, p.record],
     [true, 0, 0, false, null, '', false]

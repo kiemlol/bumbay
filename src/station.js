@@ -1,6 +1,6 @@
 // Shared geometry for routing, the town model and the server's interaction check.
-// Local +Z is the driver face. The river is north of this square (-Z).
-export const speaker = { x: -13.62, z: 25, yaw: Math.PI, width: 1.6, height: 3.331, depth: 1.37 }
+// Local +Z is the driver face. The cabinet sits beside the south-west flower bed.
+export const speaker = { x: -7.12, z: -2.88, yaw: Math.PI, width: 1.6, height: 3.331, depth: 1.37 }
 export const tracks = Object.freeze({
   christmas: 'Christmas remix',
   chill: 'List nhạc chill',

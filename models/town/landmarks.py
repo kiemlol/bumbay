@@ -495,7 +495,7 @@ def wave_bowl(d):
             ell(milk, (0.176, 2.612 + height, 1.196), (0.048, 0.069, 0.055), 8, 5)
 
 
-def fountain():
+def fountain(sculpture=whale):
     import json
 
     with open("src/fountain.json") as fp:
@@ -601,7 +601,7 @@ def fountain():
             ell("fff197", (0, 0.958, r + 0.127), (0.041, 0.041, 0.035), 8, 5)
     wave_bowl(d)
     with transform((0, d["blowhole"] - 4.86 * 0.87, 0), scale=(0.87, 0.87, 0.87)):
-        whale()
+        sculpture()
         # Crown around the blowhole, with a jewel set into each point.
         lathe(brass, origin, [(0.339, 4.693), (0.358, 4.814), (0.302, 4.861), (0.13, 4.864)], 32)
         ring(lemon, (0, 4.83, 0), 0.342, 0.038, n=32)

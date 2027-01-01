@@ -4,10 +4,9 @@ Editable in Blender with the same +Y up frame as the bay survey. npm run models:
 
 import os, sys, bpy
 from math import sin, cos, pi, tau
-from random import Random
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import kit, pack, flora, pier
+import kit, pack, pier, arboretum, granite, tidepool, landmarks
 from kit import asset, box, detail, ell, lathe, mesh, post, ring, transform, tube, zero, label
 from festival import star, navy, gold, brass, milk, light, deep
 
@@ -115,28 +114,7 @@ def bed():
     course(gold, 0.32, 0.107, 0.962)
     course("ffe9c3", 0.58, 0.195, 1.06)
     course("684139", 0.764, 0.1, 0.85)
-    rnd = Random(7262)
-    for i in range(19):
-        u = (i // 2 - 4.5) * 0.6
-        t = (i % 2 - 0.5) * 0.84
-        base = position(u, 0.91, t)
-        surf = flora.crown(
-            rnd, base, (0.66, rnd.uniform(0.36, 0.56), 0.56), ("0b6457", "1d8d55", "71b544", "aaca5c"), 7, 4
-        )
-        for j in range(4):
-            a = j * pi / 2 + rnd.uniform(-0.36, 0.36)
-            p = surf(a, rnd.uniform(0.67, 1.34))
-            flora.flower(
-                p,
-                a,
-                rnd.uniform(0.173, 0.254),
-                rnd.choice(["f54775", "ff94bd", "ffeff2", "ffcb74"]),
-                None,
-                0.44,
-            )
-            with detail():
-                ell("ffe475", (p[0], p[1] + 0.047, p[2]), (0.076, 0.066, 0.078), 6, 4)
-                flora.leaf(surf(a + 0.51, 0.36), a, 0.29, 0.25, 0.067, "cde860", "6ab448", 0.083)
+    arboretum.border(position)
 
 
 def colonnade():
@@ -318,9 +296,12 @@ def canopy(name, c, tile):
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-flora.palm()
-flora.broadleaf(True)
-flora.hedge()
+arboretum.palm()
+arboretum.blossom()
+arboretum.hedge()
+arboretum.cypress()
+granite.reefs()
+landmarks.fountain(tidepool.whale)
 pier.fixtures()
 pennant()
 bed()
@@ -336,6 +317,11 @@ keep = [
     "Palm",
     "Blossom",
     "Hedge",
+    "Cypress",
+    "Reef",
+    "Outcrop",
+    "Pebbles",
+    "Fountain",
     "Terrace",
     "Parasol",
     "Ensign",

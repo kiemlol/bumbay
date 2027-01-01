@@ -83,13 +83,19 @@ test('Crossings and central walking lanes stay clear with side margins', () => {
       for (const side of [-1, 1]) assert(blocked(...deckPoint(b, t, side * b.half)))
     }
   for (const [left, z, right] of [
-    [-64, -10, 64],
+    [-64, -10, -5],
+    [5, -10, 64],
     [-36, -46, 36],
     [-64, 31.5, 63],
   ])
     for (let x = left; x <= right; x += 0.25) assert(!blocked(x, z, 0.35), [x, z].join())
   for (const x of [-2, -1, 0, 1, 2])
-    for (let z = -107; z <= 50; z += 0.25) assert(!blocked(x, z, 0.35), [x, z].join())
+    for (let z = -107; z <= 50; z += 0.25) {
+      if (Math.abs(z - fountain.z) >= 5) assert(!blocked(x, z, 0.35), [x, z].join())
+    }
+  for (const r of [5, 6.4, 7.5])
+    for (let j = 0; j < 360; j++)
+      assert(!blocked(fountain.x + r * Math.sin(j), fountain.z + r * Math.cos(j), 0.35))
 })
 test('Banks, wharf and coast have wet targets, bridges and the fountain do not offer fishing', (t) => {
   let count = 0,
@@ -255,16 +261,15 @@ test('Scene keeps full geometry between camera and hero, and only drops a distan
   assert(see(pads[8].x, 46, 25).has(8))
   assert(visible('BakeryHall'))
   const fir = sites.find((s) => s.model === 'Solstice')
-  see(fir.x, 10, -5)
+  see(fir.x, fir.z + 10, fir.z - 5)
   assert(visible('Solstice'))
-  see(fir.x, 10, -5, false)
+  see(fir.x, fir.z + 10, fir.z - 5, false)
   assert(!visible('Solstice'))
   assert(see(pads[0].x, 18, 25).has(0))
   assert(visible('Harbour') && !visible('Harbour_LOD'))
   assert(!see(pads[0].x, -39, -21).has(0))
   assert(!visible('Harbour') && !visible('Harbour_LOD'))
-  // Behind a solid, clear its entire facade together with its roof and
-  // entrance. Orbiting back out, restore it in the very next frame.
+  // A blocking building stays visible through its translucent outer skin.
   function behind(x, z, subjectZ) {
     const focus = new T.Vector3(x, 1.5, subjectZ)
     camera.position.set(x, 6, z)
@@ -272,10 +277,49 @@ test('Scene keeps full geometry between camera and hero, and only drops a distan
     camera.updateMatrixWorld()
     return draw(camera, focus, false, true, focus)
   }
-  behind(-36, -53, -62)
-  assert(!visible('Hotel'))
-  behind(-36, -70, -62)
-  assert(visible('Hotel'))
-  assert(!behind(pads[0].x, 46, 35).has(0))
+  const tinted = (k) =>
+    scene.children.some(
+      (o) =>
+        o.visible &&
+        o.geometry === lib[k] &&
+        o.children.some((s) => s.material.transparent && s.material.opacity > 0 && s.material.opacity < 0.5)
+    )
+  const hotel = sites.find((p) => p.model === 'Hotel')
+  behind(hotel.x, hotel.z + 8, hotel.z - 7)
+  assert(tinted('Hotel'))
+  behind(hotel.x, hotel.z - 11, hotel.z - 7)
+  assert(visible('Hotel') && !tinted('Hotel'))
+  assert.equal(behind(pads[0].x, 46, 35).opacity.get(0), 0.24)
+  assert(tinted('Harbour') && tinted('RoseRoof'))
   assert(behind(pads[0].x, 22, 35).has(0))
+  assert(!tinted('Harbour') && visible('Harbour'))
+  for (const key of [
+    'Blossom',
+    'Lamp',
+    'Palm',
+    'Fountain',
+    'Hedge',
+    'Solstice',
+    'Parasol',
+    'Regatta',
+    'Rotunda',
+    'Stage',
+    'Clock',
+    'Light',
+  ]) {
+    const { x, z } = sites.find((p) => p.model === key)
+    behind(x, z + 6, z - 3)
+    const rendered = scene.children.filter((m) => m.visible && m.geometry === lib[key] && m.isInstancedMesh)
+    const matrix = new T.Matrix4()
+    assert(
+      rendered.some((m) =>
+        Array.from({ length: m.count }, (_, i) => {
+          m.getMatrixAt(i, matrix)
+          return Math.hypot(matrix.elements[12] - x, matrix.elements[14] - z) < 0.01
+        }).some(Boolean)
+      ),
+      key
+    )
+    assert(!tinted(key))
+  }
 })

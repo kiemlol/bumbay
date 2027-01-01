@@ -8,6 +8,8 @@ import {
   seaLevel,
   coast,
   hub,
+  hotel,
+  headland,
   basin,
   rim,
   rimX,
@@ -88,10 +90,11 @@ function add(model, x, z, yaw = 0, scale = 1, y = 0) {
 function wall(x, z, halfWidth, halfDepth, height = 5, round = false) {
   obstacles.push({ x, z, w: halfWidth + 0.59, d: halfDepth + 0.54, halfWidth, halfDepth, height, round })
 }
+const shopsForFade = new Set(['Cafe', 'Garage', 'Bistro', 'Boutique', 'Gelato'])
 function solid(model, x, z, w, d, h, round = false, yaw = 0, scale = 1) {
   wall(x, z, w, d, h, round)
   const site = add(model, x, z, yaw, scale)
-  if (h >= 9 || model === 'Stage') site.facade = obstacles.at(-1)
+  if (model === 'Hotel' || shopsForFade.has(model)) site.facade = obstacles.at(-1)
   return site
 }
 function stop(id, name, label, icon, x, z, offset, h = 3.6, offsetX = 0) {
@@ -108,10 +111,10 @@ for (const [i, p] of pads.entries()) {
   site.facade = canopy.facade = obstacles.at(-1)
 }
 
-export const stage = { x: -16, z: -53 }
-export const fountain = { x: -7, z: 25 }
+export const stage = { x: -31, z: -56.7 }
+export const fountain = { x: hub.x, z: hub.z }
 export const wheel = { x: -68, z: -10, r: 10, hub: 13.5, drop: 1.71, yaw: Math.PI / 2 }
-export const clock = { x: 17, z: -53 }
+export const clock = { x: 11.8, z: -56.35 }
 export const ride = { x: 64, z: 42 }
 export const pavilion = { x: 60, z: -49 }
 export const gate = { x: 0, z: 41 }
@@ -141,8 +144,8 @@ for (const b of banks)
       'Ngồi nghỉ',
       'armchair',
       x,
-      b.z + 4.25 * b.side,
-      -2.01 * b.side,
+      b.z + 3.44 * b.side,
+      -1.77 * b.side,
       2.28
     )
     seat.yaw = b.side === 1 ? Math.PI : 0
@@ -151,10 +154,10 @@ for (const b of banks)
 for (const [x, z, sign] of [
   [-10, -109, 1],
   [10, -109, 1],
-  [-62, 6, 1],
-  [58, -26, 1],
-  [-55, -31, 1],
-  [55, 26, -1],
+  [-69, 11, -1],
+  [-69, -34, -1],
+  [-52, -58, 1],
+  [33, -56, 1],
 ]) {
   const seat = stop(
     'bench',
@@ -179,8 +182,8 @@ for (const p of places) {
   else wall(p.x, p.z, w, d, h, round)
 }
 solid('Stage', stage.x, stage.z, 6.44, 3.47, 6)
-// Face the open square. The eight evenly spaced nozzles are half-turn symmetric.
-solid('Fountain', fountain.x, fountain.z, 4, 4, 1.04, true, Math.PI)
+// Face the southern arrival path on the compass.
+solid('Fountain', fountain.x, fountain.z, 4, 4, 1.04, true)
 wall(speaker.x, speaker.z, speaker.width / 2, speaker.depth / 2, speaker.height)
 stop(
   'radio',
@@ -193,7 +196,7 @@ stop(
   speaker.height + 0.8
 )
 export const lighthouse = solid('Light', 0, -115, 3, 3, 16, true)
-solid('Hotel', -36, -52, 8.5, 5, 13)
+solid('Hotel', hotel.x, hotel.z, 8.5, 5, 13)
 solid('Picnic', -10, -99, 2.18, 1.71, 1.65)
 solid('Picnic', 10, -99, 2.18, 1.71, 1.65)
 add('Trestle', wheel.x, wheel.z, wheel.yaw)
@@ -201,10 +204,10 @@ wall(wheel.x - 3.44, wheel.z, 2.62, 6.62, 5)
 wall(wheel.x, wheel.z, 1.3, 6.61, 2.17)
 stop('wheel', 'Vòng quay Vịnh Bông', 'Ngắm toàn cảnh', 'ferris-wheel', wheel.x, wheel.z, 0, 7, 5)
 stop('show', 'Sân khấu Vỏ Sò', 'Biểu diễn', 'star', stage.x, stage.z, 4.86, 6)
-stop('spray', 'Đài Cá Voi', 'Bật vòi phun', 'droplets', fountain.x, fountain.z, -5.38, 5.35)
+stop('spray', 'Đài Cá Voi', 'Bật vòi phun', 'droplets', fountain.x, fountain.z, 5.38, 5.35)
 stop('picnic', 'Đảo Dã Ngoại', 'Mở giỏ bánh', 'apple', -10, -99, 3.11)
 stop('look', 'Hải đăng Sao Mai', 'Ngắm vịnh', 'binoculars', lighthouse.x, lighthouse.z, 4.61, 6)
-stop('resort', 'Khu nghỉ Vịnh Bông', 'Đi dạo bãi biển', 'palmtree', -36, -52, 6.69, 7)
+stop('resort', 'Khu nghỉ Vịnh Bông', 'Đi dạo bãi biển', 'palmtree', hotel.x, hotel.z, 6.69, 7)
 stop('sail', 'Bến Thuyền', 'Đi thuyền buồm', 'sailboat', wharf.x, -74, 1.22, 3.2)
 export const shops = [
   ['Cafe', 6.1, 'Casino Vịnh Bông', 'Vào Casino', 'crown'],
@@ -249,16 +252,15 @@ gazebo.yaw = 0
 gazebo.local = true
 wall(gazebo.x, gazebo.z, 2.06, 0.73, 2.12)
 for (const [x, z, yaw] of [
-  [-61, -48, 0.24],
-  [-55, -53, -0.04],
-  [36, -53, 0.04],
-  [53, -52, -0.84],
+  [-50.8, -62.22, 0.18],
+  [-37.15, -62.18, -0.18],
+  [38, -56, 0.04],
+  [51, -53, -0.84],
 ]) {
   solid('Terrace', x, z, 2.12, 1.57, 3.6, true, yaw, 0.93)
 }
 for (const [x, z] of [
-  [-53, -62],
-  [-28, -62],
+  [-16, -62],
   [11, -62],
   [36, -62],
 ]) {
@@ -282,15 +284,18 @@ export const lamps = [
   [-71, 26],
   [-63, -40],
   [-71, -31],
-  [-21.7, -48.5],
-  [-10.4, -48.5],
-  [13, -50],
-  [21, -50],
+  [-38.55, -54.2],
+  [-23.4, -54.2],
+  [8, -54.2],
+  [15.7, -54.2],
   [40, -58],
   [48, -58],
-  [-26, -57],
-  [-46, -56],
-  [55, -44],
+  [-50, -54],
+  [-47.8, -63],
+  [-40.2, -63],
+  [-54, -70],
+  [-34, -70],
+  [55.55, -44.35],
   [65, -44],
   ...beaches.flatMap((b) =>
     b.gates.flatMap(([a, h]) => [
@@ -305,8 +310,8 @@ for (const s of [-1, 1]) {
     [s * 4.82, -88.94],
     [s * 15.7, -104.6],
     [s * 7.14, -118],
-    [s * 5.24, -31.54],
-    [s * 5.24, 11.54],
+    [s * 5.32, -31.54],
+    [s * 5.32, 11.54],
     [s * 47.2, -16.58],
     [s * 47.2, -3.42],
     [s * 37, -39.45],
@@ -337,12 +342,11 @@ function garden(model, x, z, k, a = 0) {
 }
 for (const s of [-1, 1]) {
   for (const [x, z, k] of [
-    [11.6, -43, 0.87],
-    [39, -44, 0.89],
-    [48.55, -24, 0.93],
-    [48.55, 4, 0.87],
-    [39.5, 22, 0.81],
-    [8.55, 36, 0.97],
+    [39.5, -40.3, 0.89],
+    [48.05, -24, 0.93],
+    [48.05, 4, 0.87],
+    [39.5, 21.1, 0.81],
+    [8.55, 37, 0.91],
     [58, 27.6, 0.87],
     [11, -91.8, 0.77],
     [5.4, -113, 0.97],
@@ -350,36 +354,46 @@ for (const s of [-1, 1]) {
     garden('Palm', s * x, z, k, s * z * 0.21)
   }
 }
+for (const [x, z] of [
+  [-54, -64],
+  [-34, -65.5],
+  [-14, -55.7],
+  [27.3, -55.7],
+  [-63.5, 26],
+]) {
+  garden('Palm', x, z, 0.94, x * 1.71)
+}
 for (const [x, z, k] of [
   [13, -110, 0.94],
   [-14, -102, 0.86],
-  [52, -47, 0.94],
+  [52.2, -49.17, 0.94],
   [66, -53, 1.1],
-  [-52, -46, 0.94],
+  [-56, -53, 0.94],
   [-67, -49, 0.93],
   [60, 21, 0.82],
   [-67, 31, 0.89],
-  [-61, -23, 0.95],
-  [15, 25, 0.82],
-  [-21, 28, 0.83],
+  [-63, -23, 0.95],
+  [-63, 5, 0.95],
+  [-35, -73, 0.83],
+  [19.75, -56, 0.85],
 ]) {
   garden('Blossom', x, z, k, z * 0.19)
 }
 export const firs = [
-  [-71, -34, 0.79],
-  [31, -53, 0.78],
-  [-57, 16, 0.86],
-  [60, -33, 0.78],
+  [-71, -40, 0.79],
+  [45, -54, 0.78],
+  [-63, 15, 0.86],
+  [61.7, -37.7, 0.78],
 ]
 export const spruces = [
-  [-48, -50, 0.84, 0],
-  [24, -56, 0.84, 0.32],
-  [51, -57, 0.83, 0.44],
-  [-65, 16, 0.86, 0.34],
-  [-48, 25, 0.9, 0],
-  [48, 25, 0.9, 0.1],
-  [59, -2, 0.79, 0.1],
-  [-59, -2, 0.82, 0],
+  [-54, -73, 0.74, 0],
+  [31, -60, 0.78, 0.32],
+  [51, -58, 0.83, 0.44],
+  [-69, 17, 0.86, 0.34],
+  [-45, 35.16, 0.9, 0],
+  [45, 35.16, 0.9, 0.1],
+  [62, -1, 0.79, 0.1],
+  [-62, -2, 0.82, 0],
 ]
 for (const [x, z, k] of firs) solid('Solstice', x, z, 2.56 * k, 2.56 * k, 5, true, 0, k)
 for (const [x, z, k, yaw] of spruces) solid('Noel', x, z, 1.74 * k, 1.83 * k, 4, true, yaw, k)
@@ -394,13 +408,21 @@ for (const [x, z] of [
   [15, -108],
   [-62, -55],
   [-65, -52],
+  [-54, -61.4],
+  [-54.9, -58.8],
+  [-49.2, -77.5],
+  [-37.8, -77],
   [64, -56],
   [56, -55],
   [-69, 14],
   [66, 34],
   [-71, -21],
-  [23, -53],
-  [-26, -54],
+  [23, -55],
+  [-17.5, -55.2],
+  ...[-1, 1].flatMap((s) => [
+    [s * 20, 36.6],
+    [s * 33.7, 36.6],
+  ]),
 ]) {
   solid('Hedge', x, z, 0.91, 0.91, 1.25, true, x * 0.12, 1.07)
 }
@@ -428,7 +450,19 @@ for (let i = 0; i < 355; i++) {
   }
   const d = coast(x, z)
   if (d < 0.06 || d > 3.7) continue
-  add('Reef', x, z, angle, 0.46 + random() * 0.81, seaLevel - 0.45)
+  add(i % 3 ? 'Reef' : 'Outcrop', x, z, angle, 0.46 + random() * 0.81, seaLevel - 0.45)
+}
+// Stagger outcrops along the contour, including the rocky north point.
+for (let i = 0; i < 30; i++) {
+  const x = -62 + i * 1.12
+  add(
+    i % 3 ? 'Reef' : 'Outcrop',
+    x,
+    headland(x) - 0.6 - random() * 1.7,
+    i * 2.3,
+    0.69 + random() * 0.69,
+    seaLevel - 0.55
+  )
 }
 // A light, broken wrack line on each strand. Keep the water approaches
 // free of the large offshore reef colliders.

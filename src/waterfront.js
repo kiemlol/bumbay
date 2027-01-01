@@ -1,6 +1,5 @@
 import { Angler } from './camp/lake.js'
 import {
-  fountain,
   coast,
   decks,
   wharf,
@@ -19,8 +18,6 @@ const turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k
 // Swimming still uses the shoreline normal on the bridges. The low
 // harbour wharf remains a fishing location, separate from the crossings.
 export function shoreline(x, z) {
-  // Reserve the spray show apron for its interaction, including the north steps.
-  if (Math.hypot(x - fountain.x, z - fountain.z) < 5.69) return
   const above = decks.find((d) => overDeck(d, x, z))
   if (!above && coast(x, z) < -3.85) return
   const sign = above && (Math.sign(across(above, x, z)) || 1)

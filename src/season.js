@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { facadeLayer } from './facade.js'
 import { entrances, lamps, pads, firs, decks, wharf, spruces, deckPoint, gate, pavilion } from './town.js'
 import { group, box, oval, batch } from './art.js'
 
@@ -248,6 +249,16 @@ export function hallDoors(scene) {
       // Both leaves pivot inward around the jamb, clear of the exhibits.
       const angle = open * Math.PI * 0.49
       for (let j = 0; j < 2; j++) {
+        const panel = panels[j]
+        const leaf = panel.children[0]
+        const alpha = seen.opacity?.get(i)
+        if (alpha != null && !panel.children[1]) panel.add(facadeLayer(leaf.geometry, leaf.material))
+        leaf.visible = alpha == null
+        const layer = panel.children[1]
+        if (layer) {
+          layer.visible = !leaf.visible
+          layer.children[0].material.opacity = alpha ?? 1
+        }
         const side = j ? 1 : -1
         panels[j].rotation.y = -side * angle
         panels[j].position.set(side * (1.91 - 0.935 * Math.cos(angle)), 0, 0.03 - 0.935 * Math.sin(angle))

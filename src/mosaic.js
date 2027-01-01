@@ -1,7 +1,7 @@
 // A single world-space inlay shared by the WebGL terrain and the touch map.
 // Everything here is painted once. Road widths are in walking metres.
-import { hub, island } from './coast.js'
-import { fountain, rails, gate, pavilion } from './town.js'
+import { hub, island, hotel, boulevard } from './coast.js'
+import { rails, gate, pavilion } from './town.js'
 
 const tau = 2 * Math.PI
 const gold = '#ebb056',
@@ -95,15 +95,16 @@ export function promenadeArt(c) {
   c.lineCap = 'round'
   c.lineJoin = 'round'
   // Double brass fillets on the continuous lap and the central esplanade.
+  const { side, north, south, width, r } = boulevard
   const trims = [
-    [13.8, '#b48f81'],
-    [13.38, milk],
-    [12.42, '#c99569'],
-    [11.96, '#f4d6aa'],
-    [11.49, '#b5a7ac'],
-    [11.15, '#c2bfca'],
+    [width, '#b48f81'],
+    [width - 0.32, milk],
+    [width - 1.04, '#c99569'],
+    [width - 1.45, '#f4d6aa'],
+    [width - 1.81, '#b5a7ac'],
+    [width - 2.14, '#babccd'],
   ]
-  trace(() => c.roundRect(-55, -50, 110, 79, 18), trims)
+  trace(() => c.roundRect(-side, north, side * 2, south - north, r), trims)
   trace(() => {
     c.moveTo(0, -58)
     c.lineTo(0, 52)
@@ -115,10 +116,10 @@ export function promenadeArt(c) {
     [10, '#d29d60'],
     [9.55, '#c6c0cc'],
   ])
-  for (const x of [-55, 55]) {
-    for (const z of [hub.z, -43.45, 22.5]) {
+  for (const x of [-side, side]) {
+    for (const z of [hub.z, north + 5.27, south - 5.27]) {
       c.save()
-      c.translate(z === hub.z ? x : x * 0.914, z)
+      c.translate(z === hub.z ? x : x - Math.sign(x) * 5.27, z)
       for (const [r, tint] of [
         [4, '#8f7b87'],
         [3.68, milk],
@@ -145,10 +146,10 @@ export function promenadeArt(c) {
     [1.97, '#e5c1a5'],
   ])
   for (const [x, z, r] of [
-    [fountain.x, fountain.z, 5.18],
+    [hotel.x, hotel.z + 10.4, 5.38],
     [gate.x, gate.z, 4.95],
-    [0, -49.4, 5.75],
-    [0, 28.5, 5.78],
+    [0, north, 5.75],
+    [0, south, 5.78],
     [pavilion.x, pavilion.z, 6.26],
     [island.x, island.z, 17.55],
     [hub.x, hub.z, 15.64],
@@ -186,6 +187,7 @@ export function promenadeArt(c) {
     ring(c, r, col, w)
   c.restore()
   rose(c, hub, 8.15)
+  rose(c, { x: hotel.x, z: hotel.z + 10.4 }, 4.24, true)
   rose(c, island, 6.08, true)
-  for (const z of [-49.4, 28.5, gate.z]) rose(c, { x: 0, z }, 3.16, true)
+  for (const z of [north, south, gate.z]) rose(c, { x: 0, z }, 3.16, true)
 }

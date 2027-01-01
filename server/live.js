@@ -1,6 +1,7 @@
 import { readTrick, spar } from './spar.js'
 import { randomBytes } from 'node:crypto'
 import { WebSocketServer, WebSocket } from 'ws'
+import { hub } from '../src/coast.js'
 import { nearSpeaker } from '../src/station.js'
 import { pose } from './phone.js'
 import { visitor } from '../src/cafe/room.js'
@@ -27,13 +28,22 @@ export function createLobby({
     { x: -1.52, z: 3.44 },
     { x: 1.52, z: 3.44 },
   ]
-  // The axial walk is flanked by water. Queue the rest on the open
-  // compass mosaic, leaving the corner flower beds and arch rails clear.
-  for (let row = 0; row < 7; row++)
-    for (let col = -3; col <= 3; col++) {
-      if ((row === 0 || row === 6) && Math.abs(col) === 3) continue
-      spots.push({ x: col * 2.42, z: -2.75 - row * 2.42 })
+  // Two rings inside the flower beds. Keep the fountain, speaker, and
+  // the four axial approaches clear while reserving up to 40 arrivals.
+  for (const [radius, count] of [
+    [5.9, 17],
+    [8.25, 24],
+    [10.55, 32],
+  ]) {
+    for (let i = 0; i < count; i++) {
+      const a = (i * Math.PI * 2) / count
+      const x = Math.sin(a) * radius,
+        z = Math.cos(a) * radius
+      if (radius > 8 && x < -3.7 && z > 3.7) continue
+      if (radius > 10 && Math.min(Math.abs(x), Math.abs(z)) > 3) continue
+      spots.push({ x: hub.x + x, z: hub.z + z })
     }
+  }
   function arrival(me) {
     const now = clock()
     for (const [user, r] of arrivals) if (now >= r.until) arrivals.delete(user)

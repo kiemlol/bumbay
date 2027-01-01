@@ -87,7 +87,7 @@ export class Plaza {
     this.clearLine = (a, b) => clearPath(a, b, (x, z) => !blocked(x, z))
     this.catchCount = 0
     this.dayMode = 0
-    this.winter = false
+    this.winter = true
     this.reset()
   }
   reset(pad = -1) {

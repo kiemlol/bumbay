@@ -8,28 +8,36 @@ export const rim = { x: 79, top: -64, bottom: 53, r: 18 }
 export const promenade = -60
 export const beaches = [
   {
-    left: -56,
+    left: -27,
     right: -5,
     gates: [
-      [-48, -35],
-      [-23, -11],
+      [-24, -19],
+      [-13, -8],
     ],
   },
   { left: 5, right: 40, gates: [[16, 32]] },
 ]
-export const beachWalk = { x: -44, z: -65 }
+export const beachWalk = { x: -21.5, z: -65 }
 const { sin, cos, min, max, hypot, abs } = Math
 function smooth(v) {
   const t = min(1, max(0, v))
   return t * t * (3 - 2 * t)
 }
+// The stone apron and rail share this profile. The two eased shoulders
+// meet the original quay tangentially, with a broad crown behind the hotel.
+export const hotel = { x: -44, z: -69 }
+export function headland(x) {
+  const u = Math.abs(x - hotel.x)
+  return rim.top - 16 * smooth((17 - u) / 10) - 2 * smooth((17 - u) / 13)
+}
+export const boulevard = { side: 55, north: -47.8, south: 29, r: 18, width: 9 }
 export function cove(x) {
   if (x > beaches[0].left && x < beaches[0].right) return beaches[0]
   if (x > beaches[1].left && x < beaches[1].right) return beaches[1]
 }
 export function tideline(x) {
   const bay = cove(x)
-  if (!bay) return rim.top
+  if (!bay) return headland(x)
   const span = bay.right - bay.left
   const u = (x - bay.left) / span
   const envelope = smooth(min(u, 1 - u) * 4.5)
@@ -56,7 +64,7 @@ export function coast(x, z) {
 
   const outer = rounded(a - rimX(z), max(z - rim.bottom, rim.top - z), rim.r)
   if (z < -55) {
-    const beach = a < 57 ? outer + (tideline(x) - rim.top) * smooth((-55 - z) / 5) : outer
+    const beach = outer + (tideline(x) - rim.top) * smooth((-55 - z) / 5)
     return min(beach, hypot(a, z - island.z) - island.r)
   }
   const b = abs(z - hub.z)

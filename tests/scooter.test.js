@@ -96,7 +96,7 @@ test('Three SH views share the walking lens outside and never change on throttle
   const g = new Plaza()
   for (const passenger of [0, 1]) {
     g.reset()
-    Object.assign(g.hero, { x: 0, z: -10 })
+    Object.assign(g.hero, { x: 0, z: -22 })
     g.viewAngle = g.orbit = -Math.PI / 2
     g.pitch = g.pitchGoal = 0.139
     assert(mount(g, passenger))

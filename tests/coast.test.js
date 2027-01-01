@@ -72,7 +72,12 @@ test('Rounded seawalls wrap the four lagoons, terraces and island with continuou
     const n = Math.hypot(x1 - x2, z1 - z2)
     for (let i = 0; i < n; i++) assert(obstruction(x1 + ((x2 - x1) * i) / n, z1 + ((z2 - z1) * i) / n))
   }
-  for (let z = -107; z <= 50; z += 0.25) assert(!blocked(0, z, 0.31), z)
+  // Follow the clear path around the new fountain, including both joins.
+  for (let z = -107; z <= 50; z += 0.25) {
+    const x = Math.sqrt(Math.max(0, 6.3 ** 2 - (z - hub.z) ** 2))
+    assert(!blocked(x, z, 0.31), z)
+    assert(!blocked(-x, z, 0.31), z)
+  }
   for (const [x, z] of [
     [-52, 31.5],
     [54, -10],

@@ -1,3 +1,4 @@
+import { facadeLayer } from './facade.js'
 import { beacon } from './lamps.js'
 import { waterworks } from './fountain.js'
 import * as T from 'three'
@@ -101,7 +102,7 @@ function finish(atlas, breeze, clock, u) {
 const foliage = /^(Palm|Blossom|Shade|Cypress|Solstice)$/
 const minor = /^(Pebbles|Shell)$/
 const reflective =
-  /^(Regatta|Ensign|Rotunda|Palm|Blossom|Quay|Noel|Aurora|Canal|Crossing|Wharf|Light|Clock|Hotel|Reef|Shade|Solstice|Lamp)$/
+  /^(Regatta|Ensign|Rotunda|Palm|Blossom|Quay|Noel|Aurora|Canal|Crossing|Wharf|Light|Clock|Hotel|Reef|Outcrop|Shade|Solstice|Lamp)$/
 // Each Blender panel starts with a post and ends at the next one's post.
 // Reuse its centre post and baked shading at gates and bridge openings.
 function railEnds(scene, panel, paint) {
@@ -140,6 +141,7 @@ export function instances(scene, library, paint, leaves) {
     if (!facades.has(wall)) {
       const { x, z, halfWidth: w, halfDepth: d, height: h } = wall
       facades.set(wall, {
+        fade: 0,
         box: new T.Box3(new T.Vector3(x - w, -1, z - d), new T.Vector3(x + w, h, z + d)).expandByScalar(0.42),
       })
     }
@@ -164,25 +166,13 @@ export function instances(scene, library, paint, leaves) {
     o.updateMatrix()
     const bounds = library[model].boundingBox.clone().applyMatrix4(o.matrix)
     const hall = model === 'Cafe' ? cafePad : model === 'Garage' ? garagePad : site.hall
-    // Latticework and open arches have no walls. Keep the passage visible
-    // when the lens is under a roof. Test the lintel separately from the floor.
-    let screen
-    if (model === 'Regatta' || model === 'Rotunda') {
-      screen = bounds.clone()
-      screen.min.y = model === 'Regatta' ? 4.64 : 4.88
-    } else if (/^(Lamp|Ensign|Noel|Solstice|Blossom|Palm|Cypress|Parasol)$/.test(model)) {
-      const width = model === 'Lamp' || model === 'Ensign' ? 0.64 : 1.28
-      screen = new T.Box3(
-        new T.Vector3(x - width, 0, z - width),
-        new T.Vector3(x + width, bounds.max.y, z + width)
-      )
-    }
+    // Only game halls, their roofs and actual buildings have a facade.
+    const facade = facadeFor(site.facade)
     ;(byName[model] ??= []).push({
       x,
       z,
       hall,
-      screen,
-      facade: facadeFor(site.facade),
+      facade,
       warm: site.warm,
       bounds,
       matrix: o.matrix.clone(),
@@ -208,6 +198,7 @@ export function instances(scene, library, paint, leaves) {
       street: layer(name, false),
       map: layer(name + '_LOD', false),
       tiny,
+      landscape: bush || /^(Reef|Outcrop|Garland|Hedge|Fountain)$/.test(name),
     }
   })
   const frustum = new T.Frustum(),
@@ -216,15 +207,26 @@ export function instances(scene, library, paint, leaves) {
   const intervenes = (box) =>
     box.containsPoint(ray.origin) || !!(ray.intersectBox(box, hit) && hit.distanceTo(ray.origin) < end)
   const seen = new Set()
-  return (camera, hero, overview, winter, focus) => {
+  seen.opacity = new Map()
+  let previous = 0
+  return (camera, hero, overview, winter, focus, time) => {
+    const step = time == null ? 1 : Math.min(1, Math.max(0, time - previous) * 6)
+    previous = time
     if (focus) {
       ray.origin.copy(camera.position)
       ray.direction.subVectors(focus, camera.position)
       end = ray.direction.length() - 0.45
       ray.direction.normalize()
-      for (const facade of facades.values()) facade.hidden = intervenes(facade.box)
+    }
+    for (const wall of facades.values()) {
+      wall.fade = !focus
+        ? 0
+        : intervenes(wall.box)
+          ? Math.min(1, wall.fade + step)
+          : Math.max(0, wall.fade - step)
     }
     seen.clear()
+    seen.opacity.clear()
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     // Shift only the far clipping plane up to the opaque fog plane.
     // A box touching the view remains fully detailed, including foreground occluders.
@@ -233,6 +235,7 @@ export function instances(scene, library, paint, leaves) {
       const { local, street, map, tiny } = set
       local.count = street.count = map.count = 0
       for (const entry of set.items) {
+        if (entry.layer) entry.layer.visible = false
         if (
           (entry.warm && winter) ||
           ((set.name === 'Solstice' || set.name === 'Noel') && !winter) ||
@@ -240,10 +243,32 @@ export function instances(scene, library, paint, leaves) {
         )
           continue
         if (!frustum.intersectsBox(entry.bounds)) continue
-        if (focus && (entry.facade?.hidden || (entry.screen && intervenes(entry.screen)))) continue
         if (entry.hall !== undefined) seen.add(entry.hall)
+        const fade = entry.facade?.fade
+        if (fade) {
+          // A shared instanced material must never dim the other houses.
+          if (!entry.layer) {
+            const layer = facadeLayer(library[set.name], paint)
+            layer.matrixAutoUpdate = false
+            layer.matrix.copy(entry.matrix)
+            layer.matrixWorldNeedsUpdate = true
+            entry.layer = layer
+            scene.add(layer)
+          }
+          const alpha = 1 - 0.76 * fade * fade * (3 - 2 * fade)
+          entry.layer.visible = true
+          entry.layer.children[0].material.opacity = alpha
+          if (entry.hall !== undefined) seen.opacity.set(entry.hall, alpha)
+          continue
+        }
         const shadow = !tiny && Math.abs(entry.x - hero.x) < 21 && Math.abs(entry.z - hero.z) < 21
-        const mesh = overview ? map : shadow ? local : street
+        // The same silhouettes serve the panorama and the far shore.
+        // Use the lens, not the avatar, so near-camera plants keep their detail.
+        if (set.landscape && !overview) {
+          const distance = entry.bounds.distanceToPoint(camera.position)
+          entry.far = distance > (entry.far ? 31 : 35)
+        }
+        const mesh = overview || entry.far ? map : shadow ? local : street
         mesh.setMatrixAt(mesh.count++, entry.matrix)
       }
       for (const mesh of [local, street, map]) {
@@ -440,7 +465,7 @@ export function buildTown(scene, renderer, library, u) {
       party(plaza.elapsed, id)
     },
     update(t, camera, plaza, overview, focus) {
-      const seen = display(camera, plaza.hero, overview, plaza.winter, focus)
+      const seen = display(camera, plaza.hero, overview, plaza.winter, focus, t)
       water(t, camera, plaza)
       return seen
     },

@@ -11,7 +11,7 @@ test('The cabinet faces the river and players walk to the front of it to choose 
   const g = new Plaza()
   const i = places.findIndex((p) => p.id === 'radio')
   const { x, z, yaw } = speaker
-  assert.equal(z, fountain.z)
+  assert.ok(Math.hypot(x - fountain.x, z - fountain.z) < 10)
   assert.ok((river.z - z) * Math.cos(yaw) > 0)
   assert.ok(blocked(x, z))
   g.explore(i)

@@ -8,6 +8,7 @@ import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
 import kit
+import arboretum
 import pack
 from kit import asset, box, detail, ell, lathe, mesh, post, ring, transform, tube, zero
 
@@ -70,51 +71,8 @@ def lantern():
     lathe(gold,zero,[(0,4.2),(.15,4.22),(.17,4.29),(.09,4.36),(.18,4.51),(.16,4.63),(0,4.92)],16)
 
 
-def crown(name, palette, seed):
-    asset(name)
-    rng=Random(seed)
-    # Tapered grafts, buttress roots and small offshoots carry clusters of
-    # scalloped leaf masses. Separate folded leaves catch the rim light.
-    def branch(points, r, c):
-        for i,(a,b) in enumerate(zip(points,points[1:])):
-            post(c,a,b,r[i],r[i+1],9)
-            if i: ell(c,a,(r[i]*1.05,)*3,9,5)
-    branch([(0,-.15,0),(-.12,.48,0),(.13,1.46,.07),(.04,2.05,.2),
-            (.31,2.88,0),(.16,4.4,-.21)],[.46,.323,.253,.238,.142,.08],bark)
-    for i in range(8):
-        a=tau*i/8
-        branch([(-.08,.52,0),(.31*sin(a),.13,.31*cos(a)),
-                (rng.uniform(.56,1)*sin(a),-.044,.87*cos(a))],[.195,.148,.03],heart)
-    for i in range(11):
-        y=2.62+i*.21
-        r=(1.91-i*.131) if i<10 else .11
-        with transform(zero,(0,i*2.4+seed,0)):
-            mid=(r*.61,y-.71,.08)
-            branch([(0,y-1.27,0),mid,(r*.81,y-.33,-.08),(r,y,.1)],
-                   [.154-i*.006,.103,.072,.04],heart)
-            branch([mid,(r*.76,y-.4,.42),(r*.8,y+.12,.64)],[.087,.054,.016],bark)
-            for j in range(4):
-                x,z=r+.53*sin(2.4*j),.59*cos(2.4*j)
-                yy=y+.14*sin(i+j*4.5)
-                w=rng.uniform(.62,.95)
-                h=w*rng.uniform(.62,.88)
-                rows=[]
-                for v in range(7):
-                    t=v*pi/6
-                    row=[]
-                    for u in range(11):
-                        a=u*tau/11
-                        size=w*sin(t)*(1+.088*sin(5*a+i)+.083*cos(3*t+a+v))
-                        row.append((x+size*sin(a),yy-h*cos(t)+.089*sin(3*a+i)*sin(t),z+size*cos(a)))
-                    rows.append(row if v not in [0,6] else row[:1])
-                kit._surface(palette[(j+i+seed)%3+1],rows)
-                with detail():
-                    for k in range(14):
-                        a=k*2.4+i
-                        v=rng.uniform(.32,2.4)
-                        with transform((x+w*sin(a)*sin(v),yy+h*cos(v),z+w*cos(a)*sin(v)), (0,a,rng.random())):
-                            mesh(rng.choice(palette),[(0,-.17,0),(-.118,.047,.1),(0,.16,.11),(.118,.047,.1),(0,.04,.158)],
-                                 [(u,(u+1)%4,4) for u in range(4)])
+def crown(name, seed):
+    arboretum.isle_tree(name, seed)
     # Pendants on branches
     for i in range(5):
         a=i*2.4+seed
@@ -148,7 +106,8 @@ def flowers():
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 lantern()
-crown("Cherry",["ffe7cc","f491ab","ffbdbe","ec789b","fff2d9"],2)
-crown("Maple",["ffeca1","ffbf41","fa7735","df5030","ffde51"],5)
+crown("Cherry", 2)
+crown("Maple", 5)
+arboretum.fir()
 flowers()
 pack.save(kit.models,kit.construct,binary_path="public/lake.bin",blend_path="models/Ho-Thong.blend")

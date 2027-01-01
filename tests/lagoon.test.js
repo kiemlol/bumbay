@@ -163,8 +163,8 @@ test('Show pressure and the camera blend out when an active water show is interr
   assert.equal(pressure.value, 0)
 })
 
-test('The whale, map and visitor share the paver facing Survival, with both former plots clear', () => {
-  assert.deepEqual(fountain, { x: -7, z: 25 })
+test('The whale faces arrivals at the centre of the compass and leaves the south road clear', () => {
+  assert.deepEqual(fountain, { x: 0, z: -10 })
   const bowls = sites.filter((p) => p.model === 'Fountain')
   assert.equal(bowls.length, 1)
   assert.equal(bowls[0].x, fountain.x)
@@ -184,7 +184,7 @@ test('The whale, map and visitor share the paver facing Survival, with both form
     assert(!blocked(g.hero.x, g.hero.z))
   }
   assert.equal(g.active, i)
-  assert(g.hero.z < fountain.z)
+  assert(g.hero.z > fountain.z)
   assert.equal(fishingSpot(g.hero.x, g.hero.z), undefined)
 })
 

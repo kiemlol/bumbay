@@ -11,7 +11,7 @@ const order = [3, 1, 2, 0]
 const taps = [0, 30, 60, 90]
 function openSquare() {
   const g = new Plaza()
-  Object.assign(g.hero, { x: -5, z: -10, a: 0 })
+  Object.assign(g.hero, { x: -5, z: 28, a: 0 })
   return g
 }
 

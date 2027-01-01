@@ -49,6 +49,108 @@ function fabric(g, n, m, fn, tone) {
   geo.computeVertexNormals()
   g.add(new T.Mesh(geo, mat))
 }
+// Split stone courses with a shared dip, a worn leading edge and a damp
+// lower band. The cascade cliff is baked into the background in one draw.
+// Keep variation local so the seeded positions of plants and fish stay put.
+function ledge(parent, x, y, z, rx, ry, rz, tint, moss = false) {
+  const seed = x * 2.56 + z * 1.86 + y
+  const n = rx < 0.5 ? 7 : 10
+  const pos = [],
+    colors = [],
+    faces = []
+  const base = new T.Color(tint)
+  const rows =
+    rx < 0.5
+      ? [
+          [-1, 0.68, 0.66],
+          [-0.14, 1, 0.78],
+          [0.7, 0.82, 1],
+          [1, 0.49, 1.17],
+        ]
+      : [
+          [-1, 0.86, 0.59],
+          [-0.66, 1.03, 0.72],
+          [0.27, 1, 0.88],
+          [0.61, 0.93, 0.92],
+          [0.87, 0.85, 1.12],
+          [1, 0.69, 1.16],
+        ]
+  for (const [j, [level, r, light]] of rows.entries()) {
+    for (let i = 0; i < n; i++) {
+      const a = ((i + 0.136 * cos(i * 6.73 + seed)) * tau) / n + seed
+      const radius = r * (1 + 0.147 * sin(3 * a + seed) + 0.052 * cos(i * 7.41 + level))
+      const rise = 0.109 * cos(a + seed) + 0.136 * sin(a * 2.0) + 0.061 * sin(i * 3.5 + j)
+      pos.push(rx * (radius * cos(a) + 0.135 * level), ry * (level + rise), rz * radius * sin(a))
+      const cap = moss && j >= rows.length - 2
+      const tone = cap ? new T.Color(j === rows.length - 1 ? 0x91bf51 : 0x527f4b) : base.clone()
+      colors.push(...tone.multiplyScalar(light * (0.94 + 0.078 * cos(i * seed))).toArray())
+      if (j) {
+        const a = (j - 1) * n + i,
+          b = (j - 1) * n + ((i + 1) % n)
+        faces.push(a, a + n, b + n, a, b + n, b)
+      }
+    }
+  }
+  const top = (rows.length - 1) * n
+  for (let i = 1; i < n - 1; i++) faces.push(0, i, i + 1, top, top + i + 1, top + i)
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geo.setIndex(faces)
+  geo.computeVertexNormals()
+  // Split the larger faces so the light catches the chipped edges.
+  if (rx > 0.7) {
+    const flat = geo.toNonIndexed()
+    flat.computeVertexNormals()
+    const normals = flat.attributes.normal
+    const smooth = geo.attributes.normal
+    const shade = flat.attributes.color
+    const v = new T.Vector3(),
+      w = new T.Vector3()
+    for (let i = 0; i < normals.count; i++) {
+      v.fromBufferAttribute(normals, i).lerp(w.fromBufferAttribute(smooth, faces[i]), 0.32).normalize()
+      normals.setXYZ(i, v.x, v.y, v.z)
+      const value = 0.98 + 0.1 * cos(seed + Math.floor(i / 6) * 4.27)
+      shade.setXYZ(i, shade.getX(i) * value, shade.getY(i) * value, shade.getZ(i) * value)
+    }
+    flat.setIndex(Array.from({ length: normals.count }, (_, i) => i))
+    geo.copy(flat)
+  }
+  const piece = new T.Mesh(geo, mat)
+  piece.position.set(x, y, z)
+  parent.add(piece)
+}
+
+// Radial sprays of arched leaves rooted in the moss above the falls.
+function fern(parent, x, y, z, size) {
+  const geo = new T.BufferGeometry()
+  const pos = [],
+    faces = [],
+    colors = []
+  for (let i = 0; i < 14; i++) {
+    const a = i * 2.4 + x + z
+    const reach = size * (0.8 + 0.23 * cos(i * 2.86))
+    const h = size * (0.96 + 0.5 * sin(a))
+    const w = 0.16 * size
+    const n = pos.length / 3
+    const point = (d, v, t, c) => {
+      pos.push(x + reach * d * cos(a) - w * t * sin(a), y + v * h, z + reach * d * sin(a) + w * t * cos(a))
+      colors.push(...new T.Color(c).toArray())
+    }
+    point(0, 0, 0, 0x25563f)
+    point(0.43, 0.76, -1, 0x62a748)
+    point(0.44, 0.88, 0, 0x85cb5e)
+    point(0.43, 0.76, 1, 0x447f3d)
+    point(1, 0.46 + 0.12 * sin(i), 0, 0xafcc58)
+    for (const v of [0, 1, 2, 0, 2, 3, 1, 4, 2, 2, 4, 3]) faces.push(n + v)
+  }
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geo.setIndex(faces)
+  geo.computeVertexNormals()
+  parent.add(new T.Mesh(geo, mat))
+}
+
 function pitch(g, c) {
   const dark = new T.Color(c).multiplyScalar(0.51)
   for (let s of [-1, 1]) {
@@ -108,27 +210,6 @@ function lantern(g, x, y, z) {
   for (let s of [-1, 1]) cyl(a, ink, 0, s * 0.214, 0, 0.142, 0.088, 0.201, 12)
   cyl(a, wood, 0, 0.264, 0, 0.061, 0.083, 0.202)
   ring(a, rope, 0, 0.358, 0, 0.098, 0.021)
-}
-function pine(far = false) {
-  const g = group()
-  bar(g, wood, [0, 0, 0], [0, 6, 0], 0.28, 0.097, 9)
-  for (let i = 0; i < 5; i++) {
-    const r = 1.982 - i * 0.304
-    const pal = [0x104e50, 0x146053, 0x1e7661, 0x369267, 0x5bb968]
-    fabric(
-      g,
-      far ? 15 : 40,
-      far ? 2 : 5,
-      (u, v) => {
-        const a = u * tau + i,
-          w = r * (1 - v * 0.996) ** 1.35 * (0.9 + 0.103 * cos(a * 9) + 0.029 * sin(24 * a))
-        return [w * cos(a), 1.569 + i * 1.059 + v * 2.35 + (1 - v) * 0.194 * sin(11 * a), w * sin(a)]
-      },
-      (u, v) => new T.Color(pal[i]).multiplyScalar((0.64 + 0.4 * v) * (0.94 + 0.157 * sin(u * 58.5)))
-    )
-    if (!far) cyl(g, 0x174940, 0, 1.71 + i * 1.06, 0, r * 0.689, 0.39, r * 0.492, 10)
-  }
-  return bake(g)
 }
 function repeated(scene, obj, poses, shadow = true) {
   const m = new T.InstancedMesh(obj.geometry, obj.material, poses.length),
@@ -285,7 +366,7 @@ export function bakeTrail(reefGeometry, report = () => {}) {
   for (let i = 0; i < 34; i++) {
     const x = -5 + (i - 17) * 1.62
     const h = 0.51 + rand() * 1.55
-    oval(bg, i % 2 ? 0x6b9895 : 0x567486, x, -0.55, -48 - rand() * 1.67, 2.415, h + 0.32, 2.66, 8)
+    ledge(bg, x, -0.55, -48 - rand() * 1.67, 2.415, h + 0.32, 2.66, i % 2 ? 0x6b9895 : 0x567486, true)
   }
   for (let i = -4; i <= 4; i++) {
     const h = 4.46 - Math.abs(i) * 0.59 + rand()
@@ -294,28 +375,31 @@ export function bakeTrail(reefGeometry, report = () => {}) {
       const r = 1.67 - k * 0.118,
         y = h * (0.12 + k * 0.258) - 0.39,
         z = -41.864 - k * 0.34
-      const m = cyl(bg, [0x39526c, 0x536883, 0x627783, 0x61817c][k], x, y, z, r, h * 0.365, r * 1.156, 7)
-      m.rotation.y = i * 0.34
+      const lean = sin(i * 3.1 + k * 2.46)
+      ledge(
+        bg,
+        x + lean * 0.37,
+        y + 0.21 * sin(i + k),
+        z + 0.34 * cos(k + i * 3.72),
+        r * 1.16,
+        h * (0.216 + 0.053 * lean),
+        r * 1.023,
+        [0x3c5773, 0x566985, 0x637987, 0x84918a][k],
+        k === 3
+      )
       if (k === 3) {
-        const turf = cyl(bg, 0x73a741, x, y + h * 0.2, z, r * 0.981, 0.387, r * 1.061, 7)
-        turf.rotation.y = m.rotation.y
         for (let j = 0; j < 4; j++)
-          oval(bg, 0x77be65, x + rand() - 0.5, y + h * 0.224, z + rand() * 0.97, 0.62, 0.36, 0.629, 7)
+          fern(bg, x + rand() - 0.5, y + h * 0.158, z + rand() * 0.97, 0.45 + 0.19 * cos(i + j))
       }
     }
     if (Math.abs(i) > 1) {
-      for (let k = 0; k < 5; k++)
-        oval(
-          bg,
-          k % 2 ? 0x69a249 : 0x457f50,
-          x + rand() * 1.7,
-          0.203,
-          -40.08 + rand() * 0.36,
-          0.65,
-          0.97,
-          0.76,
-          8
-        )
+      for (let k = 0; k < 5; k++) {
+        const x0 = x + rand() * 1.7,
+          z0 = -40.08 + rand() * 0.36
+        const h0 = 0.73 + 0.55 * sin(i * 4.21 + k * 1.37)
+        ledge(bg, x0, -0.13, z0, 0.83, h0, 0.938, k % 2 ? 0x626676 : 0x718886, true)
+        fern(bg, x0, h0 * 0.83 - 0.122, z0 + 0.219, 0.413 + 0.113 * cos(i + k))
+      }
     }
   }
   const spray = Array.from({ length: 106 }, () => [
@@ -328,7 +412,7 @@ export function bakeTrail(reefGeometry, report = () => {}) {
     foam.rotation.x = PI / 2
     foam.scale.y = 0.56
   }
-  const shapes = { sky: bake(bg), terrain: terrain(rand), pines: pine(true), near: pine() }
+  const shapes = { sky: bake(bg), terrain: terrain(rand) }
   const sizes = groveSizes(rand)
   report(60)
   for (let i = 0; i < 5300; i++) {
@@ -337,7 +421,7 @@ export function bakeTrail(reefGeometry, report = () => {}) {
       d = depth(x, z)
     if (Math.abs(d) > 0.32 || Math.abs(x) < 2.1) continue
     const size = rand() * 0.21 + 0.056
-    oval(land, i % 2 ? 0xe3ad72 : 0x9c8678, x, -0.46 - d, z, size, size * 0.57, size * 0.86, 7)
+    ledge(land, x, -0.46 - d, z, size, size * 0.57, size * 0.86, i % 2 ? 0xd4a481 : 0x9c8678)
   }
   const pebbles = [],
     rocks = []
@@ -451,7 +535,7 @@ export function bakeTrail(reefGeometry, report = () => {}) {
   const fire = group(timber, 4.7, 0, 5.8)
   for (let i = 0; i < 12; i++) {
     const a = (i * tau) / 12
-    oval(fire, i % 3 ? 0x655954 : 0x897668, cos(a) * 0.974, 0.143, sin(a) * 0.974, 0.312, 0.218, 0.301, 8)
+    ledge(fire, cos(a) * 0.974, 0.143, sin(a) * 0.974, 0.312, 0.218, 0.301, i % 3 ? 0x655954 : 0x897668)
     if (i % 2 === 0) bar(fire, wood, [0.71 * cos(a), 0.179, 0.71 * sin(a)], [0, 0.704, 0], 0.156, 0.14)
   }
   for (let j = -1; j <= 1; j++) {
@@ -576,8 +660,10 @@ export function trail(scene, library, kit = bakeTrail(library.Reef)) {
   const lights = []
   const foliage = landmarks(scene, library, lights, sizes)
   lights.push(...kit.lights)
-  const drawPines = repeated(scene, new T.Mesh(shapes.pines, mat), trees.slice(0, -6), false)
-  const drawNear = repeated(scene, new T.Mesh(shapes.near, mat), trees.slice(-6))
+  const needles = mat.clone()
+  needles.side = T.DoubleSide
+  const drawPines = repeated(scene, new T.Mesh(library.Fir_LOD, needles), trees.slice(0, -6), false)
+  const drawNear = repeated(scene, new T.Mesh(library.Fir, needles), trees.slice(-6))
   const frustum = new T.Frustum(),
     projection = new T.Matrix4()
   const drawShore = repeated(scene, new T.Mesh(library.Pebbles, mat), pebbles, false)

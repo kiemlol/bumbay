@@ -1,4 +1,4 @@
-import { sandWeight, promenade } from './coast.js'
+import { sandWeight, promenade, hotel } from './coast.js'
 import { swimArea } from './swim.js'
 import {
   rails,
@@ -170,7 +170,8 @@ export function prepareChart(plan, mask) {
   }
   place('Đảo Dã Ngoại', island.x, island.z - 23)
   place('Bến tàu', wharf.x, wharf.end - 3)
-  place('Bãi cát Sao Mai', -44, -76)
+  place('Vịnh Bông', hotel.x, hotel.z - 12)
+  place('Bãi cát Sao Mai', -13, -70)
   place('Lầu Ngọc Trai', pavilion.x, pavilion.z - 12)
   place('San Hô', wheel.x, wheel.z - 12)
   place('Casino', 73, cafeEntrance.z - 3)

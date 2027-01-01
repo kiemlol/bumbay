@@ -76,7 +76,7 @@ test('Manual input cancels auto-walk and cannot leave the waterfront', () => {
   for (const [x, z, dx, dz] of [
     [17, 50.8, 0, 1],
     [74, 10, 1, 0],
-    [-41, -62, 0, -1],
+    [-21.5, -62, 0, -1],
     [0, -121, 0, -1],
   ]) {
     p.reset()

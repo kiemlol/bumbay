@@ -38,7 +38,7 @@ const hulls = moorings.map(([x, z, yaw]) => ({ x, z, c: cos(yaw), s: sin(yaw) })
 const reefs = new Map()
 const key = (x, z) => Math.floor(x / 6) + 64 * Math.floor(z / 6)
 for (const p of sites) {
-  if (p.model !== 'Reef' || p.scale < 0.49) continue
+  if ((p.model !== 'Reef' && p.model !== 'Outcrop') || p.scale < 0.49) continue
   const r = p.scale * 1.28 + 0.52
   for (let a = Math.floor((p.x - r) / 6); a <= Math.floor((p.x + r) / 6); a++)
     for (let b = Math.floor((p.z - r) / 6); b <= Math.floor((p.z + r) / 6); b++) {

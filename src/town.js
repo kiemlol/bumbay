@@ -313,7 +313,10 @@ function garden(model, x, z, k, a = 0) {
 // behind the two terraces and keep the gate, pier and pavilion axes open.
 for (const s of [-1, 1]) {
   for (const t of [-1, 1]) {
-    garden('Palm', s * 35.2, hub.z + t * 31.78, 0.76, s * t)
+    // The southern footway is wider. Move the crowns away from the
+    // camera behind visitors facing Paddock and Anglers.
+    if (t > 0) garden('Palm', s * 34.4, south - 6.45, 0.72, s)
+    else garden('Palm', s * 35.2, north + 6.02, 0.76, -s)
     // The western arcade is longer by one hall. Leave its diagonal view open.
     const alongBank = s < 0 && t > 0 ? 17.5 : 21
     garden('Palm', s * 47.3, hub.z + t * alongBank, 0.8, s * t * 2.3)

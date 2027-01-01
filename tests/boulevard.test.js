@@ -167,7 +167,7 @@ test('Trees, banners and lamps leave the main sightlines clear on portrait and l
     scenery.push(mesh)
   }
 
-  // Sample the head and torso, centre of the entrance and three points on
+  // Sample the head, shoulders and torso, entrance and three points on
   // the marquee. A clear walking line alone does not catch an overhead frond.
   let rays = 0
   for (const aspect of [0.45, 1.55]) {
@@ -182,6 +182,8 @@ test('Trees, banners and lamps leave the main sightlines clear on portrait and l
       for (const [px, py, pz] of [
         [x, 1.7, z],
         [x, 2.8, z],
+        [x + 0.73 * c, 2.45, z - 0.73 * s],
+        [x - 0.73 * c, 2.45, z + 0.73 * s],
         [tx, 1.9, tz],
         [tx, 5.45, tz],
         [tx + 1.6 * c, 4, tz - 1.6 * s],

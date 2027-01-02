@@ -2,7 +2,15 @@
 
 Xem [hướng dẫn và ảnh trong game](docs/v10/LA-BAN.md). Nhánh `feature/v10-compass-bay` lấy nền online `50dc206`. Miền `bumpmap.style.dev` chạy riêng trên `vm-ca071fc3f1b7443b9a8023f4a6574916`. Chỉ cập nhật máy này cho vòng thử bản đồ. Giữ riêng mã mời, khóa phiên, nhạc và SQLite. Chờ chủ dự án duyệt trước khi hợp nhất.
 
-## Bản đang chạy · `bay-6da2558`
+## Bản đang chạy · Đua xe bốn map · `bay-0eff234`
+
+- Đã triển khai mã `0eff234` lên [bản thử](https://bumpmap.style.dev/), sao lưu và kiểm tra SQLite trước khi chuyển phiên bản. Dịch vụ đang hoạt động, đăng nhập, trang game, trang đua, dữ liệu bốn map và health check đều trả đúng kết quả.
+- Thay hoàn toàn đua xe Neon cũ bằng bốn đường đua từ `kiemlol/Duaxe`. Dùng nhân vật, trang phục và xe gara Bump Bay, chỉ chọn được xe đã sở hữu. Đua hiện theo cơ chế nguồn gốc, một người chơi cùng năm đối thủ máy.
+- Đạt 339/339 kiểm thử, tạo được bản VM và offline. Kiểm tra trên Chromium cả bốn map, SH, Dream, Manta, tạm dừng, trao giải, xem lại, trở về và mở lại cuộc đua. [Báo cáo và ảnh](docs/v10/DUA-XE.md), [hướng dẫn dữ liệu](cup/README.md).
+- Bản thử chạy riêng trên VM đã ghi ở trên. Nhánh chính `feature/v10-freestyle-server` vẫn giữ riêng, chưa hợp nhất.
+- Chưa bổ sung phòng đua nhiều người thật. Nguồn Duaxe sử dụng năm đối thủ máy. Nếu phát triển tiếp phần này cần thiết kế phiên đua và mô phỏng đồng bộ trên máy chủ.
+
+## Bản trước · `bay-6da2558`
 
 - [Bản thử La Bàn](https://bumpmap.style.dev/) đã chạy mã `6da2558`. Đã sao lưu và kiểm tra SQLite trước khi chuyển phiên bản. Bản dự phòng là `releases/bay-8ff10fc`. Đã xác nhận HTML, ba gói JavaScript, hai gói model, WebSocket và `/healthz` qua miền thử. Nhánh và máy chủ chính giữ nguyên.
 - [Ảnh năm vị trí](docs/v10/loi-di-la-ban.jpg) và [kết quả đối chiếu với bản chính](docs/v10/LA-BAN.md). Đã dọn lối vào Giữ Tiệc, cổng Vịnh Bông, Lầu Ngọc Trai, Bếp Vịnh và Bến Thuyền. Đèn đi dọc mép đường. Các ghế có hướng ngồi và lối tiếp cận riêng.

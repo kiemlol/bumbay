@@ -29,6 +29,21 @@ người thật chưa nằm trong lần tích hợp này.
 - Bản offline nhúng font và gói mô hình. Công cụ tạo lại dữ liệu và thông
   tin nguồn nằm trong [hướng dẫn nguồn](../../cup/README.md).
 
+Đã chạy tiếp toàn bộ luồng vào đua, chọn Manta, tạm dừng và tiếp tục,
+kết thúc, trao giải, xem lại, đóng đua và mở lại với lựa chọn được lưu.
+Khi kiểm tra cảnh kết thúc, dùng công cụ kiểm thử đưa xe đến đích để
+kiểm tra chuyển cảnh mà không phải chờ hết ba vòng. Công cụ này chỉ nằm
+trong bản kiểm thử cục bộ. Tệp phát hành đã kiểm tra không chứa công cụ đó.
+
+Mã `0eff234` đã triển khai trên [bản thử](https://bumpmap.style.dev/).
+Đã sao lưu SQLite, kiểm tra dữ liệu và xác nhận dịch vụ hoạt động. Trang
+game và dữ liệu đua trả 200 sau đăng nhập, mã mời trả 204 và health check
+báo hoạt động bình thường. [Nhật ký trình duyệt](dua-xe/browser.log).
+
+![Đang đua với Manta](dua-xe/dua.png)
+
+![Trao giải bằng các nhân vật và xe Bump Bay](dua-xe/trao-giai.png)
+
 ## Ảnh trong game
 
 ![Nhật Bản và SH](dua-xe/nhat-ban.png)

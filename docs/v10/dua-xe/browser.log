@@ -1,0 +1,13 @@
+ready
+http 200 http://127.0.0.1:3851/assets/cup-d5bb79c7cd8293.html
+http 200 http://127.0.0.1:3851/assets/cup-KLQDAJGK.bin?url
+racing ['racing', 'dino']
+pause ['paused', 'dino']
+status {'state': 'racing', 'speed': 60.464211111111034, 'd': 45.05686307037035, 'vehicle': 4, 'racers': [{'kind': 4, 'visible': True, 'finite': True}, {'kind': 1, 'visible': False, 'finite': True}, {'kind': 2, 'visible': False, 'finite': True}, {'kind': 3, 'visible': False, 'finite': True}, {'kind': 0, 'visible': True, 'finite': True}, {'kind': 5, 'visible': True, 'finite': True}]}
+awards ['awards', 'dino']
+replay ['replay', 'dino']
+back plaza passage
+http 200 http://127.0.0.1:3851/assets/cup-d5bb79c7cd8293.html
+reopen dino
+exit plaza passage
+PASS complete lifecycle

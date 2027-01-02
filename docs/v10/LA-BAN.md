@@ -12,9 +12,30 @@
 - Đài cá voi nằm tại tâm la bàn. Loa ở cạnh bồn hoa phía tây nam. Đi về phía nam qua cổng Vịnh Bông để đến Phố Hội.
 - Hồ sơ mới bắt đầu vào **mùa đông** như trên nhánh máy chủ chính. Đổi mùa và thời điểm trong Cài đặt để xem hoa anh đào, dừa và ánh đèn về đêm. Lựa chọn đã lưu vẫn có hiệu lực.
 
-## Phạm vi thay đổi so với máy chủ chính
+## Kiểm tra bản `6da2558`
 
-Đã đối chiếu mã với `feature/v10-freestyle-server` tại `50dc206`. Cách chọn mùa mặc định và cách nạp mùa đã lưu trở về bản chính. Vị trí nhân vật máy, điểm vào cho 40 người, đường bơi, hướng cầu, va chạm và vị trí tương tác được căn theo địa hình La Bàn. Máy chủ lấy tâm quảng trường từ `src/coast.js` và vị trí loa từ `src/station.js`. Khi đưa lên máy thử cần cập nhật cả ứng dụng và máy chủ.
+![Giữ Tiệc, cổng Vịnh Bông, Lầu Ngọc Trai, Bến Thuyền và Bếp Vịnh trong game](loi-di-la-ban.jpg)
+
+Đường vòng có 24 đèn đứng trên vỉa hè, cách mép đường 1,08 m cả ở đoạn thẳng và khúc cua. Đường dạo quanh quảng trường và hải đăng có thêm 18 đèn. Khoảng cách nhỏ nhất giữa hai cột tăng từ 2,71 m lên 8,53 m. Hai bồn hoa thấp thay cho dừa bên trụ cổng. Cây cao tập trung dọc mép nước và khu nghỉ. 15 ghế hướng về mặt nước, tâm đảo hoặc lối vào lầu. Trên bờ tây, mỗi cặp ghế nằm hai bên một cây anh đào.
+
+### Đối chiếu với `feature/v10-freestyle-server`
+
+Trong 234 tệp thuộc ứng dụng, máy chủ, tài nguyên, cơ sở dữ liệu và bộ đóng gói, 208 tệp giống hệt ở hai nhánh. Đã kiểm tra 26 tệp khác biệt theo nhóm dưới đây. Các tệp Blender nguồn, công cụ dựng model, tài liệu và kiểm thử được tính riêng. Mốc đối chiếu là `50dc206` trên GitHub. Đây là phép đối chiếu mã, không đọc dữ liệu riêng trên máy chủ chính.
+
+| Nhóm | Đã đối chiếu và khôi phục | Phần riêng của La Bàn |
+| --- | --- | --- |
+| Chi tiết cảnh | Khi đi lại, cùng một đối tượng luôn dùng lưới đầy đủ. Bỏ ngưỡng lùi 35 m và tiến lại 31 m từng áp dụng cho cây, bồn hoa, đá và đài phun. Trong thị trấn, chỉ chế độ Toàn cảnh dùng lưới giản lược. Sương và khoảng đổ bóng giữ quy tắc của bản chính. | Lưới mới của bờ đá, cây, hoa, cá voi và kiến trúc. Chỉ nhà che người chơi mới mờ ở thị trấn. |
+| Camping | Bản chính có ngưỡng 21 m riêng cho phong, anh đào và đèn trên đảo. Đã bỏ ngưỡng này theo yêu cầu giữ chi tiết. Vật cản giữa camera và người chơi vẫn được xử lý như ở bản chính. | Thông nền và thông ven đường dùng hai mẫu cố định theo vị trí. Cây không đổi mẫu khi camera di chuyển. |
+| Khám phá, ghế và bản đồ | Khôi phục đủ 17 lối tắt, cùng tên, thứ tự và biểu tượng. Ghế ven sông và Ghế ngắm cầu mỗi loại có một lối tắt. Khôi phục nhãn Sông Ngân. | Vẫn ngồi được tại từng ghế. Tư thế, bóng, vị trí tiếp cận và tâm camera đi theo hướng ghế. Bản đồ, điểm ngắm và góc nhìn đài cá voi theo địa hình mới. |
+| Đường đi, bơi và câu | Khôi phục chiều cao va chạm nhà game 6,5 m và tháp đồng hồ 5 m. Khôi phục khoảng chừa đầu và mép cầu khi tìm vị trí quăng, thu dây và bơi. Không câu từ cầu vòm hoặc đài cá voi. | Tính dọc và ngang theo trục của từng cầu. Điều chỉnh phạm vi bơi theo bờ mới, nhận diện vùng sông ở hai hồ, đưa vị trí thuyền và đá vào kiểm tra va chạm. |
+| Đèn, cửa và mùa | Khôi phục cách hiện cửa casino, gara, hiệu ứng đèn trong Toàn cảnh và cường độ hải đăng. Giữ mùa đã lưu, mặc định mùa đông cho hồ sơ mới. | Vệt sáng bám vị trí cầu, cổng, mái vòm và đèn mới. Cửa và mái mờ cùng mặt tiền. |
+| Online, tương tác và nội dung | Mã xử lý tài khoản, dữ liệu, kết nối, đồng bộ, casino, điện thoại, Bumbook, nhạc, đòn đánh, hoạt ảnh nhân vật và luật các trò chơi giữ nguyên. | Trong `server/live.js` chỉ đổi cách đặt các điểm vào quanh đài phun. Nhân vật máy thứ ba có điểm đứng mới trên đất. Cập nhật tọa độ loa dùng chung, vị trí các điểm tương tác và tệp cảnh cho cả hai kiểu đóng gói. |
+
+Có thể kiểm tra lại phạm vi bằng `git diff --name-status 50dc206 6da2558 -- src server public drizzle deploy index.html vite.config.js package*.json portable.mjs tools/package-vm.mjs`. Kiểm thử `tests/winter.test.js` kiểm tra đúng lưới tại đúng tọa độ của từng mẫu khi lùi xa, tiến lại và thoát Toàn cảnh. `tests/boulevard.test.js` kiểm tra đường đi và 1.120 đường ngắm từ 70 góc đứng trên hai tỷ lệ màn hình. Mỗi góc kiểm tra thân, đầu, hai bên vai, lối vào và ba điểm trên mặt tiền. Đây là các góc mẫu, người chơi vẫn có thể chủ động xoay camera sau cây hoặc cột đèn.
+
+## Hướng dẫn giữ nguyên cơ chế khi sửa bản đồ
+
+Máy chủ lấy tâm quảng trường từ `src/coast.js` và vị trí loa từ `src/station.js`. Khi đưa lên máy thử cần cập nhật cả ứng dụng và máy chủ.
 
 - Camera thị trấn kiểm tra đoạn thẳng từ ống kính tới nhân vật. Chỉ khách sạn, nhà game và dãy cửa hàng chuyển dần đến độ đục 24% khi che người chơi. Cửa, mái và mặt tiền dùng chung một mức. Cây, ghế, cổng, đèn, sân khấu, lầu ngắm cảnh và đài phun giữ nguyên. Camera ở camping, casino và gara giữ cách xử lý của bản chính.
 - Đường vòng rộng 9 m. Dùng `boulevard` khi chỉnh vạch đường và `headland()` khi chỉnh phần đất phía sau khách sạn. Kiểm tra lại `tests/boulevard.test.js` để các bồn cây, ghế, đèn và công trình nằm ngoài mép đường, ô tô và xe máy đi được hai chiều.

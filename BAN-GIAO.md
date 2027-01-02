@@ -2,7 +2,14 @@
 
 Xem [hướng dẫn và ảnh trong game](docs/v10/LA-BAN.md). Nhánh `feature/v10-compass-bay` lấy nền online `50dc206`. Miền `bumpmap.style.dev` chạy riêng trên `vm-ca071fc3f1b7443b9a8023f4a6574916`. Chỉ cập nhật máy này cho vòng thử bản đồ. Giữ riêng mã mời, khóa phiên, nhạc và SQLite. Chờ chủ dự án duyệt trước khi hợp nhất.
 
-## Vịnh Bông và Trại Hồ Thông · `bay-8ff10fc`
+## Bản đang chạy · `bay-6da2558`
+
+- [Bản thử La Bàn](https://bumpmap.style.dev/) đã chạy mã `6da2558`. Đã sao lưu và kiểm tra SQLite trước khi chuyển phiên bản. Bản dự phòng là `releases/bay-8ff10fc`. Đã xác nhận HTML, ba gói JavaScript, hai gói model, WebSocket và `/healthz` qua miền thử. Nhánh và máy chủ chính giữ nguyên.
+- [Ảnh năm vị trí](docs/v10/loi-di-la-ban.jpg) và [kết quả đối chiếu với bản chính](docs/v10/LA-BAN.md). Đã dọn lối vào Giữ Tiệc, cổng Vịnh Bông, Lầu Ngọc Trai, Bếp Vịnh và Bến Thuyền. Đèn đi dọc mép đường. Các ghế có hướng ngồi và lối tiếp cận riêng.
+- Đã bỏ việc giảm chi tiết theo khoảng cách khi đi lại ở thị trấn và trên các đảo camping. Chế độ Toàn cảnh thị trấn vẫn dùng mẫu nhẹ. Chỉ các tòa nhà ở thị trấn mờ khi chắn nhân vật. Khôi phục lối tắt Khám phá, chiều cao va chạm, khoảng chừa đầu cầu khi bơi và câu, hiệu ứng đèn và cách hiện cửa theo bản chính.
+- Đạt 322/322 kiểm thử, gồm 1.120 đường ngắm ở hai tỷ lệ màn hình. Kiểm tra thêm 2.090 điểm bơi về bờ và 40 kết nối đồng thời với máy chủ cục bộ. Đã xem ảnh game trên Chromium dọc và ngang, ngày và đêm. Bản HTML vào được thị trấn khi ngắt mạng. Các dịch vụ online như radio cần máy chủ. Chưa đo hiệu năng trên iPhone thật.
+
+## Bản trước · Vịnh Bông và Trại Hồ Thông · `bay-8ff10fc`
 
 - Dời khách sạn ra doi đất tây bắc, dọn đường vòng hai chiều và đưa đài cá voi về giữa la bàn. Cây, bồn hoa và đá dùng mẫu mới. Camping có thêm thông, phong, anh đào, đá bờ hồ và vách đá thác mới.
 - Chỉ các tòa nhà tại thị trấn mờ dần khi chắn nhân vật. Cảnh vật khác vẫn hiện rõ. Đã khôi phục cách chọn mùa của nhánh `feature/v10-freestyle-server` và giữ cơ chế góc nhìn cũ ở các bản đồ khác.

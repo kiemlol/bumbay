@@ -25,6 +25,7 @@ import {
   dynamics,
 } from './handling.js'
 import { createTrails } from './tracks.js'
+import { bindRaceControls } from './controls.js'
 import { driveHud } from './driveHud.js'
 import { direct, cutaway } from './guardians.js'
 import { createGallery } from './gallery.js'
@@ -223,12 +224,14 @@ let state,
   usedPad
 let bump = 0
 const keys = new Set()
-const fingers = new Map()
-function clearInput() {
-  keys.clear()
-  fingers.clear()
-  $('slideKey').classList.remove('held')
-}
+const clearInput = bindRaceControls({
+  press,
+  release,
+  racing: () => state === 'racing',
+  pause: () => {
+    if (state === 'racing' || state === 'count') pause()
+  },
+})
 const drive = initialDrive(),
   tracks = createTrails(racers),
   dashboard = driveHud()
@@ -745,59 +748,10 @@ function press(k) {
     chord()
   }
 }
-addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
-  if (e.code === 'Enter' && document.activeElement?.matches('button:focus-visible')) return
-  if (!e.repeat) press(e.code)
-})
 function release(key) {
   keys.delete(key)
   if (state === 'count' && !down('KeyW', 'ArrowUp')) drive.armed = false
 }
-addEventListener('keyup', (e) => release(e.code))
-addEventListener('blur', () => {
-  clearInput()
-  if (state === 'racing' || state === 'count') pause()
-})
-// Keep throttle captured while the right thumb travels from GAS to DRIFT and back.
-function updateThumb() {
-  const active = [...fingers.values()].some((p) => p.slide)
-  if (active && !keys.has('TouchSlide')) press('TouchSlide')
-  if (!active) release('TouchSlide')
-  $('slideKey').classList.toggle('held', active)
-}
-for (const el of document.querySelectorAll('[data-key]')) {
-  const key = el.dataset.key
-  const pedal = ['ShiftLeft', 'KeyW'].includes(key)
-  el.onpointerdown = (e) => {
-    el.setPointerCapture(e.pointerId)
-    const finger = { pedal, slide: key === 'ShiftLeft', key }
-    fingers.set(e.pointerId, finger)
-    if (!pedal || key === 'KeyW') press(key)
-    if (pedal) updateThumb()
-  }
-  el.onpointermove = (e) => {
-    const finger = fingers.get(e.pointerId)
-    if (!finger?.pedal || state !== 'racing') return
-    const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-key]')?.dataset.key
-    if (hit !== 'ShiftLeft' && hit !== 'KeyW') return
-    if (hit === 'KeyW' && finger.key !== 'KeyW') {
-      finger.key = 'KeyW'
-      press('KeyW')
-    }
-    finger.slide = hit === 'ShiftLeft'
-    updateThumb()
-  }
-  el.onlostpointercapture = (e) => {
-    const finger = fingers.get(e.pointerId)
-    if (!finger) return
-    fingers.delete(e.pointerId)
-    if (finger.pedal) updateThumb()
-    if (finger.key !== 'ShiftLeft' && ![...fingers.values()].some((f) => f.key === finger.key))
-      release(finger.key)
-  }
-}
-oncontextmenu = (e) => e.preventDefault()
 function finish() {
   clearInput()
   me.finish = clock - (me.d - L * 3) / Math.max(0.001, speed)

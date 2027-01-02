@@ -8,7 +8,6 @@ const { harness } = await import('./headless.mjs')
 const { physics, draw, Match, dt, style } = await harness()
 const { modes } = await import('../src/rules.js')
 const { clothes } = await import('../src/wardrobe.js')
-const { steerKart } = await import('../src/motion.js')
 const x = new T.Vector3(),
   y = new T.Vector3()
 const order = [3, 1, 2, 0]
@@ -16,6 +15,7 @@ const timeLimit = Number(process.argv[2] || 95)
 const start = Date.now()
 for (let i = 0; i < 4; i++) clothes[i] = { wear: [i + 1, i + 1, i + 1, i + 1], colors: [1, 0, 2, 6] }
 for (let k = 0; k < modes.length; k++) {
+  if (modes[k].free) continue
   const g = new Match(k, 0, 2)
   style.legs = k % 2
   let maxDown = 0,
@@ -59,7 +59,6 @@ for (let k = 0; k < modes.length; k++) {
       }
       if (ticks % 3 === 0) {
         const a = draw(f, order[f.i], g.t, 3 * dt)
-        if (g.id === 'kart') steerKart(a, f, 3 * dt)
         a.root.updateMatrixWorld(true)
         for (const o of Object.values(a.parts)) assert(o.matrixWorld.elements.every(Number.isFinite))
       }

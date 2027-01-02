@@ -652,32 +652,3 @@ export function sit(m, t, weight = 1, ride = false) {
   }
   m.shade.visible = m.shoe.visible = false
 }
-
-// The car is the moving support. Lean into the turn, with both palms
-// remaining on the baked wheel rim in the local frame of stages.kart.
-export function steerKart(m, f, dt) {
-  const d = m.inertia
-  const accel = ((f.speed || 0) - (d.previousSpeed || 0)) / Math.max(1 / 90, dt)
-  d.previousSpeed = f.speed || 0
-  d.driver = T.MathUtils.damp(d.driver || 0, T.MathUtils.clamp(accel * 0.058, -0.27, 0.184), 15, dt)
-  const lateral = T.MathUtils.clamp(d.turn * 0.528, -0.173, 0.173)
-  m.pivot.rotation.set(0.116 - d.driver, 0, lateral)
-  if (m.parts.Pelvis) m.parts.Pelvis.rotation.set(0.42 * d.driver, -0.34 * d.turn, -0.61 * lateral)
-  m.pivot.position.y -= 0.103 + 0.026 * Math.abs(lateral)
-  m.parts.Face.rotation.z -= lateral * 0.73
-  m.parts.Face.rotation.x += d.driver * 0.42
-  inv.copy(m.pivot.quaternion).invert()
-  for (const s of sides) {
-    target
-      .set(s * 0.194 * 0.83, 0.674 * 0.83 - 0.33, 0.457 * 0.83)
-      .divideScalar(0.539)
-      .sub(m.pivot.position)
-      .applyQuaternion(inv)
-      .divide(m.pivot.scale)
-      .sub(base)
-    reach(m, s, target)
-    const leg = m.parts['Leg' + s]
-    leg.rotation.x = -0.947
-    leg.position.z = 0.186
-  }
-}

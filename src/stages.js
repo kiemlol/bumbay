@@ -1,7 +1,7 @@
 import { swing } from './motion.js'
 import { venue } from './venues.js'
 import * as T from 'three'
-import { piers, hurdles, sliders, gates, lanePoint, tau } from './rules.js'
+import { piers, hurdles, sliders, tau } from './rules.js'
 import {
   group,
   mat,
@@ -167,23 +167,6 @@ function course(g) {
     return batch(p)
   })
 }
-function kart(g, i) {
-  const h = group(g)
-  box(h, palette[i], 0, 0.34, 0, 1.12, 0.49, 1.68, 0.23)
-  box(h, navy, 0, 0.239, 0.851, 1.17, 0.2, 0.18, 0.071)
-  box(h, sun, 0, 0.51, 0.758, 0.48, 0.129, 0.18)
-  box(h, white, 0, 0.78, -0.68, 1.28, 0.092, 0.34)
-  for (const a of [-1, 1]) {
-    box(h, navy, 0.38 * a, 0.6, -0.69, 0.07, 0.43, 0.08)
-    for (const b of [-1, 1]) {
-      cyl(h, 0x231e31, 0.587 * a, 0.308, 0.533 * b, 0.31, 0.285).rotation.z = Math.PI / 2
-      cyl(h, white, 0.739 * a, 0.308, 0.533 * b, 0.152, 0.044).rotation.z = Math.PI / 2
-    }
-  }
-  ring(h, navy, 0, 0.674, 0.457, 0.194, 0.039).rotation.x = 0.63
-  h.scale.setScalar(0.83)
-  return batch(h)
-}
 function crab(g) {
   const h = group(g)
   oval(h, 0xff5634, 0, 0.53, 0, 0.64, 0.39, 0.44)
@@ -237,7 +220,7 @@ export function createStage(scene, game) {
   const root = group(scene),
     { id, w, d } = game
   const decor = venue(root, game)
-  let base, ball, ballShadow, gems, crabs, bomb, cars, barriers, mallet
+  let base, ball, ballShadow, gems, crabs, bomb, barriers, mallet
   const badges = []
   if (id === 'soccer' || id === 'gems') {
     teamField(root, id === 'soccer', w * 2, d * 2)
@@ -251,9 +234,7 @@ export function createStage(scene, game) {
       ballShadow = shadow(root, 2, 1.43)
     } else gems = game.gems.map((gem) => [crystal(root, gem.value === 2), shadow(root, 1.4, 1)])
   } else if (id === 'run') barriers = course(root)
-  else if (id === 'kart') {
-    cars = game.fighters.map((f) => kart(root, f.i))
-  } else {
+  else {
     if (id === 'raft') base = decor.base
     if (id === 'raft') mallet = hammer(root)
     if (id === 'bomb') {
@@ -354,12 +335,6 @@ export function createStage(scene, game) {
         bomb.rotation.z = 0.23 * Math.sin(t * 6)
         bomb.scale.setScalar(m.clock > 3 ? 0.91 : 1 + 0.23 * Math.sin(t * 13))
       }
-      if (cars)
-        cars.forEach((o, i) => {
-          const f = fs[i]
-          o.position.set(f.x, 0, f.z)
-          o.rotation.y = f.a
-        })
       if (crabs) {
         while (crabs.length < m.crabs.length) crabs.push(crab(root))
         crabs.forEach((o, i) => {
@@ -377,4 +352,4 @@ export function createStage(scene, game) {
 }
 
 // The plaza displays miniatures of the game's own props.
-export { beachBall, crystal, kart, crab }
+export { beachBall, crystal, crab }

@@ -16,6 +16,8 @@ async function fixture(t, badgeInvite) {
   mkdirSync(join(dir, 'radio'))
   writeFileSync(join(dir, 'radio', 'christmas.m4a'), '0123456789')
   for (const name of ['crew.glb', 'cafe.bin', 'cats-first.webp']) writeFileSync(join(dir, name), 'fixture')
+  mkdirSync(join(dir, 'assets'))
+  writeFileSync(join(dir, 'assets', 'cup-0123456789abcd.html'), '<head></head>race')
   const secret = randomBytes(32).toString('hex')
   let app, url
   async function start(adminInvite = badgeInvite) {
@@ -65,6 +67,10 @@ test('VM protects the game, handles logins, ignores injected identity and restor
     b = await joinGame()
   const page = await get('/', a)
   assert.match(page.headers.get('cache-control'), /private, no-store/)
+  assert.equal(page.headers.get('x-frame-options'), 'DENY')
+  const racePage = await get('/assets/cup-0123456789abcd.html', a)
+  assert.equal(racePage.status, 200)
+  assert.equal(racePage.headers.get('x-frame-options'), 'SAMEORIGIN')
   const html = await page.text()
   assert.match(html, /ready for players/)
   const initial = JSON.parse(decodeURIComponent(html.match(/name="bay-station" content="([^"]+)"/)[1]))

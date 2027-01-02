@@ -1,3 +1,4 @@
+import { openRace } from './racing.js'
 import { tickBalloon } from './balloon.js'
 import { startup, takeTownJob, audioReady, radio, settings as savedSettings } from './startup.js'
 import { platePicker } from './plate-picker.js'
@@ -80,7 +81,7 @@ import {
 import { initPhysics, PhysicsWorld } from './physics.js'
 import { createView } from './view.js'
 import { nick, style } from './actors.js'
-import { modes, arenas, finishLine, dt, Match, tau } from './rules.js'
+import { modes, arenas, finishLine, dt, Match } from './rules.js'
 import { initControls, clearInput, readInputs } from './input.js'
 import { soundOn, sound, unlock, motor, danceAudio, prepareCards, prepareDance } from './effects.js'
 const physics = new PhysicsWorld()
@@ -1040,12 +1041,6 @@ function settings() {
 }
 function buttons() {
   const id = game.id
-  if (id === 'kart')
-    return [
-      ['W S', '↑ ↓', 'Ga / phanh'],
-      ['A D', '← →', 'Đổi làn'],
-      ['J', ',', 'Tăng tốc'],
-    ]
   const list = [['WASD', '↑ ← ↓ →', 'Di chuyển']]
   if (!['run', 'infect', 'bomb'].includes(id)) list.push(['J', ',', id === 'soccer' ? 'Sút / đánh' : 'Đấm'])
   if (['gems', 'raft'].includes(id)) list.push(['K', '.', 'Giữ / thả'])
@@ -1093,7 +1088,7 @@ function help() {
     touch
       ? s
           .replace(/\bK\b/g, rule.id === 'gems' ? 'Nhặt' : 'Ôm')
-          .replace(/\bJ\b/g, { kart: 'Ga +', soccer: 'Sút' }[rule.id] || 'Đấm')
+          .replace(/\bJ\b/g, { soccer: 'Sút' }[rule.id] || 'Đấm')
       : s
   modal(
     'help',
@@ -1119,7 +1114,7 @@ function help() {
         )
         .join('') +
       '</div>' +
-      (touch && game.id !== 'kart'
+      (touch
         ? '<p>Kéo nhẹ để đi. Kéo sát viền cần đến khi hiện hai mũi tên để chạy nhanh. Thu cần vào để giảm tốc.</p>'
         : '') +
       (!playing ? '<button id="browse" class="sub small">Chọn chế độ khác</button>' : '')
@@ -1321,8 +1316,39 @@ async function enterRoom(i, floor = 1) {
     enteringRoom = false
   }
 }
+let racing = false
+function startRace(i) {
+  if (racing) return
+  close()
+  playing = false
+  racing = true
+  portUI(false)
+  physics.clear()
+  phone.presence()
+  motor(null)
+  danceAudio(null)
+  plaza.radio = radio.tick(false, audio, 0)
+  openRace({
+    view,
+    phone,
+    order,
+    audio,
+    sound(enabled) {
+      audio = enabled
+      volume()
+      save()
+    },
+    leave() {
+      racing = false
+      prev = performance.now()
+      enterPlaza(i)
+      plaza.radio = radio.tick(true, audio, 0)
+    },
+  })
+}
 function home(i = index, loaded = false) {
   i = (i + modes.length) % modes.length
+  if (modes[i].id === 'cup') return startRace(i)
   if (!loaded && modes[i].id === 'fish') return enterRoom(i)
   playing = false
   portUI(false)
@@ -1407,10 +1433,10 @@ function start() {
   $('controls').hidden = touch
   $('stick').hidden = false
   $('carry').hidden = !['raft', 'gems'].includes(id)
-  $('up').hidden = $('rush').hidden = id === 'kart'
+  $('up').hidden = $('rush').hidden = false
   $('strike').hidden = ['run', 'infect', 'bomb'].includes(id)
   $('strike').removeAttribute('title')
-  $('strike').textContent = { soccer: 'Sút', kart: 'Ga +' }[id] || 'Đấm'
+  $('strike').textContent = { soccer: 'Sút' }[id] || 'Đấm'
   $('carry').textContent = id === 'gems' ? 'Nhặt' : 'Ôm'
   $('controls').innerHTML = Array.from(
     { length: players },
@@ -1449,13 +1475,7 @@ function board() {
       ' · ' +
       Math.max(0, Math.floor(((2.5 - f.z) / (2.5 - finishLine)) * 100)) +
       '%'
-  else if (id === 'kart') {
-    const meter = (p) =>
-      Math.min(3, Math.floor(p.progress / tau) + 1) +
-      '/3 · ' +
-      (p.turbo >= 1 ? '⚡' : Math.floor(p.turbo * 100) + '%')
-    stat = players === 1 ? 'Vòng ' + meter(f) : 'P1 ' + meter(f) + '   P2 ' + meter(m.fighters[1])
-  } else if (id === 'crabs') stat = 'Đợt ' + m.wave + '/3 · ♥ ' + Math.max(0, m.health)
+  else if (id === 'crabs') stat = 'Đợt ' + m.wave + '/3 · ♥ ' + Math.max(0, m.health)
   else stat = m.alive.length + '/4 còn lại'
   if (!m.result && m.fighters.slice(0, players).every((f) => f.out)) stat = 'Đang xem · ' + stat
   title($('stat'), stat)
@@ -1560,7 +1580,7 @@ $('help').onclick = help
 $('play').onclick = start
 initControls(
   () =>
-    enteringRoom || panel || phone.active || bagUI.active || plaza.overview
+    racing || enteringRoom || panel || phone.active || bagUI.active || plaza.overview
       ? 0
       : inPlaza
         ? 1
@@ -1568,7 +1588,7 @@ initControls(
           ? players
           : 0,
   (key) => {
-    if (!view || enteringRoom || !$('loading').hidden) return false
+    if (!view || racing || enteringRoom || !$('loading').hidden) return false
     if ((area?.hero || plaza.hero).balloon) {
       if (key === 'KeyN') toggleDance()
       return true
@@ -1671,7 +1691,7 @@ initControls(
     }
     return false
   },
-  () => inPlaza || (playing && game.id !== 'kart')
+  () => inPlaza || playing
 )
 window.addEventListener('blur', () => {
   motor(null)
@@ -1703,7 +1723,7 @@ function onlineCount() {
 const stageDance = { age: 0, weight: 1 }
 const performer = { x: stage.x, y: 1.21, z: stage.z + 1.98, a: 0, on: true, dance: stageDance }
 function frame(time) {
-  if (enteringRoom) {
+  if (racing || enteringRoom) {
     requestAnimationFrame(frame)
     return
   }
@@ -1875,6 +1895,7 @@ function frame(time) {
           }
           $('world').animate?.([{ opacity: 0.52 }, { opacity: 1 }], { duration: 255, easing: 'ease-out' })
           home(next)
+          if (racing) return requestAnimationFrame(frame)
           break
         }
       }

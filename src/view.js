@@ -8,15 +8,14 @@ import { dressingRoom } from './studio.js'
 import { garageModels } from './scooter.js'
 import { clothes } from './wardrobe.js'
 import { galleryScene } from './dealer/scene.js'
-import { editionModel, loadBike } from './riders.js'
+import { editionModel, loadBike, circuitDriver } from './riders.js'
 import { loadScene } from './scene-loader.js'
-import { steerKart } from './motion.js'
 import { footfalls } from './footfalls.js'
 import * as T from 'three'
 import { framePosition } from './display.js'
 import { renderScale, setHorizon } from './framing.js'
 import { createPort } from './port.js'
-import { clamp, lanePoint } from './rules.js'
+import { clamp } from './rules.js'
 import { fx } from './particles.js'
 import { createStage } from './stages.js'
 
@@ -269,6 +268,10 @@ export async function createView(canvas, progress = () => {}, townJob, audioRead
   // Use a sustained sample to avoid reallocating the drawing buffer
   // while compiling a shader, switching scenes or rotating the phone.
   return {
+    async raceFleet() {
+      await Promise.all(garageModels.map((_, kind) => ensureVehicle(kind, AbortSignal.timeout(30000))))
+      return (pet, kind) => circuitDriver(crew, displays[kind].clone(), pet, kind)
+    },
     async firstFrame() {
       // requestAnimationFrame alone does not mean the town has finished on
       // the GPU. Poll once per frame without a blocking readPixels/finish.
@@ -406,8 +409,7 @@ export async function createView(canvas, progress = () => {}, townJob, audioRead
         stageId = id
         stage = createStage(scene, game)
       }
-      const race = id === 'run',
-        kart = id === 'kart'
+      const race = id === 'run'
       const ratio = perspective.aspect,
         single = players === 1
       const target = framePosition(fs[0].out ? game.alive[0] || fs[0] : fs[0])
@@ -430,12 +432,6 @@ export async function createView(canvas, progress = () => {}, townJob, audioRead
           follow = (z1 + z2) * 0.5 - 2
           high = Math.max(17, Math.abs(z1 - z2) * 1.36 + 10)
         }
-      } else if (kart) {
-        span = 32.6
-        high = 23.1
-        tilt = 1.047
-        x = (target.x + Math.sin(target.a) * 1.42) * zoom
-        follow = (target.z + Math.cos(target.a) * 1.42) * zoom
       } else if (id === 'raft') {
         const shrink = Math.max(0.73, game.radius)
         span *= shrink
@@ -446,15 +442,10 @@ export async function createView(canvas, progress = () => {}, townJob, audioRead
       }
       if (lobby) {
         // Keep the four starting positions framed on narrow phones.
-        const widthAtStart = race ? 11.7 : kart ? 13.8 : game.rules.team ? 13.55 : 12.65
+        const widthAtStart = race ? 11.7 : game.rules.team ? 13.55 : 12.65
         span = T.MathUtils.lerp(span, widthAtStart, portrait)
-        if (kart) {
-          tilt -= 0.213 * portrait
-          follow = (target.z - 1.64) * portrait
-          x = -1.12 * portrait
-        }
       } else if (single) {
-        span = Math.max(8, span * (1 - zoom) + zoom * (kart ? 11.56 : 10.47))
+        span = Math.max(8, span * (1 - zoom) + zoom * 10.47)
         if (zoom) high -= 2 * zoom
       }
       if (lastMatch !== game || previewing !== lobby) {
@@ -463,7 +454,7 @@ export async function createView(canvas, progress = () => {}, townJob, audioRead
         lastMatch = game
         previewing = lobby
       }
-      const k = 1 - Math.exp(-dt * (kart ? 11 : 7))
+      const k = 1 - Math.exp(-dt * 7)
       trackX += (x - trackX) * k
       trackZ += (follow - trackZ) * k
       const frameHeight = Math.max(high, span / ratio),
@@ -495,23 +486,17 @@ export async function createView(canvas, progress = () => {}, townJob, audioRead
           tag.hidden = true
           return
         }
-        const size = kart ? 0.539 : race ? 0.876 : lobby ? 1.074 : 0.939
+        const size = race ? 0.876 : lobby ? 1.074 : 0.939
         m.pose(f, t, dt, lobby)
         m.root.scale.setScalar(size)
         if (race && lobby) m.root.rotation.y = -0.14
-        if (kart) {
-          m.root.position.y = 0.33
-          m.root.rotation.y = f.a
-          steerKart(m, f, dt)
-        }
         if (f.hammer) stage.holdHammer(m, f)
         m.skin()
-        for (const sh of [m.shade, m.shoe]) sh.scale.setScalar(kart ? 0.64 : size)
+        for (const sh of [m.shade, m.shoe]) sh.scale.setScalar(size)
         const isBomb = id === 'bomb' && game.bomb === i
         let label = i < players ? (players > 1 ? 'P' + (i + 1) : 'BẠN') : ''
         if (isBomb) label = (label ? label + ' · ' : '') + Math.ceil(game.clock) + 's'
         if (f.shield) label = [label, '✚ ' + Math.ceil(f.shield) + 's'].filter(Boolean).join(' · ')
-        if (f.draft && i < players) label = label + ' · Nạp nhanh'
         if (f.infected) label = label ? '☣ ' + label : '☣'
         if (label) {
           tag.hidden = false
@@ -521,15 +506,13 @@ export async function createView(canvas, progress = () => {}, townJob, audioRead
           pin(
             tag,
             m.root.position.x,
-            m.root.position.y -
-              f.down * 0.91 +
-              (isBomb ? 4.81 : (idAnimal === 1 ? 3.94 : 3.71) * size + (kart ? 0.32 : 0)),
+            m.root.position.y - f.down * 0.91 + (isBomb ? 4.81 : (idAnimal === 1 ? 3.94 : 3.71) * size),
             m.root.position.z
           )
         } else tag.hidden = true
       })
 
-      footprints(actors, t, !lobby && !kart)
+      footprints(actors, t, !lobby)
       renderer.render(scene, camera)
     },
   }

@@ -272,11 +272,6 @@ export class PhysicsWorld {
     })
   }
   step(game, order, h = dt, classic = true) {
-    // The driver follows the moving kart seat.
-    if (game.id === 'kart') {
-      if (this.world) this.clear()
-      return
-    }
     const roster = game.hero ? [game.hero, ...game.friends] : game.fighters
     if (game !== this.game || this.puppets.some((p, i) => p.id !== order[i] || p.f !== roster[i]))
       this.setup(game, roster, order)

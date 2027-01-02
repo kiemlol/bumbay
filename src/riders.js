@@ -348,3 +348,43 @@ export function scooter(scene, chassis, kind = 0) {
     },
   }
 }
+
+// A circuit uses the same contact points, outfit and suspension pose as town.
+// Keep each driver in their own local frame, independent of the town camera.
+import { actor as createActor } from './actors.js'
+import { blank } from './plaza.js'
+export function circuitDriver(crew, chassis, id, kind) {
+  const frame = new T.Group(),
+    pilot = new T.Group()
+  const driver = createActor(crew, pilot, id)
+  driver.pose(blank(), 0, 1 / 60)
+  const car = isCar(kind)
+  frame.add(chassis, pilot)
+  frame.rotation.y = Math.PI
+  frame.scale.setScalar(car ? 0.41 : 0.62)
+  chassis.visible = true
+  chassis.scale.setScalar(bikeScale)
+  chassis.position.set(0, 0.014, 0)
+  chassis.rotation.set(0, 0, 0)
+  const steering = chassis.getObjectByName('Steering')
+  steering.userData.yoke = car
+  const wheels = (
+    car ? ['FrontLeft', 'FrontRight', 'RearLeft', 'RearRight'] : ['FrontWheel', 'RearWheel']
+  ).map((name) => chassis.getObjectByName(name))
+  const hubs = car ? wheels.slice(0, 2).map((w) => chassis.getObjectByName('Carrier' + w.name)) : []
+  const waist = [new V(), new V()]
+  const bike = { kind, view: bikeView.rear, compression: 0 }
+  function pose(phase, idle, speed, air, turn = 0) {
+    bike.speed = speed * 0.38
+    bike.steer = -turn * 0.31
+    bike.lean = car ? 0 : turn * 0.28
+    steering.quaternion.setFromAxisAngle(car ? wheelAxis : steeringAxis, bike.steer * (car ? 1.32 : 1))
+    for (const hub of hubs) hub.rotation.y = bike.steer
+    for (const wheel of wheels) wheel.rotation.x = phase * Math.PI * 2
+    poseRider(driver, bike, chassis, steering, waist, false, phase + idle)
+  }
+  function gesture(nod = 0, gaze = 0) {
+    pilot.rotation.set(nod * 0.17, gaze * 0.24, 0)
+  }
+  return { frame, pilot, car, pose, gesture }
+}

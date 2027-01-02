@@ -42,7 +42,7 @@ import {
   lamp,
   crest,
 } from './craft.js'
-import { tau, ventPhase, lanePoint, heading, gates, piers } from './rules.js'
+import { tau, ventPhase, piers } from './rules.js'
 const { sin, cos, PI } = Math
 const both = [-1, 1]
 const berry = 0xf32f59,
@@ -213,7 +213,6 @@ export function venue(root, game) {
     run: aquaPark,
     bomb: forge,
     infect: labs,
-    kart: track,
     crabs: sweetIsland,
   }
   update = set[id](root, w, d)
@@ -585,137 +584,6 @@ function labs(root, w, d) {
   batch(g)
   return () => {}
 }
-function track(root, w, d) {
-  const g = group(root)
-  ground(g, 0x1e1842)
-  const road = group(root)
-  const segments = 156
-  // Adjacent strip vertices use the driving function itself, including cambers.
-  for (const [from, to, y, c] of [
-    [-2.59, 2.59, -0.032, 0x413e67],
-    [-2.82, -2.57, 0, 0x60edff],
-    [2.57, 2.82, 0, 0xff52ac],
-  ]) {
-    const pos = [],
-      ind = []
-    for (let k = 0; k <= segments; k++) {
-      for (let lane of [from, to]) {
-        const p = lanePoint((k * tau) / segments, lane)
-        pos.push(p.x, y, p.z)
-      }
-      const i = 2 * k
-      if (k) ind.push(i - 2, i - 1, i, i, i - 1, i + 1)
-    }
-    const geo = new T.BufferGeometry()
-    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-    geo.setIndex(ind)
-    geo.computeVertexNormals()
-    const m = new T.Mesh(geo, new T.MeshStandardMaterial({ color: c, side: T.DoubleSide }))
-    road.add(m)
-    m.receiveShadow = true
-  }
-  for (let i = 0; i < segments; i++) {
-    const a = (i * tau) / segments
-    for (const l of [-2.37, 0, 2.37]) {
-      const p = lanePoint(a, l),
-        ang = heading(a, l)
-      if (!l && i % 3 !== 0) continue
-      block(
-        g,
-        l ? (i % 4 < 2 ? 0x8a49fa : white) : 0xcedeec,
-        p.x,
-        0.009,
-        p.z,
-        l ? 0.338 : 0.091,
-        0.044,
-        l ? 0.34 : 0.561
-      ).rotation.y = ang
-    }
-    if (i % 7 === 0) {
-      const p = lanePoint(a, 2.942)
-      disc(g, ink, p.x, -0.52, p.z, 0.289, 2.034)
-      bead(g, i % 2 ? 0xff2895 : 0x42f1ff, p.x, 0.574, p.z, 0.207)
-    }
-  }
-  for (const [a, l, fast] of gates) {
-    const { x, z } = lanePoint(a, l)
-    const item = group(g, x, 0.032, z)
-    item.rotation.y = heading(a, l)
-    if (fast) {
-      box(item, 0xffac09, 0, 0, 0, 1.692, 0.084, 1.668, 0.04)
-      for (let i of [-1, 0, 1])
-        for (let s of both)
-          block(item, white, s * 0.266, 0.052, i * 0.431, 0.671, 0.037, 0.16).rotation.y = s * 0.573
-    } else {
-      oval(item, 0x17132f, 0, 0.013, 0, 0.724, 0.043, 0.883, 14)
-      bead(item, ink, 0.627, 0.021, 0.611, 0.322, 0.035, 0.26)
-      bead(item, 0x998be0, 0.127, 0.061, 0.493, 0.341, 0.009, 0.104)
-    }
-  }
-  for (let j = -6; j <= 6; j++)
-    for (let k = 0; k < 2; k++) {
-      const p = lanePoint(k * 0.031, j * 0.351)
-      block(g, (k + j) % 2 ? white : ink, p.x, 0.064, p.z, 0.417, 0.063, 0.367).rotation.y = heading(
-        0,
-        j * 0.351
-      )
-    }
-  for (let s of both) {
-    for (let k = 0; k < 18; k++) {
-      const h = 1.69 + rnd() * 7.33,
-        x = s * (1.3 + k * 2.39)
-      const p = group(g, x, 0, -14.19 - 2.56 * cos(k * 2.72))
-      block(p, 0x342c66, 0, h * 0.5 - 1, 0, 2.22, h + 2, 2.6)
-      for (let j = 0; j < Math.floor(h / 0.568); j++)
-        for (let i = -1; i <= 1; i++)
-          if (rnd() < 0.72)
-            block(
-              p,
-              [0x45ccff, 0xfa59ab, 0xffc364][(j + k) % 3],
-              i * 0.598,
-              0.35 + j * 0.568,
-              1.32,
-              0.343,
-              0.223,
-              0.067
-            )
-      block(p, 0x19dbf0, 0, h + 0.047, 0, 2.23, 0.146, 2.62)
-      disc(p, ink, 0, h + 0.726, 0, 0.04, 1.25)
-      bead(p, 0xfe2378, 0, h + 1.355, 0, 0.133)
-    }
-    for (let i = 0; i < 13; i++) {
-      const z = (i - 6) * 2.01
-      const p = group(g, 16.37 * s, -1.3, z)
-      block(p, 0x382c6f, 0, 1.476, 0, 2.11, 4.12, 1.916)
-      for (let j = 0; j < 4; j++)
-        block(p, j % 2 ? 0xff62b8 : 0x4efffa, 0, 0.637 * j + 0.835, 0, 2.19, 0.076, 2)
-    }
-  }
-  for (let k = 0; k < 4; k++) {
-    const z = (k - 1.5) * 1.63
-    block(g, k % 2 ? 0x2d2059 : 0x5a43a7, 0, -0.42, z, 8.23, 1, 1.624)
-    for (let i = -3; i <= 3; i++) block(g, 0x8570dd, i * 1.14, 0.123, z, 0.63, 0.055, 0.62).rotation.y = 0.78
-  }
-  for (let s of both) {
-    disc(g, 0x32dcff, s * 3.58, 0.92, 0, 0.148, 2.76)
-    bead(g, 0xf89cff, s * 3.58, 2.47, 0, 0.255)
-  }
-  label(root, 0, 1.56, 0, 6.91, 1.951, 'NEON   ✦   GP', '#241d58', '#ff80d8').rotation.x = -0.838
-  batch(g)
-  const streaks = Array.from({ length: 4 }, () => {
-    const p = group(root)
-    for (let s of both) bead(p, 0x43f8f6, 0.367 * s, 0.34, -1.41, 0.115, 0.108, 0.977)
-    return batch(p)
-  })
-  return (m, t) =>
-    streaks.forEach((p, i) => {
-      const f = m.fighters[i]
-      p.position.set(f.x, 0, f.z)
-      p.rotation.y = f.a
-      p.visible = f.boost > 0 || f.draft
-      p.scale.z = f.boost > 0 ? 1 + 0.193 * sin(t * 28) : 0.63
-    })
-}
 function sweetIsland(root, w, d) {
   const g = group(root)
   ground(g, 0x64ccc8)
@@ -915,13 +783,6 @@ function frontage(root, id, w, d) {
     }
     for (let j = 0; j < 2; j++)
       bar(g, j ? 0x258fa3 : ink, [-27, -0.806, d + 0.71 + j * 0.42], [27, -0.806, d + 0.71 + j * 0.42], 0.192)
-  } else if (id === 'kart') {
-    for (let i = -20; i <= 20; i++)
-      for (let j = 0; j < 4; j++) {
-        const p = group(g, i * 1.572, -1.23, d + 1.53 + j * 1.37)
-        block(p, i % 2 ? 0x432166 : 0x351e5c, 0, -0.1, 0, 1.35, 0.65, 1.19)
-        block(p, (i + j) % 2 ? 0xd73495 : 0x2baccb, 0, 0.279, 0, 1.12, 0.103, 0.049)
-      }
   } else if (id === 'crabs') {
     for (let i = -24; i <= 24; i++)
       for (let j = 0; j < 4; j++) {

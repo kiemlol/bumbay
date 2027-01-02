@@ -38,7 +38,7 @@ const clampZ = (z) => limit(z, bounds.minZ, bounds.maxZ)
 const length = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const angle = (n) => Math.atan2(Math.sin(n), Math.cos(n))
 let serial = 0
-const blank = () => ({
+export const blank = () => ({
   balloon: null,
   shove: null,
   strike: null,

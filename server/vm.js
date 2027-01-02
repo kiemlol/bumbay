@@ -124,6 +124,7 @@ export function bayServer({ origin, invite, adminInvite, secret, database, root,
     const path = new URL(req.url, origin)
     if (path.origin !== origin) return res.writeHead(400).end()
     const key = path.pathname
+    if (/^\/assets\/cup-[a-f0-9]{14}\.html$/.test(key)) res.setHeader('X-Frame-Options', 'SAMEORIGIN')
     const get = req.method === 'GET' || req.method === 'HEAD'
     if (key === '/healthz' && get) {
       db.prepare('SELECT 1').bind().all()

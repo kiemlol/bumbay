@@ -1,7 +1,11 @@
+import { raceCup } from './tools/cup-build.mjs'
 import { fileURLToPath } from 'node:url'
 import { installCafe } from './server/local.js'
 export default ({ mode }) => ({
-  plugins: [{ name: 'bump-bay-cafe', configureServer: installCafe, configurePreviewServer: installCafe }],
+  plugins: [
+    raceCup(mode),
+    { name: 'bump-bay-cafe', configureServer: installCafe, configurePreviewServer: installCafe },
+  ],
   // In a single file, Rollup inlines entry.js's dynamic import and tries to
   // read main's namespace while its top-level WebGL initialization is pending.
   // main.js already imports startup.js, and file:// has no station to wait for.

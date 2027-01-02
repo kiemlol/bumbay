@@ -63,12 +63,12 @@ export const modes = [
     tips: 'Thú có vòng xanh lá sẽ lây bệnh khi chạm vào bạn. Nếu đã nhiễm, hãy đuổi theo các thú còn khỏe để kết thúc lượt. Chạy qua dấu cộng lam để nhận khiên 3 giây. Thú còn khỏe cuối giờ thắng.',
   },
   {
-    id: 'kart',
+    id: 'cup',
     name: 'Đua xe',
     icon: 'car-front',
-    time: 75,
+    free: true,
     goal: 'Hoàn thành 3 vòng trước các tay đua khác!',
-    tips: 'Xe tự ôm cua. Giữ W để tăng ga, S để phanh. A vào làn trong, D ra làn ngoài. Cán mũi tên vàng để tăng tốc, tránh vệt dầu. Bám đuôi xe khác để nạp nhanh. Nhấn J khi thanh tăng tốc đầy.',
+    tips: 'Chọn một trong bốn đường đua, lách chướng ngại vật, trượt qua cua và dùng vật phẩm để vượt đối thủ.',
   },
   {
     id: 'fish',
@@ -101,7 +101,6 @@ export const arenas = {
   run: { name: 'Công viên sóng', size: [7.15, 36.5] },
   bomb: { name: 'Lò rèn núi lửa', size: [10.25, 6.9] },
   infect: { name: 'Trạm cách ly', size: [10.8, 7.25] },
-  kart: { name: 'Đường đua Neon', size: [13.25, 10] },
   fish: { name: 'Trại Hồ Thông', size: [36, 30] },
   crabs: { name: 'Đảo bánh kem', size: [9.45, 6.45] },
 }
@@ -140,25 +139,6 @@ export const piers = [
 ]
 export const hurdles = [-4, -14, -24, -36, -39, -46, -52, -62]
 export const sliders = [-6.7, -16.7, -26.9, -33.1, -49, -59.1, -64.2]
-export const gates = [
-  [0.45, -1.05, 1],
-  [0.96, 0.8, 0],
-  [1.64, -0.42, 0],
-  [2.2, 1, 1],
-  [2.83, -0.49, 0],
-  [3.21, -1, 1],
-  [3.79, 1.14, 0],
-  [4.42, -0.2, 1],
-  [5.13, -0.88, 0],
-  [5.74, 1.08, 1],
-]
-// Offset the road mesh and car lanes from the same undulating centre line.
-export const lanePoint = (a, l) => ({
-  x: (10.35 + l) * sin(a) + 0.58 * sin(2 * a),
-  z: (7.1 + l) * cos(a) + 1.27 * sin(2 * a) - 0.51 * cos(3 * a),
-})
-export const heading = (a, l) =>
-  atan2((10.35 + l) * cos(a) + 1.16 * cos(2 * a), -(7.1 + l) * sin(a) + 2.54 * cos(2 * a) + 1.53 * sin(3 * a))
 export const lerp = (a, b, t) => a + (b - a) * t
 const pick = (arr) => arr[Math.floor(random() * arr.length)]
 function nearest(f, arr, condition = () => true) {
@@ -241,7 +221,7 @@ export class Match {
   constructor(index = 0, players = 1, level = 1) {
     this.index = index
     this.rules = modes[index]
-    if (this.rules.free) throw new Error('Trại Hồ Thông dùng chế độ tự do')
+    if (this.rules.free) throw new Error(this.rules.name + ' dùng chế độ tự do')
     this.id = this.rules.id
     this.players = players
     this.level = level
@@ -265,12 +245,6 @@ export class Match {
         z = 2.5
         a = PI
       }
-      const lane = -1.38 + i * 0.92
-      const progress = i % 2 ? -0.235 : 0
-      if (this.id === 'kart') {
-        ;({ x, z } = lanePoint(progress, lane))
-        a = heading(progress, lane)
-      }
       return {
         i,
         ...fresh(x, z),
@@ -283,12 +257,6 @@ export class Match {
         think: 0.4 + i * 0.07,
         intent: {},
         infected: this.id === 'infect' && i === 3,
-        lane,
-        progress,
-        speed: 0,
-        boost: 0,
-        oil: 0,
-        turbo: 1,
       }
     })
     this.ball = { ...fresh(0, 0), rx: 0, rz: 0 }
@@ -322,7 +290,7 @@ export class Match {
     return this.fighters.filter((f) => !f.out)
   }
   get leader() {
-    return this.alive.slice().sort((a, b) => (this.id === 'kart' ? b.progress - a.progress : a.z - b.z))[0]
+    return this.alive.slice().sort((a, b) => a.z - b.z)[0]
   }
   get radius() {
     return this.id === 'raft' ? 1 - 0.68 * clamp((this.t - 12) / 46, 0, 1) : 1
@@ -345,24 +313,18 @@ export class Match {
     for (const f of this.fighters) {
       if (f.out) continue
       const bot = f.i >= this.players
-      if (this.id === 'kart') {
-        this.drive(f, inputs[f.i] || {}, bot)
-        continue
-      }
       const keys = bot ? this.bot(f) : inputs[f.i] || {}
       this.move(f, keys, bot)
       if (!f.out) this.special(f)
     }
-    if (this.id !== 'kart') {
-      this.lock -= dt
-      this.collide()
-      for (const f of this.alive) if (f.held) this.carry(f)
-      if (this.id === 'raft') this.powerup()
-      if (this.id === 'soccer') this.football()
-      if (this.id === 'gems') this.treasure()
-      if (this.id === 'bomb') this.fuse()
-      if (this.id === 'crabs') this.defend()
-    }
+    this.lock -= dt
+    this.collide()
+    for (const f of this.alive) if (f.held) this.carry(f)
+    if (this.id === 'raft') this.powerup()
+    if (this.id === 'soccer') this.football()
+    if (this.id === 'gems') this.treasure()
+    if (this.id === 'bomb') this.fuse()
+    if (this.id === 'crabs') this.defend()
     this.check()
   }
   check() {
@@ -388,9 +350,9 @@ export class Match {
       if (this.health <= 0) this.finish([], 'Đàn cua đã ăn hết bánh!')
       else if ((this.spawned === 30 && !this.crabs.length) || over)
         this.finish([0, 1, 2, 3], 'Còn ' + this.health + ' phần bánh')
-    } else if (this.id === 'run' || this.id === 'kart') {
+    } else if (this.id === 'run') {
       const top = this.leader
-      if (over || (this.id === 'run' && top.z <= finishLine) || top.progress >= tau * 3)
+      if (over || top.z <= finishLine)
         this.finish([top.i], over ? 'Dẫn đầu khi hết giờ' : 'Về đích sau ' + this.t.toFixed(1) + ' giây')
     }
   }
@@ -1118,54 +1080,6 @@ export class Match {
       this.bomb = pick(this.alive).i
       this.lock = 0.64
     }
-  }
-  drive(f, k, bot) {
-    const a = f.progress % tau
-    f.boost = Math.max(0, f.boost - dt)
-    f.oil = Math.max(0, f.oil - dt)
-    f.draft = this.fighters.some(
-      (g) => g !== f && abs(g.lane - f.lane) < 0.59 && (g.progress - f.progress + tau * 5) % tau < 0.41
-    )
-    f.turbo = Math.min(1, f.turbo + dt / (f.draft ? 2.36 : 5.54))
-    let steer = k.x || 0,
-      gas = -(k.z || 0),
-      boost = k.hit
-    if (bot) {
-      const goal = gates.find(([pos]) => pos > a + 0.14) || gates[0]
-      steer = clamp(((goal[2] ? goal[1] : -goal[1]) - f.lane) * 2, -1, 1)
-      gas = 1
-      boost = random() < 0.013 * this.level
-    }
-    if (boost && f.turbo >= 1) {
-      f.boost = 1.09
-      f.turbo = 0
-      this.emit('dash', f)
-    }
-    f.lane = clamp(f.lane + steer * dt * 3.63, -1.49, 1.49)
-    let max = gas > 0 ? 1.01 : gas < 0 ? 0 : 0.42
-    if (bot) max *= [0.67, 0.84, 0.966][this.level]
-    f.speed = lerp(f.speed, f.oil ? 0.31 : max + (f.boost ? 0.59 : 0), dt * 2.32)
-    const next = a + dt * f.speed
-    for (const [pos, lane, fast] of gates) {
-      if (a < pos && next >= pos && abs(f.lane - lane) < 0.81) {
-        if (fast) {
-          f.boost = 0.84
-          this.emit('dash', f)
-        } else {
-          f.oil = 0.96
-          f.speed *= 0.41
-          this.emit('hit', f)
-        }
-      }
-    }
-    f.progress += dt * f.speed
-    Object.assign(f, lanePoint(f.progress, f.lane))
-    f.a = heading(f.progress, f.lane) + f.oil * tau
-    for (const g of this.fighters)
-      if (f !== g && dist(f, g) < 1.04) {
-        const s = f.lane === g.lane ? Math.sign(f.i - g.i) : Math.sign(f.lane - g.lane)
-        f.lane = clamp(f.lane + s * dt * 1.93, -1.49, 1.49)
-      }
   }
   defend() {
     if (this.spawned < 30 && this.t >= this.spawnAt) {

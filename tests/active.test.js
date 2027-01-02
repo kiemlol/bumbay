@@ -7,7 +7,6 @@ import { harness } from '../tools/headless.mjs'
 import { contact } from '../src/impact.js'
 import { clothes, emptySet } from '../src/wardrobe.js'
 import { modes } from '../src/rules.js'
-import { steerKart } from '../src/motion.js'
 const { physics, draw, actors, Match, dt, style, Plaza } = await harness()
 const order = [3, 0, 1, 2],
   v = new T.Vector3(),
@@ -231,7 +230,7 @@ test('Pose samples interpolate rigid transforms. Contacts deform, decay and do n
   assert(peak > 0.1 && peak < 1)
   clothes[3] = emptySet()
 })
-test('All eight timed modes survive repeated world changes, with finite positions for all four dressed actors', () => {
+test('All timed modes survive repeated world changes, with finite positions for all four dressed actors', () => {
   for (let id = 0; id < modes.length; id++) {
     if (modes[id].free) continue
     const g = new Match(id, 4)
@@ -251,7 +250,6 @@ test('All eight timed modes survive repeated world changes, with finite position
         for (const f of g.fighters) {
           if (f.out) continue
           const a = draw(f, order[f.i], g.t, dt * 3)
-          if (g.id === 'kart') steerKart(a, f, dt * 3)
           a.root.updateMatrixWorld(true)
           assert(a.root.matrixWorld.elements.every(Number.isFinite))
           for (const b of Object.values(a.parts))
@@ -259,7 +257,7 @@ test('All eight timed modes survive repeated world changes, with finite position
               b.matrixWorld.elements.every(Number.isFinite),
               [g.id, j, f.i, b.name, ...b.matrixWorld.elements].join(',')
             )
-          assert.equal(!!f.physical, g.id !== 'kart')
+          assert.equal(!!f.physical, true)
         }
     }
   }

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Match, modes, tau, dt } from '../src/rules.js'
+import { Match, modes, dt } from '../src/rules.js'
 
 test('pick up, carry, throw, splash, award sole survivor', () => {
   const m = new Match(0, 4),
@@ -84,14 +84,10 @@ test('infection propagates by contact and awards remaining healthy animals', () 
   m.step()
   assert.deepEqual(m.result.winners, [0, 2])
 })
-test('kart race requires driving three laps, with boosts', () => {
-  const m = new Match(6, 4),
-    p = m.fighters[0]
-  m.step([{ hit: true, z: -1 }])
-  assert(p.turbo === 0 && p.boost > 0)
-  for (let i = 0; i < 2000 && !m.result; i++) m.step([{ z: -1 }])
-  assert(p.progress >= tau * 3)
-  assert.deepEqual(m.result.winners, [0])
+test('The cup uses its own four-track race engine', () => {
+  assert.equal(modes[6].id, 'cup')
+  assert(modes[6].free)
+  assert.throws(() => new Match(6), /tự do/)
 })
 test('Fishing opens the free camp instead of constructing a timed match', () => {
   assert(modes[7].free)
@@ -146,11 +142,11 @@ test('inflatable hammer improves knockback and expires', () => {
   for (let i = 0; i < 570; i++) m.step()
   assert(!p.hammer)
 })
-test('All eight competitive venues have different dimensions and active mechanics', () => {
+test('All seven timed venues have different dimensions and active mechanics', () => {
   const games = modes.flatMap((m, i) => (m.free ? [] : [new Match(i, 4)]))
-  assert.equal(new Set(games.map((g) => g.w + ',' + g.d)).size, 8)
+  assert.equal(new Set(games.map((g) => g.w + ',' + g.d)).size, 7)
   for (let m of games) assert(m.w * m.d > 36, m.id)
-  const [raft, soccer, gems, run, bomb, lab, kart, sweet] = games
+  const [raft, soccer, gems, run, bomb, lab, sweet] = games
   const trigger = (m) => {
     const f = m.fighters[0]
     Object.assign(f, { x: m.pads[0].x, z: m.pads[0].z })
@@ -176,11 +172,6 @@ test('All eight competitive venues have different dimensions and active mechanic
   assert.equal(sweet.health, 5)
   sweet.step()
   assert.equal(sweet.health, 5)
-  const racer = kart.fighters[0]
-  Object.assign(kart.fighters[1], { lane: racer.lane, progress: 0.26 })
-  racer.turbo = 0
-  kart.step()
-  assert(racer.draft && racer.turbo > dt / 3)
 })
 test('A jump clears the magma vent and shield protection expires', () => {
   const hot = new Match(4, 4)
